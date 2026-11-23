@@ -1,6 +1,6 @@
 # ADR-0019: Bloqueo de preguntas sobre el modelo de IA y la infraestructura interna
 
-- **Estado:** Propuesta (implementada en `feature/nexaro-design-system`, pendiente de revisión)
+- **Estado:** Propuesta (implementada en `feature/nexaro-design-system`, pendiente de revisión. Implementada en `main` y cubierta por tests a 2026-11-30; falta la aceptación del propietario)
 - **Fecha:** 2026-11-17
 
 ## Contexto
