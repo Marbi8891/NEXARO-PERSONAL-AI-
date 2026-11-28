@@ -1,6 +1,7 @@
 import { api } from "../api.js";
 import { field } from "../components/form.js";
 import { toast } from "../components/toast.js";
+import { pageHeader } from "../components/page-header.js";
 import { h } from "../dom.js";
 import { LABELS, getTheme, setTheme } from "../theme.js";
 import { getUser } from "../state.js";
@@ -48,7 +49,8 @@ export function profileView({ container, shell }) {
   container.append(
     h(
       "div",
-      { class: "page-body stack" },
+      { class: "page-body stack profile-page" },
+      pageHeader({ eyebrow: "PREFERENCIAS", title: "Perfil", description: "Consulta los datos de tu cuenta, elige la apariencia y cambia tu contraseña." }),
       h("section", { class: "card" }, h("h2", {}, "Cuenta"), h("dl", { class: "details" }, h("dt", {}, "Correo"), h("dd", {}, user.email), h("dt", {}, "Rol"), h("dd", {}, user.role === "admin" ? "Administrador de la plataforma" : "Usuario"))),
       h("section", { class: "card" }, h("h2", {}, "Apariencia"), h("fieldset", { class: "choices" }, h("legend", {}, "Tema de color"), themes), h("p", { class: "hint" }, "«Sistema» sigue la preferencia de tu dispositivo. Se guarda solo en este navegador.")),
       h("section", { class: "card" }, h("h2", {}, "Contraseña"), pwForm),
