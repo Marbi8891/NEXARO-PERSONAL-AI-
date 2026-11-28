@@ -6,6 +6,7 @@ import { dataTable } from "../components/table.js";
 import { toast } from "../components/toast.js";
 import { append, clear, h } from "../dom.js";
 import { getUser } from "../state.js";
+import { pageHeader } from "../components/page-header.js";
 
 const ROLES = [["owner", "Propietario"], ["admin", "Administrador"], ["member", "Miembro"], ["viewer", "Lector"]];
 const roleLabel = (role) => ROLES.find(([key]) => key === role)?.[1] ?? role;
@@ -114,6 +115,6 @@ export async function organizationsView({ container, shell }) {
       )
     : null;
 
-  container.append(h("div", { class: "page-body" }, create, listArea, detail));
+  container.append(h("div", { class: "page-body stack" }, pageHeader({ eyebrow: "ESPACIOS COMPARTIDOS", title: "Organizaciones", description: "Consulta tus organizaciones, gestiona miembros y revisa los roles de acceso." }), create, h("section", { class: "card organization-list" }, h("div", { class: "section-heading" }, h("div", {}, h("p", { class: "eyebrow" }, "ACCESO"), h("h2", {}, "Tus organizaciones")), h("span", { class: "period-label" }, "Membresías")), listArea), detail));
   await loadOrganizations();
 }
