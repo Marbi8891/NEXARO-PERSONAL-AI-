@@ -129,3 +129,31 @@
 .topbar h1 { letter-spacing: -.025em; }
 .page-body { max-width: 1600px; width: 100%; margin-inline: auto; }
 @media (max-width: 760px) { .sidebar-head { padding-bottom: var(--space-2); } }
+
+
+/* NEXARO workspace refresh — retain the existing shell and API wiring. */
+.app { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); background: var(--bg); }
+.sidebar { padding: 1.4rem 1rem 1rem; gap: 1.35rem; }
+.sidebar-head { padding: .25rem .35rem 1.15rem; }
+.sidebar .logo img { width: 32px; height: 32px; }
+.sidebar .wordmark { font-size: 1.02rem; letter-spacing: .16em; }
+.sidebar .brand-descriptor { font-size: .55rem; letter-spacing: .18em; }
+.status { display: flex; align-items: center; gap: .55rem; margin: .85rem .35rem 0; font-size: .72rem; }
+.dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--warn); }
+.dot.online { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 14%, transparent); }
+.dot.offline { background: var(--danger); }
+.nav { gap: .3rem; }
+.nav a { display: flex; align-items: center; min-height: 42px; padding: .65rem .8rem; border-radius: 7px; color: var(--sidebar-muted); font-size: .86rem; transition: background .14s ease, color .14s ease; }
+.nav a::before { content: ""; width: 6px; height: 6px; margin-right: .75rem; border: 1px solid currentColor; border-radius: 2px; opacity: .65; }
+.nav a:hover, .nav a[aria-current="page"] { color: var(--sidebar-text); background: var(--sidebar-active); }
+.nav a[aria-current="page"] { box-shadow: inset 2px 0 0 var(--accent); font-weight: 650; }
+.content { background: var(--bg); }
+.topbar { min-height: 68px; padding-inline: var(--content-gutter); background: var(--surface-glass); backdrop-filter: blur(14px); }
+.topbar h1 { font-size: .96rem; font-weight: 620; letter-spacing: -.01em; }
+.page-body { padding: 1.6rem var(--content-gutter) 2rem; }
+@media (max-width: 760px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { padding: 1.25rem 1rem; }
+  .topbar { min-height: 60px; }
+  .page-body { padding: 1rem; }
+}

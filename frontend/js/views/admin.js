@@ -4,6 +4,7 @@ import { field } from "../components/form.js";
 import { errorState, loadingState } from "../components/states.js";
 import { dataTable } from "../components/table.js";
 import { toast } from "../components/toast.js";
+import { pageHeader } from "../components/page-header.js";
 import { clear, formatDate, h } from "../dom.js";
 
 const STATUS = { approved: ["ok", "Aprobado"], pending: ["warn", "Pendiente"], rejected: ["bad", "Rechazado"] };
@@ -30,7 +31,7 @@ export function adminView({ container, shell }) {
     }
   }
 
-  container.append(h("div", { class: "page-body" }, h("div", { class: "tabs", role: "tablist" }, buttons), panel));
+  container.append(h("div", { class: "page-body stack admin-page" }, pageHeader({ eyebrow: "CONTROL DE PLATAFORMA", title: "Administración", description: "Gestiona cuentas, auditoría, modelos, uso y operaciones de la instancia." }), h("div", { class: "tabs", role: "tablist" }, buttons), panel));
   return select("users", usersPanel);
 }
 

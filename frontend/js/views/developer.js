@@ -6,6 +6,7 @@ import { field } from "../components/form.js";
 import { emptyState, errorState, loadingState } from "../components/states.js";
 import { dataTable } from "../components/table.js";
 import { toast } from "../components/toast.js";
+import { pageHeader } from "../components/page-header.js";
 import { append, clear, formatDate, h } from "../dom.js";
 
 const STATUS = { active: ["ok", "Activa"], expired: ["warn", "Caducada"], revoked: ["bad", "Revocada"] };
@@ -19,9 +20,10 @@ const SCOPE_CHOICES = [
 const canManage = (org) => org.role === "owner" || org.role === "admin";
 
 export async function developerView({ container, shell }) {
-  shell.setTitle("Developer");
+  shell.setTitle("Desarrollador");
   const body = h("div", { class: "page-body stack" });
   container.append(body);
+  body.append(pageHeader({ eyebrow: "INTEGRACIONES", title: "Desarrollador", description: "Gestiona claves de API, permisos y consumo de las integraciones de cada organización." }));
 
   let organizations;
   try {

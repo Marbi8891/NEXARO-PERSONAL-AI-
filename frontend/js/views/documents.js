@@ -6,6 +6,7 @@ import { field } from "../components/form.js";
 import { emptyState, errorState, loadingState } from "../components/states.js";
 import { dataTable } from "../components/table.js";
 import { toast } from "../components/toast.js";
+import { pageHeader } from "../components/page-header.js";
 import { append, clear, formatDate, h } from "../dom.js";
 
 const ACCEPT = ".pdf,.txt,.md,.markdown,.csv,.json,.log,application/pdf,text/plain,text/markdown,text/csv,application/json";
@@ -17,6 +18,7 @@ export async function documentsView({ container, shell }) {
   shell.setTitle("Documentos");
   const body = h("div", { class: "page-body stack" });
   container.append(body);
+  body.append(pageHeader({ eyebrow: "CONOCIMIENTO", title: "Documentos", description: "Organiza documentos por entidad, busca fragmentos y consulta respuestas con sus fuentes." }));
 
   let organizations;
   try {

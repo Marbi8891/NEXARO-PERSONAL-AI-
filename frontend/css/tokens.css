@@ -51,6 +51,11 @@
   --module-security: light-dark(#9a5156, #d5a0a3);
   --module-developer: light-dark(#687b50, #b0c194);
 
+  /* Refined NEXARO workspace surfaces */
+  --sidebar-width: 248px;
+  --content-gutter: clamp(1rem, 2.3vw, 2rem);
+  --surface-glass: light-dark(rgb(255 255 255 / 88%), rgb(17 29 45 / 92%));
+
   /* Type scale */
   --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;

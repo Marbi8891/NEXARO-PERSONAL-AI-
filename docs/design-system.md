@@ -63,3 +63,17 @@ NEXARO is the master brand. Product names retain the same wordmark and symbol, w
 - PWA metadata: `frontend/manifest.webmanifest`
 
 No new runtime dependencies or framework migration are introduced.
+
+
+## Page composition
+
+The authenticated workspace uses a consistent page introduction, section heading and card hierarchy.
+The dashboard presents only API-backed account and platform metrics. Agent management separates the
+built-in catalogue from personal agents; available tools are shown from the agent data returned by the
+API. Responsive grids collapse to a single column on narrow viewports. These patterns are presentation
+only and do not introduce new API capabilities.
+
+
+## Reusable view patterns
+
+Authenticated modules share the pageHeader component for a consistent heading, context line and page spacing. Documents, prompts, finance, organizations, developer, security, administration and profile views use the same surface, form, table, filter and responsive rules. The sign-in and access-request forms share the same account surface and focus treatment. These patterns are presentation-only: authorization, form behavior, API calls and data ownership remain enforced by the existing application.

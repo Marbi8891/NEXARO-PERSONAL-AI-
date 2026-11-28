@@ -7,6 +7,7 @@ import { field } from "../components/form.js";
 import { emptyState, errorState, loadingState } from "../components/states.js";
 import { dataTable } from "../components/table.js";
 import { toast } from "../components/toast.js";
+import { pageHeader } from "../components/page-header.js";
 import { append, clear, h } from "../dom.js";
 
 const canUse = (org) => org.role === "owner" || org.role === "admin";
@@ -27,6 +28,7 @@ export async function financeView({ container, shell }) {
   shell.setTitle("Finanzas");
   const body = h("div", { class: "page-body stack" });
   container.append(body);
+  body.append(pageHeader({ eyebrow: "GESTIÓN", title: "Finanzas", description: "Consulta gastos, resúmenes mensuales y exportaciones de las organizaciones que administras." }));
 
   let organizations;
   try {

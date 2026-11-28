@@ -35,6 +35,33 @@ jobs:
           name: coverage
           path: coverage.xml
 
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements/*.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: tests/frontend/package-lock.json
+      - run: pip install -r requirements/dev.txt
+      - name: Pruebas del frontend en Chromium y contra la API real
+        env:
+          BROWSER: "1"
+        run: tests/frontend/run.sh
+      - name: Publicar capturas de comprobación visual
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexaro-frontend-visual-checks
+          path: docs/design/screenshots/
+          if-no-files-found: ignore
+
   security:
     runs-on: ubuntu-latest
     steps:
