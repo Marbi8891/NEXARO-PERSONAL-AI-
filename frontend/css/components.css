@@ -555,3 +555,9 @@ td.actions .button { white-space: nowrap; }
   .profile-page > .card { width: 100%; }
   .tabs { margin-inline: -.15rem; }
 }
+
+/* Los encabezados no deben encogerse dentro del contenedor desplazable en móvil. */
+.page-intro { flex: 0 0 auto; }
+@media (max-width: 760px) {
+  .page-intro { flex-shrink: 0; }
+}
