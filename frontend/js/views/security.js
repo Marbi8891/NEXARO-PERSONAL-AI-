@@ -4,6 +4,7 @@ import { barChart } from "../components/chart.js";
 import { field } from "../components/form.js";
 import { emptyState, errorState, loadingState } from "../components/states.js";
 import { dataTable } from "../components/table.js";
+import { pageHeader } from "../components/page-header.js";
 import { append, clear, formatDate, h } from "../dom.js";
 
 const PERIODS = [["7", "7 días"], ["14", "14 días"], ["30", "30 días"], ["90", "90 días"]];
@@ -18,7 +19,8 @@ export async function securityView({ container, shell }) {
   const period = field({ id: "sec-days", label: "Periodo", options: PERIODS, value: "14" });
   period.input.addEventListener("change", load);
   container.append(body);
-  append(body, [h("section", { class: "card" }, h("p", { class: "hint" }, "Resumen calculado a partir de la auditoría real. La auditoría completa está en Administración."), period.element), content]);
+  body.append(pageHeader({ eyebrow: "PLATAFORMA", title: "Seguridad", description: "Revisa accesos fallidos, acciones denegadas y bloqueos a partir de los eventos de auditoría." }));
+  append(body, [h("section", { class: "card security-controls" }, h("div", { class: "section-heading" }, h("div", {}, h("p", { class: "eyebrow" }, "FILTROS"), h("h2", {}, "Periodo de análisis")), period.element), content]);
 
   async function load() {
     clear(content).append(loadingState("Cargando resumen de seguridad..."));
