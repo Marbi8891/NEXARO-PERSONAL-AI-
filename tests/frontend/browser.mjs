@@ -121,6 +121,9 @@ await scenario("panel sin desbordamiento horizontal (móvil)", { scheme: "dark",
   await page.waitForSelector(".stats");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert.ok(overflow <= 0, `desbordamiento horizontal: ${overflow}px`);
+  const header = await page.locator(".page-intro").boundingBox();
+  const dashboard = await page.locator(".dashboard-grid").boundingBox();
+  assert.ok(header && dashboard && header.y + header.height <= dashboard.y + 1, "el encabezado no debe solaparse con el panel");
   await page.screenshot({ path: `${OUT}m-dark-dashboard.png` });
 });
 
