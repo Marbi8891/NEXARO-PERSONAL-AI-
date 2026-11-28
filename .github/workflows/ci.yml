@@ -35,6 +35,24 @@ jobs:
           name: coverage
           path: coverage.xml
 
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements/*.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: tests/frontend/package-lock.json
+      - run: pip install -r requirements/dev.txt
+      - name: Pruebas del frontend contra la API real y una base temporal
+        run: tests/frontend/run.sh
+
   security:
     runs-on: ubuntu-latest
     steps:
