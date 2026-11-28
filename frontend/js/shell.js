@@ -17,10 +17,10 @@ export function createShell({ user }) {
     { nav: "chat", href: "#/chat", label: "Chat" },
     { nav: "agents", href: "#/agents", label: "Agentes" },
     { nav: "documents", href: "#/documents", label: "Documentos" },
-    { nav: "prompts", href: "#/prompts", label: "Prompt Library" },
+    { nav: "prompts", href: "#/prompts", label: "Biblioteca de prompts" },
     { nav: "finance", href: "#/finance", label: "Finanzas" },
     { nav: "organizations", href: "#/organizations", label: "Organizaciones" },
-    { nav: "developer", href: "#/developer", label: "Developer" },
+    { nav: "developer", href: "#/developer", label: "Desarrollador" },
     ...(user.role === "admin"
       ? [
           { nav: "security", href: "#/security", label: "Seguridad" },
