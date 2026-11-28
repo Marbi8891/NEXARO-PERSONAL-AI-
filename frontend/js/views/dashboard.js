@@ -80,7 +80,7 @@ function adminSection(admin, days) {
   const { users, usage, security } = admin;
   return h("section", { class: "card admin-overview" },
     h("div", { class: "section-heading" },
-      h("div", {}, h("p", { class: "eyebrow" }, "ADMINISTRACIÓN"), h("h2", {}, "Estado de la plataforma")),
+      h("div", {}, h("p", { class: "eyebrow" }, "ADMINISTRACIÓN"), h("h2", {}, "Estado de la plataforma"), h("span", { class: "hint" }, "solo administradores")),
       h("a", { class: "text-link", href: "#/admin" }, "Abrir administración"),
     ),
     h("dl", { class: "stats admin-stats" },
