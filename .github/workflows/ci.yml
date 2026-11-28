@@ -50,8 +50,17 @@ jobs:
           cache: npm
           cache-dependency-path: tests/frontend/package-lock.json
       - run: pip install -r requirements/dev.txt
-      - name: Pruebas del frontend contra la API real y una base temporal
+      - name: Pruebas del frontend en Chromium y contra la API real
+        env:
+          BROWSER: "1"
         run: tests/frontend/run.sh
+      - name: Publicar capturas de comprobación visual
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexaro-frontend-visual-checks
+          path: docs/design/screenshots/
+          if-no-files-found: ignore
 
   security:
     runs-on: ubuntu-latest
