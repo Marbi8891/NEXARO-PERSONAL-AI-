@@ -51,7 +51,7 @@ for (const [tag, scheme, viewport] of shots) {
     await page.waitForSelector("form.auth-card");
     assert.equal(await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check("14px Inter"); }), true, "Inter no cargó");
     const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    assert.equal(bg, scheme === "dark" ? "rgb(10, 20, 36)" : "rgb(243, 245, 249)");
+    assert.equal(bg, scheme === "dark" ? "rgb(16, 26, 43)" : "rgb(243, 245, 248)");
     await page.screenshot({ path: `${OUT}${tag}-login.png` });
 
     await login(page, "admin@x.io");
@@ -80,7 +80,7 @@ await scenario("menú de usuario, perfil y tema", { scheme: "light", viewport: {
   await page.waitForSelector("fieldset.choices");
   await page.getByLabel("Oscuro").check();
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark");
-  assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(10, 20, 36)");
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(16, 26, 43)");
   await page.reload();
   await page.waitForSelector(".app");
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark", "el tema no persistió");
