@@ -387,3 +387,41 @@ th { letter-spacing: .075em; }
 .stat dd { letter-spacing: -.035em; }
 .menu, .dialog, .toast { box-shadow: var(--shadow-overlay); }
 @media (prefers-reduced-motion: reduce) { .card, .button, .field input, .field select, .tabs button { transition: none; } }
+
+
+/* NEXARO workspace components — visual layer only. */
+.card { border-radius: 10px; }
+.page-body h2 { letter-spacing: -.025em; }
+.page-body .card > h2 { margin-bottom: 1.1rem; }
+.stats { gap: .8rem; }
+.stat { padding: 1rem 1.05rem; border: 1px solid var(--border); border-radius: 9px; background: var(--panel); }
+.stat dd { font-size: clamp(1.35rem, 2vw, 1.8rem); }
+.recent-list li + li { border-top: 1px solid var(--border); }
+.recent-list a { border-bottom: 0; padding: .9rem .25rem; }
+.chat-main { min-height: 0; background: var(--bg); }
+.messages { padding: clamp(1.25rem, 3vw, 2.75rem) max(1rem, calc((100% - 900px) / 2)); scroll-behavior: smooth; }
+.welcome { margin-top: clamp(5rem, 14vh, 9rem); }
+.welcome h2 { font-size: clamp(1.55rem, 3vw, 2.2rem); letter-spacing: -.045em; }
+.welcome p { max-width: 34rem; margin: .65rem auto 0; line-height: 1.7; }
+.message { max-width: 900px; line-height: 1.72; }
+.message.user { width: fit-content; max-width: min(82%, 760px); margin-right: max(0px, calc((100% - 900px) / 2)); margin-left: auto; background: var(--panel-2); border-color: var(--border); }
+.message.assistant { border-color: transparent; background: transparent; padding-inline: 0; }
+.message.md .code-block { border: 1px solid var(--border); border-radius: 9px; }
+.composer-wrap { padding: 1rem var(--content-gutter) 1.15rem; background: var(--surface-glass); backdrop-filter: blur(14px); }
+.composer { max-width: 900px; align-items: flex-end; padding: .45rem; border: 1px solid var(--border-input); border-radius: 12px; background: var(--panel); box-shadow: var(--shadow); gap: .5rem; }
+.composer textarea { min-height: 48px; max-height: 180px; padding: .8rem .85rem; border: 0; outline: 0; background: transparent; resize: vertical; }
+.composer textarea:focus-visible { outline: 0; box-shadow: none; }
+.composer .button { min-height: 44px; margin: 0; border-radius: 8px; }
+.mode-toggle, .docs-toggle, .composer-hint { max-width: 900px; }
+.mode-toggle, .docs-toggle { margin-top: .6rem; }
+.composer-hint { margin-top: .45rem; }
+.conversation-list { display: flex; flex-direction: column; gap: .3rem; }
+.history-heading { margin: .6rem .25rem .25rem; color: var(--sidebar-muted); font-size: .7rem; letter-spacing: .11em; text-transform: uppercase; }
+.history-row { border-radius: 7px; }
+.history-item { min-width: 0; border-radius: 7px; }
+.history-item.active { background: var(--sidebar-active); }
+@media (max-width: 760px) {
+  .message.user { max-width: 92%; margin-right: .25rem; }
+  .composer-wrap { padding: .75rem; }
+  .composer { gap: .25rem; }
+}
