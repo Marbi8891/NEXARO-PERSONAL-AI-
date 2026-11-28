@@ -11,38 +11,38 @@
   color-scheme: light dark;
 
   /* Neutral surfaces */
-  --bg: light-dark(#f3f5f8, #101a2b);
-  --panel: light-dark(#ffffff, #172438);
-  --panel-2: light-dark(#e9edf2, #202f43);
-  --border: light-dark(#cbd3dd, #344459);
-  --border-input: light-dark(#68788b, #8191a5);
+  --bg: light-dark(#f6f7f2, #0b100f);
+  --panel: light-dark(#ffffff, #111917);
+  --panel-2: light-dark(#edf1e9, #17221e);
+  --border: light-dark(#dce4d9, #26342e);
+  --border-input: light-dark(#858f86, #758579);
 
   /* Typography */
-  --text: light-dark(#172334, #edf1f6);
-  --muted: light-dark(#4c5b6d, #aeb9c7);
+  --text: light-dark(#1a241d, #f0f5ed);
+  --muted: light-dark(#5f6c61, #8e9d93);
 
   /* Corporate actions */
-  --primary: light-dark(#344f70, #91a8c4);
-  --primary-hover: light-dark(#293f5c, #adbed2);
-  --primary-text: light-dark(#ffffff, #101a2b);
-  --accent: light-dark(#43658e, #a0b5ce);
-  --focus: light-dark(#315e91, #a0bddd);
+  --primary: light-dark(#c8fa68, #c8fa68);
+  --primary-hover: light-dark(#b5e95a, #b5e95a);
+  --primary-text: light-dark(#14200d, #14200d);
+  --accent: light-dark(#557b2c, #c8fa68);
+  --focus: light-dark(#6b9a34, #c8fa68);
 
   /* Navigation shell */
-  --sidebar: light-dark(#101a2b, #0b1422);
-  --sidebar-text: #edf1f6;
-  --sidebar-muted: #b2bdca;
-  --sidebar-active: light-dark(#26384f, #1d2c40);
-  --sidebar-border: light-dark(#344459, #29394e);
+  --sidebar: #0d1411;
+  --sidebar-text: #f0f5ed;
+  --sidebar-muted: #95a397;
+  --sidebar-active: #1a2b20;
+  --sidebar-border: #26342e;
 
   /* State semantics */
-  --ok: light-dark(#176747, #71c5a0);
-  --ok-bg: light-dark(#e5f3ec, #16372d);
-  --warn: light-dark(#79500b, #e5bd70);
-  --warn-bg: light-dark(#fbf2df, #3a2e18);
-  --danger: light-dark(#a52c31, #ef9da0);
-  --danger-bg: light-dark(#f9e9e9, #3c2027);
-  --info-bg: light-dark(#e8eef5, #26364a);
+  --ok: light-dark(#26774b, #9cda74);
+  --ok-bg: light-dark(#eaf4e4, #1d3322);
+  --warn: light-dark(#89641e, #e9c575);
+  --warn-bg: light-dark(#fbf3df, #3b301b);
+  --danger: light-dark(#a8443d, #f2a39a);
+  --danger-bg: light-dark(#f8e8e5, #3c2421);
+  --info-bg: light-dark(#edf2e9, #1c2922);
 
   /* Product family accents: restrained and semantic */
   --module-personal-ai: light-dark(#43658e, #a0b5ce);
@@ -52,8 +52,8 @@
   --module-developer: light-dark(#687b50, #b0c194);
 
   /* Refined NEXARO workspace surfaces */
-  --sidebar-width: 248px;
-  --content-gutter: clamp(1rem, 2.3vw, 2rem);
+  --sidebar-width: 252px;
+  --content-gutter: clamp(1rem, 2.5vw, 2.5rem);
   --surface-glass: light-dark(rgb(255 255 255 / 88%), rgb(17 29 45 / 92%));
 
   /* Type scale */
@@ -73,13 +73,100 @@
   --space-4: 1rem;
   --space-5: 1.5rem;
   --space-6: 2rem;
-  --radius-sm: 5px;
-  --radius: 8px;
-  --radius-lg: 11px;
+  --radius-sm: 8px;
+  --radius: 13px;
+  --radius-lg: 18px;
   --scrim: rgb(5 12 22 / 62%);
   --shadow: 0 1px 3px light-dark(rgb(16 26 43 / 8%), rgb(0 0 0 / 24%));
   --shadow-overlay: 0 8px 24px light-dark(rgb(16 26 43 / 8%), rgb(0 0 0 / 26%));
   --shadow-auth: 0 12px 36px light-dark(rgb(16 26 43 / 7%), rgb(0 0 0 / 22%));
+
+  /* NEXARO Studio palette: secondary surfaces, translucencies and decoration. */
+  --studio-palette-01: #f6f7f2;
+  --studio-palette-02: #0b100f;
+  --studio-palette-03: #ffffff;
+  --studio-palette-04: #111917;
+  --studio-palette-05: #edf1e9;
+  --studio-palette-06: #17221e;
+  --studio-palette-07: #dce4d9;
+  --studio-palette-08: #26342e;
+  --studio-palette-09: #8c9a8d;
+  --studio-palette-10: #526257;
+  --studio-palette-11: #1a241d;
+  --studio-palette-12: #f0f5ed;
+  --studio-palette-13: #647267;
+  --studio-palette-14: #8e9d93;
+  --studio-palette-15: #c8fa68;
+  --studio-palette-16: #b5e95a;
+  --studio-palette-17: #14200d;
+  --studio-palette-18: #6f9e38;
+  --studio-palette-19: #6b9a34;
+  --studio-palette-20: #0d1411;
+  --studio-palette-21: #95a397;
+  --studio-palette-22: #1a2b20;
+  --studio-palette-23: #26774b;
+  --studio-palette-24: #9cda74;
+  --studio-palette-25: #eaf4e4;
+  --studio-palette-26: #1d3322;
+  --studio-palette-27: #89641e;
+  --studio-palette-28: #e9c575;
+  --studio-palette-29: #fbf3df;
+  --studio-palette-30: #3b301b;
+  --studio-palette-31: #a8443d;
+  --studio-palette-32: #f2a39a;
+  --studio-palette-33: #f8e8e5;
+  --studio-palette-34: #3c2421;
+  --studio-palette-35: #edf2e9;
+  --studio-palette-36: #1c2922;
+  --studio-palette-37: rgb(255 255 255 / 90%);
+  --studio-palette-38: rgb(13 20 17 / 88%);
+  --studio-palette-39: rgb(30 45 32 / 6%);
+  --studio-palette-40: rgb(0 0 0 / 22%);
+  --studio-palette-41: rgb(0 0 0 / 32%);
+  --studio-palette-42: rgb(30 45 32 / 9%);
+  --studio-palette-43: rgb(0 0 0 / 35%);
+  --studio-palette-44: rgb(121 167 72 / 9%);
+  --studio-palette-45: rgb(91 139 62 / 17%);
+  --studio-palette-46: rgb(200 250 104 / 35%);
+  --studio-palette-47: #8d9b90;
+  --studio-palette-48: rgb(200 250 104 / 10%);
+  --studio-palette-49: #ef827b;
+  --studio-palette-50: rgb(239 130 123 / 12%);
+  --studio-palette-51: #a8b5aa;
+  --studio-palette-52: #829187;
+  --studio-palette-53: #f1f5ee;
+  --studio-palette-54: rgb(255 255 255 / 5%);
+  --studio-palette-55: #415148;
+  --studio-palette-56: rgb(255 255 255 / 3%);
+  --studio-palette-57: #edf3ec;
+  --studio-palette-58: rgb(200 250 104 / 9%);
+  --studio-palette-59: #637f4c;
+  --studio-palette-60: #dce6d2;
+  --studio-palette-61: #40523d;
+  --studio-palette-62: #edf4e6;
+  --studio-palette-63: #1d2c21;
+  --studio-palette-64: #f7f8f3;
+  --studio-palette-65: #121c17;
+  --studio-palette-66: rgb(200 250 104 / 22%);
+  --studio-palette-67: rgb(200 250 104 / 4%);
+  --studio-palette-68: rgb(200 250 104 / 3%);
+  --studio-palette-69: #d4e0ca;
+  --studio-palette-70: #34482f;
+  --studio-palette-71: rgb(200 250 104 / 13%);
+  --studio-palette-72: #8d9c91;
+  --studio-palette-73: #c8d2ca;
+  --studio-palette-74: #1b2b20;
+  --studio-palette-75: #3b5735;
+  --studio-palette-76: #85948a;
+  --studio-palette-77: rgb(200 250 104 / 25%);
+  --studio-palette-78: #f5f8f1;
+  --studio-palette-79: #17221d;
+  --studio-palette-80: #334b35;
+  --studio-palette-81: #d7ff9b;
+  --studio-palette-82: #526e4a;
+  --studio-palette-83: rgb(4 9 6 / 70%);
+  --studio-palette-84: rgb(121 167 72 / 12%);
+  --studio-palette-85: rgb(91 139 62 / 19%);
 }
 
 :root[data-theme="light"] { color-scheme: light; }

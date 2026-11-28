@@ -55,6 +55,10 @@ for (const [tag, scheme, viewport] of shots) {
     await page.screenshot({ path: `${OUT}${tag}-login.png` });
 
     await login(page, "admin@x.io");
+    const studioSheet = await page.evaluate(async () => { const response = await fetch("/css/studio.css"); return { status: response.status, text: await response.text() }; });
+    assert.equal(studioSheet.status, 200, "la hoja NEXARO Studio debe servirse desde el frontend");
+    assert.match(studioSheet.text, /NEXARO STUDIO/, "la hoja de estilos debe ser la del nuevo diseño");
+    assert.equal(await page.locator(".sidebar").evaluate((el) => getComputedStyle(el).backgroundColor), "rgb(13, 20, 17)");
     await page.fill("#message", "Hola, ¿qué puedes hacer?");
     await page.press("#message", "Enter");
     await page.waitForSelector(".message.assistant:not(:has-text('Pensando'))");
