@@ -480,3 +480,78 @@ th { letter-spacing: .075em; }
   .dashboard-page .card, .agents-page .card, .admin-overview { padding: 1rem; }
   .agent-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+
+/* Shared module polish */
+.page-body { gap: 1rem; }
+.page-body > .page-intro { margin: 0 0 .25rem; }
+.page-body > .card, .page-body > section.card { min-width: 0; }
+.page-body .card > h2 { font-size: 1rem; font-weight: 650; }
+.page-intro { min-height: 82px; }
+.page-intro-copy > p:last-child { font-size: .88rem; }
+.page-intro .button { flex: none; }
+.dashboard-page, .agents-page, .profile-page, .admin-page { gap: 1rem; }
+.page-body .hint { line-height: 1.65; }
+.page-body .field { min-width: 0; }
+.page-body .field input, .page-body .field select, .page-body .field textarea,
+.page-body .inline-form input, .page-body .inline-form select,
+.page-body .toolbar input, .page-body .toolbar select {
+  border-radius: 7px;
+  background: var(--bg);
+}
+.page-body .field textarea { min-height: 110px; line-height: 1.6; }
+.page-body .inline-form { align-items: flex-end; gap: .85rem; }
+.page-body .inline-form > .field { min-width: min(100%, 180px); }
+.page-body .inline-form > .button { min-height: 42px; }
+.page-body .toolbar { padding: .85rem; border: 1px solid var(--border); border-radius: 9px; background: var(--panel); }
+.table-wrap { border-radius: 9px; }
+table { font-variant-numeric: tabular-nums; }
+tbody tr { transition: background-color .12s ease; }
+tbody tr:hover { background: color-mix(in srgb, var(--panel-2) 55%, var(--panel)); }
+td.actions { min-width: 150px; }
+td.actions .button { white-space: nowrap; }
+.empty { padding: 1.4rem; }
+.tabs { gap: .25rem; padding: .2rem .25rem 0; border-radius: 9px 9px 0 0; background: var(--panel); }
+.tabs button { min-height: 46px; padding-inline: 1rem; font-size: .82rem; }
+.tabs button[aria-selected="true"] { border-bottom-width: 3px; }
+.admin-page #admin-panel { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.admin-page #admin-panel > .card { min-width: 0; }
+.security-controls { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; }
+.security-controls .field { flex: 0 1 240px; margin-top: 0; }
+.organization-list { min-width: 0; }
+.organization-list .table-wrap { border: 0; }
+.profile-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.profile-page > .page-intro { grid-column: 1 / -1; }
+.profile-page > .card { width: 100%; min-width: 0; }
+.profile-page .details { gap: .45rem 1.2rem; }
+.profile-page .choices { padding: .85rem; border: 1px solid var(--border); border-radius: 8px; }
+.profile-page .choice { min-height: 34px; }
+.secret-card { border-radius: 9px; }
+.secret-card .secret-row input { background: var(--panel); }
+.code-block { border: 1px solid var(--border); line-height: 1.65; }
+.sources { gap: .85rem; }
+.sources li { padding-left: .15rem; line-height: 1.65; }
+.dialog { max-height: min(85vh, 760px); overflow-y: auto; }
+.dialog .field { margin-top: .75rem; }
+.auth { padding: clamp(1rem, 4vw, 3rem); }
+.auth-card { max-width: 450px; padding: clamp(1.5rem, 4vw, 2.4rem); }
+.auth-card .logo { margin-bottom: .4rem; }
+.auth-card .logo img { width: 40px; height: 40px; }
+.auth-card h1 { margin-top: 1.5rem; font-size: 1.55rem; letter-spacing: -.04em; }
+.auth-card .field { margin-top: 1.15rem; }
+.auth-card .field input { min-height: 46px; border-radius: 7px; }
+.auth-card .button { min-height: 46px; }
+.auth-alt { color: var(--muted); }
+.auth-alt a { font-weight: 600; }
+.form-error:empty, .form-ok:empty { display: none; }
+@media (max-width: 760px) {
+  .page-intro { min-height: 0; }
+  .page-body .inline-form { align-items: stretch; flex-direction: column; }
+  .page-body .inline-form > * { width: 100%; }
+  .page-body .inline-form .button { align-self: flex-start; width: auto; margin-top: .25rem; }
+  .security-controls { align-items: stretch; flex-direction: column; }
+  .security-controls .field { flex-basis: auto; width: 100%; }
+  .profile-page { display: flex; flex-direction: column; }
+  .profile-page > .card { width: 100%; }
+  .tabs { margin-inline: -.15rem; }
+}
