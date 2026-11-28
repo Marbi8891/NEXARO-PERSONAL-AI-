@@ -7,6 +7,7 @@ import { field } from "../components/form.js";
 import { emptyState, errorState, loadingState } from "../components/states.js";
 import { dataTable } from "../components/table.js";
 import { toast } from "../components/toast.js";
+import { pageHeader } from "../components/page-header.js";
 import { append, clear, formatDate, h } from "../dom.js";
 import { navigate } from "../router.js";
 import { setChatDraft } from "../state.js";
@@ -51,6 +52,7 @@ export async function promptsView({ container, shell }) {
   shell.setTitle("Prompts");
   const body = h("div", { class: "page-body stack" });
   container.append(body);
+  body.append(pageHeader({ eyebrow: "BIBLIOTECA", title: "Prompts", description: "Mantén plantillas reutilizables, controla sus versiones y prepara mensajes para el chat." }));
 
   let organizations;
   try {
