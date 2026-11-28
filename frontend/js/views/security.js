@@ -20,7 +20,15 @@ export async function securityView({ container, shell }) {
   period.input.addEventListener("change", load);
   container.append(body);
   body.append(pageHeader({ eyebrow: "PLATAFORMA", title: "Seguridad", description: "Revisa accesos fallidos, acciones denegadas y bloqueos a partir de los eventos de auditoría." }));
-  append(body, [h("section", { class: "card security-controls" }, h("div", { class: "section-heading" }, h("div", {}, h("p", { class: "eyebrow" }, "FILTROS"), h("h2", {}, "Periodo de análisis")), period.element), content]);
+  append(body, [
+    h("section", { class: "card security-controls" },
+      h("div", { class: "section-heading" },
+        h("div", {}, h("p", { class: "eyebrow" }, "FILTROS"), h("h2", {}, "Periodo de análisis")),
+        period.element,
+      ),
+    ),
+    content,
+  ]);
 
   async function load() {
     clear(content).append(loadingState("Cargando resumen de seguridad..."));
