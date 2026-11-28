@@ -8,7 +8,7 @@ export function brand() {
     h("img", { src: "/icons/symbol.svg", alt: "", width: "34", height: "34" }),
     h("span", { class: "brand-lockup" },
       h("span", { class: "wordmark" }, "NEXARO"),
-      h("span", { class: "brand-descriptor" }, "INTELLIGENCE PLATFORM"),
+      h("span", { class: "brand-descriptor" }, "PRIVATE AI WORKSPACE"),
     ),
   );
 }

@@ -15,11 +15,11 @@ const stat = (label, value, hint) =>
 function pageIntro() {
   return h("section", { class: "page-intro" },
     h("div", { class: "page-intro-copy" },
-      h("p", { class: "eyebrow" }, "NEXARO PERSONAL AI"),
-      h("h2", {}, "Tu espacio de trabajo"),
-      h("p", {}, "Consulta tu actividad y vuelve rápidamente a tus conversaciones."),
+      h("p", { class: "eyebrow" }, "PRIVATE INTELLIGENCE / 01"),
+      h("h2", {}, "Tu centro de inteligencia."),
+      h("p", {}, "Modelos locales, agentes y herramientas bajo tu control."),
     ),
-    h("a", { class: "button primary", href: "#/chat" }, "Nueva conversación"),
+    h("a", { class: "button primary", href: "#/chat" }, "Abrir conversación ↗"),
   );
 }
 
