@@ -84,6 +84,7 @@ async def list_models(user: CurrentUser, ctx: Ctx) -> dict[str, Any]:
     if describe is None:
         return {
             "provider": None,
+            "cloud": None,
             "default_model": ctx.personal_ai.model,
             "selectable": False,
             "available": None,

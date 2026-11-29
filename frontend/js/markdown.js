@@ -1,7 +1,8 @@
 // Markdown mínimo y seguro: se construye con nodos DOM (nunca innerHTML), de modo que el HTML que
 // devuelva el modelo se ve como texto. Soporta bloques de código, listas, títulos, negrita,
-// cursiva y código en línea. No genera enlaces ni imágenes a propósito.
+// cursiva, código en línea y tablas. No genera enlaces ni imágenes a propósito.
 import { h } from "./dom.js";
+import { highlight } from "./highlight.js";
 
 const INLINE = /(`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^*\s][^*\n]*\*)/g;
 
@@ -29,6 +30,44 @@ function paragraph(lines) {
   return h("p", {}, children);
 }
 
+// Bloque de código: cabecera con el lenguaje y «Copiar» (el texto original, no el resaltado).
+function codeBlock(code, lang) {
+  const label = h("span", {}, "Copiar");
+  const copy = h("button", { class: "code-copy", type: "button", "aria-label": "Copiar código" }, label);
+  copy.addEventListener("click", async () => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("sin portapapeles");
+      await navigator.clipboard.writeText(code);
+      label.textContent = "Copiado";
+    } catch {
+      label.textContent = "No se pudo copiar";
+    }
+    setTimeout(() => { label.textContent = "Copiar"; }, 1600);
+  });
+  const attrs = lang ? { "data-lang": lang } : {};
+  return h("div", { class: "code" },
+    h("div", { class: "code-head" }, h("span", { class: "code-lang" }, lang || "código"), copy),
+    h("pre", { class: "code-block", ...attrs }, h("code", {}, highlight(code, lang))),
+  );
+}
+
+// Tabla GFM: fila de cabecera, fila separadora (---, :--:, ...) y filas de datos.
+const cells = (line) => line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
+const isTableStart = (lines, index) =>
+  /^\s*\|.*\|\s*$/.test(lines[index]) && /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/.test(lines[index + 1] ?? "");
+
+function table(lines) {
+  const [head, , ...body] = lines;
+  const align = cells(lines[1]).map((c) => (c.startsWith(":") && c.endsWith(":") ? "center" : c.endsWith(":") ? "right" : null));
+  const cell = (tag, text, i) => h(tag, align[i] ? { class: `align-${align[i]}` } : {}, renderInline(text));
+  return h("div", { class: "md-table" },
+    h("table", {},
+      h("thead", {}, h("tr", {}, cells(head).map((text, i) => cell("th", text, i)))),
+      h("tbody", {}, body.map((line) => h("tr", {}, cells(line).map((text, i) => cell("td", text, i))))),
+    ),
+  );
+}
+
 // Un bloque de código sin cerrar (streaming en curso) se muestra ya como código.
 export function renderMarkdown(source) {
   const blocks = [];
@@ -42,12 +81,17 @@ export function renderMarkdown(source) {
       index += 1;
       while (index < lines.length && !/^\s*```\s*$/.test(lines[index])) body.push(lines[index++]);
       index += 1; // cierre
-      const attrs = fence[1] ? { "data-lang": fence[1] } : {};
-      blocks.push(h("pre", { class: "code-block", ...attrs }, h("code", {}, body.join("\n"))));
+      blocks.push(codeBlock(body.join("\n"), fence[1]));
       continue;
     }
     if (!line.trim()) {
       index += 1;
+      continue;
+    }
+    if (isTableStart(lines, index)) {
+      const rows = [];
+      while (index < lines.length && /^\s*\|.*\|\s*$/.test(lines[index])) rows.push(lines[index++]);
+      blocks.push(table(rows));
       continue;
     }
     const heading = line.match(/^(#{1,4})\s+(.*)$/);
@@ -70,7 +114,7 @@ export function renderMarkdown(source) {
       continue;
     }
     const para = [];
-    while (index < lines.length && lines[index].trim() && !/^\s*```/.test(lines[index]) && !/^(#{1,4}\s|\s*([-*]|\d+[.)])\s)/.test(lines[index])) {
+    while (index < lines.length && lines[index].trim() && !/^\s*```/.test(lines[index]) && !/^(#{1,4}\s|\s*([-*]|\d+[.)])\s)/.test(lines[index]) && !isTableStart(lines, index)) {
       para.push(lines[index++]);
     }
     blocks.push(paragraph(para));

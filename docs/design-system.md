@@ -64,6 +64,16 @@ The workspace should read as a working tool, not as a generated landing page. Ru
 - The sidebar follows the theme (very light grey in light mode, charcoal in dark mode). Navigation groups are separated by space, with no headings.
 - Secondary controls appear when needed: copy appears on hover (always visible on touch screens); the agent and model hints appear only when they warn about something.
 
+## Conversation first (ADR-0026)
+
+- The chat is the home screen. Sidebar: new conversation, search, conversations grouped by date,
+  Agents and Library; the account menu at the bottom holds settings and secondary modules.
+- Messages: assistant replies are editorial text (no card); user messages are a discreet bubble.
+  Reading width `--reading-max` (760px), 16px body, 1.7 line height.
+- Composer: rounded (`--radius-xl`), very subtle elevation (`--shadow-composer`), auto-growing input,
+  attach/tools, agent and a round send button in NEXARO green.
+- Light: warm white `#fbfaf8`, sidebar `#f4f3ef`. Dark: warm charcoal `#1c1d1b`, sidebar `#171816`.
+
 ## Typography and layout
 
 Inter remains the main typeface. System monospace is used for code, IDs and technical values.

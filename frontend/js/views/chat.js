@@ -1,55 +1,101 @@
+// Chat: la pantalla principal. Cabecera con el título y el selector de modelo; conversación con
+// ancho de lectura; composer con herramientas (adjuntar, documentos), agente y enviar/detener.
+// Sin conversación activa, saludo y composer centrados con sugerencias que usan agentes reales.
 import { api } from "../api.js";
-import { confirmDialog, promptDialog } from "../components/dialog.js";
 import { icon } from "../components/icons.js";
+import { popover } from "../components/popover.js";
 import { toast } from "../components/toast.js";
-import { clear, h, shortDate } from "../dom.js";
+import { clear, h } from "../dom.js";
 import { renderMarkdown } from "../markdown.js";
 import { navigate } from "../router.js";
 import { rememberAgent, rememberConversation, rememberModel, rememberedAgent, rememberedConversation, rememberedModel, takeChatDraft } from "../state.js";
+import { formatBytes } from "./models.js";
 
-export async function chatView({ container, sidebar, params, shell }) {
-  shell.setTitle("Chat");
+const PLACEHOLDERS = { tutor: "Cuéntame tu ejercicio o pega tu código..." };
+const DEFAULT_PLACEHOLDER = "Escribe un mensaje";
+const AGENT_ICONS = { general: "chat", developer: "developer", security: "security", research: "search", productivity: "dashboard", data: "finance", tutor: "library" };
+const TOOL_LABELS = { documents: "Consulta documentos" };
+const ATTACH_ACCEPT = ".pdf,.txt,.md,.markdown,.csv,.json,.log,application/pdf,text/plain,text/markdown,text/csv,application/json";
+const isPdf = (file) => file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+const WRITE_ROLES = ["owner", "admin", "member"];
+const titleFrom = (text) => {
+  const clean = String(text ?? "").replace(/\s+/g, " ").trim();
+  return clean.length > 60 ? `${clean.slice(0, 57)}...` : clean || "Nueva conversación";
+};
+
+export async function chatView({ container, params, shell }) {
   let conversationId = params[0] || null;
   let sending = false;
   let controller = null;
+  const destroyers = [];
 
+  // ---------- Conversación ----------
   const messages = h("div", { class: "messages", role: "log", "aria-live": "polite" });
-  const PLACEHOLDERS = { tutor: "Cuéntame tu ejercicio o pega tu código..." };
-  const DEFAULT_PLACEHOLDER = "Escribe un mensaje";
-  const input = h("textarea", { id: "message", rows: "2", placeholder: DEFAULT_PLACEHOLDER, "aria-label": "Mensaje", "aria-describedby": "message-keys", title: "Intro envía. Mayús + Intro salta de línea.", maxlength: "8000" });
-  // Agente especializado (ADR-0022): la lista llega de GET /api/agents; hasta entonces, el general.
-  // Se recuerda entre visitas.
-  let agents = [{ id: "general", name: "Asistente general", description: "", tools: ["documents"] }];
-  const agentSelect = h("select", { id: "chat-agent", "aria-describedby": "chat-agent-hint" });
-  // La descripción del agente va en el title del selector; aquí solo para lectores de pantalla.
-  const agentHint = h("span", { class: "visually-hidden", id: "chat-agent-hint" });
-  const agentBar = h("label", { class: "mode-toggle" }, h("span", {}, "Agente"), agentSelect, agentHint);
-  const currentAgent = () => agents.find((a) => a.id === agentSelect.value) || agents[0];
-  function renderAgents(selected) {
-    // Los de organización llevan su nombre: dos organizaciones pueden tener un agente igual.
-    agentSelect.replaceChildren(...agents.map((a) => h("option", { value: a.id, title: a.description }, a.scope === "organization" ? `${a.name} (${a.organization_name})` : a.name)));
-    agentSelect.value = agents.some((a) => a.id === selected) ? selected : "general";
+  const input = h("textarea", { id: "message", rows: "1", placeholder: DEFAULT_PLACEHOLDER, "aria-label": "Mensaje", "aria-describedby": "message-keys", maxlength: "8000" });
+  const autosize = () => {
+    input.style.height = "auto";
+    input.style.height = `${Math.min(input.scrollHeight, Math.round(window.innerHeight * 0.4))}px`;
+  };
+
+  function setTitle(text) {
+    shell.setTitle(text || "Nueva conversación");
   }
-  renderAgents("general");
-  const send = h("button", { class: "button primary", type: "submit" }, "Enviar");
-  // Documentos: opt-in. Solo se muestra si el usuario pertenece a alguna organización.
-  const useDocuments = h("input", { id: "use-documents", type: "checkbox" });
-  const documentsOrg = h("select", { id: "documents-org", "aria-label": "Organización de los documentos", hidden: true });
-  const documentsBar = h("label", { class: "docs-toggle", hidden: true }, useDocuments, h("span", {}, "Consultar mis documentos"), documentsOrg);
-  // Las herramientas dependen del agente: sin «documents», el interruptor se desactiva.
+
+  // ---------- Agente (selector en el composer) ----------
+  // La lista llega de GET /api/agents; hasta entonces, el general. Se recuerda entre visitas.
+  let agents = [{ id: "general", name: "Asistente general", description: "", tools: ["documents"] }];
+  let agentId = "general";
+  const agentHint = h("span", { class: "visually-hidden", id: "chat-agent-hint" });
+  const agentLabel = h("span", { class: "chip-label" });
+  const agentPicker = popover({
+    trigger: { class: "chip agent-trigger", "aria-label": "Agente", "aria-describedby": "chat-agent-hint", content: [icon("agents", { size: 16 }), agentLabel, icon("chevron", { size: 14 })] },
+    panelClass: "picker agent-picker",
+    panelLabel: "Elegir agente",
+    placement: "up-start",
+  });
+  destroyers.push(agentPicker.destroy);
+  const agentList = h("fieldset", { id: "chat-agent", class: "picker-list" }, h("legend", { class: "visually-hidden" }, "Agente"));
+  agentPicker.panel.append(agentList, h("a", { class: "picker-footer", href: "#/agents" }, "Gestionar agentes"));
+  const currentAgent = () => agents.find((a) => a.id === agentId) || agents[0];
+
+  function renderAgents(selected) {
+    agentId = agents.some((a) => a.id === selected) ? selected : "general";
+    agentList.replaceChildren(agentList.firstChild, ...agents.map((agent) => {
+      const tools = agent.tools ?? [];
+      return h("label", { class: "picker-option" },
+        h("input", { type: "radio", name: "chat-agent", value: agent.id, checked: agent.id === agentId, onchange: () => { agentId = agent.id; applyAgent(); agentPicker.close(); } }),
+        h("span", { class: "picker-icon", "aria-hidden": "true" }, icon(agent.custom ? "agents" : AGENT_ICONS[agent.id] ?? "agents", { size: 16 })),
+        h("span", { class: "picker-text" },
+          h("span", { class: "picker-name" }, agent.name, agent.scope === "organization" ? h("span", { class: "picker-meta" }, ` (${agent.organization_name})`) : null),
+          agent.description ? h("span", { class: "picker-desc" }, agent.description) : null,
+          tools.length ? h("span", { class: "picker-tags" }, tools.map((tool) => h("span", { class: "tag" }, TOOL_LABELS[tool] ?? tool))) : null,
+        ),
+      );
+    }));
+    applyAgent();
+  }
+
+  // Las herramientas dependen del agente: sin «documents», no se consultan documentos.
   function applyAgent() {
     const agent = currentAgent();
+    for (const radio of agentList.querySelectorAll("input")) radio.checked = radio.value === agent.id;
     input.placeholder = PLACEHOLDERS[agent.id] || DEFAULT_PLACEHOLDER;
     agentHint.textContent = agent.description;
-    agentSelect.title = agent.description || agent.name;
-    const canRead = agent.tools.includes("documents");
+    agentLabel.textContent = agent.name;
+    const canRead = (agent.tools ?? []).includes("documents");
     useDocuments.disabled = !canRead;
     documentsOrg.disabled = !canRead;
     if (!canRead) useDocuments.checked = false;
     documentsBar.title = canRead ? "" : "Este agente no consulta documentos";
+    renderContextChips();
     rememberAgent(agent.id);
   }
-  agentSelect.addEventListener("change", applyAgent);
+  function chooseAgent(id) {
+    if (!agents.some((a) => a.id === id)) return false;
+    agentId = id;
+    applyAgent();
+    return true;
+  }
 
   async function loadAgents() {
     try {
@@ -59,69 +105,195 @@ export async function chatView({ container, sidebar, params, shell }) {
       // Sin la lista: el chat sigue con el agente general.
     }
     renderAgents(rememberedAgent());
-    applyAgent();
   }
-  // En paralelo con la conversación: no retrasa ni pisa lo que el usuario ya esté escribiendo.
-  const agentsReady = loadAgents();
 
-  // Modelo: la lista se descubre en el proveedor (GET /api/models), nunca está fija aquí.
-  // «auto» = el modelo configurado con sus respaldos. Un modelo elegido no se cambia por otro:
-  // si deja de estar instalado, el servidor responde con un error claro.
-  const modelSelect = h("select", { id: "chat-model" });
-  const modelHint = h("span", { class: "hint", id: "chat-model-hint" });
-  const modelBar = h("label", { class: "mode-toggle", hidden: true }, h("span", {}, "Modelo"), modelSelect, modelHint);
+  // ---------- Modelo (selector en la cabecera) ----------
+  // La lista se descubre en el proveedor (GET /api/models), nunca está fija aquí. «auto» = el
+  // configurado con sus respaldos. Un modelo elegido no se cambia por otro: si deja de estar
+  // instalado, el servidor responde con un error claro.
   let modelInfo = null;
-  function renderModels(selected) {
-    const installed = modelInfo?.models ?? [];
-    const options = [h("option", { value: "auto" }, `Automático (${modelInfo?.default_model ?? "predeterminado"})`)];
-    for (const m of installed) options.push(h("option", { value: m.name }, m.parameter_size ? `${m.name} (${m.parameter_size})` : m.name));
-    if (selected && selected !== "auto" && !installed.some((m) => m.name === selected)) {
-      options.push(h("option", { value: selected }, `${selected} (no instalado)`));
-    }
-    modelSelect.replaceChildren(...options);
-    modelSelect.value = selected || "auto";
-    applyModel();
-  }
-  function applyModel() {
-    const value = modelSelect.value;
-    if (modelInfo && modelInfo.available === false) modelHint.textContent = "El proveedor de modelos no responde.";
-    else if (value === "auto") modelHint.textContent = `Activo: ${modelInfo?.default_model ?? "predeterminado"}${modelInfo?.fallback?.length ? " (con respaldo)" : ""}`;
-    else if (!(modelInfo?.models ?? []).some((m) => m.name === value)) modelHint.textContent = `«${value}» no está instalado: elige otro.`;
-    else modelHint.textContent = `Activo: ${value}`;
-    // «Activo: …» repite lo que ya dice el selector: solo se muestra si hay un problema.
-    modelHint.classList.toggle("is-warning", !/^Activo: /.test(modelHint.textContent));
-  }
-  modelSelect.addEventListener("change", () => {
-    applyModel();
-    if (!conversationId) rememberModel(modelSelect.value);
+  let model = "auto";
+  const modelHint = h("p", { class: "picker-status", id: "chat-model-hint" });
+  const modelLabel = h("span", { class: "chip-label" });
+  const modelPicker = popover({
+    trigger: { class: "chip model-trigger", "aria-label": "Modelo", "aria-describedby": "chat-model-hint", content: [modelLabel, icon("chevron", { size: 14 })] },
+    panelClass: "picker model-picker",
+    panelLabel: "Elegir modelo",
+    placement: "down-end",
   });
+  destroyers.push(modelPicker.destroy);
+  modelPicker.element.hidden = true;
+  const modelList = h("fieldset", { id: "chat-model", class: "picker-list" }, h("legend", { class: "visually-hidden" }, "Modelo"));
+  modelPicker.panel.append(modelList, modelHint, h("a", { class: "picker-footer", href: "#/models" }, "Ver todos los modelos"));
+
+  function modelOption(value, name, details) {
+    return h("label", { class: "picker-option" },
+      h("input", { type: "radio", name: "chat-model", value, checked: value === model, onchange: () => { setModel(value); modelPicker.close(); } }),
+      h("span", { class: "picker-text" }, h("span", { class: "picker-name" }, name), details ? h("span", { class: "picker-desc" }, details) : null),
+    );
+  }
+
+  function renderModels(selected) {
+    model = selected || "auto";
+    const installed = modelInfo?.models ?? [];
+    const where = modelInfo?.cloud === true ? "Nube" : modelInfo?.cloud === false ? "Local" : null;
+    const heading = [where, modelInfo?.provider].filter(Boolean).join(", ");
+    const rows = [modelOption("auto", "Automático", `${modelInfo?.default_model ?? "Modelo predeterminado"}${modelInfo?.fallback?.length ? ", con respaldo" : ""}`)];
+    for (const m of installed) rows.push(modelOption(m.name, m.name, [m.parameter_size, m.quantization, m.size_bytes > 1 ? formatBytes(m.size_bytes) : null].filter(Boolean).join(", ")));
+    if (model !== "auto" && !installed.some((m) => m.name === model)) rows.push(modelOption(model, model, "No instalado"));
+    modelList.replaceChildren(modelList.firstChild, heading ? h("p", { class: "picker-group" }, heading) : null, ...rows);
+    applyModel();
+  }
+
+  function applyModel() {
+    let warning = true;
+    if (modelInfo && modelInfo.available === false) modelHint.textContent = "El proveedor de modelos no responde.";
+    else if (model === "auto") {
+      modelHint.textContent = `Activo: ${modelInfo?.default_model ?? "predeterminado"}${modelInfo?.fallback?.length ? ` (respaldo: ${modelInfo.fallback.join(", ")})` : ""}`;
+      warning = false;
+    } else if (!(modelInfo?.models ?? []).some((m) => m.name === model)) modelHint.textContent = `«${model}» no está instalado: elige otro.`;
+    else {
+      modelHint.textContent = `Activo: ${model}`;
+      warning = false;
+    }
+    modelHint.classList.toggle("is-warning", warning);
+    modelLabel.textContent = model === "auto" ? modelInfo?.default_model ?? "Modelo" : model;
+    modelPicker.button.classList.toggle("is-warning", warning);
+  }
+  function setModel(value) {
+    model = value;
+    for (const radio of modelList.querySelectorAll("input")) radio.checked = radio.value === value;
+    applyModel();
+    if (!conversationId) rememberModel(value);
+  }
+
   async function loadModels() {
     try {
       modelInfo = await api.models();
     } catch {
       modelInfo = null; // sin la lista, el chat sigue en automático
     }
-    modelBar.hidden = !modelInfo?.selectable;
-    renderModels(conversationId ? modelSelect.value || "auto" : rememberedModel());
+    modelPicker.element.hidden = !modelInfo?.selectable;
+    renderModels(conversationId ? model : rememberedModel());
   }
-  const modelsReady = loadModels();
-  const list = h("div", { class: "conversation-list" });
-  const startNew = () => {
+
+  // ---------- Herramientas: adjuntar y consultar documentos de una organización ----------
+  // No hay adjuntos por mensaje en el backend: un archivo adjunto se guarda en los documentos de
+  // la organización elegida (visible para sus miembros) y se activa su consulta en este chat.
+  let organizations = [];
+  const attached = [];
+  const useDocuments = h("input", { id: "use-documents", type: "checkbox", onchange: () => renderContextChips() });
+  const documentsOrg = h("select", { id: "documents-org", "aria-label": "Organización de los documentos", onchange: () => renderContextChips() });
+  const documentsBar = h("label", { class: "docs-toggle", hidden: true }, useDocuments, h("span", {}, "Consultar documentos de"), documentsOrg);
+  const attachInput = h("input", { id: "chat-attach", type: "file", accept: ATTACH_ACCEPT, class: "visually-hidden", tabindex: "-1", onchange: () => attachFile(attachInput.files?.[0]) });
+  const attachButton = h("button", { class: "menu-item", type: "button", hidden: true, onclick: () => { toolsPicker.close(); attachInput.click(); } }, icon("attach", { size: 16 }), "Adjuntar archivo");
+  const attachNote = h("p", { class: "picker-status", hidden: true }, "Se guarda en los documentos de la organización y lo ven sus miembros.");
+  const toolsPicker = popover({
+    trigger: { class: "icon-button tools-trigger", "aria-label": "Adjuntar y herramientas", title: "Adjuntar y herramientas", content: [icon("plus", { size: 18 })] },
+    panelClass: "picker tools-picker",
+    panelLabel: "Herramientas",
+    placement: "up-start",
+  });
+  destroyers.push(toolsPicker.destroy);
+  const noTools = h("p", { class: "picker-status" }, "Los documentos y adjuntos requieren pertenecer a una organización.");
+  toolsPicker.panel.append(attachButton, attachNote, documentsBar, noTools, h("a", { class: "picker-footer", href: "#/documents" }, "Gestionar documentos"));
+  const contextChips = h("div", { class: "composer-context" });
+
+  const selectedOrg = () => organizations.find((o) => o.id === documentsOrg.value);
+  function renderContextChips() {
+    const chips = [];
+    if (useDocuments.checked && !useDocuments.disabled && selectedOrg()) {
+      chips.push(h("span", { class: "context-chip" }, icon("documents", { size: 14 }), `Documentos de ${selectedOrg().name}`,
+        h("button", { type: "button", class: "chip-remove", "aria-label": "Dejar de consultar documentos", onclick: () => { useDocuments.checked = false; renderContextChips(); } }, icon("close", { size: 12 }))));
+    }
+    for (const file of attached) chips.push(h("span", { class: "context-chip" }, icon("attach", { size: 14 }), file));
+    contextChips.replaceChildren(...chips);
+    contextChips.hidden = chips.length === 0;
+    attachButton.hidden = !(selectedOrg() && WRITE_ROLES.includes(selectedOrg().role));
+    attachNote.hidden = attachButton.hidden;
+  }
+
+  async function attachFile(file) {
+    attachInput.value = "";
+    const org = selectedOrg();
+    if (!file || !org) return;
+    const name = file.name.replace(/\.[^.]+$/, "") || file.name;
+    try {
+      if (isPdf(file)) await api.uploadPdf(org.id, file, name);
+      else await api.createDocument(org.id, { title: name, content: await file.text(), source: file.name, mime_type: file.type || null });
+    } catch (error) {
+      toast(error.message, { error: true });
+      return;
+    }
+    attached.push(file.name);
+    if (!useDocuments.disabled) useDocuments.checked = true;
+    renderContextChips();
+    toast(`«${file.name}» guardado en los documentos de ${org.name}.`);
+    input.focus();
+  }
+
+  async function loadOrganizations() {
+    try {
+      ({ organizations } = await api.organizations());
+    } catch {
+      organizations = []; // sin organizaciones o sin permiso: el chat funciona igual
+    }
+    if (!organizations.length) return renderContextChips();
+    documentsOrg.replaceChildren(...organizations.map((o) => h("option", { value: o.id }, o.name)));
+    documentsOrg.hidden = organizations.length < 2;
+    documentsBar.hidden = false;
+    noTools.hidden = true;
+    renderContextChips();
+  }
+
+  // ---------- Menú de la conversación (cabecera) ----------
+  const chatMenu = popover({
+    trigger: { class: "icon-button", "aria-label": "Opciones de la conversación", title: "Opciones de la conversación", content: [icon("more", { size: 18 })] },
+    panelClass: "menu",
+    panelLabel: "Opciones de la conversación",
+    placement: "down-end",
+    onOpen: (panel) => {
+      panel.replaceChildren(
+        h("button", { class: "menu-item", type: "button", onclick: () => { chatMenu.close(); startNew(); } }, icon("plus", { size: 16 }), "Nueva conversación"),
+        conversationId ? h("button", { class: "menu-item", type: "button", onclick: renameCurrent }, icon("edit", { size: 16 }), "Renombrar") : null,
+        conversationId ? h("button", { class: "menu-item danger", type: "button", onclick: () => { chatMenu.close(); shell.history.remove(conversationId); } }, icon("trash", { size: 16 }), "Eliminar") : null,
+      );
+    },
+  });
+  destroyers.push(chatMenu.destroy);
+  async function renameCurrent() {
+    chatMenu.close();
+    const title = await shell.history.rename(conversationId, document.getElementById("page-title")?.textContent ?? "");
+    if (title) setTitle(title);
+  }
+  shell.setControls(modelPicker.element, chatMenu.element);
+
+  // ---------- Mensajes ----------
+  function startNew() {
     rememberConversation(null);
     navigate("/chat");
-  };
-  const newChat = h("button", { class: "button secondary", type: "button", onclick: startNew }, icon("plus", { size: 16 }), "Nueva conversación");
+  }
 
-  sidebar.append(newChat, h("h2", { class: "history-heading" }, "Historial"), list);
-
-  function welcome() {
-    clear(messages).append(
-      h("div", { class: "welcome" }, h("h2", {}, "Nueva conversación"), h("p", {}, "Se guarda en tu cuenta y solo tú puedes verla.")),
-    );
+  const welcome = () => h("div", { class: "welcome" },
+    h("h2", {}, "¿En qué puedo ayudarte hoy?"),
+    h("p", {}, "Tus conversaciones se guardan en tu cuenta y solo tú puedes verlas."),
+  );
+  // Sugerencias bajo el composer, solo sin conversación. Usan agentes y herramientas reales.
+  const suggestions = h("ul", { class: "suggestions", "aria-label": "Sugerencias" }, [
+    ["documents", "Analizar un documento", () => { toolsPicker.open(); if (!attachButton.hidden) attachButton.focus(); }],
+    ["developer", "Escribir código", () => chooseAgent("developer") && input.focus()],
+    ["search", "Investigar un tema", () => chooseAgent("research") && input.focus()],
+    ["agents", "Elegir un agente", () => agentPicker.open()],
+  ].map(([name, label, run]) => h("li", {}, h("button", { type: "button", class: "suggestion", onclick: run }, icon(name, { size: 16 }), label))));
+  function showWelcome() {
+    clear(messages).append(welcome());
+    chatMain.classList.add("is-empty");
+    setTitle("Nueva conversación");
   }
 
   function addMessage(role, text, { copy = false } = {}) {
     messages.querySelector(".welcome")?.remove();
+    chatMain.classList.remove("is-empty");
     const markdown = role === "assistant";
     const node = h("div", { class: `message ${role}${markdown ? " md" : ""}` });
     if (markdown) node.append(...renderMarkdown(text));
@@ -166,25 +338,11 @@ export async function chatView({ container, sidebar, params, shell }) {
   function addSources(parent, sources) {
     if (!sources.length) return addNote(parent, "No hay fragmentos relevantes en tus documentos para este mensaje.");
     parent.append(
-      h(
-        "details",
-        { class: "message-sources" },
+      h("details", { class: "message-sources" },
         h("summary", {}, `Fuentes (${sources.length})`),
         h("ol", { class: "sources" }, sources.map((s) => h("li", {}, h("strong", {}, s.title), h("span", { class: "hint" }, `, fragmento ${s.ordinal + 1}`), h("p", {}, s.snippet)))),
       ),
     );
-  }
-
-  async function loadOrganizations() {
-    try {
-      const { organizations } = await api.organizations();
-      if (!organizations.length) return;
-      documentsOrg.replaceChildren(...organizations.map((o) => h("option", { value: o.id }, o.name)));
-      documentsOrg.hidden = organizations.length < 2;
-      documentsBar.hidden = false;
-    } catch {
-      // Sin organizaciones o sin permiso: el chat funciona igual, sin documentos.
-    }
   }
 
   // Solo se repinta el mensaje en curso, como mucho cada ~60 ms, no todo el historial.
@@ -211,74 +369,17 @@ export async function chatView({ container, sidebar, params, shell }) {
     };
   }
 
+  // ---------- Composer ----------
+  const sendLabel = h("span", { class: "visually-hidden" }, "Enviar");
+  const send = h("button", { class: "send-button", type: "submit", "aria-label": "Enviar mensaje", title: "Enviar (Intro)" }, icon("send", { size: 18 }), sendLabel);
   function setSending(value) {
     sending = value;
-    send.textContent = value ? "Detener" : "Enviar";
+    sendLabel.textContent = value ? "Detener" : "Enviar";
+    send.replaceChildren(icon(value ? "stop" : "send", { size: 18 }), sendLabel);
     send.type = value ? "button" : "submit";
-    send.classList.toggle("danger", value);
+    send.classList.toggle("is-stop", value);
     send.setAttribute("aria-label", value ? "Detener la respuesta" : "Enviar mensaje");
-  }
-
-  async function loadHistory() {
-    try {
-      const { conversations } = await api.conversations();
-      clear(list);
-      if (!conversations.length) list.append(h("div", { class: "history-empty" }, "Aún no hay conversaciones."));
-      for (const item of conversations) {
-        const active = item.id === conversationId;
-        const title = item.title || item.preview || "Conversación";
-        list.append(
-          h(
-            "div",
-            { class: "history-row" },
-            h(
-              "button",
-              { class: `history-item${active ? " active" : ""}`, type: "button", "aria-current": active ? "true" : null, onclick: () => navigate(`/chat/${encodeURIComponent(item.id)}`) },
-              h("span", { class: "history-title" }, title),
-              h("span", { class: "history-meta" }, `${item.message_count} ${item.message_count === 1 ? "mensaje" : "mensajes"}, ${shortDate(item.last_activity)}`),
-            ),
-            h("button", { class: "history-action history-rename", type: "button", "aria-label": `Renombrar la conversación: ${title}`, title: "Renombrar", onclick: () => renameConversation(item.id, title) }, icon("edit", { size: 15 })),
-            h("button", { class: "history-action history-delete", type: "button", "aria-label": `Eliminar la conversación: ${title}`, title: "Eliminar", onclick: () => removeConversation(item.id) }, icon("trash", { size: 15 })),
-          ),
-        );
-      }
-    } catch (error) {
-      clear(list).append(h("div", { class: "history-empty" }, error.message));
-    }
-  }
-
-  async function renameConversation(id, current) {
-    const title = await promptDialog({ title: "Renombrar conversación", label: "Título", value: current, confirmLabel: "Renombrar", maxLength: 120 });
-    if (title === null || title === current) return;
-    try {
-      await api.renameConversation(id, title);
-    } catch (error) {
-      toast(error.message, { error: true });
-      return;
-    }
-    toast("Conversación renombrada.");
-    await loadHistory();
-  }
-
-  async function removeConversation(id) {
-    const confirmed = await confirmDialog({
-      title: "Eliminar conversación",
-      message: "Se borrarán la conversación y todos sus mensajes. No se puede deshacer.",
-      confirmLabel: "Eliminar",
-      danger: true,
-    });
-    if (!confirmed) return;
-    try {
-      await api.deleteConversation(id);
-    } catch (error) {
-      if (error.status !== 404) {
-        toast(error.message, { error: true });
-        return;
-      }
-    }
-    toast("Conversación eliminada.");
-    if (id === conversationId) startNew();
-    else await loadHistory();
+    send.title = value ? "Detener" : "Enviar (Intro)";
   }
 
   async function openConversation(id) {
@@ -286,22 +387,22 @@ export async function chatView({ container, sidebar, params, shell }) {
       const data = await api.conversation(id);
       conversationId = id;
       rememberConversation(id);
+      shell.history.setActive(id);
       clear(messages);
+      chatMain.classList.remove("is-empty");
+      setTitle(data.conversation.title || titleFrom(data.messages.find((m) => m.role === "user")?.content));
       for (const message of data.messages) addMessage(message.role === "user" ? "user" : "assistant", message.content, { copy: true });
       // Al reabrir una conversación se continúa con su modelo y con el agente de la última respuesta.
       await modelsReady;
       renderModels(data.conversation.model || "auto");
       await agentsReady;
       const last = [...data.messages].reverse().find((m) => m.role === "assistant" && m.agent);
-      if (last && agents.some((a) => a.id === last.agent)) {
-        agentSelect.value = last.agent;
-        applyAgent();
-      }
+      if (last) chooseAgent(last.agent);
     } catch (error) {
       if (error.status === 404) {
         rememberConversation(null);
         conversationId = null;
-        welcome();
+        showWelcome();
         navigate("/chat");
         return;
       }
@@ -316,6 +417,7 @@ export async function chatView({ container, sidebar, params, shell }) {
     if (!text || sending) return;
     setSending(true);
     input.value = "";
+    autosize();
     addMessage("user", text, { copy: true });
     const pending = addMessage("assistant", "Pensando...");
     pending.classList.add("generating");
@@ -332,14 +434,18 @@ export async function chatView({ container, sidebar, params, shell }) {
       await api.chatStream(text, conversationId, {
         signal: controller.signal,
         documentOrganizationId,
-        agent: agentSelect.value,
-        model: modelBar.hidden ? null : modelSelect.value,
+        agent: agentId,
+        model: modelPicker.element.hidden ? null : model,
         onEvent(item) {
           if (item.event === "start") {
             const isNew = item.conversation_id !== conversationId;
             conversationId = item.conversation_id;
             rememberConversation(conversationId);
-            if (isNew) history.replaceState(null, "", `#/chat/${encodeURIComponent(conversationId)}`);
+            shell.history.setActive(conversationId);
+            if (isNew) {
+              history.replaceState(null, "", `#/chat/${encodeURIComponent(conversationId)}`);
+              setTitle(titleFrom(text));
+            }
           } else if (item.event === "sources") sources = item.sources;
           else if (item.event === "token") {
             if (!started) {
@@ -373,7 +479,7 @@ export async function chatView({ container, sidebar, params, shell }) {
     if (live.text) addCopy(pending, () => live.text);
     setSending(false);
     input.focus();
-    await loadHistory();
+    await shell.history.refresh();
     shell.refreshHealth();
   }
 
@@ -386,21 +492,36 @@ export async function chatView({ container, sidebar, params, shell }) {
       if (!sending) send.click();
     }
   });
+  input.addEventListener("input", autosize);
 
-  container.append(
-    h(
-      "div",
-      { class: "chat-main" },
-      messages,
-      h(
-        "div",
-        { class: "composer-wrap" },
-        h("form", { class: "composer", onsubmit: onSubmit }, input, send),
-        h("span", { class: "visually-hidden", id: "message-keys" }, "Intro envía. Mayús + Intro salta de línea."),
-        h("div", { class: "chat-options" }, agentBar, modelBar, documentsBar),
-      ),
+  const composer = h("form", { class: "composer", onsubmit: onSubmit },
+    contextChips,
+    input,
+    h("div", { class: "composer-bar" },
+      toolsPicker.element,
+      agentPicker.element,
+      h("span", { class: "composer-spacer" }),
+      send,
     ),
   );
+  const chatMain = h("div", { class: "chat-main" },
+    messages,
+    h("div", { class: "composer-wrap" },
+      composer,
+      suggestions,
+      attachInput,
+      agentHint,
+      h("p", { class: "composer-note", id: "message-keys" }, "Intro envía. Mayús + Intro, salto de línea."),
+    ),
+  );
+  container.append(chatMain);
+
+  // En paralelo con la conversación: no retrasan ni pisan lo que el usuario ya esté escribiendo.
+  const agentsReady = loadAgents();
+  const modelsReady = loadModels();
+  const organizationsReady = loadOrganizations();
+  // El historial vive en la barra lateral; se refresca al entrar por si cambió en otra pestaña.
+  const historyReady = shell.history.refresh();
 
   // Restaurar la última conversación al entrar en /chat sin id.
   if (!conversationId) {
@@ -408,12 +529,17 @@ export async function chatView({ container, sidebar, params, shell }) {
     if (remembered) {
       await openConversation(remembered);
       if (conversationId) history.replaceState(null, "", `#/chat/${encodeURIComponent(conversationId)}`);
-    } else welcome();
+    } else showWelcome();
   } else await openConversation(conversationId);
-  await loadHistory();
-  await loadOrganizations();
+  await Promise.all([agentsReady, modelsReady, organizationsReady, historyReady]);
   // Borrador preparado desde la biblioteca de prompts: se coloca en el cuadro, no se envía solo.
   const draft = takeChatDraft();
   if (draft) input.value = draft;
+  autosize();
   input.focus();
+
+  return () => {
+    controller?.abort();
+    for (const destroy of destroyers) destroy();
+  };
 }

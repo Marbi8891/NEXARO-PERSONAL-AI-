@@ -10,6 +10,12 @@
 - Panel: tarjeta de estado del servicio (`/api/health`, `/api/models`, `/api/agents`) y accesos rápidos.
 - Tests de navegador: Modelos, barra contraída, copiar, Ajustes, pestañas de Administración y matriz 1920/1440/1366/768/390/360 sin desbordamiento.
 
+- **Interfaz centrada en la conversación** (ADR-0026): el chat es la pantalla principal; barra lateral con nueva conversación, búsqueda, historial por fechas, Agentes y Biblioteca; cuenta y módulos secundarios abajo; cabecera con título, selector de modelo (Local/Nube, proveedor, tamaño, estado) y menú; composer redondeado con adjuntar, agente y enviar/detener; pantalla inicial con saludo y sugerencias que usan agentes reales.
+- Adjuntar en el chat: guarda el archivo en los documentos de la organización (con aviso de visibilidad) y activa su consulta.
+- Markdown: tablas y resaltado de sintaxis sin dependencias, con «Copiar» en cada bloque de código.
+- `GET /api/models` incluye `cloud` (aditivo).
+- Paleta blanco cálido / carbón cálido; colores de resaltado de código como tokens con contraste AA.
+
 ### Cambiado
 - `tokens.css` es la única fuente de valores (primitivos con nombre + tokens semánticos); se eliminan los 85 `--studio-palette-NN` y la segunda definición de la paleta en `studio.css`.
 - `studio.css` reescrita: sin gradientes, anillos decorativos ni glifos Unicode; tamaño mínimo de texto 11 px; campos a 16 px en móvil.

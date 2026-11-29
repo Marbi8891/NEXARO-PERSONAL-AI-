@@ -1,4 +1,4 @@
-/* NEXARO Studio — tokens de diseño. Carbón neutro (sin tinte), gris y un lima contenido. ÚNICA fuente de valores visuales de la interfaz.
+/* NEXARO — tokens de diseño. Blanco cálido / carbón cálido y el verde NEXARO como único acento. ÚNICA fuente de valores visuales de la interfaz.
    Capa 1 (primitivos): la paleta con nombre. Capa 2 (semánticos): lo que usan los componentes.
    Los componentes solo usan tokens semánticos; un color nuevo se añade aquí, nunca en otra hoja. */
 @font-face {
@@ -12,40 +12,43 @@
 :root {
   color-scheme: light dark;
 
-  /* ---- Primitivos: carbón (oscuro), gris neutro (claro) y verde lima (acento) ---- */
-  --carbon-950: #181a18;
-  --carbon-900: #141614;
-  --carbon-825: #222521;
-  --carbon-600: #454b44;
-  --carbon-500: #7f867e;
-  --gray-400: #a2a8a0;
-  --gray-300: #bcc1ba;
-  --gray-100: #ededea;
-  --gray-75: #f4f4f1;
-  --gray-50: #f7f7f5;
-  --white: #ffffff;
-  --ink-900: #1d1f1c;
-  --ink-600: #5c615a;
-  --ink-500: #858a83;
+  /* ---- Primitivos: blanco cálido, carbón cálido y verde NEXARO ---- */
+  --warm-0: #ffffff;
+  --warm-25: #fbfaf8;   /* fondo claro */
+  --warm-50: #f4f3ef;   /* barra lateral clara */
+  --warm-100: #efede8;  /* rellenos suaves */
+  --warm-150: #e8e6e0;  /* activo en barra lateral */
+  --warm-200: #e4e2dc;  /* bordes */
+  --stone-500: #858279;
+  --stone-600: #65635c;
+  --stone-900: #23221f; /* texto: negro suave */
+  --carbon-950: #171816; /* barra lateral oscura */
+  --carbon-900: #1c1d1b; /* fondo oscuro */
+  --carbon-850: #232422; /* superficies elevadas (composer, menús) */
+  --carbon-800: #2a2b28;
+  --carbon-750: #2d2e2b;
+  --carbon-700: #353632; /* bordes */
+  --carbon-500: #7f7d75;
+  --sand-400: #a8a69e;
+  --sand-100: #ecebe5;  /* texto: blanco cálido */
   --lime-400: #c4e46c;
   --lime-500: #b2d35b;
   --lime-700: #658f2f;
   --lime-800: #4d6f25;
   --lime-ink: #171f10;
 
-  /* ---- Superficies ---- */
-  /* Página y tarjetas comparten fondo: las zonas se delimitan con un borde fino, no con relieve. */
-  --bg: light-dark(var(--white), var(--carbon-950));
-  --panel: light-dark(var(--white), var(--carbon-950));
-  --panel-2: light-dark(var(--gray-75), var(--carbon-825));
-  --border: light-dark(#e7e8e4, #30342f);
-  --border-input: light-dark(var(--ink-500), var(--carbon-500));
-  --surface-glass: light-dark(var(--white), var(--carbon-950));
-  --scrim: rgb(4 9 6 / 66%);
+  /* ---- Superficies. Sin negro puro: el oscuro es carbón cálido. ---- */
+  --bg: light-dark(var(--warm-25), var(--carbon-900));
+  --panel: light-dark(var(--warm-0), var(--carbon-850));
+  --panel-2: light-dark(var(--warm-100), var(--carbon-800));
+  --border: light-dark(var(--warm-200), var(--carbon-700));
+  --border-input: light-dark(var(--stone-500), var(--carbon-500));
+  --surface-glass: light-dark(var(--warm-25), var(--carbon-900));
+  --scrim: rgb(10 10 9 / 55%);
 
   /* ---- Texto ---- */
-  --text: light-dark(var(--ink-900), var(--gray-100));
-  --muted: light-dark(var(--ink-600), var(--gray-400));
+  --text: light-dark(var(--stone-900), var(--sand-100));
+  --muted: light-dark(var(--stone-600), var(--sand-400));
 
   /* ---- Acción y acento. --accent es para texto/enlaces: contraste AA sobre --bg y --panel. ---- */
   --primary: var(--lime-400);
@@ -56,16 +59,23 @@
   --accent-line: light-dark(rgb(77 111 37 / 28%), rgb(196 228 108 / 26%));
   --focus: light-dark(var(--lime-700), var(--lime-400));
 
-  /* ---- Barra lateral: sigue el tema (gris muy claro / carbón), un paso por debajo de la página ---- */
-  --sidebar: light-dark(var(--gray-50), var(--carbon-900));
-  --sidebar-text: light-dark(var(--ink-900), var(--gray-100));
-  --sidebar-muted: light-dark(var(--ink-600), var(--gray-400));
-  --sidebar-subtle: light-dark(#3e433d, var(--gray-300));
-  --sidebar-active: light-dark(#ebece8, #242823);
-  --sidebar-hover: light-dark(rgb(0 0 0 / 4%), rgb(255 255 255 / 5%));
-  --sidebar-border: light-dark(#e7e8e4, #2b2f2a);
-  --sidebar-control: light-dark(#d5d7d2, var(--carbon-600));
+  /* ---- Barra lateral: ligeramente diferenciada del fondo en ambos temas ---- */
+  --sidebar: light-dark(var(--warm-50), var(--carbon-950));
+  --sidebar-text: light-dark(var(--stone-900), var(--sand-100));
+  --sidebar-muted: light-dark(var(--stone-600), var(--sand-400));
+  --sidebar-subtle: light-dark(var(--stone-900), var(--sand-100));
+  --sidebar-active: light-dark(var(--warm-150), var(--carbon-750));
+  --sidebar-hover: light-dark(rgb(35 34 31 / 5%), rgb(236 235 229 / 6%));
+  --sidebar-border: light-dark(var(--warm-200), var(--carbon-700));
+  --sidebar-control: light-dark(var(--warm-200), var(--carbon-700));
   --nav-indicator: light-dark(var(--lime-800), var(--lime-400));
+
+  /* ---- Código: fondo del bloque y colores del resaltado (AA sobre --code-bg) ---- */
+  --code-bg: light-dark(#f6f5f1, #191a18);
+  --code-kw: light-dark(#6a3f8f, #cdb8f2);
+  --code-str: light-dark(#3f6620, #c4e46c);
+  --code-num: light-dark(#8a4d0f, #ecbd7c);
+  --code-com: light-dark(#6c6a62, #9d9b93);
 
   /* ---- Estados ---- */
   --ok: light-dark(#26774b, #9cda74);
@@ -74,7 +84,7 @@
   --warn-bg: light-dark(#fbf3df, #3b301b);
   --danger: light-dark(#a8443d, #f2a39a);
   --danger-bg: light-dark(#f8e8e5, #3c2421);
-  --info-bg: light-dark(var(--gray-75), #262a25);
+  --info-bg: light-dark(var(--warm-100), var(--carbon-800));
 
   /* ---- Familia de producto (docs/brand-architecture.md) ---- */
   --module-personal-ai: light-dark(#43658e, #a0b5ce);
@@ -104,6 +114,7 @@
   --radius-sm: 6px;
   --radius: 10px;
   --radius-lg: 14px;
+  --radius-xl: 24px; /* composer */
   --radius-pill: 999px;
   --radius-xs: 4px;
   --control-height: 40px;
@@ -111,6 +122,7 @@
 
   /* ---- Sombras: discretas; la separación la hacen los bordes ---- */
   --shadow: none;
+  --shadow-composer: 0 1px 2px light-dark(rgb(35 34 31 / 4%), rgb(0 0 0 / 20%)), 0 4px 16px light-dark(rgb(35 34 31 / 5%), rgb(0 0 0 / 18%));
   --shadow-overlay: 0 12px 32px light-dark(rgb(26 36 29 / 12%), rgb(0 0 0 / 40%));
   --shadow-auth: 0 16px 48px light-dark(rgb(26 36 29 / 8%), rgb(0 0 0 / 32%));
 
@@ -120,11 +132,11 @@
   --transition: .2s var(--ease);
 
   /* ---- Marco de la aplicación ---- */
-  --sidebar-width: 248px;
+  --sidebar-width: 264px;
   --sidebar-width-collapsed: 68px;
-  --topbar-height: 60px;
+  --topbar-height: 56px;
   --content-max: 1440px;
-  --reading-max: 880px;
+  --reading-max: 760px;
   --content-gutter: clamp(1rem, 2.5vw, 2rem);
 
   /* ---- Puntos de corte. Las media queries no admiten var(): estos valores se repiten

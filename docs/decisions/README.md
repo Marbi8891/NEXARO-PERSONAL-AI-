@@ -30,3 +30,4 @@ Una decisión aceptada no se cambia en silencio: se propone un *DECISION REVIEW*
 | [0023](0023-model-selection.md) | Selección de modelo por conversación | Propuesta |
 | [0024](0024-organization-agents.md) | Agentes personales y de organización | Aceptada |
 | [0025](0025-prompt-library.md) | Biblioteca de prompts como módulo de la plataforma | Aceptada |
+| [0026](0026-conversation-first-interface.md) | Interfaz centrada en la conversación | Aceptada |

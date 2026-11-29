@@ -84,6 +84,7 @@ def test_available_models_are_discovered_from_the_provider() -> None:
     second = ListingProvider("other", [])
     info = asyncio.run(gateway(local, second).available_models())
     assert info["provider"] == "local"
+    assert info["cloud"] is False  # el selector agrupa Local / Nube con este dato, no con el nombre
     assert info["default_model"] == "default-local"
     assert info["selectable"] is True
     assert info["available"] is True

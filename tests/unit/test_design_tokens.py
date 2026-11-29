@@ -65,6 +65,11 @@ PAIRS = [
     ("sidebar-muted", "sidebar-active", 4.5),
     ("sidebar-subtle", "sidebar", 4.5),
     ("nav-indicator", "sidebar-active", 3.0),  # marca de la sección activa (componente, no texto)
+    ("text", "code-bg", 4.5),
+    ("code-kw", "code-bg", 4.5),
+    ("code-str", "code-bg", 4.5),
+    ("code-num", "code-bg", 4.5),
+    ("code-com", "code-bg", 4.5),
     ("ok", "ok-bg", 4.5),
     ("ok", "panel", 4.5),
     ("warn", "warn-bg", 4.5),
