@@ -63,14 +63,25 @@ export function parseSse(buffer) {
 // `agent`: agente especializado que responde (GET /api/agents).
 // `projectId`: solo al crear la conversación, la mete en ese proyecto (ADR-0027).
 // `fileIds`: adjuntos, ids de archivos propios del almacenamiento común (ADR-0030).
-export async function chatStream(message, conversationId, { signal, onEvent, documentOrganizationId = null, agent = "general", model = null, temperature = null, projectId = null, fileIds = [] }) {
+export function chatStream(message, conversationId, { signal, onEvent, documentOrganizationId = null, agent = "general", model = null, temperature = null, projectId = null, fileIds = [] }) {
+  return postStream("/api/chat/stream", { message, conversation_id: conversationId, document_organization_id: documentOrganizationId, agent, model, temperature, project_id: conversationId ? null : projectId, file_ids: fileIds }, { signal, onEvent });
+}
+
+// Descarga de un modelo en Ollama (solo administradores, ADR-0033): start, progress*, done | error.
+export function pullModel(model, { signal, onEvent }) {
+  return postStream("/api/admin/models/pull", { model }, { signal, onEvent });
+}
+
+// POST con respuesta SSE: llama a onEvent por cada evento según llega. Los errores HTTP (antes
+// de empezar) lanzan ApiError como `request`; los del flujo llegan como eventos `error`.
+async function postStream(path, body, { signal, onEvent }) {
   let response;
   try {
-    response = await fetch("/api/chat/stream", {
+    response = await fetch(path, {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, conversation_id: conversationId, document_organization_id: documentOrganizationId, agent, model, temperature, project_id: conversationId ? null : projectId, file_ids: fileIds }),
+      body: JSON.stringify(body),
       signal,
     });
   } catch (error) {
@@ -193,6 +204,7 @@ export const api = {
   renameConversation: (conversationId, title) => request(`/api/conversations/${id(conversationId)}`, { method: "PATCH", body: { title } }),
   deleteConversation: (conversationId) => request(`/api/conversations/${id(conversationId)}`, { method: "DELETE" }),
   chatStream,
+  pullModel,
 
   projects: () => request("/api/projects"),
   project: (projectId) => request(`/api/projects/${id(projectId)}`),
@@ -234,6 +246,7 @@ export const api = {
   adminSecurity: (days = 14) => request(`/api/admin/security?days=${days}`),
   adminUsage: () => request("/api/admin/usage"),
   adminModels: () => request("/api/admin/models"),
+  adminDeleteModel: (name) => request(`/api/admin/models?name=${id(name)}`, { method: "DELETE" }),
   adminStatus: () => request("/api/admin/status"),
   changePassword: (current_password, new_password) => request("/api/auth/password", { method: "POST", body: { current_password, new_password } }),
 

@@ -270,3 +270,13 @@ class FileUpdateRequest(BaseModel):
 
     name: str | None = Field(default=None, min_length=1, max_length=255)
     project_id: str | None = Field(default=None, max_length=64)
+
+
+MODEL_NAME = r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$"
+
+
+class ModelPullRequest(BaseModel):
+    """Nombre de un modelo de la biblioteca de Ollama, con etiqueta opcional («phi4-mini»,
+    «qwen2.5:3b»). Mismo formato que el selector de modelo del chat."""
+
+    model: str = Field(min_length=1, max_length=200, pattern=MODEL_NAME)

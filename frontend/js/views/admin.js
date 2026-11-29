@@ -1,4 +1,4 @@
-import { api } from "../api.js";
+import { api, pullModel } from "../api.js";
 import { confirmDialog } from "../components/dialog.js";
 import { field } from "../components/form.js";
 import { errorState, loadingState } from "../components/states.js";
@@ -224,8 +224,91 @@ async function usagePanel(panel) {
 
 const CIRCUIT = { closed: "Normal", open: "En pausa", half_open: "Probando" };
 
+// Instalar y desinstalar modelos de Ollama (ADR-0033). La descarga se sigue en directo y se puede
+// cancelar; los modelos de la configuración no se pueden desinstalar desde aquí.
+const MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$/;
+const PULL_STATUS = { "pulling manifest": "Consultando la biblioteca", "verifying sha256 digest": "Verificando", "writing manifest": "Guardando", success: "Instalado" };
+let pulling = null; // { model, controller, onEnd } de la descarga en curso (sobrevive a cambiar de pestaña)
+
+function installCard(onInstalled) {
+  const { input, element } = field({ id: "model-pull-name", label: "Modelo de la biblioteca de Ollama", placeholder: "phi4-mini o qwen2.5:3b", autocomplete: "off", spellcheck: "false", hint: "Nombre exacto de ollama.com/library, con su etiqueta si no es la predeterminada. Ocupa varios GB en disco." });
+  const install = h("button", { class: "button", type: "submit" }, "Instalar");
+  const cancel = h("button", { class: "button secondary", type: "button", hidden: true, onclick: () => pulling?.controller.abort() }, "Cancelar descarga");
+  const progress = h("progress", { max: "100", hidden: true, "aria-label": "Progreso de la descarga" });
+  const status = h("p", { class: "hint", role: "status", "aria-live": "polite" });
+  const gbText = (n) => `${(n / 1e9).toFixed(2)} GB`;
+
+  function busy(on) {
+    install.disabled = on;
+    input.disabled = on;
+    cancel.hidden = !on;
+    progress.hidden = !on;
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    const model = input.value.trim();
+    if (!MODEL_NAME.test(model)) return void (status.textContent = "Escribe un nombre válido, por ejemplo phi4-mini o qwen2.5:3b.");
+    const ok = await confirmDialog({ title: `¿Instalar ${model}?`, message: "Se descarga en Ollama y ocupa varios GB de disco. Mientras dura, Ollama responde más despacio.", confirmLabel: "Instalar" });
+    if (!ok) return;
+    const controller = new AbortController();
+    pulling = { model, controller, onEnd: null };
+    busy(true);
+    progress.removeAttribute("value");
+    status.textContent = `Instalando ${model}...`;
+    let failure = null;
+    let finished = false;
+    try {
+      await pullModel(model, {
+        signal: controller.signal,
+        onEvent(item) {
+          if (item.event === "progress") {
+            if (item.total && item.completed != null) {
+              progress.value = Math.round((item.completed / item.total) * 100);
+              status.textContent = `Descargando ${model}: ${gbText(item.completed)} de ${gbText(item.total)}`;
+            } else status.textContent = `${PULL_STATUS[item.status] ?? "Preparando"}...`;
+          } else if (item.event === "done") finished = true;
+          else if (item.event === "error") failure = item.message;
+        },
+      });
+    } catch (error) {
+      failure = error?.name === "AbortError" ? "Descarga cancelada. Si vuelves a instalarlo, Ollama aprovecha lo ya descargado." : error.message;
+    } finally {
+      const onEnd = pulling?.onEnd; // pestaña vuelta a abrir durante la descarga: se repinta
+      pulling = null;
+      busy(false);
+      onEnd?.();
+    }
+    if (finished && !failure) {
+      status.textContent = `${model} instalado.`;
+      input.value = "";
+      toast(`${model} instalado.`);
+      onInstalled();
+    } else status.textContent = failure ?? "La descarga terminó sin confirmar la instalación.";
+  }
+
+  if (pulling) {
+    busy(true);
+    status.textContent = `Instalando ${pulling.model}: la descarga sigue en curso.`;
+    pulling.onEnd = onInstalled;
+  }
+  return h("form", { class: "card stack model-install", onsubmit: submit }, h("h2", {}, "Instalar un modelo"), element, h("div", { class: "actions" }, install, cancel), progress, status);
+}
+
 async function modelsPanel(panel) {
   const { routes } = await api.adminModels();
+  const protectedModels = new Set(routes.map((r) => (r.model.includes(":") ? r.model : `${r.model}:latest`)));
+  const remove = async (m) => {
+    const ok = await confirmDialog({ title: `¿Desinstalar ${m.name}?`, message: "Se borra de Ollama y deja de estar disponible en el chat. Para usarlo de nuevo habrá que volver a descargarlo.", confirmLabel: "Desinstalar", danger: true });
+    if (!ok) return;
+    try {
+      await api.adminDeleteModel(m.name);
+      toast(`${m.name} desinstalado.`);
+      await modelsPanel(panel);
+    } catch (error) {
+      toast(error.message, { error: true });
+    }
+  };
   const gb = (bytes) => (typeof bytes === "number" ? `${(bytes / 1e9).toFixed(1)} GB` : "—");
   const status = dataTable({
     caption: "Rutas del gateway",
@@ -251,10 +334,12 @@ async function modelsPanel(panel) {
       { key: "parameter_size", label: "Parámetros", value: (m) => m.parameter_size ?? "—" },
       { key: "quantization", label: "Cuantización", value: (m) => m.quantization ?? "—" },
       { key: "size_bytes", label: "Tamaño", value: (m) => gb(m.size_bytes) },
+      { key: "actions", label: "Acciones", sortable: false, search: false, render: (m) => (protectedModels.has(m.name) ? h("span", { class: "hint" }, "En uso por la configuración") : h("button", { class: "button danger small", type: "button", "aria-label": `Desinstalar ${m.name}`, onclick: () => remove(m) }, "Desinstalar")) },
     ],
-    rows: routes.flatMap((r) => r.installed_models ?? []),
+    // Un mismo Ollama puede aparecer en varias rutas: cada modelo, una vez.
+    rows: [...new Map(routes.flatMap((r) => r.installed_models ?? []).map((m) => [m.name, m])).values()],
   });
-  clear(panel).append(status.element, installed.element);
+  clear(panel).append(installCard(() => modelsPanel(panel)), status.element, installed.element);
 }
 
 // Panel de operaciones (OPERATIONS.md): estado real de cada componente; "—" si un dato no existe.

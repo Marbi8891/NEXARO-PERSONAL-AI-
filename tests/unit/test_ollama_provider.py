@@ -113,3 +113,57 @@ def test_temperature_is_sent_only_when_set() -> None:
     asyncio.run(provider.complete(REQUEST))
     assert seen[0]["options"] == {"num_predict": 50, "temperature": 0.2}
     assert seen[1]["options"] == {"num_predict": 50}  # sin temperatura: la del modelo
+
+
+def test_pull_streams_progress_until_success() -> None:
+    from ai_gateway.errors import ModelNotAvailableError
+
+    lines = [
+        {"status": "pulling manifest"},
+        {"status": "downloading", "digest": "sha256:x", "total": 100, "completed": 40},
+        {"status": "success"},
+    ]
+    seen: dict = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.update(json.loads(request.content), url=str(request.url))
+        return httpx.Response(200, text="\n".join(json.dumps(x) for x in lines))
+
+    async def collect(provider: OllamaProvider, model: str) -> list[dict]:
+        return [item async for item in provider.pull_model(model)]
+
+    items = asyncio.run(collect(provider_with(handler), "phi4-mini"))
+    assert seen["url"].endswith("/api/pull") and seen["model"] == "phi4-mini"
+    assert [i["status"] for i in items] == ["pulling manifest", "downloading", "success"]
+    assert (items[1]["total"], items[1]["completed"]) == (100, 40)
+
+    def missing(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, text=json.dumps({"error": "pull model manifest: file does not exist"})
+        )
+
+    with pytest.raises(ModelNotAvailableError):
+        asyncio.run(collect(provider_with(missing), "no-existe"))
+
+    def cut(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text=json.dumps({"status": "pulling manifest"}))
+
+    with pytest.raises(ProviderError, match="sin terminarla"):
+        asyncio.run(collect(provider_with(cut), "phi4-mini"))
+
+    with pytest.raises(ProviderError, match="500"):
+        asyncio.run(collect(provider_with(lambda r: httpx.Response(500, text="boom")), "x"))
+
+
+def test_delete_model_maps_status() -> None:
+    calls: list[tuple[str, dict]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        calls.append((request.method, body))
+        return httpx.Response(404 if body["model"] == "nada" else 200)
+
+    provider = provider_with(handler)
+    assert asyncio.run(provider.delete_model("phi4-mini")) is True
+    assert asyncio.run(provider.delete_model("nada")) is False
+    assert calls[0] == ("DELETE", {"model": "phi4-mini"})

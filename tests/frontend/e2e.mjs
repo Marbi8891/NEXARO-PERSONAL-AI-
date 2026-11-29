@@ -309,6 +309,37 @@ await check("uso del modelo se muestra", async () => {
   [...document.querySelectorAll("[role=tab]")].find((b) => b.textContent.startsWith("Uso")).click();
   await until(() => text().includes("Coste del mes"), "usage");
 });
+await check("modelos: instalar con progreso, errores claros y desinstalar (no el configurado)", async () => {
+  const tab = () => [...document.querySelectorAll("[role=tab]")].find((b) => b.textContent === "Modelos");
+  const confirm = async (label) => {
+    await until(() => document.querySelector("dialog[open]"), "confirmación");
+    [...document.querySelectorAll("dialog[open] button")].find((b) => b.textContent === label).click();
+  };
+  tab().click();
+  await until(() => $("#model-pull-name"), "formulario de instalación");
+  const installedTable = () => [...document.querySelectorAll("#admin-panel table")].find((t) => t.querySelector("caption")?.textContent.includes("instalados"));
+  const row = (name) => [...(installedTable()?.querySelectorAll("tbody tr") ?? [])].find((tr) => tr.textContent.includes(name));
+  assert.match(row("qwen2.5:3b").textContent, /En uso por la configuración/, "el modelo configurado no se puede desinstalar");
+
+  fill("#model-pull-name", "rm -rf /");
+  submit($(".model-install"));
+  assert.match($(".model-install [role=status]").textContent, /nombre válido/);
+
+  fill("#model-pull-name", "no-existe:1b");
+  submit($(".model-install"));
+  await confirm("Instalar");
+  await until(() => /no existe en la biblioteca/.test($(".model-install [role=status]").textContent), "error de modelo inexistente");
+
+  fill("#model-pull-name", "phi4-mini");
+  submit($(".model-install"));
+  await confirm("Instalar");
+  await until(() => /Descargando phi4-mini: .* de 4\.00 GB/.test($(".model-install [role=status]")?.textContent ?? ""), "progreso real");
+  await until(() => row("phi4-mini"), "instalado y en la lista");
+
+  row("phi4-mini").querySelector("button").click();
+  await confirm("Desinstalar");
+  await until(() => !row("phi4-mini") && $("#model-pull-name"), "desinstalado");
+});
 await check("operaciones: estado real de servicios, base de datos y copias", async () => {
   [...document.querySelectorAll("[role=tab]")].find((b) => b.textContent === "Operaciones").click();
   await until(() => text().includes("Estado de los servicios"), "ops");
