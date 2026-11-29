@@ -10,6 +10,7 @@ import { icon } from "./components/icons.js";
 import { notificationBell } from "./components/notifications.js";
 import { userMenu } from "./components/user-menu.js";
 import { clear, h } from "./dom.js";
+import { availableExperiences, experiencePrefs } from "./experiences.js";
 import { navigate } from "./router.js";
 import { rememberConversation, rememberSidebar, rememberedSidebar, setNotice, setUser } from "./state.js";
 
@@ -19,10 +20,23 @@ export function createShell({ user }) {
   const dot = h("span", { class: "dot", "aria-hidden": "true" });
   const statusText = h("span", { class: "status-text" }, "Comprobando conexión...");
 
+  // Navegación compacta: Proyectos, Experiencias (launcher) y las experiencias que el usuario fija.
+  const navLink = (item) => h("a", { href: item.href, "data-nav": item.nav, title: item.label, onclick: () => setDrawer(false) }, icon(item.icon), h("span", { class: "nav-label" }, item.label));
   const links = [
-    { nav: "agents", href: "#/agents", label: "Agentes", icon: "agents" },
-    { nav: "prompts", href: "#/prompts", label: "Biblioteca", icon: "library" },
-  ].map((item) => h("a", { href: item.href, "data-nav": item.nav, title: item.label, onclick: () => setDrawer(false) }, icon(item.icon), h("span", { class: "nav-label" }, item.label)));
+    { nav: "projects", href: "#/projects", label: "Proyectos", icon: "projects" },
+    { nav: "experiences", href: "#/experiences", label: "Experiencias", icon: "grid" },
+  ].map(navLink);
+  const pinned = h("div", { class: "nav-pinned", role: "group", "aria-label": "Fijadas" });
+  let currentNav = null;
+  function renderPinned() {
+    const prefs = experiencePrefs();
+    const items = prefs.favorites
+      .map((id) => availableExperiences().find((e) => e.id === id))
+      .filter((e) => e && !["projects"].includes(e.id));
+    pinned.replaceChildren(...items.map((e) => navLink({ nav: e.id, href: e.href, label: e.name, icon: e.icon })));
+    markActive();
+  }
+  window.addEventListener("experiences-changed", renderPinned);
 
   const history = conversationHistory();
   const newChat = h("button", {
@@ -65,7 +79,7 @@ export function createShell({ user }) {
       collapseButton,
       h("button", { class: "drawer-close", type: "button", "aria-label": "Cerrar navegación", onclick: () => { setDrawer(false); menuButton.focus(); } }, icon("close")),
     ),
-    h("nav", { class: "nav", "aria-label": "Principal" }, newChat, searchButton, links),
+    h("nav", { class: "nav", "aria-label": "Principal" }, newChat, searchButton, links, pinned),
     h("div", { class: "sidebar-history" }, history.element),
     h("div", { class: "sidebar-foot" }, menu.element, h("div", { class: "status", role: "status", title: "Estado del proveedor de modelos" }, dot, statusText)),
   );
@@ -128,6 +142,13 @@ export function createShell({ user }) {
     location.hash = "#/login";
   }
 
+  function markActive() {
+    for (const link of [...links, ...pinned.querySelectorAll("a"), ...sidebar.querySelectorAll(".menu-item[data-nav]")]) {
+      if (link.dataset.nav === currentNav) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    }
+  }
+  renderPinned();
   checkHealth();
   history.refresh();
   const timer = setInterval(checkHealth, HEALTH_INTERVAL_MS);
@@ -154,14 +175,13 @@ export function createShell({ user }) {
       viewControls.replaceChildren();
       app.dataset.view = nav ?? "";
       if (nav !== "chat") history.setActive(null);
-      for (const link of [...links, ...sidebar.querySelectorAll(".menu-item[data-nav]")]) {
-        if (link.dataset.nav === nav) link.setAttribute("aria-current", "page");
-        else link.removeAttribute("aria-current");
-      }
+      currentNav = nav;
+      markActive();
     },
     destroy() {
       clearInterval(timer);
       document.removeEventListener("keydown", onEscape);
+      window.removeEventListener("experiences-changed", renderPinned);
       menu.destroy();
       bell.destroy();
       clear(app);

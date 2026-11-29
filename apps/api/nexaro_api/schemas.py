@@ -9,6 +9,9 @@ from products.personal_ai.prompts import AgentId, Mode
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
     conversation_id: str | None = Field(default=None, max_length=64)
+    # Solo al crear la conversación: la mete en ese proyecto propio (ADR-0027). Con una
+    # conversación existente se usa el proyecto que ya tenga.
+    project_id: str | None = Field(default=None, max_length=64)
     # Opt-in: organización cuyos documentos se consultan para responder a este mensaje.
     document_organization_id: str | None = Field(default=None, max_length=64)
     # Agente especializado (ADR-0022). Sin él, `mode` (ADR-0020) elige general o tutor.
@@ -167,3 +170,27 @@ class PromptRenderRequest(BaseModel):
 
 class PromptInstallRequest(BaseModel):
     catalogue_id: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_.-]+$")
+
+
+class ProjectCreateRequest(BaseModel):
+    """Proyecto personal (ADR-0027). Normalización y límites en products/personal_ai/projects."""
+
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=500)
+    instructions: str = Field(default="", max_length=8000)
+    document_organization_id: str | None = Field(default=None, max_length=64)
+    agent: str | None = Field(default=None, max_length=64)
+    model: str | None = Field(default=None, max_length=200)
+
+
+class ProjectUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    description: str | None = Field(default=None, max_length=500)
+    instructions: str | None = Field(default=None, max_length=8000)
+    document_organization_id: str | None = Field(default=None, max_length=64)
+    agent: str | None = Field(default=None, max_length=64)
+    model: str | None = Field(default=None, max_length=200)
+
+
+class ConversationProjectRequest(BaseModel):
+    project_id: str | None = Field(default=None, max_length=64)

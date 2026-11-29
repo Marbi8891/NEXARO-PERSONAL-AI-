@@ -353,6 +353,77 @@ await scenario("adjuntar: el archivo va a los documentos de la organización y s
   assert.match(await page.locator(".message-sources").textContent(), /nota-adjunta/);
 });
 
+await scenario("proyectos: crear, conversar dentro con su contexto visible y mover conversaciones", { scheme: "light", viewport: { width: 1440, height: 900 } }, async (page) => {
+  await login(page, "admin@x.io");
+  await page.getByRole("link", { name: "Proyectos" }).click();
+  await page.waitForSelector("#page-title:has-text('Proyectos')");
+  await page.getByRole("button", { name: "Nuevo proyecto" }).click();
+  await page.fill("#project-name", "Tesis de máster");
+  await page.fill("#project-description", "Investigación sobre redes locales");
+  await page.fill("#project-instructions", "Cita las fuentes en formato APA.");
+  await page.selectOption("#project-agent", "research");
+  await page.getByRole("button", { name: "Crear proyecto" }).click();
+  await page.waitForSelector("#page-title:has-text('Tesis de máster')");
+  await page.screenshot({ path: `${OUT}d-light-project.png` });
+
+  // Nueva conversación dentro: agente del proyecto preseleccionado y project_id en el primer mensaje.
+  let sent = null;
+  page.on("request", (request) => { if (request.url().endsWith("/api/chat/stream")) sent = JSON.parse(request.postData()); });
+  await page.getByRole("button", { name: "Nueva conversación" }).last().click();
+  await page.waitForSelector("#page-title:has-text('Nueva conversación en Tesis de máster')");
+  assert.equal(await page.locator(".agent-trigger .chip-label").textContent(), "Asistente de investigación");
+  assert.equal(await page.locator(".context-trigger .chip-label").textContent(), "Tesis de máster");
+  await page.fill("#message", "Hola, ¿qué puedes hacer?");
+  await page.press("#message", "Enter");
+  await page.waitForSelector(".message.assistant .message-copy");
+  assert.ok(sent?.project_id, "el primer mensaje lleva el proyecto");
+  assert.equal(sent.agent, "research");
+  const projectId = sent.project_id; // `sent` cambia con cada mensaje posterior
+  await page.getByRole("button", { name: "Contexto de la conversación" }).click();
+  await page.waitForSelector(".context-panel:not([hidden])");
+  const context = await page.locator(".context-panel").textContent();
+  assert.match(context, /Tesis de máster/);
+  assert.match(context, /Con sus instrucciones/);
+  assert.match(context, /No se consultan/, "los documentos no se activan solos");
+  await page.screenshot({ path: `${OUT}d-light-chat-context.png` });
+  await page.keyboard.press("Escape");
+
+  // La página del proyecto lista la conversación.
+  await page.goto(`/#/projects/${encodeURIComponent(projectId)}`);
+  await page.waitForSelector(".project-page .recent-list li");
+
+  // Mover otra conversación al proyecto desde el menú del chat.
+  await page.getByRole("button", { name: "Nueva conversación" }).first().click();
+  await page.waitForSelector(".welcome");
+  await page.fill("#message", "otra pregunta");
+  await page.press("#message", "Enter");
+  await page.waitForSelector(".message.assistant .message-copy");
+  await page.getByRole("button", { name: "Opciones de la conversación" }).click();
+  await page.getByRole("button", { name: "Mover a «Tesis de máster»" }).click();
+  await page.waitForSelector(".context-trigger.has-project");
+  await page.goto(`/#/projects/${encodeURIComponent(projectId)}`);
+  await page.waitForFunction(() => document.querySelectorAll(".project-page .recent-list li").length === 2);
+});
+
+await scenario("experiencias: buscar, fijar en la barra lateral y ocultar", { scheme: "dark", viewport: { width: 1440, height: 900 } }, async (page) => {
+  await login(page, "admin@x.io");
+  await page.getByRole("link", { name: "Experiencias" }).click();
+  await page.waitForSelector(".launcher-grid");
+  await page.screenshot({ path: `${OUT}d-dark-experiences.png` });
+  await page.fill("#experience-search", "gastos");
+  await page.waitForFunction(() => document.querySelectorAll(".launcher-item").length === 1);
+  assert.equal(await page.locator(".launcher-copy strong").textContent(), "Finanzas");
+  await page.getByRole("button", { name: "Fijar en la barra lateral: Finanzas" }).click();
+  await page.locator(".nav-pinned a[data-nav='finance']").waitFor();
+  await page.fill("#experience-search", "");
+  await page.getByRole("button", { name: "Ocultar: Actividad" }).click();
+  assert.equal(await page.locator(".launcher-copy strong", { hasText: "Actividad" }).count(), 0, "las ocultas salen de la lista");
+  await page.getByRole("button", { name: /Ver ocultas/ }).click();
+  await page.getByRole("button", { name: "Mostrar: Actividad" }).click();
+  await page.reload();
+  await page.waitForSelector(".nav-pinned a[data-nav='finance']"); // se recuerda
+});
+
 // Matriz de resoluciones del encargo: sin desbordamiento horizontal y con navegación accesible.
 const VIEWPORTS = [[1920, 1080], [1440, 900], [1366, 768], [768, 1024], [390, 844], [360, 800]];
 await scenario("resoluciones: panel, chat, modelos y administración sin desbordamiento", { scheme: "dark", viewport: { width: 1920, height: 1080 } }, async (page) => {

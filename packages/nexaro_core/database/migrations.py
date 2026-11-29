@@ -88,6 +88,7 @@ def platform_migrations() -> list[Migration]:
             "conversation_ownership",
             MIGRATIONS_DIR / "sqlite" / "0013_conversation_ownership.sql",
         ),
+        sql_migration(14, "projects", MIGRATIONS_DIR / "sqlite" / "0014_projects.sql"),
     ]
 
 

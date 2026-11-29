@@ -26,6 +26,7 @@ from nexaro_api.routers import (
     obsidian,
     org_agents,
     organizations,
+    projects,
     prompts,
 )
 from nexaro_core.config import Settings, get_settings
@@ -199,6 +200,7 @@ def create_app(
         organizations,
         obsidian,
         org_agents,
+        projects,
         prompts,
     ):
         app.include_router(module.router)
