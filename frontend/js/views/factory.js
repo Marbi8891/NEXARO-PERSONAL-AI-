@@ -26,9 +26,11 @@ const statusLabel = Object.fromEntries(STATUS);
 
 const euros = (cents) => (cents / 100).toLocaleString("es-ES", { style: "currency", currency: "EUR" });
 const hoursText = (value) => value.toLocaleString("es-ES", { maximumFractionDigits: 2 });
-// «45», «45,5» o «45.50» → céntimos. null si no es un importe válido.
+// «45», «45,5» o «45.50» → céntimos. null si no es un importe válido (vacío no es 0).
 function toCents(text) {
-  const value = Number(String(text).trim().replace(",", "."));
+  const trimmed = String(text).trim();
+  if (trimmed === "") return null;
+  const value = Number(trimmed.replace(",", "."));
   return Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : null;
 }
 
@@ -56,7 +58,12 @@ export async function factoryView({ container, params, shell }) {
     }
   }
 
+  // Cada cambio del panel invalida las respuestas pendientes: un detalle que llega tarde no
+  // sustituye al formulario de un encargo nuevo que ya se está escribiendo.
+  let paneGeneration = 0;
+
   function showNewForm() {
+    paneGeneration += 1;
     const client = h("input", { id: "factory-client", maxlength: "120", required: true, autocomplete: "organization" });
     const title = h("input", { id: "factory-title", maxlength: "160", required: true });
     const brief = h("textarea", { id: "factory-brief", rows: "8", maxlength: "20000", placeholder: "Qué necesita el cliente, para quién, plazos, lo que ya tiene..." });
@@ -85,15 +92,16 @@ export async function factoryView({ container, params, shell }) {
   }
 
   async function openEngagement() {
+    const generation = ++paneGeneration;
     pane.append(loadingState());
     let engagement;
     try {
       engagement = await api.engagement(engagementId);
     } catch (error) {
-      clear(pane).append(errorState(error.message));
+      if (generation === paneGeneration) clear(pane).append(errorState(error.message));
       return;
     }
-    clear(pane).append(detail(engagement));
+    if (generation === paneGeneration) clear(pane).append(detail(engagement));
   }
 
   function detail(e) {
@@ -227,7 +235,7 @@ export async function factoryView({ container, params, shell }) {
     async function saveBudget() {
       const rateCents = toCents(rate.value);
       const vatBp = toCents(vat.value); // mismo cálculo: 21 → 2100 puntos básicos
-      const pct = Number(contingency.value);
+      const pct = contingency.value.trim() === "" ? NaN : Number(contingency.value);
       if (rateCents === null || vatBp === null || vatBp > 10000 || !Number.isInteger(pct) || pct < 0 || pct > 100) {
         return toast("Revisa la tarifa, los imprevistos (0-100) y el IVA (0-100).", { error: true });
       }

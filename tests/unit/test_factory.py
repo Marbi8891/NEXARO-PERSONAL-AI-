@@ -74,6 +74,8 @@ Desarrollo | Formulario de reserva | 6,5 h
 Pruebas | Pruebas de extremo a extremo | 4 horas
 Desarrollo | Todo el backend | 500
 Despliegue | Publicar | 0
+Desarrollo |    | 1
+** | Algo | 1
 """
     items, ignored = assist.parse_work_items(text)
     assert [(i["phase"], i["description"], i["hours"]) for i in items] == [
@@ -81,7 +83,7 @@ Despliegue | Publicar | 0
         ("Desarrollo", "Formulario de reserva", 6.5),
         ("Pruebas", "Pruebas de extremo a extremo", 4.0),
     ]
-    assert ignored == 3  # cabecera, 500 h (absurdo) y 0 h
+    assert ignored == 5  # cabecera, 500 h (absurdo), 0 h y fase o tarea vacías
 
 
 def test_context_needs_a_brief_and_delimits_it() -> None:

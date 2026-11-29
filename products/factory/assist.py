@@ -108,10 +108,15 @@ def parse_work_items(text: str) -> tuple[list[dict[str, Any]], int]:
         if not 25 <= hours_x100 <= 20_000:
             ignored += 1
             continue
+        phase = " ".join(match.group(1).split()).strip("*").strip()
+        description = " ".join(match.group(2).split())
+        if not phase or not description:
+            ignored += 1
+            continue
         items.append(
             {
-                "phase": " ".join(match.group(1).split()).strip("*"),
-                "description": " ".join(match.group(2).split()),
+                "phase": phase,
+                "description": description,
                 "hours": hours_x100 / 100,
                 "origin": "ia",
             }

@@ -275,7 +275,12 @@ def create_proposal(
                         db,
                         user["id"],
                         engagement["proposal_document_id"],
-                        {"title": title, "content": content},
+                        # Sigue al proyecto actual del encargo si se cambió.
+                        {
+                            "title": title,
+                            "content": content,
+                            "project_id": engagement["project_id"],
+                        },
                     )
                 except WritingNotFoundError:
                     document = None

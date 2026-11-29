@@ -130,6 +130,12 @@ def test_proposal_goes_to_writing_and_updates_with_versions(
     again = ana.post(f"{path}/proposal", headers=HEADERS).json()
     assert again["created"] is False and again["document_id"] == first["document_id"]
     assert again["version"] == first["version"] + 1, "Writing conserva la versión anterior"
+    # Si el encargo cambia de proyecto, la propuesta lo sigue al actualizarse.
+    other = ana.post("/api/projects", json={"name": "Otro proyecto"}, headers=HEADERS).json()
+    assert ana.patch(path, json={"project_id": other["id"]}, headers=HEADERS).status_code == 200
+    ana.post(f"{path}/proposal", headers=HEADERS)
+    moved = ana.get(f"/api/writing/{first['document_id']}").json()
+    assert moved["project_id"] == other["id"]
     # Si el usuario borra la propuesta en Writing, se crea otra.
     ana.delete(f"/api/writing/{first['document_id']}", headers=HEADERS)
     third = ana.post(f"{path}/proposal", headers=HEADERS).json()
@@ -138,6 +144,7 @@ def test_proposal_goes_to_writing_and_updates_with_versions(
     assert ana.delete(path, headers=HEADERS).status_code == 204
     assert ana.get(f"/api/writing/{third['document_id']}").status_code == 200
     assert ana.get(f"/api/projects/{engagement['project_id']}").status_code == 200
+    assert ana.get(f"/api/projects/{other['id']}").status_code == 200
     assert "factory.proposal" in audit_actions(database)
 
 
