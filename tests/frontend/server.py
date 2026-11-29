@@ -33,7 +33,9 @@ class FakeProvider:
     async def complete(self, request: CompletionRequest) -> CompletionResult:
         asked = request.messages[-1].content
         if "Extrae los requisitos" in asked:  # Fábrica (ADR-0036): formato de líneas
-            reply = "Requisitos:\nF: Reservar cita online\nNF: Accesible <b>WCAG</b>\nP: ¿Pagos online?"
+            reply = (
+                "Requisitos:\nF: Reservar cita online\nNF: Accesible <b>WCAG</b>\nP: ¿Pagos online?"
+            )
             return CompletionResult(content=reply, model=request.model, provider="fake")
         if "Desglosa el trabajo" in asked:
             reply = "Desarrollo | Formulario de reserva | 6\nPruebas | Pruebas E2E | 3,5"

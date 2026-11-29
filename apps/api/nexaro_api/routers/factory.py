@@ -87,7 +87,9 @@ def create_engagement(
     try:
         with ctx.database.connect() as db:
             begin_write(db)
-            if body.create_project and not body.project_id:
+            if body.project_id:
+                projects.get_project(db, user["id"], body.project_id)  # ajeno: 404
+            elif body.create_project:
                 data["project_id"] = _new_project(db, user["id"], body)
             engagement = svc.create_engagement(db, user["id"], data, _defaults(ctx))
     except ProjectNotFoundError:
@@ -119,6 +121,8 @@ def update_engagement(
     try:
         with ctx.database.connect() as db:
             begin_write(db)
+            if body.project_id:
+                projects.get_project(db, user["id"], body.project_id)  # ajeno: 404
             return svc.update_engagement(
                 db, user["id"], engagement_id, body.model_dump(exclude_unset=True)
             )

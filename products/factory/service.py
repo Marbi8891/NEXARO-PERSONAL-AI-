@@ -12,8 +12,6 @@ import uuid
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
-from products.personal_ai.projects import ProjectNotFoundError, get_project
-
 STATUSES = ("brief", "requisitos", "presupuesto", "propuesta", "en_curso", "entregado", "cancelado")
 KINDS = ("funcional", "no_funcional", "supuesto", "pregunta")
 ORIGINS = ("ia", "usuario")
@@ -86,16 +84,14 @@ def create_engagement(
     data: dict[str, Any],
     defaults: dict[str, int],
 ) -> dict[str, Any]:
-    """`defaults`: tarifa, imprevistos e IVA iniciales (configuración). `project_id` opcional;
-    debe ser un proyecto propio."""
+    """`defaults`: tarifa, imprevistos e IVA iniciales (configuración). `project_id` opcional:
+    quien llama comprueba que es propio (la API, con 404); el trigger de la base lo garantiza."""
     clean = _clean(data, partial=False)
     (count,) = db.execute(
         "SELECT COUNT(*) FROM factory_engagements WHERE owner_user_id = ?", (user_id,)
     ).fetchone()
     if count >= MAX_ENGAGEMENTS:
         raise FactoryValidationError(f"Máximo {MAX_ENGAGEMENTS} encargos por usuario")
-    if clean.get("project_id"):
-        get_project(db, user_id, clean["project_id"])  # ProjectNotFoundError si no es suyo
     values = {**defaults, **{k: v for k, v in clean.items() if k in defaults}}
     engagement_id = str(uuid.uuid4())
     db.execute(
@@ -176,8 +172,6 @@ def update_engagement(
 ) -> dict[str, Any]:
     current = dict(_get_row(db, user_id, engagement_id))
     clean = _clean(data, partial=True)
-    if clean.get("project_id"):
-        get_project(db, user_id, clean["project_id"])
     merged = {**current, **clean}
     db.execute(
         """
@@ -416,7 +410,6 @@ def proposal_markdown(engagement: dict[str, Any]) -> str:
 __all__ = [
     "EngagementNotFoundError",
     "FactoryValidationError",
-    "ProjectNotFoundError",
     "budget",
     "create_engagement",
     "delete_engagement",

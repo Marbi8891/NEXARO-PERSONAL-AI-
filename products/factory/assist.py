@@ -41,8 +41,11 @@ _KIND = {"F": "funcional", "NF": "no_funcional", "S": "supuesto", "P": "pregunta
 _REQ_LINE = re.compile(
     r"^\s*(?:[-*•]|\d+[.)])?\s*\**(NF|F|S|P)\**\s*[:.\-\u2013]\s*(.+?)\s*$", re.I
 )
-_WORK_LINE = re.compile(r"^\s*\|?\s*(?:[-*•]|\d+[.)])?\s*([^|]{1,80}?)\s*\|\s*([^|]{1,300}?)\s*\|\s*"
-                        r"(\d+(?:[.,]\d+)?)\s*(?:h|horas?)?\s*\|?\s*$", re.I)  # fmt: skip
+_WORK_LINE = re.compile(
+    r"^\s*\|?\s*(?:[-*•]|\d+[.)])?\s*([^|]{1,80}?)\s*\|\s*([^|]{1,300}?)\s*\|\s*"
+    r"(\d+(?:[.,]\d+)?)\s*(?:h|horas?)?\s*\|?\s*$",
+    re.I,
+)
 
 
 def context_message(engagement: dict[str, Any], task: str) -> str:
