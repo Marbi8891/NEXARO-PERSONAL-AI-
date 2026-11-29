@@ -33,3 +33,4 @@ Una decisión aceptada no se cambia en silencio: se propone un *DECISION REVIEW*
 | [0026](0026-conversation-first-interface.md) | Interfaz centrada en la conversación | Aceptada |
 | [0027](0027-projects-and-context.md) | Proyectos, contexto visible y launcher de experiencias | Aceptada |
 | [0028](0028-writing-and-datalab.md) | Writing y Data Lab | Aceptada |
+| [0029](0029-ecosystem-integration.md) | Integración del ecosistema sobre los servicios existentes | Aceptada |

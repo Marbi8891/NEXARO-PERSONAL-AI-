@@ -173,7 +173,16 @@ export async function projectView({ container, params, shell }) {
     navigate("/projects");
   }
 
-  function render(project, options) {
+  async function newDocument(project) {
+    try {
+      const created = await api.createWriting({ title: "Documento sin título", kind: "document", project_id: project.id });
+      navigate(`/writing/${encodeURIComponent(created.id)}`);
+    } catch (error) {
+      toast(error.message, { error: true });
+    }
+  }
+
+  function render(project, options, documents) {
     shell.setTitle(project.name);
     const organization = options.organizations.find((o) => o.id === project.document_organization_id);
     const agent = options.agents.find((a) => a.id === project.agent);
@@ -196,13 +205,26 @@ export async function projectView({ container, params, shell }) {
         ))))
       : emptyState({ title: "Sin conversaciones", text: "Las conversaciones que empieces aquí usarán el contexto del proyecto." });
 
+    // Writing en el proyecto (ADR-0029): mismos documentos que en #/writing, filtrados aquí.
+    const writing = documents.length
+      ? h("ul", { class: "recent-list project-writing" }, documents.map((d) =>
+        h("li", {}, h("a", { href: `#/writing/${encodeURIComponent(d.id)}` },
+          h("span", { class: "recent-copy" }, h("strong", {}, d.title), h("small", {}, `${d.characters} caracteres`)),
+          h("time", { datetime: d.updated_at }, shortDate(d.updated_at)),
+        ))))
+      : h("p", { class: "hint" }, "Los documentos de Writing que asignes a este proyecto aparecerán aquí y usarán sus instrucciones.");
+
     clear(body).append(
       pageHeader({
         description: project.description || "Proyecto",
         actions: h("button", { class: "button primary", type: "button", onclick: () => startChat(project) }, "Nueva conversación"),
       }),
       h("div", { class: "project-grid" },
-        h("section", { class: "card" }, h("h2", {}, "Conversaciones"), conversations),
+        h("div", { class: "stack" },
+          h("section", { class: "card" }, h("h2", {}, "Conversaciones"), conversations),
+          h("section", { class: "card" },
+            h("div", { class: "section-heading" }, h("h2", {}, "Documentos de Writing"), h("button", { class: "text-link link-button", type: "button", onclick: () => newDocument(project) }, "Nuevo documento")),
+            writing)),
         h("div", { class: "stack" }, contextCard,
           h("section", { class: "card" }, h("h2", {}, "Eliminar"), h("p", { class: "hint" }, "Las conversaciones se conservan, sin proyecto."), h("button", { class: "button danger", type: "button", onclick: () => remove(project) }, "Eliminar proyecto"))),
       ),
@@ -218,7 +240,7 @@ export async function projectView({ container, params, shell }) {
             toast("Proyecto actualizado.");
             await load();
           },
-          onCancel: () => render(project, options),
+          onCancel: () => load(),
         }),
       ));
     }
@@ -227,8 +249,12 @@ export async function projectView({ container, params, shell }) {
   async function load() {
     clear(body).append(loadingState("Cargando proyecto..."));
     try {
-      const [project, options] = await Promise.all([api.project(projectId), formOptions()]);
-      render(project, options);
+      const [project, options, writing] = await Promise.all([
+        api.project(projectId),
+        formOptions(),
+        api.writings(projectId).catch(() => ({ documents: [] })),
+      ]);
+      render(project, options, writing.documents);
     } catch (error) {
       if (error.status === 404) {
         clear(body).append(emptyState({ title: "Proyecto no encontrado", text: "No existe o no es tuyo.", action: h("a", { class: "button secondary", href: "#/projects" }, "Ver proyectos") }));

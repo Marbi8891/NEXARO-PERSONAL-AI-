@@ -159,7 +159,7 @@ export const api = {
   writingVersions: (documentId) => request(`/api/writing/${id(documentId)}/versions`),
   restoreWriting: (documentId, version) => request(`/api/writing/${id(documentId)}/versions/${Number(version)}/restore`, { method: "POST" }),
   assistWriting: (documentId, body) => request(`/api/writing/${id(documentId)}/assist`, { method: "POST", body }),
-  analyzeData: (summary, question) => request("/api/datalab/analyze", { method: "POST", body: { summary, question } }),
+  analyzeData: (summary, question, projectId = null) => request("/api/datalab/analyze", { method: "POST", body: { summary, question, project_id: projectId } }),
   chat: (message, conversationId) => request("/api/chat", { method: "POST", body: { message, conversation_id: conversationId } }),
 
   adminUsers: () => request("/api/admin/users"),

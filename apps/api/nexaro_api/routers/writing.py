@@ -8,7 +8,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
-from nexaro_api.assist import complete_once
+from nexaro_api.assist import complete_once, preferred_agent, project_context
 from nexaro_api.deps import Ctx, CurrentUser, client_ip, validate_origin
 from nexaro_api.schemas import WritingAssistRequest, WritingCreateRequest, WritingUpdateRequest
 from nexaro_core.audit import record_event
@@ -128,9 +128,10 @@ async def assist_document(
     validate_origin(request, ctx)
     try:
         with ctx.database.connect() as db:
-            kind = store.get_document(db, user["id"], document_id)["kind"]
+            document = store.get_document(db, user["id"], document_id)
+            project = project_context(db, user["id"], document["project_id"])
         task = assist.build_task(body.action, tone=body.tone, instruction=body.instruction)
-        message = assist.build_user_message(task, body.text, kind)
+        message = assist.build_user_message(task, body.text, document["kind"])
     except WritingNotFoundError:
         raise NOT_FOUND from None
     except assist.AssistValidationError as error:
@@ -141,7 +142,9 @@ async def assist_document(
         rules=assist.WRITING_RULES,
         message=message,
         screened=body.instruction or "",
-        model=body.model,
-        agent="productivity",
+        experience="writing",
+        model=body.model or (project or {}).get("model"),
+        agent=preferred_agent(project, "productivity"),
+        project=project,
     )
     return {"proposal": result["text"], "refused": result["refused"], "action": body.action}

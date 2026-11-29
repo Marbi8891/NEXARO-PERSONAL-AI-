@@ -90,6 +90,9 @@ def platform_migrations() -> list[Migration]:
         ),
         sql_migration(14, "projects", MIGRATIONS_DIR / "sqlite" / "0014_projects.sql"),
         sql_migration(15, "writing", MIGRATIONS_DIR / "sqlite" / "0015_writing.sql"),
+        sql_migration(
+            16, "usage_attribution", MIGRATIONS_DIR / "sqlite" / "0016_usage_attribution.sql"
+        ),
     ]
 
 

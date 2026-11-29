@@ -172,7 +172,7 @@ async function auditPanel(panel) {
 }
 
 async function usagePanel(panel) {
-  const { usage, month_cost_usd: cost, inference = [] } = await api.adminUsage();
+  const { usage, month_cost_usd: cost, inference = [], by_experience: byExperience = [] } = await api.adminUsage();
   const ms = (value) => (value === null || value === undefined ? "—" : `${Math.round(value)} ms`);
   const speed = dataTable({
     caption: "Rendimiento de inferencia (medias de los últimos días)",
@@ -204,7 +204,22 @@ async function usagePanel(panel) {
     ],
     rows: usage,
   });
-  clear(panel).append(h("section", { class: "card" }, h("h2", {}, "Coste del mes (USD)"), h("p", { class: "metric mono" }, Number(cost ?? 0).toFixed(4))), table.element, speed.element);
+  // ADR-0029: desde qué experiencia y con qué agente se usa el modelo (sin contenido).
+  const experiences = dataTable({
+    caption: "Uso por experiencia y agente",
+    empty: { title: "Sin uso atribuido", text: "Se registra desde Chat, la API, Writing, Data Lab y Conocimiento." },
+    search: false,
+    columns: [
+      { key: "experience", label: "Experiencia" },
+      { key: "agent", label: "Agente", render: (r) => r.agent || "—" },
+      { key: "requests", label: "Peticiones" },
+      { key: "errors", label: "Errores" },
+      { key: "output_tokens", label: "Tokens salida" },
+      { key: "avg_latency_ms", label: "Latencia media", render: (r) => ms(r.avg_latency_ms) },
+    ],
+    rows: byExperience,
+  });
+  clear(panel).append(h("section", { class: "card" }, h("h2", {}, "Coste del mes (USD)"), h("p", { class: "metric mono" }, Number(cost ?? 0).toFixed(4))), table.element, experiences.element, speed.element);
 }
 
 const CIRCUIT = { closed: "Normal", open: "En pausa", half_open: "Probando" };
