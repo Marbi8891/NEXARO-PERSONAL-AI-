@@ -52,7 +52,7 @@ export async function promptsView({ container, shell }) {
   shell.setTitle("Prompts");
   const body = h("div", { class: "page-body stack" });
   container.append(body);
-  body.append(pageHeader({ eyebrow: "BIBLIOTECA", title: "Prompts", description: "Mantén plantillas reutilizables, controla sus versiones y prepara mensajes para el chat." }));
+  body.append(pageHeader({ description: "Plantillas con versiones que puedes llevar al chat." }));
 
   let organizations;
   try {
@@ -178,7 +178,7 @@ export async function promptsView({ container, shell }) {
     } catch (error) {
       return toast(error.message, { error: true });
     }
-    const list = h("ol", { class: "stack", reversed: true }, versions.map((v) => h("li", {}, h("strong", {}, `v${v.version}`), ` · ${formatDate(v.created_at)} · ${v.changelog || "—"}`,
+    const list = h("ol", { class: "stack", reversed: true }, versions.map((v) => h("li", {}, h("strong", {}, `v${v.version}`), `, ${formatDate(v.created_at)}${v.changelog ? `: ${v.changelog}` : ""}`,
       canWrite(org) && v.version !== prompt.version ? h("button", { class: "button secondary small", type: "button", onclick: async () => {
         try {
           await api.restorePrompt(org.id, prompt.id, v.version);

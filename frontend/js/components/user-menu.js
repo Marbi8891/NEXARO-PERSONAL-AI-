@@ -1,45 +1,39 @@
-// Menú de usuario de la cabecera (patrón de divulgación: botón + panel; Escape y clic fuera lo cierran).
+// Cuenta, en la parte inferior de la barra lateral. Reúne los ajustes y los módulos que no son la
+// conversación (Modelos, Documentos, Finanzas...): siguen todos disponibles, pero fuera de la
+// navegación principal. Seguridad y Administración solo aparecen para administradores.
 import { h } from "../dom.js";
+import { icon } from "./icons.js";
+import { popover } from "./popover.js";
 
 export function userMenu({ user, onLogout }) {
   const initials = user.email.slice(0, 2).toUpperCase();
-  const panel = h(
-    "div",
-    { class: "menu", id: "user-menu", hidden: true },
-    h("div", { class: "menu-who" }, h("strong", {}, user.email), h("span", { class: "badge" }, user.role === "admin" ? "Administrador" : "Usuario")),
-    h("a", { class: "menu-item", href: "#/profile", onclick: () => setOpen(false) }, "Perfil"),
-    h("button", { class: "menu-item", type: "button", onclick: onLogout }, "Cerrar sesión"),
-  );
-  const trigger = h(
-    "button",
-    { class: "user-trigger", type: "button", "aria-expanded": "false", "aria-controls": "user-menu", "aria-label": `Menú de usuario (${user.email})`, onclick: () => setOpen(panel.hidden) },
-    h("span", { class: "avatar", "aria-hidden": "true" }, initials),
-    h("span", { class: "user-email" }, user.email),
-  );
-  const element = h("div", { class: "user-menu" }, trigger, panel);
+  const admin = user.role === "admin";
+  const groups = [
+    [["#/settings", "Ajustes", "settings"], ["#/models", "Modelos", "models"], ["#/documents", "Documentos", "documents"]],
+    [["#/dashboard", "Actividad", "dashboard"], ["#/organizations", "Organizaciones", "organizations"], ["#/finance", "Finanzas", "finance"], ["#/developer", "Desarrollador", "developer"]],
+    admin ? [["#/security", "Seguridad", "security"], ["#/admin", "Administración", "admin"]] : [],
+  ].filter((group) => group.length);
 
-  function setOpen(open) {
-    panel.hidden = !open;
-    trigger.setAttribute("aria-expanded", String(open));
-  }
-  const outside = (event) => {
-    if (!panel.hidden && !element.contains(event.target)) setOpen(false);
-  };
-  const escape = (event) => {
-    if (event.key === "Escape" && !panel.hidden) {
-      setOpen(false);
-      trigger.focus();
-    }
-  };
-  document.addEventListener("click", outside);
-  document.addEventListener("keydown", escape);
+  const menu = popover({
+    trigger: {
+      class: "user-trigger",
+      "aria-label": `Menú de usuario (${user.email})`,
+      content: [h("span", { class: "avatar", "aria-hidden": "true" }, initials), h("span", { class: "user-email" }, user.email)],
+    },
+    panelClass: "menu account-menu",
+    panelLabel: "Cuenta",
+    placement: "up-start",
+  });
+  menu.panel.append(
+    h("div", { class: "menu-who" }, h("strong", {}, user.email), h("span", { class: "badge" }, admin ? "Administrador" : "Usuario")),
+    ...groups.map((group) => h("div", { class: "menu-group" }, group.map(([href, label, name]) =>
+      h("a", { class: "menu-item", href, "data-nav": href.slice(2), onclick: () => menu.close() }, icon(name, { size: 16 }), label)))),
+    h("div", { class: "menu-group" }, h("button", { class: "menu-item", type: "button", onclick: onLogout }, "Cerrar sesión")),
+  );
 
   return {
-    element,
-    close: () => setOpen(false),
-    destroy() {
-      document.removeEventListener("click", outside);
-      document.removeEventListener("keydown", escape);
-    },
+    element: h("div", { class: "user-menu" }, menu.element),
+    close: menu.close,
+    destroy: menu.destroy,
   };
 }

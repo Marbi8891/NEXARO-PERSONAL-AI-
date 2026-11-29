@@ -82,3 +82,24 @@ export function takeChatDraft() {
   chatDraft = "";
   return text;
 }
+
+// Barra lateral contraída en escritorio. Preferencia de interfaz por navegador, sin datos personales.
+// Sin preferencia guardada, se contrae en pantallas medianas (tablet), donde ocuparía un tercio.
+const SIDEBAR_KEY = "nexaro_sidebar";
+export function rememberSidebar(collapsed) {
+  try {
+    localStorage.setItem(SIDEBAR_KEY, collapsed ? "collapsed" : "expanded");
+  } catch {
+    // Sin almacenamiento: vuelve al valor por defecto al recargar.
+  }
+}
+export function rememberedSidebar() {
+  let saved = null;
+  try {
+    saved = localStorage.getItem(SIDEBAR_KEY);
+  } catch {
+    // Sin almacenamiento: valor por defecto.
+  }
+  if (saved === "collapsed" || saved === "expanded") return saved === "collapsed";
+  return Boolean(globalThis.matchMedia?.("(min-width: 761px) and (max-width: 1050px)").matches);
+}

@@ -18,7 +18,7 @@ export async function documentsView({ container, shell }) {
   shell.setTitle("Documentos");
   const body = h("div", { class: "page-body stack" });
   container.append(body);
-  body.append(pageHeader({ eyebrow: "CONOCIMIENTO", title: "Documentos", description: "Organiza documentos por entidad, busca fragmentos y consulta respuestas con sus fuentes." }));
+  body.append(pageHeader({ description: "Documentos de cada organización. Las respuestas citan el fragmento del que salen." }));
 
   let organizations;
   try {
@@ -172,6 +172,6 @@ function sourcesList(items) {
     "section",
     { class: "card" },
     h("h3", {}, "Fuentes"),
-    h("ol", { class: "sources" }, items.map((s) => h("li", {}, h("strong", {}, s.title), h("span", { class: "hint" }, ` · fragmento ${s.ordinal + 1}`), h("p", {}, s.snippet)))),
+    h("ol", { class: "sources" }, items.map((s) => h("li", {}, h("strong", {}, s.title), h("span", { class: "hint" }, `, fragmento ${s.ordinal + 1}`), h("p", {}, s.snippet)))),
   );
 }

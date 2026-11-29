@@ -1,5 +1,39 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/nexaro-studio-frontend` (PR #31)
+
+### Añadido
+- Vista **Modelos** (`#/models`): proveedor, modelo predeterminado, estado, respaldo y modelos instalados desde `GET /api/models`; para administradores, rutas del gateway (salud, cortacircuitos, fallos) desde `GET /api/admin/models`. Sin listas fijas.
+- **Ajustes** en la navegación (`#/settings`; `#/profile` sigue funcionando).
+- Barra lateral agrupada con iconos SVG, **contraíble** en escritorio (se recuerda; contraída por defecto entre 761 y 1050 px).
+- Chat: botón **Copiar** en cada mensaje (texto original, no el HTML pintado).
+- Panel: tarjeta de estado del servicio (`/api/health`, `/api/models`, `/api/agents`) y accesos rápidos.
+- Tests de navegador: Modelos, barra contraída, copiar, Ajustes, pestañas de Administración y matriz 1920/1440/1366/768/390/360 sin desbordamiento.
+
+- **Interfaz centrada en la conversación** (ADR-0026): el chat es la pantalla principal; barra lateral con nueva conversación, búsqueda, historial por fechas, Agentes y Biblioteca; cuenta y módulos secundarios abajo; cabecera con título, selector de modelo (Local/Nube, proveedor, tamaño, estado) y menú; composer redondeado con adjuntar, agente y enviar/detener; pantalla inicial con saludo y sugerencias que usan agentes reales.
+- Adjuntar en el chat: guarda el archivo en los documentos de la organización (con aviso de visibilidad) y activa su consulta.
+- Markdown: tablas y resaltado de sintaxis sin dependencias, con «Copiar» en cada bloque de código.
+- `GET /api/models` incluye `cloud` (aditivo).
+- Paleta blanco cálido / carbón cálido; colores de resaltado de código como tokens con contraste AA.
+
+### Cambiado
+- `tokens.css` es la única fuente de valores (primitivos con nombre + tokens semánticos); se eliminan los 85 `--studio-palette-NN` y la segunda definición de la paleta en `studio.css`.
+- `studio.css` reescrita: sin gradientes, anillos decorativos ni glifos Unicode; tamaño mínimo de texto 11 px; campos a 16 px en móvil.
+- El test de contraste WCAG resuelve `var()`/`light-dark()`: ahora valida los colores que se ven de verdad.
+
+- Interfaz sin rasgos de plantilla: fuera las 26 etiquetas en mayúsculas sobre los títulos, los separadores «·», la monoespaciada decorativa, las cifras en tarjetas idénticas, los accesos rápidos del Panel y el descriptor «PRIVATE AI WORKSPACE». Carbón neutro (#181a18) en lugar de negro verdoso y lima menos fluorescente (#c4e46c); radios con jerarquía (4/6/10 px). Iconos en lugar de los glifos ✎ × +.
+- Panel: cifras y gráfico en una sola tarjeta; cabecera reducida al periodo y la acción principal.
+- Minimalista: un solo título por página (el h1 de la barra superior); página y tarjetas comparten fondo y se separan con borde fino, sin sombras; la barra lateral sigue el tema (gris muy claro en claro, carbón en oscuro); navegación sin encabezados de grupo; agente y modelo en una fila; ayudas solo cuando avisan; copiar aparece al pasar el ratón.
+
+### Corregido
+- Las pestañas de Administración se encogían a 0 px de alto (contenedor flex con scroll).
+- Historial del chat relegado al final de la barra lateral: ahora tiene espacio propio con scroll.
+- Formularios en línea desalineados cuando un campo tiene texto de ayuda.
+- Contraste del acento en tema claro (`#6f9e38` → `#557b2c`, AA).
+- El service worker no cacheaba `tokens.css` ni `studio.css`.
+- `docs/design-system.md` había quedado truncado tras la paleta en el primer commit de esta rama; restauradas sus secciones.
+- Las horas se mostraban en UTC (SQLite guarda `CURRENT_TIMESTAMP` sin zona): ahora en la hora local. Las fechas sin hora no se tocan.
+
 ## [1.0.0-rc] — rama `claude/nexaro-v1-consolidation-921fe0` (2026-11-23)
 
 Detalle: [RELEASE_NOTES_V1.md](RELEASE_NOTES_V1.md).

@@ -13,7 +13,7 @@ NEXARO_PORT=8002
 ALLOWED_ORIGINS=http://127.0.0.1:8002,http://localhost:8002
 ```
 
-**No borres `C:\Users\pc\NEXARO-v1`**: el contenedor monta su `frontend/` y la copia diaria usa sus scripts.
+**No borres `C:\Users\pc\NEXARO-v1`**: contiene el clon y los scripts de copia de seguridad. El frontend se incluye dentro de la imagen Docker; no se monta desde el host.
 Para actualizar: `git -C C:\Users\pc\NEXARO-v1 pull` (cuando la rama esté en GitHub) y repite los pasos 3–6
 desde esa carpeta.
 
@@ -64,9 +64,7 @@ desde esa carpeta.
    externo (`C:\Docker\ollama-local`) también. Docker Desktop no arranca hasta que inicias sesión.
 9. **Acceso desde el móvil:** REMOTE_ACCESS.md (Tailscale Serve; preparado, sin activar).
 
-Recomendado para el despliegue permanente: quitar el bind mount `./frontend:/app/frontend:ro` de
-`compose.yaml` (la imagen ya incluye la interfaz) para que cambiar de rama en el clon no cambie la
-interfaz en caliente.
+La interfaz queda incluida en la imagen Docker mediante `COPY frontend ./frontend`. `compose.yaml` no monta `./frontend` desde el host: cada actualización requiere reconstruir la imagen con `docker compose up -d --build --wait`. Así el contenedor sirve exactamente la versión de frontend de la rama construida.
 
 Recursos: backend 1 GiB / 2 CPU / 200 procesos; logs 10 MiB × 5. El Ollama externo tiene 12 GiB;
 `qwen2.5:3b` ocupa ~2 GiB cargado.

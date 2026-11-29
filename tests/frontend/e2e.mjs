@@ -46,7 +46,15 @@ async function enterChat() {
   const old = $("#chat-agent");
   const changes = location.hash !== "#/chat";
   location.hash = "#/chat";
-  await until(() => { const s = $("#chat-agent"); return s && (!changes || s !== old) && s.options.length > 1; }, "vista nueva del chat");
+  await until(() => { const s = $("#chat-agent"); return s && (!changes || s !== old) && s.querySelectorAll("input").length > 1; }, "vista nueva del chat");
+}
+// Selectores de modelo y agente: botones de opción (radio) dentro de #chat-model / #chat-agent.
+const radios = (name) => [...document.querySelectorAll(`input[name="${name}"]`)];
+const picked = (name) => radios(name).find((r) => r.checked)?.value;
+function pick(name, value) {
+  const radio = radios(name).find((r) => r.value === value);
+  radio.checked = true;
+  radio.dispatchEvent(new window.Event("change"));
 }
 
 // --- Usuario normal ---
@@ -109,12 +117,11 @@ await check("renombrar conversación desde el historial: título propio y Cancel
 });
 await check("modelo: la lista viene del proveedor, el elegido se usa y la conversación lo recuerda", async () => {
   [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Nueva")).click();
-  await until(() => $(".welcome") && $("#chat-model") && !$("#chat-model").closest("label").hidden && $("#chat-model").options.length === 3, "selector de modelo");
-  const options = [...$("#chat-model").options].map((o) => o.value);
+  await until(() => $(".welcome") && $("#chat-model") && !$("#chat-model").closest(".popover-anchor").hidden && radios("chat-model").length === 3, "selector de modelo");
+  const options = radios("chat-model").map((r) => r.value);
   assert.deepEqual(options, ["auto", "qwen2.5:3b", "llama3.2:latest"]);
   assert.match($("#chat-model-hint").textContent, /Activo: qwen2\.5:3b/);
-  $("#chat-model").value = "llama3.2:latest";
-  $("#chat-model").dispatchEvent(new window.Event("change"));
+  pick("chat-model", "llama3.2:latest");
   assert.match($("#chat-model-hint").textContent, /Activo: llama3\.2:latest/);
   $("#message").value = "quemodelo";
   submit($(".composer"));
@@ -124,7 +131,7 @@ await check("modelo: la lista viene del proveedor, el elegido se usa y la conver
   [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Nueva")).click();
   await until(() => $(".welcome"), "nueva");
   location.hash = `#/chat/${encodeURIComponent(id)}`;
-  await until(() => text().includes("respondo con llama3.2:latest") && $("#chat-model").value === "llama3.2:latest", "la conversación reabre con su modelo");
+  await until(() => text().includes("respondo con llama3.2:latest") && picked("chat-model") === "llama3.2:latest", "la conversación reabre con su modelo");
   // Se borra para no alterar las cifras que comprueban los pasos siguientes.
   assert.equal((await fetch(`/api/conversations/${encodeURIComponent(id)}`, { method: "DELETE" })).status, 204);
   [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Nueva")).click();
@@ -141,13 +148,12 @@ await check("agentes: crear uno personal, usarlo en el chat, desactivarlo y borr
   await until(() => [...document.querySelectorAll(".data-table td")].some((td) => td.textContent === "Revisor E2E"), "agente listado");
 
   location.hash = "#/chat";
-  await until(() => $("#chat-agent") && [...$("#chat-agent").options].some((o) => o.textContent === "Revisor E2E"), "agente en el selector del chat");
-  const option = [...$("#chat-agent").options].find((o) => o.textContent === "Revisor E2E");
-  $("#chat-agent").value = option.value;
-  $("#chat-agent").dispatchEvent(new window.Event("change"));
-  assert.equal($("#chat-agent").value, option.value);
-  $("#chat-agent").value = "general";
-  $("#chat-agent").dispatchEvent(new window.Event("change"));
+  const named = () => radios("chat-agent").find((r) => r.closest("label").querySelector(".picker-name").textContent === "Revisor E2E");
+  await until(() => $("#chat-agent") && named(), "agente en el selector del chat");
+  const option = named();
+  pick("chat-agent", option.value);
+  assert.equal(picked("chat-agent"), option.value);
+  pick("chat-agent", "general");
 
   location.hash = "#/agents";
   await until(() => document.querySelector('button[aria-label="Desactivar Revisor E2E"]'), "botón desactivar");
@@ -459,7 +465,7 @@ await check("chat en streaming: Markdown y bloques de código como nodos seguros
   assert.equal($(".message.assistant .inline-code").textContent, "x");
   assert.equal(document.querySelectorAll(".message b").length, 0, "el HTML del modelo no se interpreta");
   assert.ok(text().includes("<b>x</b>"));
-  assert.equal($(".composer button").textContent, "Enviar");
+  assert.equal($(".send-button").textContent, "Enviar");
 });
 await check("chat con documentos: opt-in, envía la organización y muestra las fuentes", async () => {
   const { api } = await import(pathToFileURL(`${REPO}/frontend/js/api.js`).href);
@@ -479,7 +485,7 @@ await check("chat con documentos: opt-in, envía la organización y muestra las 
   try {
     $("#message").value = "hola sin documentos";
     submit($(".composer"));
-    await until(() => !$(".message.generating") && $(".composer button").textContent === "Enviar", "respuesta sin documentos");
+    await until(() => !$(".message.generating") && $(".send-button").textContent === "Enviar", "respuesta sin documentos");
     assert.equal(sent.document_organization_id, null, "sin marcar no se consultan documentos");
     assert.ok(!$(".message-sources"));
     $("#use-documents").checked = true;
@@ -495,9 +501,9 @@ await check("chat con documentos: opt-in, envía la organización y muestra las 
 });
 await check("agentes: la lista viene de la API, se envía el elegido y se recuerda", async () => {
   await enterChat();
-  const ids = [...$("#chat-agent").options].map((o) => o.value);
+  const ids = radios("chat-agent").map((r) => r.value);
   assert.deepEqual(ids, ["general", "developer", "security", "research", "productivity", "data", "tutor"]);
-  assert.equal($("#chat-agent").value, "general", "por defecto, el agente general");
+  assert.equal(picked("chat-agent"), "general", "por defecto, el agente general");
   let sent = null;
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
@@ -505,36 +511,32 @@ await check("agentes: la lista viene de la API, se envía el elegido y se recuer
     return realFetch(url, init);
   };
   try {
-    $("#chat-agent").value = "tutor";
-    $("#chat-agent").dispatchEvent(new window.Event("change"));
+    pick("chat-agent", "tutor");
     assert.match($("#message").placeholder, /ejercicio/);
     assert.ok($("#use-documents").disabled, "el tutor no consulta documentos");
     assert.match($("#chat-agent-hint").textContent, /pistas/);
     $("#message").value = "¿cómo empiezo un bucle?";
     submit($(".composer"));
-    await until(() => !$(".message.generating") && $(".composer button").textContent === "Enviar", "respuesta del tutor");
+    await until(() => !$(".message.generating") && $(".send-button").textContent === "Enviar", "respuesta del tutor");
     assert.equal(sent.agent, "tutor");
     assert.equal(sent.document_organization_id, null);
     const tutorChat = location.hash;
-    $("#chat-agent").value = "research";
-    $("#chat-agent").dispatchEvent(new window.Event("change"));
+    pick("chat-agent", "research");
     assert.ok(!$("#use-documents").disabled, "el de investigación sí consulta documentos");
     location.hash = "#/dashboard";
     await until(() => !$("#chat-agent"), "fuera del chat");
     location.hash = "#/chat";
-    await until(() => $("#chat-agent")?.options.length > 1, "vuelta al chat");
-    assert.equal($("#chat-agent").value, "tutor", "al reabrir la conversación, el agente de su última respuesta");
+    await until(() => radios("chat-agent").length > 1 && picked("chat-agent") === "tutor", "vuelta al chat con el agente de su última respuesta");
     location.hash = "#/dashboard";
     await until(() => !$("#chat-agent"), "fuera del chat");
     localStorage.removeItem("nexaro_chat_agent");
     localStorage.removeItem("nexaro_conversation_id");
     localStorage.setItem("nexaro_chat_mode", "tutor");
     location.hash = "#/chat/nueva-inexistente";
-    await until(() => $("#chat-agent")?.options.length > 1 && location.hash === "#/chat", "chat nuevo");
-    assert.equal($("#chat-agent").value, "tutor", "se respeta el modo tutor elegido con el selector antiguo");
+    await until(() => radios("chat-agent").length > 1 && location.hash === "#/chat", "chat nuevo");
+    assert.equal(picked("chat-agent"), "tutor", "se respeta el modo tutor elegido con el selector antiguo");
     assert.ok(tutorChat.startsWith("#/chat/"));
-    $("#chat-agent").value = "general";
-    $("#chat-agent").dispatchEvent(new window.Event("change"));
+    pick("chat-agent", "general");
     localStorage.removeItem("nexaro_chat_mode");
   } finally {
     globalThis.fetch = realFetch;
@@ -543,16 +545,16 @@ await check("agentes: la lista viene de la API, se envía el elegido y se recuer
 await check("botón Detener corta la respuesta, conserva lo generado y deja enviar de nuevo", async () => {
   $("#message").value = "algo lento";
   submit($(".composer"));
-  await until(() => $(".composer button").textContent === "Detener", "botón Detener");
+  await until(() => $(".send-button").textContent === "Detener", "botón Detener");
   assert.ok($(".message.generating"), "indicador de generación");
   await until(() => $(".message.generating")?.textContent.includes("parte"), "primeros fragmentos");
-  $(".composer button").click();
-  await until(() => $(".composer button").textContent === "Enviar", "enviar de nuevo");
+  $(".send-button").click();
+  await until(() => $(".send-button").textContent === "Enviar", "enviar de nuevo");
   assert.ok(text().includes("Respuesta detenida."));
   assert.ok(!$(".message.generating"));
   const last = [...document.querySelectorAll(".message.assistant")].pop();
   assert.ok(last.textContent.includes("parte"), "se conserva lo generado");
-  assert.equal($(".composer button").disabled, false);
+  assert.equal($(".send-button").disabled, false);
 });
 await check("lo detenido queda guardado: al reabrir la conversación está el texto parcial", async () => {
   const id = decodeURIComponent(location.hash.split("/")[2]);

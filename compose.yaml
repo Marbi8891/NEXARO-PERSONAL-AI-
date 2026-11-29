@@ -35,7 +35,7 @@ services:
       HEALTH_CACHE_SECONDS: "5"
     volumes:
       - nexaro_data:/data
-      - ./frontend:/app/frontend:ro
+      # El frontend se sirve desde la imagen construida (Dockerfile: COPY frontend ./frontend).
       # Obsidian Vault: bind mount explicitly configured by the user, read-only.
       - ${OBSIDIAN_VAULT_HOST_PATH:-./obsidian-vault}:/knowledge/obsidian:ro
     networks:

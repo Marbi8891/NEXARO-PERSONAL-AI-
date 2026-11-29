@@ -51,10 +51,15 @@ for (const [tag, scheme, viewport] of shots) {
     await page.waitForSelector("form.auth-card");
     assert.equal(await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check("14px Inter"); }), true, "Inter no cargó");
     const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    assert.equal(bg, scheme === "dark" ? "rgb(16, 26, 43)" : "rgb(243, 245, 248)");
+    assert.equal(bg, scheme === "dark" ? "rgb(28, 29, 27)" : "rgb(251, 250, 248)");
     await page.screenshot({ path: `${OUT}${tag}-login.png` });
 
     await login(page, "admin@x.io");
+    const studioSheet = await page.evaluate(async () => { const response = await fetch("/css/studio.css"); return { status: response.status, text: await response.text() }; });
+    assert.equal(studioSheet.status, 200, "la hoja NEXARO Studio debe servirse desde el frontend");
+    assert.match(studioSheet.text, /NEXARO STUDIO/, "la hoja de estilos debe ser la del nuevo diseño");
+    // La barra lateral sigue el tema: gris muy claro en claro, carbón en oscuro.
+    assert.equal(await page.locator(".sidebar").evaluate((el) => getComputedStyle(el).backgroundColor), scheme === "dark" ? "rgb(23, 24, 22)" : "rgb(244, 243, 239)");
     await page.fill("#message", "Hola, ¿qué puedes hacer?");
     await page.press("#message", "Enter");
     await page.waitForSelector(".message.assistant:not(:has-text('Pensando'))");
@@ -76,11 +81,11 @@ await scenario("menú de usuario, perfil y tema", { scheme: "light", viewport: {
   assert.equal(await trigger.getAttribute("aria-expanded"), "false");
   assert.equal(await page.evaluate(() => document.activeElement?.className), "user-trigger", "Escape debe devolver el foco al botón");
   await trigger.click();
-  await page.getByRole("link", { name: "Perfil" }).click();
+  await page.getByRole("link", { name: "Ajustes" }).click();
   await page.waitForSelector("fieldset.choices");
   await page.getByLabel("Oscuro").check();
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark");
-  assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(16, 26, 43)");
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(28, 29, 27)");
   await page.reload();
   await page.waitForSelector(".app");
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark", "el tema no persistió");
@@ -90,7 +95,7 @@ await scenario("tabla y confirmación en administración", { scheme: "light", vi
   await login(page, "admin@x.io");
   await page.goto("/#/admin");
   await page.waitForSelector("table");
-  await page.getByLabel("Buscar").fill("pend");
+  await page.getByLabel("Buscar", { exact: true }).fill("pend");
   assert.equal(await page.locator("tbody tr").count(), 1);
   await page.getByRole("button", { name: "Correo" }).click();
   assert.equal(await page.locator("th[aria-sort]").getAttribute("aria-sort"), "ascending");
@@ -204,11 +209,13 @@ await scenario("cajón de navegación en móvil", { scheme: "light", viewport: {
   const open = page.getByRole("button", { name: "Abrir navegación" });
   await open.click();
   await page.locator("#sidebar").waitFor({ state: "visible" }); // la transición dura 200 ms
+  await page.waitForFunction(() => getComputedStyle(document.querySelector("#sidebar")).transform === "none");
   await page.screenshot({ path: `${OUT}m-light-drawer.png` });
   await page.keyboard.press("Escape");
   await page.locator("#sidebar").waitFor({ state: "hidden" });
   await open.click();
   await page.locator("#sidebar").waitFor({ state: "visible" });
+  await page.getByRole("button", { name: /Menú de usuario/ }).click();
   await page.getByRole("link", { name: "Organizaciones" }).click();
   await page.waitForSelector("#page-title:has-text('Organizaciones')");
   await page.locator("#sidebar").waitFor({ state: "hidden" }); // navegar cierra el cajón
@@ -223,6 +230,166 @@ await scenario("navegación por teclado", { scheme: "light", viewport: { width: 
   assert.equal(await page.evaluate(() => document.activeElement?.className), "skip-link");
   await page.keyboard.press("Enter");
   assert.equal(await page.evaluate(() => document.activeElement?.id), "view", "el enlace de salto debe mover el foco al contenido");
+});
+
+await scenario("modelos: lista real del proveedor y rutas del gateway (admin)", { scheme: "light", viewport: { width: 1280, height: 800 } }, async (page) => {
+  await login(page, "admin@x.io");
+  await page.getByRole("button", { name: /Menú de usuario/ }).click();
+  await page.getByRole("link", { name: "Modelos" }).click();
+  await page.waitForSelector("#page-title:has-text('Modelos')");
+  await page.waitForSelector(".models-grid table");
+  const names = await page.locator(".models-grid tbody td:first-child .mono").allTextContents();
+  assert.ok(names.includes("qwen2.5:3b"), `el modelo del proveedor debe aparecer: ${names}`);
+  assert.equal(await page.locator(".model-default").count(), 1, "se marca el modelo predeterminado");
+  await page.waitForSelector("text=Rutas del gateway");
+  assert.ok((await page.locator("table").last().locator("tbody tr").count()) >= 1, "el admin ve las rutas");
+  assert.equal(await page.locator("a[data-nav='models']").getAttribute("aria-current"), "page");
+  await page.screenshot({ path: `${OUT}d-light-models.png`, fullPage: true });
+});
+
+await scenario("barra lateral contraída: solo iconos, se recuerda y se puede expandir", { scheme: "dark", viewport: { width: 1440, height: 900 } }, async (page) => {
+  await login(page, "admin@x.io");
+  await page.goto("/#/dashboard");
+  await page.waitForSelector(".stats");
+  await page.getByRole("button", { name: "Contraer barra lateral" }).click();
+  // La columna se anima (0,2 s): se espera al ancho final en lugar de medir a mitad.
+  await page.waitForFunction(() => document.querySelector("#sidebar").getBoundingClientRect().width <= 72, null, { timeout: 2000 });
+  assert.equal(await page.locator(".nav-label").first().isVisible(), false, "las etiquetas se ocultan");
+  assert.equal(await page.locator("a[data-nav='agents']").getAttribute("title"), "Agentes", "cada icono conserva su nombre");
+  await page.reload();
+  await page.waitForSelector(".app");
+  assert.equal(await page.evaluate(() => document.querySelector(".app").dataset.sidebar), "collapsed", "la preferencia persiste");
+  await page.screenshot({ path: `${OUT}d-dark-collapsed.png` });
+  await page.getByRole("button", { name: "Expandir barra lateral" }).click();
+  await page.locator(".nav-label").first().waitFor({ state: "visible", timeout: 2000 });
+  assert.equal(await page.evaluate(() => localStorage.getItem("nexaro_sidebar")), "expanded", "expandir también se recuerda");
+});
+
+await scenario("chat: copiar mensaje al portapapeles y Ajustes desde el menú", { scheme: "light", viewport: { width: 1280, height: 800 } }, async (page) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
+  // admin: user@x.io debe llegar sin conversaciones al E2E de jsdom, que comparte la base de datos.
+  await login(page, "admin@x.io");
+  await page.goto("/#/chat");
+  await page.fill("#message", "texto para copiar");
+  await page.press("#message", "Enter");
+  await page.waitForSelector(".message.assistant .message-copy");
+  await page.locator(".message.assistant .message-copy").last().click();
+  await page.waitForSelector(".message.assistant .message-copy:has-text('Copiado')");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  assert.equal(copied, "Hola <b>mundo</b> desde el modelo falso", "se copia el texto original, no el HTML pintado");
+  await page.getByRole("button", { name: /Menú de usuario/ }).click();
+  await page.getByRole("link", { name: "Ajustes" }).click();
+  await page.waitForSelector("fieldset.choices");
+  assert.equal(await page.evaluate(() => location.hash), "#/settings");
+});
+
+await scenario("administración: las pestañas son visibles", { scheme: "light", viewport: { width: 1366, height: 768 } }, async (page) => {
+  await login(page, "admin@x.io");
+  await page.goto("/#/admin");
+  await page.waitForSelector("table");
+  const tabs = await page.locator("[role=tab]").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+  assert.ok(tabs.length >= 3 && tabs.every((height) => height >= 32), `pestañas aplastadas: ${tabs}`);
+});
+
+await scenario("pantalla inicial: saludo, composer centrado y sugerencias que desaparecen", { scheme: "light", viewport: { width: 1440, height: 900 } }, async (page) => {
+  await login(page, "admin@x.io");
+  await page.getByRole("button", { name: "Nueva conversación" }).first().click();
+  await page.waitForSelector(".chat-main.is-empty .welcome");
+  assert.equal(await page.locator(".suggestion").count(), 4);
+  const welcome = await page.locator(".welcome").boundingBox();
+  const composer = await page.locator(".composer").boundingBox();
+  assert.ok(composer.y > welcome.y && composer.y < 900 * 0.75, "el composer va justo debajo del saludo, no pegado abajo");
+  await page.screenshot({ path: `${OUT}d-light-chat-empty.png` });
+  // «Escribir código» elige el agente de desarrollo real.
+  await page.getByRole("button", { name: "Escribir código" }).click();
+  assert.equal(await page.locator(".agent-trigger .chip-label").textContent(), "Desarrollador de software");
+  await page.fill("#message", "dame codigo");
+  await page.press("#message", "Enter");
+  await page.waitForSelector(".message.assistant .code .tok-num");
+  assert.equal(await page.locator(".suggestion").first().isVisible(), false, "las sugerencias desaparecen al conversar");
+  assert.equal(await page.locator(".code-block").getAttribute("data-lang"), "py");
+  await page.screenshot({ path: `${OUT}d-light-chat-code.png` });
+});
+
+await scenario("selector de modelo: lista real agrupada y cambio sin salir de la conversación", { scheme: "dark", viewport: { width: 1440, height: 900 } }, async (page) => {
+  await login(page, "admin@x.io");
+  await page.getByRole("button", { name: "Modelo", exact: true }).click();
+  await page.waitForSelector(".model-picker:not([hidden])");
+  const names = await page.locator(".model-picker .picker-name").allTextContents();
+  assert.deepEqual(names, ["Automático", "qwen2.5:3b", "llama3.2:latest"], "solo los modelos que devuelve el proveedor");
+  assert.match(await page.locator(".model-picker .picker-group").textContent(), /^Local, fake$/);
+  await page.screenshot({ path: `${OUT}d-dark-model-picker.png` });
+  await page.locator(".model-picker label", { hasText: "llama3.2:latest" }).click();
+  await page.waitForSelector(".model-picker", { state: "hidden" });
+  assert.equal(await page.locator(".model-trigger .chip-label").textContent(), "llama3.2:latest");
+});
+
+await scenario("historial: búsqueda y grupos por fecha en la barra lateral", { scheme: "light", viewport: { width: 1280, height: 800 } }, async (page) => {
+  await login(page, "admin@x.io");
+  await page.waitForSelector(".history-item");
+  assert.equal(await page.locator(".history-heading").first().textContent(), "Hoy");
+  const before = await page.locator(".history-item").count();
+  await page.fill("#history-search", "texto para copiar");
+  await page.waitForFunction((n) => document.querySelectorAll(".history-item").length < n, before);
+  assert.ok((await page.locator(".history-item").count()) >= 1);
+  await page.fill("#history-search", "zzz-sin-resultados");
+  await page.waitForSelector("text=Ninguna conversación coincide.");
+});
+
+await scenario("adjuntar: el archivo va a los documentos de la organización y se consulta", { scheme: "light", viewport: { width: 1280, height: 800 } }, async (page) => {
+  await login(page, "admin@x.io");
+  await page.getByRole("button", { name: "Nueva conversación" }).first().click();
+  await page.waitForSelector(".welcome");
+  await page.getByRole("button", { name: "Adjuntar y herramientas" }).click();
+  await page.waitForSelector(".tools-picker:not([hidden])");
+  assert.match(await page.locator(".tools-picker").textContent(), /lo ven sus miembros/, "se avisa de dónde se guarda");
+  await page.setInputFiles("#chat-attach", { name: "nota-adjunta.txt", mimeType: "text/plain", buffer: Buffer.from("El código de acceso del almacén es la palabra girasol.") });
+  await page.waitForSelector(".context-chip:has-text('nota-adjunta.txt')");
+  assert.equal(await page.locator("#use-documents").isChecked(), true, "se activa la consulta de documentos");
+  await page.screenshot({ path: `${OUT}d-light-chat-attach.png` });
+  await page.fill("#message", "girasol");
+  await page.press("#message", "Enter");
+  await page.waitForSelector(".message-sources");
+  assert.match(await page.locator(".message-sources").textContent(), /nota-adjunta/);
+});
+
+// Matriz de resoluciones del encargo: sin desbordamiento horizontal y con navegación accesible.
+const VIEWPORTS = [[1920, 1080], [1440, 900], [1366, 768], [768, 1024], [390, 844], [360, 800]];
+await scenario("resoluciones: panel, chat, modelos y administración sin desbordamiento", { scheme: "dark", viewport: { width: 1920, height: 1080 } }, async (page) => {
+  await login(page, "admin@x.io");
+  for (const [width, height] of VIEWPORTS) {
+    await page.setViewportSize({ width, height });
+    await page.reload(); // el marco decide su estado inicial (barra contraída en tablet) al cargarse
+    await page.waitForSelector(".app");
+    if (width === 768) assert.equal(await page.evaluate(() => document.querySelector(".app").dataset.sidebar), "collapsed", "en tablet la barra empieza contraída");
+    for (const [route, title, ready] of [["dashboard", "Panel", ".stats"], ["chat", null, ".composer"], ["models", "Modelos", ".models-grid"], ["admin", "Administración", "#admin-panel table"]]) {
+      await page.goto(`/#/${route}`);
+      if (title) await page.waitForSelector(`#page-title:has-text('${title}')`);
+      await page.waitForSelector(ready);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.ok(overflow <= 0, `${width}×${height} #/${route}: desbordamiento horizontal de ${overflow}px`);
+      const mobile = width <= 760;
+      assert.equal(await page.locator(".menu-button").isVisible(), mobile, `${width}px: botón de menú ${mobile ? "visible" : "oculto"}`);
+      if (!mobile) assert.equal(await page.locator("#sidebar").isVisible(), true, `${width}px: barra lateral visible`);
+      // Sin rasgos de plantilla: ni texto en mayúsculas por CSS ni metadatos unidos con «·».
+      const template = await page.evaluate(() => {
+        const visible = [...document.querySelectorAll("body *")].filter((el) => el.offsetParent && el.childElementCount === 0 && el.textContent.trim());
+        return {
+          uppercase: visible.filter((el) => getComputedStyle(el).textTransform === "uppercase").map((el) => el.textContent.trim()).slice(0, 5),
+          middots: visible.filter((el) => / · /.test(el.textContent)).map((el) => el.textContent.trim()).slice(0, 5),
+        };
+      });
+      assert.deepEqual(template, { uppercase: [], middots: [] }, `${width}px #/${route}: rasgos de plantilla`);
+      const small = await page.locator(".composer .button, .page-intro .button").evaluateAll((els) => els.filter((el) => el.offsetParent && el.getBoundingClientRect().height < 40).length);
+      assert.equal(small, 0, `${width}px #/${route}: botones principales demasiado pequeños`);
+    }
+    if (width === 768) await page.screenshot({ path: `${OUT}t-dark-admin-768.png` });
+    if (width === 360) {
+      await page.goto("/#/dashboard");
+      await page.waitForSelector(".stats");
+      await page.screenshot({ path: `${OUT}m-dark-dashboard-360.png`, fullPage: true });
+    }
+  }
 });
 
 assert.deepEqual(problems, [], `errores en el navegador:\n${problems.join("\n")}`);

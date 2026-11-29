@@ -49,9 +49,9 @@ export async function render() {
 
   // Guardas: invitados solo ven acceso/registro; usuarios ven la app; administración exige rol.
   if (!user && !route?.guest) return navigate("/login");
-  // La raíz y las rutas desconocidas abren siempre el frontend principal (Panel).
-  if (user && route?.guest) return navigate("/dashboard");
-  if (user && !route) return navigate("/dashboard");
+  // La conversación es la pantalla principal: la raíz y las rutas desconocidas abren el chat.
+  if (user && route?.guest) return navigate("/chat");
+  if (user && !route) return navigate("/chat");
   if (route?.admin && user.role !== "admin") return navigate("/chat");
 
   leave();
@@ -68,8 +68,7 @@ export async function render() {
   }
   shell.setActive(route.nav);
   clear(shell.main);
-  clear(shell.sidebarSlot);
-  cleanup = await route.view({ container: shell.main, sidebar: shell.sidebarSlot, params: found.params, shell });
+  cleanup = await route.view({ container: shell.main, params: found.params, shell });
 }
 
 export function startRouter(container) {

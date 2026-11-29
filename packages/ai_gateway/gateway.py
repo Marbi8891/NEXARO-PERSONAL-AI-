@@ -123,6 +123,8 @@ class Gateway:
             available = await provider.health()
         return {
             "provider": self.name,
+            # Para agrupar el selector en Local / Nube sin deducirlo del nombre del proveedor.
+            "cloud": self.name in self._cloud,
             "default_model": self.model,
             "selectable": lister is not None,
             "available": available,

@@ -1,4 +1,6 @@
-/* NEXARO Enterprise design tokens — conservative enterprise software palette. */
+/* NEXARO — tokens de diseño. Blanco cálido / carbón cálido y el verde NEXARO como único acento. ÚNICA fuente de valores visuales de la interfaz.
+   Capa 1 (primitivos): la paleta con nombre. Capa 2 (semánticos): lo que usan los componentes.
+   Los componentes solo usan tokens semánticos; un color nuevo se añade aquí, nunca en otra hoja. */
 @font-face {
   font-family: "Inter";
   src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2");
@@ -10,55 +12,91 @@
 :root {
   color-scheme: light dark;
 
-  /* Neutral surfaces */
-  --bg: light-dark(#f3f5f8, #101a2b);
-  --panel: light-dark(#ffffff, #172438);
-  --panel-2: light-dark(#e9edf2, #202f43);
-  --border: light-dark(#cbd3dd, #344459);
-  --border-input: light-dark(#68788b, #8191a5);
+  /* ---- Primitivos: blanco cálido, carbón cálido y verde NEXARO ---- */
+  --warm-0: #ffffff;
+  --warm-25: #fbfaf8;   /* fondo claro */
+  --warm-50: #f4f3ef;   /* barra lateral clara */
+  --warm-100: #efede8;  /* rellenos suaves */
+  --warm-150: #e8e6e0;  /* activo en barra lateral */
+  --warm-200: #e4e2dc;  /* bordes */
+  --stone-500: #858279;
+  --stone-600: #65635c;
+  --stone-900: #23221f; /* texto: negro suave */
+  --carbon-950: #171816; /* barra lateral oscura */
+  --carbon-900: #1c1d1b; /* fondo oscuro */
+  --carbon-850: #232422; /* superficies elevadas (composer, menús) */
+  --carbon-800: #2a2b28;
+  --carbon-750: #2d2e2b;
+  --carbon-700: #353632; /* bordes */
+  --carbon-500: #7f7d75;
+  --sand-400: #a8a69e;
+  --sand-100: #ecebe5;  /* texto: blanco cálido */
+  --lime-400: #c4e46c;
+  --lime-500: #b2d35b;
+  --lime-700: #658f2f;
+  --lime-800: #4d6f25;
+  --lime-ink: #171f10;
 
-  /* Typography */
-  --text: light-dark(#172334, #edf1f6);
-  --muted: light-dark(#4c5b6d, #aeb9c7);
+  /* ---- Superficies. Sin negro puro: el oscuro es carbón cálido. ---- */
+  --bg: light-dark(var(--warm-25), var(--carbon-900));
+  --panel: light-dark(var(--warm-0), var(--carbon-850));
+  --panel-2: light-dark(var(--warm-100), var(--carbon-800));
+  --border: light-dark(var(--warm-200), var(--carbon-700));
+  --border-input: light-dark(var(--stone-500), var(--carbon-500));
+  --surface-glass: light-dark(var(--warm-25), var(--carbon-900));
+  --scrim: rgb(10 10 9 / 55%);
 
-  /* Corporate actions */
-  --primary: light-dark(#344f70, #91a8c4);
-  --primary-hover: light-dark(#293f5c, #adbed2);
-  --primary-text: light-dark(#ffffff, #101a2b);
-  --accent: light-dark(#43658e, #a0b5ce);
-  --focus: light-dark(#315e91, #a0bddd);
+  /* ---- Texto ---- */
+  --text: light-dark(var(--stone-900), var(--sand-100));
+  --muted: light-dark(var(--stone-600), var(--sand-400));
 
-  /* Navigation shell */
-  --sidebar: light-dark(#101a2b, #0b1422);
-  --sidebar-text: #edf1f6;
-  --sidebar-muted: #b2bdca;
-  --sidebar-active: light-dark(#26384f, #1d2c40);
-  --sidebar-border: light-dark(#344459, #29394e);
+  /* ---- Acción y acento. --accent es para texto/enlaces: contraste AA sobre --bg y --panel. ---- */
+  --primary: var(--lime-400);
+  --primary-hover: var(--lime-500);
+  --primary-text: var(--lime-ink);
+  --accent: light-dark(var(--lime-800), var(--lime-400));
+  --accent-soft: light-dark(rgb(77 111 37 / 8%), rgb(196 228 108 / 8%));
+  --accent-line: light-dark(rgb(77 111 37 / 28%), rgb(196 228 108 / 26%));
+  --focus: light-dark(var(--lime-700), var(--lime-400));
 
-  /* State semantics */
-  --ok: light-dark(#176747, #71c5a0);
-  --ok-bg: light-dark(#e5f3ec, #16372d);
-  --warn: light-dark(#79500b, #e5bd70);
-  --warn-bg: light-dark(#fbf2df, #3a2e18);
-  --danger: light-dark(#a52c31, #ef9da0);
-  --danger-bg: light-dark(#f9e9e9, #3c2027);
-  --info-bg: light-dark(#e8eef5, #26364a);
+  /* ---- Barra lateral: ligeramente diferenciada del fondo en ambos temas ---- */
+  --sidebar: light-dark(var(--warm-50), var(--carbon-950));
+  --sidebar-text: light-dark(var(--stone-900), var(--sand-100));
+  --sidebar-muted: light-dark(var(--stone-600), var(--sand-400));
+  --sidebar-subtle: light-dark(var(--stone-900), var(--sand-100));
+  --sidebar-active: light-dark(var(--warm-150), var(--carbon-750));
+  --sidebar-hover: light-dark(rgb(35 34 31 / 5%), rgb(236 235 229 / 6%));
+  --sidebar-border: light-dark(var(--warm-200), var(--carbon-700));
+  --sidebar-control: light-dark(var(--warm-200), var(--carbon-700));
+  --nav-indicator: light-dark(var(--lime-800), var(--lime-400));
 
-  /* Product family accents: restrained and semantic */
+  /* ---- Código: fondo del bloque y colores del resaltado (AA sobre --code-bg) ---- */
+  --code-bg: light-dark(#f6f5f1, #191a18);
+  --code-kw: light-dark(#6a3f8f, #cdb8f2);
+  --code-str: light-dark(#3f6620, #c4e46c);
+  --code-num: light-dark(#8a4d0f, #ecbd7c);
+  --code-com: light-dark(#6c6a62, #9d9b93);
+
+  /* ---- Estados ---- */
+  --ok: light-dark(#26774b, #9cda74);
+  --ok-bg: light-dark(#eaf4e4, #1d3322);
+  --warn: light-dark(#89641e, #e9c575);
+  --warn-bg: light-dark(#fbf3df, #3b301b);
+  --danger: light-dark(#a8443d, #f2a39a);
+  --danger-bg: light-dark(#f8e8e5, #3c2421);
+  --info-bg: light-dark(var(--warm-100), var(--carbon-800));
+
+  /* ---- Familia de producto (docs/brand-architecture.md) ---- */
   --module-personal-ai: light-dark(#43658e, #a0b5ce);
   --module-finance: light-dark(#36766b, #81b8ad);
   --module-business: light-dark(#5b6388, #a8afd0);
   --module-security: light-dark(#9a5156, #d5a0a3);
   --module-developer: light-dark(#687b50, #b0c194);
 
-  /* Refined NEXARO workspace surfaces */
-  --sidebar-width: 248px;
-  --content-gutter: clamp(1rem, 2.3vw, 2rem);
-  --surface-glass: light-dark(rgb(255 255 255 / 88%), rgb(17 29 45 / 92%));
-
-  /* Type scale */
+  /* ---- Tipografía ---- */
   --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --fs-2xs: 0.6875rem; /* 11 px: mínimo legible (etiquetas, metadatos) */
   --fs-xs: 0.75rem;
   --fs-sm: 0.8125rem;
   --fs-md: 0.9375rem;
@@ -66,20 +104,45 @@
   --fs-xl: 1.5rem;
   --fs-2xl: 2rem;
 
-  /* Spacing and shape */
+  /* ---- Espaciado y forma ---- */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
   --space-5: 1.5rem;
   --space-6: 2rem;
-  --radius-sm: 5px;
-  --radius: 8px;
-  --radius-lg: 11px;
-  --scrim: rgb(5 12 22 / 62%);
-  --shadow: 0 1px 3px light-dark(rgb(16 26 43 / 8%), rgb(0 0 0 / 24%));
-  --shadow-overlay: 0 8px 24px light-dark(rgb(16 26 43 / 8%), rgb(0 0 0 / 26%));
-  --shadow-auth: 0 12px 36px light-dark(rgb(16 26 43 / 7%), rgb(0 0 0 / 22%));
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 24px; /* composer */
+  --radius-pill: 999px;
+  --radius-xs: 4px;
+  --control-height: 40px;
+  --touch-target: 44px;
+
+  /* ---- Sombras: discretas; la separación la hacen los bordes ---- */
+  --shadow: none;
+  --shadow-composer: 0 1px 2px light-dark(rgb(35 34 31 / 4%), rgb(0 0 0 / 20%)), 0 4px 16px light-dark(rgb(35 34 31 / 5%), rgb(0 0 0 / 18%));
+  --shadow-overlay: 0 12px 32px light-dark(rgb(26 36 29 / 12%), rgb(0 0 0 / 40%));
+  --shadow-auth: 0 16px 48px light-dark(rgb(26 36 29 / 8%), rgb(0 0 0 / 32%));
+
+  /* ---- Movimiento ---- */
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --transition-fast: .14s var(--ease);
+  --transition: .2s var(--ease);
+
+  /* ---- Marco de la aplicación ---- */
+  --sidebar-width: 264px;
+  --sidebar-width-collapsed: 68px;
+  --topbar-height: 56px;
+  --content-max: 1440px;
+  --reading-max: 760px;
+  --content-gutter: clamp(1rem, 2.5vw, 2rem);
+
+  /* ---- Puntos de corte. Las media queries no admiten var(): estos valores se repiten
+     literalmente en las hojas; si cambias uno, búscalo por su valor. ---- */
+  --bp-mobile: 760px;
+  --bp-tablet: 1050px;
 }
 
 :root[data-theme="light"] { color-scheme: light; }

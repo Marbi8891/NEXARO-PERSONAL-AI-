@@ -31,7 +31,7 @@ export function adminView({ container, shell }) {
     }
   }
 
-  container.append(h("div", { class: "page-body stack admin-page" }, pageHeader({ eyebrow: "CONTROL DE PLATAFORMA", title: "Administración", description: "Gestiona cuentas, auditoría, modelos, uso y operaciones de la instancia." }), h("div", { class: "tabs", role: "tablist" }, buttons), panel));
+  container.append(h("div", { class: "page-body stack admin-page" }, pageHeader({ description: "Cuentas, auditoría, uso y operaciones de esta instalación." }), h("div", { class: "tabs", role: "tablist" }, buttons), panel));
   return select("users", usersPanel);
 }
 
@@ -263,9 +263,9 @@ async function opsPanel(panel) {
       opsStat("Backend", opsBadge(true, "En marcha"), `Activo ${Math.round(s.requests.uptime_seconds / 60)} min`),
       opsStat("Ollama", opsBadge(s.ollama.status === "ok", s.ollama.status === "ok" ? "Conectado" : "Sin conexión"), s.ollama.model),
       opsStat("Modelo", opsBadge(s.ollama.model_ready === true, s.ollama.model_ready === false ? "No instalado" : s.ollama.model_ready ? "Listo" : "Desconocido", s.ollama.model_ready === null)),
-      opsStat("Base de datos", opsBadge(s.database.status === "ok", s.database.status === "ok" ? "Íntegra" : s.database.status), `Esquema v${s.database.schema_version ?? "?"} · ${bytes(s.database.size_bytes)}`),
+      opsStat("Base de datos", opsBadge(s.database.status === "ok", s.database.status === "ok" ? "Íntegra" : s.database.status), `Esquema v${s.database.schema_version ?? "?"}, ${bytes(s.database.size_bytes)}`),
       opsStat("Agentes", String(s.agents.length), s.agents.map((a) => a.id).join(", ")),
-      opsStat("Copia de seguridad", opsBadge(backup[0], backup[1], backup[2]), s.backups.finished_at ? `${formatDate(s.backups.finished_at)} · ${s.backups.age_hours ?? "?"} h` : "Programa scripts/backup_nexaro.ps1"),
+      opsStat("Copia de seguridad", opsBadge(backup[0], backup[1], backup[2]), s.backups.finished_at ? `${formatDate(s.backups.finished_at)} (hace ${s.backups.age_hours ?? "?"} h)` : "Programa scripts/backup_nexaro.ps1"),
     ),
   );
   const resources = h(
@@ -278,7 +278,7 @@ async function opsPanel(panel) {
       opsStat("CPU (carga 1 min)", cpu.load_1m === null ? "—" : String(cpu.load_1m), cpu.cpu_quota ? `Límite: ${cpu.cpu_quota} CPU` : `${cpu.cpus_visible ?? "?"} CPU visibles`),
       opsStat("Memoria del backend", memory.percent === null ? bytes(memory.process_rss_bytes) : `${memory.percent} %`, memory.container_limit_bytes ? `de ${bytes(memory.container_limit_bytes)}` : null),
       opsStat("Disco de datos", disk.percent_used === null ? "—" : `${disk.percent_used} %`, `Libre: ${bytes(disk.free_bytes)}`),
-      opsStat("Peticiones", String(s.requests.requests_total), `5xx: ${s.requests.requests_by_class["5xx"]} · 4xx: ${s.requests.requests_by_class["4xx"]}`),
+      opsStat("Peticiones", String(s.requests.requests_total), `5xx: ${s.requests.requests_by_class["5xx"]}, 4xx: ${s.requests.requests_by_class["4xx"]}`),
       opsStat("Latencia API p50 / p95", lat.p50 === null ? "—" : `${lat.p50} / ${lat.p95} ms`, `${lat.samples} muestras`),
     ),
   );
