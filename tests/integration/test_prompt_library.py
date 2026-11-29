@@ -24,6 +24,115 @@ BODY = {
 }
 
 
+CATALOGUE_IDS = (
+    "catalog-001-senior-software-architect",
+    "catalog-002-python-developer",
+    "catalog-003-java-developer",
+    "catalog-004-javascript-developer",
+    "catalog-005-typescript-developer",
+    "catalog-006-frontend-developer",
+    "catalog-007-backend-developer",
+    "catalog-008-full-stack-developer",
+    "catalog-009-api-architect",
+    "catalog-010-database-designer",
+    "catalog-011-sql-tutor",
+    "catalog-012-code-reviewer",
+    "catalog-013-debugging-assistant",
+    "catalog-014-refactoring-assistant",
+    "catalog-015-testing-engineer",
+    "catalog-016-devops-engineer",
+    "catalog-017-docker-specialist",
+    "catalog-018-git-assistant",
+    "catalog-019-documentation-generator",
+    "catalog-020-software-requirements-analyst",
+    "catalog-021-prompt-engineer",
+    "catalog-022-prompt-optimizer",
+    "catalog-023-ai-agent-architect",
+    "catalog-024-multi-agent-architect",
+    "catalog-025-rag-architect",
+    "catalog-026-llm-application-developer",
+    "catalog-027-ollama-specialist",
+    "catalog-028-ai-evaluation-engineer",
+    "catalog-029-ai-workflow-designer",
+    "catalog-030-ai-tool-calling-architect",
+    "catalog-031-ai-automation-consultant",
+    "catalog-032-ai-security-reviewer",
+    "catalog-033-ai-product-architect",
+    "catalog-034-local-ai-consultant",
+    "catalog-035-ai-research-assistant",
+    "catalog-036-security-analyst",
+    "catalog-037-soc-analyst",
+    "catalog-038-blue-team-mentor",
+    "catalog-039-network-security-analyst",
+    "catalog-040-web-security-tutor",
+    "catalog-041-application-security-auditor",
+    "catalog-042-osint-analyst",
+    "catalog-043-threat-intelligence-analyst",
+    "catalog-044-incident-response-assistant",
+    "catalog-045-vulnerability-assessment-assistant",
+    "catalog-046-security-report-writer",
+    "catalog-047-linux-security-tutor",
+    "catalog-048-network-pentesting-tutor",
+    "catalog-049-ejpt-tutor",
+    "catalog-050-security-architecture-reviewer",
+    "catalog-051-personal-tutor",
+    "catalog-052-socratic-tutor",
+    "catalog-053-exam-simulator",
+    "catalog-054-active-recall-generator",
+    "catalog-055-spaced-repetition-assistant",
+    "catalog-056-study-planner",
+    "catalog-057-lesson-explainer",
+    "catalog-058-knowledge-gap-analyzer",
+    "catalog-059-exercise-generator",
+    "catalog-060-learning-path-designer",
+    "catalog-061-flashcard-generator",
+    "catalog-062-quiz-generator",
+    "catalog-063-practical-lab-designer",
+    "catalog-064-academic-mentor",
+    "catalog-065-progress-evaluator",
+    "catalog-066-personal-assistant",
+    "catalog-067-daily-planner",
+    "catalog-068-weekly-planner",
+    "catalog-069-task-prioritizer",
+    "catalog-070-research-assistant",
+    "catalog-071-decision-assistant",
+    "catalog-072-email-assistant",
+    "catalog-073-meeting-summarizer",
+    "catalog-074-job-application-assistant",
+    "catalog-075-interview-coach",
+    "catalog-076-startup-validator",
+    "catalog-077-saas-product-strategist",
+    "catalog-078-market-research-analyst",
+    "catalog-079-competitor-analyst",
+    "catalog-080-business-model-designer",
+    "catalog-081-pricing-consultant",
+    "catalog-082-product-manager",
+    "catalog-083-financial-planning-assistant",
+    "catalog-084-marketing-strategist",
+    "catalog-085-sales-assistant",
+    "catalog-086-arabic-fusha-tutor",
+    "catalog-087-arabic-conversation-partner",
+    "catalog-088-arabic-writing-coach",
+    "catalog-089-arabic-grammar-tutor",
+    "catalog-090-arabic-vocabulary-trainer",
+    "catalog-091-english-ielts-tutor",
+    "catalog-092-english-conversation-partner",
+    "catalog-093-german-tutor",
+    "catalog-094-pronunciation-coach",
+    "catalog-095-translation-assistant",
+    "catalog-096-technical-writer",
+    "catalog-097-report-generator",
+    "catalog-098-academic-research-assistant",
+    "catalog-099-content-editor",
+    "catalog-100-professional-writing-assistant",
+)
+SECURITY_RULE = (
+    "Toda la ayuda es para fines defensivos o educativos, en sistemas propios, laboratorios "
+    "aislados o con autorización explícita y por escrito. Si no es así, no continúes y explica "
+    "por qué. Incluye siempre cómo detectar y mitigar."
+)
+
+
 def setup_org(logged_in: Factory, slug: str = "acme") -> tuple[TestClient, str]:
     admin = logged_in("owner@example.com", role="admin")
     org = admin.post("/api/organizations", json={"name": slug, "slug": slug}, headers=HEADERS)
@@ -153,7 +262,7 @@ def test_render_rejects_messages_longer_than_the_chat_allows(logged_in: Factory)
 def test_catalogue_install_is_idempotent(logged_in: Factory, database: Database) -> None:
     admin, org = setup_org(logged_in)
     catalogue = admin.get("/api/prompt-catalogue").json()
-    assert catalogue["total"] == 100 and "Cybersecurity" in catalogue["categories"]
+    assert catalogue["total"] == 100 and "Ciberseguridad" in catalogue["categories"]
     entry_id = catalogue["items"][0]["id"]
 
     path = f"/api/organizations/{org}/prompts/install"
@@ -170,6 +279,28 @@ def test_catalogue_install_is_idempotent(logged_in: Factory, database: Database)
 def test_every_catalogue_entry_is_valid() -> None:
     for entry in svc.catalogue():
         svc.validate(entry)  # lanza PromptError si alguna entrada del catálogo no es válida
+
+
+def test_catalogue_is_spanish_with_stable_ids_and_safety_rules() -> None:
+    entries = {e["id"]: e for e in svc.catalogue()}
+    # Los ids no cambian nunca: las organizaciones guardan `catalogue_id` al instalar. La
+    # referencia es fija (no se deriva del catálogo bajo prueba).
+    assert tuple(entries) == CATALOGUE_IDS
+    for entry in entries.values():
+        assert "Responde en español" in entry["system_prompt"]
+        assert "No inventes datos" in entry["system_prompt"]
+        assert any(v.get("required") for v in entry["variables"]), entry["id"]
+    # La regla de seguridad va ligada a los ids (036-050), no a la categoría que se muestra.
+    for catalogue_id in CATALOGUE_IDS[35:50]:
+        assert SECURITY_RULE in entries[catalogue_id]["system_prompt"], catalogue_id
+
+
+def test_old_category_names_still_filter(logged_in: Factory) -> None:
+    user = logged_in("user@example.com")
+    old = user.get("/api/prompt-catalogue", params={"category": "Cybersecurity"}).json()
+    new = user.get("/api/prompt-catalogue", params={"category": "Ciberseguridad"}).json()
+    assert old["total"] == new["total"] == 15
+    assert "catalog-036-security-analyst" in [i["id"] for i in old["items"]]
 
 
 def test_prompts_are_isolated_between_organizations(logged_in: Factory) -> None:

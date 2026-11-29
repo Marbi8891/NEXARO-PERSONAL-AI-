@@ -53,9 +53,23 @@ def _audit(
     )
 
 
+# Nombres de categoría anteriores a la traducción del catálogo: un filtro guardado sigue sirviendo.
+CATEGORY_ALIASES = {
+    "AI & Agents": "IA y agentes",
+    "Business": "Negocio",
+    "Cybersecurity": "Ciberseguridad",
+    "Languages": "Idiomas",
+    "Learning & Education": "Aprendizaje",
+    "Productivity": "Productividad",
+    "Software Development": "Desarrollo de software",
+    "Writing & Research": "Escritura e investigación",
+}
+
+
 @catalogue_router.get("")
 def list_catalogue(user: CurrentUser, category: str | None = None) -> dict[str, Any]:
-    items = [p for p in svc.catalogue() if category is None or p["category"] == category]
+    wanted = CATEGORY_ALIASES.get(category, category) if category else None
+    items = [p for p in svc.catalogue() if wanted is None or p["category"] == wanted]
     return {
         "total": len(items),
         "items": items,
