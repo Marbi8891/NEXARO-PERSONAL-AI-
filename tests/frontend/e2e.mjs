@@ -807,8 +807,12 @@ await check("redacción natural: propuesta con aviso de datos, cambios marcados,
   assert.equal($("#writing-text").value, `${original} Añadido después.`, "propuesta desfasada rechazada");
   assert.match(text(), /El texto ha cambiado desde que pediste la propuesta/);
   fill("#writing-text", original);
+  const previewToggle = [...document.querySelectorAll(".writing-tools button")].find((b) => b.textContent === "Vista previa");
+  previewToggle.click(); // con la vista previa abierta, aplicar también se ve en ella
   [...document.querySelectorAll(".proposal-actions button")].find((b) => b.textContent === "Aplicar").click();
   assert.equal($("#writing-text").value, "Hola <b>mundo</b> desde el modelo falso");
+  assert.match($(".writing-preview").textContent, /desde el modelo falso/, "la vista previa se actualiza");
+  previewToggle.click();
   fill("#writing-text", "Hola <b>mundo</b> desde el modelo falso y algo más.");
   [...document.querySelectorAll(".proposal-actions button")].find((b) => b.textContent === "Deshacer").click();
   assert.equal($("#writing-text").value, "Hola <b>mundo</b> desde el modelo falso y algo más.", "no deshace si se siguió editando");

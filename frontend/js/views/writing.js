@@ -139,6 +139,8 @@ export async function writingView({ container, params, shell }) {
       status.classList.toggle("is-dirty", dirty());
       const words = text.value.trim() ? text.value.trim().split(/\s+/).length : 0;
       counter.textContent = `${words} ${words === 1 ? "palabra" : "palabras"}`;
+      // Con la vista previa abierta, aplicar o deshacer una propuesta también debe verse ahí.
+      if (!preview.hidden) preview.replaceChildren(...renderMarkdown(text.value));
     }
     for (const control of [title, kind, project, text]) control.addEventListener("input", refresh);
 

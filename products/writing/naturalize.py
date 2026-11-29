@@ -317,7 +317,7 @@ _PROTECTED: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "cifra",
         re.compile(
-            r"(?<![\w.,])(?:[-\u2212](?=\d))?(?>\d+(?:[.,]\d+)*)(?:\s?%|\s?€|\s?\$)?(?![\w])"
+            r"(?<![\w.,])(?:[-\u2212](?=\d))?(?=(?P<num>\d+(?:[.,]\d+)*))(?P=num)(?:\s?%|\s?€|\s?\$)?(?![\w])"
         ),
     ),
 )
@@ -333,9 +333,10 @@ def _protected(text: str) -> Counter[tuple[str, str]]:
     items: Counter[tuple[str, str]] = Counter()
     rest = text
     for kind, pattern in _PROTECTED:
-        for match in pattern.findall(rest):
-            value = match if isinstance(match, str) else match[0]
-            items[(kind, value.strip())] += 1
+        # Lectura previa + referencia = grupo atómico compatible con Python 3.10: «3.7cm» no
+        # retrocede hasta extraer «3».
+        for match in pattern.finditer(rest):
+            items[(kind, match.group(0).strip())] += 1
         rest = pattern.sub(" ", rest)  # una fecha no cuenta además como tres cifras
     for line in rest.splitlines():
         for match in _PROPER.finditer(line):
