@@ -113,6 +113,8 @@ def create_app(
                 "code": settings.output_tokens_code,
             },
             history_max_chars=settings.chat_history_max_chars,
+            input_max_chars=settings.ai_max_input_chars,
+            attachment_max_chars=settings.chat_attachment_max_chars,
         ),
         metrics=RequestMetrics(),
     )

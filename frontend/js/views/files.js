@@ -127,11 +127,11 @@ export async function filesView({ container, shell }) {
       h("td", { class: "num" }, formatBytes(file.size_bytes)),
       h("td", {}, h("time", { datetime: file.updated_at }, shortDate(file.updated_at))),
       h("td", {}, h("div", { class: "file-actions" },
-        file.kind === "data" ? h("button", { class: "button secondary small", type: "button", onclick: () => openInDatalab(file.id) }, "Abrir en Data Lab") : null,
-        h("a", { class: "button secondary small", href: api.fileUrl(file.id), download: file.name }, "Descargar"),
+        file.kind === "data" ? h("button", { class: "button secondary small", type: "button", "aria-label": `Abrir en Data Lab: ${file.name}`, onclick: () => openInDatalab(file.id) }, "Abrir en Data Lab") : null,
+        h("a", { class: "button secondary small", href: api.fileUrl(file.id), download: file.name, "aria-label": `Descargar ${file.name}` }, "Descargar"),
         knowledgeMenu(file, rowCleanups),
-        h("button", { class: "button secondary small", type: "button", onclick: rename }, "Renombrar"),
-        h("button", { class: "button danger small", type: "button", onclick: remove }, "Eliminar"))));
+        h("button", { class: "button secondary small", type: "button", "aria-label": `Renombrar ${file.name}`, onclick: rename }, "Renombrar"),
+        h("button", { class: "button danger small", type: "button", "aria-label": `Eliminar ${file.name}`, onclick: remove }, "Eliminar"))));
   }
 
   async function load() {

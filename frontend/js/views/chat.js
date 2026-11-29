@@ -1,7 +1,7 @@
 // Chat: la pantalla principal. Cabecera con el título y el selector de modelo; conversación con
 // ancho de lectura; composer con herramientas (adjuntar, documentos), agente y enviar/detener.
 // Sin conversación activa, saludo y composer centrados con sugerencias que usan agentes reales.
-import { api } from "../api.js";
+import { api, uploadWithProgress } from "../api.js";
 import { icon } from "../components/icons.js";
 import { popover } from "../components/popover.js";
 import { toast } from "../components/toast.js";
@@ -10,14 +10,13 @@ import { renderMarkdown } from "../markdown.js";
 import { navigate } from "../router.js";
 import { rememberAgent, rememberConversation, rememberModel, rememberedAgent, rememberedConversation, rememberedModel, takeChatDraft, takeChatProject } from "../state.js";
 import { formatBytes } from "./models.js";
+import { ACCEPT as ATTACH_ACCEPT, formatBytes as fileSize } from "./files.js";
 
 const PLACEHOLDERS = { tutor: "Cuéntame tu ejercicio o pega tu código..." };
 const DEFAULT_PLACEHOLDER = "Escribe un mensaje";
 const AGENT_ICONS = { general: "chat", developer: "developer", security: "security", research: "search", productivity: "dashboard", data: "finance", tutor: "library" };
 const TOOL_LABELS = { documents: "Consulta documentos" };
-const ATTACH_ACCEPT = ".pdf,.txt,.md,.markdown,.csv,.json,.log,application/pdf,text/plain,text/markdown,text/csv,application/json";
-const isPdf = (file) => file.type === "application/pdf" || /\.pdf$/i.test(file.name);
-const WRITE_ROLES = ["owner", "admin", "member"];
+const MAX_ATTACHMENTS = 5; // igual que el servidor (ADR-0030); los tipos y tamaños los valida /api/files
 const titleFrom = (text) => {
   const clean = String(text ?? "").replace(/\s+/g, " ").trim();
   return clean.length > 60 ? `${clean.slice(0, 57)}...` : clean || "Nueva conversación";
@@ -180,17 +179,17 @@ export async function chatView({ container, params, shell }) {
     renderModels(conversationId ? model : rememberedModel());
   }
 
-  // ---------- Herramientas: adjuntar y consultar documentos de una organización ----------
-  // No hay adjuntos por mensaje en el backend: un archivo adjunto se guarda en los documentos de
-  // la organización elegida (visible para sus miembros) y se activa su consulta en este chat.
+  // ---------- Herramientas: adjuntos (almacenamiento común) y documentos de una organización ----------
+  // Los adjuntos son archivos de Archivos (/api/files, ADR-0030): se suben allí (o se eligen de
+  // los ya guardados) y el mensaje solo envía sus ids. Consultar los documentos de una
+  // organización (Conocimiento) es otra herramienta, opt-in por mensaje.
   let organizations = [];
-  const attached = [];
   const useDocuments = h("input", { id: "use-documents", type: "checkbox", onchange: () => renderContextChips() });
   const documentsOrg = h("select", { id: "documents-org", "aria-label": "Organización de los documentos", onchange: () => renderContextChips() });
   const documentsBar = h("label", { class: "docs-toggle", hidden: true }, useDocuments, h("span", {}, "Consultar documentos de"), documentsOrg);
-  const attachInput = h("input", { id: "chat-attach", type: "file", accept: ATTACH_ACCEPT, class: "visually-hidden", tabindex: "-1", onchange: () => attachFile(attachInput.files?.[0]) });
-  const attachButton = h("button", { class: "menu-item", type: "button", hidden: true, onclick: () => { toolsPicker.close(); attachInput.click(); } }, icon("attach", { size: 16 }), "Adjuntar archivo");
-  const attachNote = h("p", { class: "picker-status", hidden: true }, "Se guarda en los documentos de la organización y lo ven sus miembros.");
+  const attachInput = h("input", { id: "chat-attach", type: "file", accept: ATTACH_ACCEPT, multiple: true, class: "visually-hidden", tabindex: "-1", onchange: () => { addFiles([...attachInput.files]); attachInput.value = ""; } });
+  const attachButton = h("button", { class: "menu-item", type: "button", onclick: () => { toolsPicker.close(); attachInput.click(); } }, icon("attach", { size: 16 }), "Adjuntar archivos");
+  const pickButton = h("button", { class: "menu-item", type: "button", onclick: () => { toolsPicker.close(); filePicker.open(); } }, icon("files", { size: 16 }), "Elegir de Archivos");
   const toolsPicker = popover({
     trigger: { class: "icon-button tools-trigger", "aria-label": "Adjuntar y herramientas", title: "Adjuntar y herramientas", content: [icon("plus", { size: 18 })] },
     panelClass: "picker tools-picker",
@@ -198,9 +197,105 @@ export async function chatView({ container, params, shell }) {
     placement: "up-start",
   });
   destroyers.push(toolsPicker.destroy);
-  const noTools = h("p", { class: "picker-status" }, "Los documentos y adjuntos requieren pertenecer a una organización.");
-  toolsPicker.panel.append(attachButton, attachNote, documentsBar, noTools, h("a", { class: "picker-footer", href: "#/documents" }, "Gestionar documentos"));
+  const noTools = h("p", { class: "picker-status" }, "Consultar documentos requiere pertenecer a una organización.");
+  toolsPicker.panel.append(attachButton, pickButton, h("p", { class: "picker-status" }, "CSV, TSV, JSON, TXT, Markdown o PDF. Se guardan en Archivos."), documentsBar, noTools, h("a", { class: "picker-footer", href: "#/documents" }, "Gestionar documentos"));
   const contextChips = h("div", { class: "composer-context" });
+  const attachmentTray = h("ul", { class: "composer-files", "aria-label": "Adjuntos", hidden: true });
+
+  // Adjuntos pendientes: { key, name, size, type, fileId, status: uploading|ready|error, progress, error, abort, file }
+  let queued = [];
+  let sequence = 0;
+  const uploading = () => queued.some((a) => a.status === "uploading");
+
+  function startUpload(item) {
+    item.status = "uploading";
+    item.progress = 0;
+    item.error = null;
+    const task = uploadWithProgress(item.file, item.name, { projectId: project?.id ?? null, source: "chat", onProgress: (value) => { item.progress = value; renderTray(); } });
+    item.abort = task.abort;
+    renderTray();
+    task.promise.then((stored) => {
+      Object.assign(item, { status: "ready", fileId: stored.id, size: stored.size_bytes, type: stored.mime_type, abort: null });
+      renderTray();
+    }, (error) => {
+      if (!queued.includes(item)) return; // quitado mientras subía
+      Object.assign(item, { status: "error", error: error.message, abort: null });
+      renderTray();
+    });
+  }
+
+  function addFiles(files) {
+    const room = MAX_ATTACHMENTS - queued.length;
+    if (files.length > room) toast(`Como máximo ${MAX_ATTACHMENTS} adjuntos por mensaje.`, { error: true });
+    for (const file of files.slice(0, Math.max(0, room))) {
+      const item = { key: ++sequence, name: file.name, size: file.size, type: file.type, file, fileId: null };
+      queued.push(item);
+      startUpload(item);
+    }
+    input.focus();
+  }
+
+  function addStored(stored) {
+    if (queued.some((a) => a.fileId === stored.id)) return toast("Ese archivo ya está adjunto.");
+    if (queued.length >= MAX_ATTACHMENTS) return toast(`Como máximo ${MAX_ATTACHMENTS} adjuntos por mensaje.`, { error: true });
+    queued.push({ key: ++sequence, name: stored.name, size: stored.size_bytes, type: stored.mime_type, fileId: stored.id, status: "ready", file: null });
+    renderTray();
+  }
+
+  function removeAttachment(item) {
+    item.abort?.(); // cancela la subida si sigue en curso
+    queued = queued.filter((a) => a !== item);
+    renderTray();
+    input.focus();
+  }
+
+  function renderTray() {
+    attachmentTray.hidden = queued.length === 0;
+    attachmentTray.replaceChildren(...queued.map((item) => {
+      const label = item.status === "uploading" ? `Subiendo ${Math.round(item.progress * 100)} %` : item.status === "error" ? item.error : fileSize(item.size);
+      return h("li", { class: `composer-file is-${item.status}` },
+        icon("attach", { size: 14 }),
+        h("span", { class: "composer-file-copy" }, h("span", { class: "composer-file-name" }, item.name), h("span", { class: "composer-file-meta", role: item.status === "error" ? "alert" : null }, label)),
+        item.status === "uploading" ? h("progress", { max: "1", value: String(item.progress), "aria-label": `Progreso de ${item.name}` }) : null,
+        item.status === "error" && item.file ? h("button", { type: "button", class: "composer-file-retry", "aria-label": `Reintentar ${item.name}`, onclick: () => startUpload(item) }, "Reintentar") : null,
+        h("button", { type: "button", class: "chip-remove", "aria-label": item.status === "uploading" ? `Cancelar la subida de ${item.name}` : `Quitar ${item.name}`, onclick: () => removeAttachment(item) }, icon("close", { size: 12 })));
+    }));
+  }
+
+  // Elegir de Archivos: búsqueda y filtro sobre los archivos propios (no se duplica nada).
+  const pickSearch = h("input", { id: "chat-file-search", type: "search", placeholder: "Buscar archivos", "aria-label": "Buscar archivos", autocomplete: "off" });
+  const pickKind = h("select", { id: "chat-file-kind", "aria-label": "Tipo de archivo" }, h("option", { value: "" }, "Todos"), h("option", { value: "data" }, "Datos"), h("option", { value: "document" }, "Documentos"));
+  const pickList = h("div", { class: "file-pick-list" });
+  let stored = [];
+  function renderPickList() {
+    const query = pickSearch.value.trim().toLowerCase();
+    const shown = stored.filter((f) => (!pickKind.value || f.kind === pickKind.value) && (!query || f.name.toLowerCase().includes(query)));
+    pickList.replaceChildren(...(shown.length
+      ? shown.map((f) => h("button", { class: "menu-item", type: "button", onclick: () => { addStored(f); filePicker.close(); input.focus(); } },
+        h("span", {}, f.name), h("span", { class: "picker-desc" }, `${fileSize(f.size_bytes)}, ${f.kind === "data" ? "datos" : "documento"}`)))
+      : [h("p", { class: "picker-status" }, stored.length ? "Ningún archivo coincide." : "Aún no tienes archivos guardados.")]));
+  }
+  pickSearch.addEventListener("input", renderPickList);
+  pickKind.addEventListener("change", renderPickList);
+  const filePicker = popover({
+    trigger: { class: "visually-hidden", "aria-hidden": "true", tabindex: "-1" }, // se abre desde «Elegir de Archivos»
+    panelClass: "picker file-picker",
+    panelLabel: "Elegir de Archivos",
+    placement: "up-start",
+    onOpen: async () => {
+      pickList.replaceChildren(h("p", { class: "picker-status" }, "Cargando..."));
+      try {
+        ({ files: stored } = await api.files());
+      } catch (error) {
+        pickList.replaceChildren(h("p", { class: "picker-status" }, error.message));
+        return;
+      }
+      renderPickList();
+      pickSearch.focus();
+    },
+  });
+  destroyers.push(filePicker.destroy);
+  filePicker.panel.append(h("div", { class: "file-pick-filters" }, pickSearch, pickKind), pickList, h("a", { class: "picker-footer", href: "#/files" }, "Gestionar archivos"));
 
   const selectedOrg = () => organizations.find((o) => o.id === documentsOrg.value);
   function renderContextChips() {
@@ -209,30 +304,8 @@ export async function chatView({ container, params, shell }) {
       chips.push(h("span", { class: "context-chip" }, icon("documents", { size: 14 }), `Documentos de ${selectedOrg().name}`,
         h("button", { type: "button", class: "chip-remove", "aria-label": "Dejar de consultar documentos", onclick: () => { useDocuments.checked = false; renderContextChips(); } }, icon("close", { size: 12 }))));
     }
-    for (const file of attached) chips.push(h("span", { class: "context-chip" }, icon("attach", { size: 14 }), file));
     contextChips.replaceChildren(...chips);
     contextChips.hidden = chips.length === 0;
-    attachButton.hidden = !(selectedOrg() && WRITE_ROLES.includes(selectedOrg().role));
-    attachNote.hidden = attachButton.hidden;
-  }
-
-  async function attachFile(file) {
-    attachInput.value = "";
-    const org = selectedOrg();
-    if (!file || !org) return;
-    const name = file.name.replace(/\.[^.]+$/, "") || file.name;
-    try {
-      if (isPdf(file)) await api.uploadPdf(org.id, file, name);
-      else await api.createDocument(org.id, { title: name, content: await file.text(), source: file.name, mime_type: file.type || null });
-    } catch (error) {
-      toast(error.message, { error: true });
-      return;
-    }
-    attached.push(file.name);
-    if (!useDocuments.disabled) useDocuments.checked = true;
-    renderContextChips();
-    toast(`«${file.name}» guardado en los documentos de ${org.name}.`);
-    input.focus();
   }
 
   async function loadOrganizations() {
@@ -349,7 +422,7 @@ export async function chatView({ container, params, shell }) {
   );
   // Sugerencias bajo el composer, solo sin conversación. Usan agentes y herramientas reales.
   const suggestions = h("ul", { class: "suggestions", "aria-label": "Sugerencias" }, [
-    ["documents", "Analizar un documento", () => { toolsPicker.open(); if (!attachButton.hidden) attachButton.focus(); }],
+    ["documents", "Analizar un documento", () => { toolsPicker.open(); attachButton.focus(); }],
     ["developer", "Escribir código", () => chooseAgent("developer") && input.focus()],
     ["search", "Investigar un tema", () => chooseAgent("research") && input.focus()],
     ["agents", "Elegir un agente", () => agentPicker.open()],
@@ -360,13 +433,14 @@ export async function chatView({ container, params, shell }) {
     setTitle("Nueva conversación");
   }
 
-  function addMessage(role, text, { copy = false } = {}) {
+  function addMessage(role, text, { copy = false, files = [] } = {}) {
     messages.querySelector(".welcome")?.remove();
     chatMain.classList.remove("is-empty");
     const markdown = role === "assistant";
     const node = h("div", { class: `message ${role}${markdown ? " md" : ""}` });
     if (markdown) node.append(...renderMarkdown(text));
     else node.textContent = text;
+    if (files.length) node.append(messageFiles(files));
     if (copy && text) addCopy(node, () => text);
     messages.append(node);
     messages.scrollTop = messages.scrollHeight;
@@ -398,6 +472,17 @@ export async function chatView({ container, params, shell }) {
       }, 1600);
     });
     node.append(h("div", { class: "message-actions" }, button));
+  }
+
+  // Adjuntos de un mensaje: nombre (descargable si el archivo sigue existiendo), tamaño y, si no
+  // entró entero en el contexto, el motivo. Viene de la conversación guardada o del evento
+  // `attachments` del envío.
+  function messageFiles(files) {
+    return h("ul", { class: "message-files", "aria-label": "Adjuntos" }, files.map((f) => h("li", { class: `message-file${f.included === false ? " is-skipped" : ""}` },
+      icon("attach", { size: 14 }),
+      f.file_id ? h("a", { href: api.fileUrl(f.file_id), download: f.name ?? "" }, f.name ?? "archivo") : h("span", {}, "Archivo eliminado"),
+      f.size_bytes ? h("span", { class: "message-file-meta" }, fileSize(f.size_bytes)) : null,
+      f.note ? h("span", { class: "message-file-note" }, f.included === false ? `No se envió: ${f.note}` : f.note) : null)));
   }
 
   function addNote(parent, text, kind = "note") {
@@ -462,7 +547,7 @@ export async function chatView({ container, params, shell }) {
       setTitle(data.conversation.title || titleFrom(data.messages.find((m) => m.role === "user")?.content));
       project = data.conversation.project ?? null;
       renderContextLabel();
-      for (const message of data.messages) addMessage(message.role === "user" ? "user" : "assistant", message.content, { copy: true });
+      for (const message of data.messages) addMessage(message.role === "user" ? "user" : "assistant", message.content, { copy: true, files: message.attachments ?? [] });
       // Al reabrir una conversación se continúa con su modelo y con el agente de la última respuesta.
       await modelsReady;
       renderModels(data.conversation.model || "auto");
@@ -486,10 +571,16 @@ export async function chatView({ container, params, shell }) {
     event.preventDefault();
     const text = input.value.trim();
     if (!text || sending) return;
+    if (uploading()) return toast("Espera a que terminen de subirse los adjuntos.", { error: true });
+    if (queued.some((a) => a.status === "error")) return toast("Hay adjuntos con error: reinténtalos o quítalos antes de enviar.", { error: true });
+    const sentFiles = queued.map((a) => ({ file_id: a.fileId, name: a.name, size_bytes: a.size }));
+    const fileIds = sentFiles.map((f) => f.file_id);
+    queued = [];
+    renderTray();
     setSending(true);
     input.value = "";
     autosize();
-    addMessage("user", text, { copy: true });
+    const userNode = addMessage("user", text, { copy: true, files: sentFiles });
     const pending = addMessage("assistant", "Pensando...");
     pending.classList.add("generating");
     pending.setAttribute("aria-busy", "true");
@@ -508,6 +599,7 @@ export async function chatView({ container, params, shell }) {
         agent: agentId,
         model: modelPicker.element.hidden ? null : model,
         projectId: project?.id ?? null,
+        fileIds,
         onEvent(item) {
           if (item.event === "start") {
             if (item.context) {
@@ -522,6 +614,10 @@ export async function chatView({ container, params, shell }) {
               history.replaceState(null, "", `#/chat/${encodeURIComponent(conversationId)}`);
               setTitle(titleFrom(text));
             }
+          } else if (item.event === "attachments") {
+            // Qué entró realmente en el contexto: sustituye a la lista provisional.
+            const byId = new Map(sentFiles.map((f) => [f.file_id, f]));
+            userNode.querySelector(".message-files")?.replaceWith(messageFiles(item.attachments.map((a) => ({ ...a, size_bytes: byId.get(a.file_id)?.size_bytes }))));
           } else if (item.event === "sources") sources = item.sources;
           else if (item.event === "token") {
             if (!started) {
@@ -572,14 +668,31 @@ export async function chatView({ container, params, shell }) {
 
   const composer = h("form", { class: "composer", onsubmit: onSubmit },
     contextChips,
+    attachmentTray,
     input,
     h("div", { class: "composer-bar" },
       toolsPicker.element,
+      filePicker.element,
       agentPicker.element,
       h("span", { class: "composer-spacer" }),
       send,
     ),
   );
+  // Arrastrar y soltar archivos sobre el composer: misma subida que el selector.
+  composer.addEventListener("dragover", (event) => {
+    if (!event.dataTransfer?.types?.includes("Files")) return;
+    event.preventDefault();
+    composer.classList.add("is-dropping");
+  });
+  composer.addEventListener("dragleave", () => composer.classList.remove("is-dropping"));
+  composer.addEventListener("drop", (event) => {
+    const files = [...(event.dataTransfer?.files ?? [])];
+    composer.classList.remove("is-dropping");
+    if (!files.length) return;
+    event.preventDefault();
+    addFiles(files);
+  });
+
   const chatMain = h("div", { class: "chat-main" },
     messages,
     h("div", { class: "composer-wrap" },

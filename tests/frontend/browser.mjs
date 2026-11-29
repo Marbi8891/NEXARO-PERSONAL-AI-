@@ -21,7 +21,8 @@ async function scenario(name, { scheme, viewport }, run) {
   page.on("pageerror", (error) => problems.push(`${name}: ${error.message}`));
   page.on("console", (message) => {
     const text = message.text();
-    const expected401 = /401 \(Unauthorized\)/.test(text); // /api/auth/me sin sesión
+    // /api/auth/me sin sesión (401) y el adjunto no admitido que se prueba a propósito (415).
+    const expected401 = /401 \(Unauthorized\)|415 \(Unsupported Media Type\)/.test(text);
     if (["error", "warning"].includes(message.type()) && !expected401) problems.push(`${name}: ${text}`);
   });
   try {
@@ -336,21 +337,72 @@ await scenario("historial: búsqueda y grupos por fecha en la barra lateral", { 
   await page.waitForSelector("text=Ninguna conversación coincide.");
 });
 
-await scenario("adjuntar: el archivo va a los documentos de la organización y se consulta", { scheme: "light", viewport: { width: 1280, height: 800 } }, async (page) => {
+await scenario("adjuntar: subir, progreso, errores, quitar, arrastrar y elegir de Archivos; el mensaje conserva sus adjuntos", { scheme: "light", viewport: { width: 1280, height: 800 } }, async (page) => {
   await login(page, "admin@x.io");
   await page.getByRole("button", { name: "Nueva conversación" }).first().click();
   await page.waitForSelector(".welcome");
   await page.getByRole("button", { name: "Adjuntar y herramientas" }).click();
   await page.waitForSelector(".tools-picker:not([hidden])");
-  assert.match(await page.locator(".tools-picker").textContent(), /lo ven sus miembros/, "se avisa de dónde se guarda");
-  await page.setInputFiles("#chat-attach", { name: "nota-adjunta.txt", mimeType: "text/plain", buffer: Buffer.from("El código de acceso del almacén es la palabra girasol.") });
-  await page.waitForSelector(".context-chip:has-text('nota-adjunta.txt')");
-  assert.equal(await page.locator("#use-documents").isChecked(), true, "se activa la consulta de documentos");
-  await page.screenshot({ path: `${OUT}d-light-chat-attach.png` });
-  await page.fill("#message", "girasol");
+  assert.match(await page.locator(".tools-picker").textContent(), /Se guardan en Archivos/, "se dice dónde se guarda");
+
+  // Selector de archivos: dos válidos y uno no admitido (error claro, recuperable).
+  await page.setInputFiles("#chat-attach", [
+    { name: "nota-adjunta.txt", mimeType: "text/plain", buffer: Buffer.from("El código de acceso del almacén es la palabra girasol.") },
+    { name: "inventario.csv", mimeType: "text/csv", buffer: Buffer.from("pieza;stock\nfiltro;12\n") },
+    { name: "programa.exe", mimeType: "application/octet-stream", buffer: Buffer.from("MZ\x90\x00") },
+  ]);
+  await page.waitForSelector(".composer-file.is-ready:has-text('nota-adjunta.txt')");
+  await page.waitForSelector(".composer-file.is-ready:has-text('inventario.csv')");
+  await page.waitForSelector(".composer-file.is-error:has-text('Tipo de archivo no admitido')");
+  await page.fill("#message", "¿Qué dice la nota?");
   await page.press("#message", "Enter");
-  await page.waitForSelector(".message-sources");
-  assert.match(await page.locator(".message-sources").textContent(), /nota-adjunta/);
+  await page.waitForSelector(".toast:has-text('Hay adjuntos con error')");
+  assert.equal(await page.locator(".message.user").count(), 0, "no se envía con un adjunto roto sin decidir");
+  await page.getByRole("button", { name: "Quitar programa.exe" }).click();
+  await page.getByRole("button", { name: "Quitar inventario.csv" }).click();
+  assert.equal(await page.locator(".composer-file").count(), 1, "quitar antes de enviar");
+
+  // Arrastrar y soltar sobre el composer.
+  const drop = await page.evaluateHandle(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(["mes;horas\noctubre;160\n"], "horas.csv", { type: "text/csv" }));
+    return data;
+  });
+  await page.dispatchEvent(".composer", "dragover", { dataTransfer: drop });
+  await page.dispatchEvent(".composer", "drop", { dataTransfer: drop });
+  await page.waitForSelector(".composer-file.is-ready:has-text('horas.csv')");
+  await page.screenshot({ path: `${OUT}d-light-chat-attach.png` });
+
+  let body = null;
+  page.on("request", (request) => { if (request.url().endsWith("/api/chat/stream")) body = JSON.parse(request.postData()); });
+  await page.press("#message", "Enter");
+  await page.waitForSelector(".message.assistant .message-copy");
+  assert.equal(body.file_ids.length, 2, "el mensaje lleva referencias, no contenido");
+  await page.locator(".message.user .message-file a", { hasText: "nota-adjunta.txt" }).waitFor();
+  assert.equal(await page.locator(".composer-file").count(), 0, "la bandeja se vacía al enviar");
+
+  // La conversación conserva sus adjuntos al volver a abrirla.
+  const conversation = await page.evaluate(() => decodeURIComponent(location.hash.split("/")[2]));
+  await page.reload();
+  await page.goto(`/#/chat/${encodeURIComponent(conversation)}`);
+  await page.locator(".message.user .message-file a", { hasText: "horas.csv" }).waitFor();
+  const download = page.waitForEvent("download");
+  await page.locator(".message.user .message-file a", { hasText: "nota-adjunta.txt" }).click();
+  assert.equal((await download).suggestedFilename(), "nota-adjunta.txt");
+
+  // Reutilizar un archivo de Archivos sin volver a subirlo.
+  const before = await page.evaluate(async () => (await (await fetch("/api/files")).json()).usage.files);
+  await page.getByRole("button", { name: "Adjuntar y herramientas" }).click();
+  await page.getByRole("button", { name: "Elegir de Archivos" }).click();
+  await page.waitForSelector(".file-picker:not([hidden]) .menu-item");
+  await page.fill("#chat-file-search", "inventario");
+  await page.locator(".file-picker .menu-item", { hasText: "inventario.csv" }).click();
+  await page.waitForSelector(".composer-file.is-ready:has-text('inventario.csv')");
+  await page.fill("#message", "Resume el inventario");
+  await page.press("#message", "Enter");
+  await page.locator(".message.user .message-file a", { hasText: "inventario.csv" }).waitFor();
+  const after = await page.evaluate(async () => (await (await fetch("/api/files")).json()).usage.files);
+  assert.equal(after, before, "elegir de Archivos no duplica el archivo");
 });
 
 await scenario("proyectos: crear, conversar dentro con su contexto visible y mover conversaciones", { scheme: "light", viewport: { width: 1440, height: 900 } }, async (page) => {
@@ -508,7 +560,7 @@ await scenario("archivos: almacenamiento común compartido por proyectos, Data L
   await page.waitForSelector(".toast:has-text('Añadido a los documentos de Demo Docs')");
   await page.screenshot({ path: `${OUT}d-dark-files.png` });
 
-  await page.getByRole("button", { name: "Abrir en Data Lab" }).click();
+  await page.getByRole("button", { name: "Abrir en Data Lab: pedidos-taller.csv" }).click();
   await page.waitForSelector(".datalab-table");
   assert.match(await page.locator(".datalab-head").textContent(), /2 filas, 3 columnas/);
 

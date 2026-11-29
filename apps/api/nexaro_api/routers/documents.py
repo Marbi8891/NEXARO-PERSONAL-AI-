@@ -19,8 +19,8 @@ from nexaro_api.schemas import DocumentAskRequest, DocumentCreateRequest
 from nexaro_core import files
 from nexaro_core.audit import record_event
 from nexaro_core.database import begin_write
+from products.personal_ai import attachments, pdf
 from products.personal_ai import documents as docs
-from products.personal_ai import pdf
 from products.personal_ai.guard import REFUSAL, restricted_topic
 from products.personal_ai.prompts import build_system_prompt
 
@@ -177,10 +177,7 @@ async def create_from_file(
     except files.StoredFileNotFoundError:
         raise HTTPException(status_code=404, detail="Archivo no encontrado") from None
     try:
-        if meta["mime_type"] == "application/pdf":
-            text = await asyncio.to_thread(pdf.extract_text, data)
-        else:
-            text = data.decode("utf-8-sig")
+        text = await asyncio.to_thread(attachments.extract_text, meta["mime_type"], data)
     except docs.DocumentError as exc:
         raise HTTPException(status_code=_ERRORS[type(exc)], detail=str(exc)) from exc
     title = meta["name"].rsplit(".", 1)[0] or meta["name"]

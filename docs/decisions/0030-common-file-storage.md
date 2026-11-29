@@ -45,6 +45,21 @@ el navegador, pero la persistencia y la gestión de sus archivos pasan por el se
 | Writing | Exportar «A Archivos (.md)» en el proyecto del documento |
 | Proyectos | Lista y sube los archivos del proyecto |
 | Conocimiento | Copia el texto de un archivo propio (TXT, Markdown, CSV, JSON o PDF) |
+| Chat | Adjuntos por mensaje (ver «Ampliación» abajo) |
+
+## Ampliación: adjuntos del chat (2026-11-29)
+
+El chat deja de convertir los adjuntos en documentos de una organización y usa este servicio:
+
+- Sube a `/api/files` (`source=chat`, proyecto de la conversación) o elige archivos existentes.
+- El mensaje envía `file_ids`; el servidor los resuelve con el usuario de la sesión (404 si alguno
+  es ajeno o no existe) y extrae el texto con el mismo código que Conocimiento
+  (`products/personal_ai/attachments.extract_text`).
+- **Migración 18:** `message_files(message_id, position, file_id, included, sent_chars, note)`,
+  solo referencias y hechos del mensaje; trigger de mismo dueño en SQLite y PostgreSQL.
+- El contenido entra en el contexto del mensaje como datos no confiables delimitados
+  (`<adjunto>`), con presupuesto `CHAT_ATTACHMENT_MAX_CHARS` y el límite de entrada del gateway.
+- Detalle: [docs/architecture/chat-file-integration.md](../architecture/chat-file-integration.md).
 
 ## Revisión de ADR-0028
 
@@ -66,5 +81,5 @@ almacenamiento común y abrir desde él.
 
 - La base crece con los archivos: la copia de seguridad tarda más y ocupa más. Vigilarlo en el
   panel de operaciones (tamaño de la base).
-- Chat (adjuntos), Research, agentes y Workspace aún no lo usan: siguientes integraciones
-  (docs/architecture/ecosystem-integration.md §7).
+- Research, agentes y Workspace aún no lo usan: siguientes integraciones
+  (docs/architecture/ecosystem-integration.md §7). El chat lo usa desde la ampliación de arriba.

@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -23,6 +23,12 @@ class ChatRequest(BaseModel):
     # respaldo) o nada (se mantiene el que tenga la conversación).
     model: str | None = Field(
         default=None, min_length=1, max_length=200, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$"
+    )
+
+    # Adjuntos (ADR-0030): ids de archivos PROPIOS del almacenamiento común. Se comprueban con
+    # el usuario autenticado; uno ajeno o inexistente da 404 y no se procesa nada.
+    file_ids: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field(
+        default_factory=list, max_length=5
     )
 
     @property

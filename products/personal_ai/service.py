@@ -15,6 +15,7 @@ from ai_gateway.schemas import ChatMessage, CompletionRequest
 from ai_gateway.streaming import stream_completion
 from nexaro_core.database import Database, begin_write
 from nexaro_core.timeseries import fill_days, last_days
+from products.personal_ai import attachments as att
 from products.personal_ai import documents as docs
 from products.personal_ai import projects
 from products.personal_ai.agents import get_agent
@@ -134,6 +135,7 @@ class ChatOutcome:
     conversation_id: str
     answer: str
     sources: list[dict[str, Any]] | None = None  # None: no se consultaron documentos
+    attachments: list[dict[str, Any]] | None = None  # None: mensaje sin adjuntos
 
 
 @dataclass(frozen=True)
@@ -156,12 +158,16 @@ class PersonalAIService:
         *,
         output_tokens: dict[str, int] | None = None,
         history_max_chars: int | None = None,
+        input_max_chars: int = 32_000,
+        attachment_max_chars: int = 12_000,
     ) -> None:
         self._database = database
         self._provider = provider
         self._model = model
         self._output_tokens = output_tokens or {}
         self._history_max_chars = history_max_chars
+        self._input_max_chars = input_max_chars
+        self._attachment_max_chars = attachment_max_chars
 
     @property
     def model(self) -> str:
@@ -180,6 +186,7 @@ class PersonalAIService:
         model: str | None = None,
         profile: AgentProfile | None = None,
         project_id: str | None = None,
+        attachments: list[att.Attachment] | None = None,
     ) -> ChatOutcome:
         profile = profile or AgentProfile(agent, agent, "", get_agent(agent).tools, None)
         agent = profile.base_agent
@@ -193,7 +200,7 @@ class PersonalAIService:
         conv_id, turn = await asyncio.to_thread(
             self._begin_turn, user_id, message, conversation_id, organization_id, project_id
         )
-        request = self._build_request(
+        request, summary = self._build_request(
             user_id,
             message,
             turn.history,
@@ -203,7 +210,13 @@ class PersonalAIService:
             agent,
             profile.instructions,
             turn.project,
-        ).model_copy(update={"model_override": _effective_model(model, turn.model, profile.model)})
+            attachments,
+        )
+        request = request.model_copy(
+            update={"model_override": _effective_model(model, turn.model, profile.model)}
+        )
+        if summary is not None:
+            await asyncio.to_thread(self._link_attachments, turn.user_message_id, summary)
         try:
             result = await self._provider.complete(request)
         except BaseException:
@@ -213,7 +226,7 @@ class PersonalAIService:
 
         await asyncio.to_thread(self._save_answer, conv_id, result.content, record, model)
         sources = None if hits is None else [_source(h) for h in hits]
-        return ChatOutcome(conv_id, result.content, sources)
+        return ChatOutcome(conv_id, result.content, sources, summary)
 
     async def open_stream(
         self,
@@ -228,6 +241,7 @@ class PersonalAIService:
         model: str | None = None,
         profile: AgentProfile | None = None,
         project_id: str | None = None,
+        attachments: list[att.Attachment] | None = None,
     ) -> tuple[str, AsyncIterator[dict[str, Any]]]:
         """Prepara el turno (lanza ConversationNotFoundError antes de emitir nada) y devuelve
         el id de la conversación y el flujo de eventos: [sources], token*, done o error."""
@@ -244,7 +258,7 @@ class PersonalAIService:
         conv_id, turn = await asyncio.to_thread(
             self._begin_turn, user_id, message, conversation_id, organization_id, project_id
         )
-        request = self._build_request(
+        request, summary = self._build_request(
             user_id,
             message,
             turn.history,
@@ -254,9 +268,15 @@ class PersonalAIService:
             agent,
             profile.instructions,
             turn.project,
-        ).model_copy(update={"model_override": _effective_model(model, turn.model, profile.model)})
+            attachments,
+        )
+        request = request.model_copy(
+            update={"model_override": _effective_model(model, turn.model, profile.model)}
+        )
+        if summary is not None:
+            await asyncio.to_thread(self._link_attachments, turn.user_message_id, summary)
         sources = None if hits is None else [_source(h) for h in hits]
-        return conv_id, self._events(conv_id, request, turn, sources, record, model)
+        return conv_id, self._events(conv_id, request, turn, sources, record, model, summary)
 
     def _build_request(
         self,
@@ -269,10 +289,12 @@ class PersonalAIService:
         agent: str = "general",
         instructions: str = "",
         project: dict[str, Any] | None = None,
-    ) -> CompletionRequest:
+        attachments: list[att.Attachment] | None = None,
+    ) -> tuple[CompletionRequest, list[dict[str, Any]] | None]:
         """`hits` None: documentos desactivados. Lista (aunque vacía): activados. Los fragmentos
-        solo viajan al modelo en este mensaje; en la base se guarda el texto tal cual lo escribió
-        el usuario."""
+        y los adjuntos solo viajan al modelo en este mensaje; en la base se guarda el texto tal
+        cual lo escribió el usuario y, aparte, las referencias a sus archivos (ADR-0030).
+        Devuelve también el resumen de adjuntos (None si no hay)."""
         system = build_system_prompt(agent, instructions, project)
         content = message
         if hits is not None:
@@ -281,7 +303,16 @@ class PersonalAIService:
                 content = f"{docs.build_context(hits)}\n\nPregunta: {message}"
             else:
                 system += docs.NO_FRAGMENTS_RULES
-        return CompletionRequest(
+        summary = None
+        if attachments:
+            system += att.ATTACHMENT_RULES
+            # Lo que quede hasta el límite de entrada del gateway, con margen para las etiquetas.
+            used = len(system) + len(content) + sum(len(m.content) for m in history)
+            budget = min(self._attachment_max_chars, self._input_max_chars - used - 400)
+            block, summary = att.build_context(attachments, budget)
+            if block:
+                content = f"{block}\n\nMensaje del usuario: {content}"
+        request = CompletionRequest(
             model=self._model,
             messages=[
                 ChatMessage(role="system", content=system),
@@ -296,6 +327,20 @@ class PersonalAIService:
             agent=agent,
             project_id=project["id"] if project else None,
         )
+        return request, summary
+
+    def _link_attachments(self, message_id: int, summary: list[dict[str, Any]]) -> None:
+        """Referencias del mensaje a sus archivos (sin copiar nada de `files`). Si el turno se
+        deshace, se borran en cascada con el mensaje."""
+        with self._database.connect() as db:
+            db.executemany(
+                "INSERT INTO message_files (message_id, position, file_id, included, sent_chars,"
+                " note) VALUES (?, ?, ?, ?, ?, ?)",
+                [
+                    (message_id, i, a["file_id"], int(a["included"]), a["chars"], a["note"])
+                    for i, a in enumerate(summary)
+                ],
+            )
 
     def _retrieve(self, organization_id: str | None, message: str) -> list[docs.Hit] | None:
         """Lectura previa al turno: si falla no queda nada que deshacer. El permiso sobre la
@@ -393,11 +438,14 @@ class PersonalAIService:
         sources: list[dict[str, Any]] | None = None,
         agent: str = "general",
         model: str | None = None,
+        attachments: list[dict[str, Any]] | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
         parts: list[str] = []
         completed = False  # el proveedor terminó con `chunk.done`
         cancelled = False  # el cliente cerró el flujo o la tarea se canceló
         try:
+            if attachments is not None:  # aditivo: qué adjuntos entraron y cuáles no (ADR-0030)
+                yield {"event": "attachments", "attachments": attachments}
             if sources is not None:
                 yield {"event": "sources", "sources": sources}
             async for chunk in stream_completion(self._provider, request):
@@ -487,16 +535,32 @@ class PersonalAIService:
     def _recent_history(
         db: sqlite3.Connection, conversation_id: str, max_chars: int | None = None
     ) -> list[ChatMessage]:
+        # Los adjuntos de mensajes anteriores no se reenvían (su texto ocuparía el contexto en
+        # cada turno): el historial solo dice qué archivos acompañaron a cada mensaje.
         rows = db.execute(
             """
-            SELECT role, content FROM messages
-            WHERE conversation_id = ?
-            ORDER BY id DESC
+            SELECT m.role, m.content,
+                   (SELECT group_concat(COALESCE(f.name, 'archivo eliminado'), ', ')
+                      FROM message_files mf LEFT JOIN files f ON f.id = mf.file_id
+                     WHERE mf.message_id = m.id) AS files
+            FROM messages m
+            WHERE m.conversation_id = ?
+            ORDER BY m.id DESC
             LIMIT ?
             """,
             (conversation_id, HISTORY_LIMIT),
         ).fetchall()
-        history = [ChatMessage(role=row["role"], content=row["content"]) for row in rows]
+        history = [
+            ChatMessage(
+                role=row["role"],
+                content=(
+                    f"{row['content']}\n[Adjuntos de este mensaje: {row['files']}]"
+                    if row["files"]
+                    else row["content"]
+                ),
+            )
+            for row in rows
+        ]
         if max_chars is not None:  # de los más recientes hacia atrás, hasta el presupuesto
             kept: list[ChatMessage] = []
             used = 0
@@ -592,9 +656,37 @@ class PersonalAIService:
 
             # Proyecto de la conversación (ADR-0027): id, nombre y si tiene instrucciones.
             project = projects.message_context(db, user_id, conversation_id)["project"]
+            # Adjuntos de todos los mensajes en una sola consulta (ADR-0030). Los metadatos salen
+            # de `files`; si el archivo se borró, `file_id` y `name` vienen a None.
+            linked = db.execute(
+                """
+                SELECT mf.message_id, mf.position, mf.file_id, mf.included, mf.sent_chars,
+                       mf.note, f.name, f.mime_type, f.kind, f.size_bytes
+                FROM message_files mf
+                JOIN messages m ON m.id = mf.message_id
+                LEFT JOIN files f ON f.id = mf.file_id
+                WHERE m.conversation_id = ?
+                ORDER BY mf.message_id, mf.position
+                """,
+                (conversation_id,),
+            ).fetchall()
+        by_message: dict[int, list[dict[str, Any]]] = {}
+        for item in linked:
+            by_message.setdefault(item["message_id"], []).append(
+                {
+                    "file_id": item["file_id"],
+                    "name": item["name"],
+                    "mime_type": item["mime_type"],
+                    "kind": item["kind"],
+                    "size_bytes": item["size_bytes"],
+                    "included": bool(item["included"]),
+                    "chars": item["sent_chars"],
+                    "note": item["note"],
+                }
+            )
         return {
             "conversation": {**dict(conversation), "project": project},
-            "messages": [dict(r) for r in rows],
+            "messages": [{**dict(r), "attachments": by_message.get(r["id"], [])} for r in rows],
         }
 
     def rename_conversation(self, user_id: str, conversation_id: str, title: str) -> str:
