@@ -151,3 +151,21 @@ Los avisos se derivan del estado actual y no se guardan como registros independi
 - Los documentos son contexto, no instrucciones confiables para el modelo.
 - No cargues documentos que no tengas derecho a procesar.
 - Protege las claves API y las credenciales.
+
+## Modelo según la tarea y temperatura
+
+En el selector de modelo del chat, **Según la tarea** (NEXARO Router) clasifica cada mensaje
+(código, redacción, análisis o general) con reglas locales y elige uno de los modelos
+instalados. Si no hay uno adecuado, responde el modelo automático con sus respaldos. Al terminar,
+la respuesta indica qué modelo eligió. La clasificación no envía el texto a ningún servicio ni lo
+registra.
+
+En el mismo panel, **Temperatura** ajusta la variedad de las respuestas (0 = más previsibles,
+2 = más variadas). Por defecto se usa la del modelo. Solo se aplica con Ollama.
+
+## Learning Hub
+
+En Experiencias, **Learning Hub** reúne cursos propios con lecciones, un ejercicio por lección y
+tu progreso (pendiente, en curso, completada) con notas que solo ves tú. Al volver, se abre la
+lección que tenías en curso. **Preguntar al tutor** prepara un mensaje para el agente tutor con la
+lección; lo revisas antes de enviarlo.

@@ -99,3 +99,17 @@ def test_list_models_errors_are_mapped() -> None:
         asyncio.run(
             provider_with(lambda request: httpx.Response(200, json={"otro": 1})).list_models()
         )
+
+
+def test_temperature_is_sent_only_when_set() -> None:
+    seen: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(json.loads(request.content))
+        return httpx.Response(200, json={"message": {"content": "ok"}})
+
+    provider = provider_with(handler)
+    asyncio.run(provider.complete(REQUEST.model_copy(update={"temperature": 0.2})))
+    asyncio.run(provider.complete(REQUEST))
+    assert seen[0]["options"] == {"num_predict": 50, "temperature": 0.2}
+    assert seen[1]["options"] == {"num_predict": 50}  # sin temperatura: la del modelo

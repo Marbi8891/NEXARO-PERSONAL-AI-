@@ -8,7 +8,7 @@ import { toast } from "../components/toast.js";
 import { clear, h } from "../dom.js";
 import { renderMarkdown } from "../markdown.js";
 import { navigate } from "../router.js";
-import { rememberAgent, rememberConversation, rememberModel, rememberedAgent, rememberedConversation, rememberedModel, takeChatDraft, takeChatProject } from "../state.js";
+import { rememberAgent, rememberConversation, rememberModel, rememberTemperature, rememberedAgent, rememberedConversation, rememberedModel, rememberedTemperature, takeChatDraft, takeChatProject } from "../state.js";
 import { formatBytes } from "./models.js";
 import { ACCEPT as ATTACH_ACCEPT, formatBytes as fileSize } from "./files.js";
 
@@ -16,6 +16,7 @@ const PLACEHOLDERS = { tutor: "Cuéntame tu ejercicio o pega tu código..." };
 const DEFAULT_PLACEHOLDER = "Escribe un mensaje";
 const AGENT_ICONS = { general: "chat", developer: "developer", security: "security", research: "search", productivity: "dashboard", data: "finance", tutor: "library" };
 const TOOL_LABELS = { documents: "Consulta documentos" };
+const TASK_NAMES = { coding: "código", writing: "redacción", reasoning: "análisis", general: "general" };
 const MAX_ATTACHMENTS = 5; // igual que el servidor (ADR-0030); los tipos y tamaños los valida /api/files
 const titleFrom = (text) => {
   const clean = String(text ?? "").replace(/\s+/g, " ").trim();
@@ -126,7 +127,30 @@ export async function chatView({ container, params, shell }) {
   destroyers.push(modelPicker.destroy);
   modelPicker.element.hidden = true;
   const modelList = h("fieldset", { id: "chat-model", class: "picker-list" }, h("legend", { class: "visually-hidden" }, "Modelo"));
-  modelPicker.panel.append(modelList, modelHint, h("a", { class: "picker-footer", href: "#/models" }, "Ver todos los modelos"));
+  // Temperatura (ADR-0032): null = la del modelo. Se envía en cada mensaje; es preferencia local.
+  let temperature = rememberedTemperature();
+  const temperatureRange = h("input", { id: "chat-temperature", type: "range", min: "0", max: "2", step: "0.1", "aria-describedby": "chat-temperature-hint" });
+  const temperatureValue = h("output", { for: "chat-temperature", class: "temperature-value" });
+  const temperatureReset = h("button", { type: "button", class: "link-button", onclick: () => setTemperature(null) }, "Usar la del modelo");
+  const temperatureBox = h("div", { class: "temperature-control" },
+    h("label", { for: "chat-temperature", class: "temperature-label" }, "Temperatura"),
+    h("div", { class: "temperature-row" }, temperatureRange, temperatureValue),
+    h("p", { class: "picker-desc", id: "chat-temperature-hint" }, "Baja: respuestas más previsibles. Alta: más variadas. Se aplica con Ollama."),
+    temperatureReset,
+  );
+  temperatureRange.addEventListener("input", () => setTemperature(Number(temperatureRange.value)));
+  function setTemperature(value) {
+    temperature = value;
+    rememberTemperature(value);
+    renderTemperature();
+  }
+  function renderTemperature() {
+    temperatureRange.value = String(temperature ?? 0.8);
+    temperatureValue.textContent = temperature === null ? "Del modelo" : temperature.toFixed(1);
+    temperatureReset.hidden = temperature === null;
+  }
+  renderTemperature();
+  modelPicker.panel.append(modelList, modelHint, temperatureBox, h("a", { class: "picker-footer", href: "#/models" }, "Ver todos los modelos"));
 
   function modelOption(value, name, details) {
     return h("label", { class: "picker-option" },
@@ -141,8 +165,9 @@ export async function chatView({ container, params, shell }) {
     const where = modelInfo?.cloud === true ? "Nube" : modelInfo?.cloud === false ? "Local" : null;
     const heading = [where, modelInfo?.provider].filter(Boolean).join(", ");
     const rows = [modelOption("auto", "Automático", `${modelInfo?.default_model ?? "Modelo predeterminado"}${modelInfo?.fallback?.length ? ", con respaldo" : ""}`)];
+    if (modelInfo?.router?.available) rows.push(modelOption("router", "Según la tarea", "NEXARO Router elige entre los instalados: código, redacción, análisis o general"));
     for (const m of installed) rows.push(modelOption(m.name, m.name, [m.parameter_size, m.quantization, m.size_bytes > 1 ? formatBytes(m.size_bytes) : null].filter(Boolean).join(", ")));
-    if (model !== "auto" && !installed.some((m) => m.name === model)) rows.push(modelOption(model, model, "No instalado"));
+    if (!["auto", "router"].includes(model) && !installed.some((m) => m.name === model)) rows.push(modelOption(model, model, "No instalado"));
     modelList.replaceChildren(modelList.firstChild, heading ? h("p", { class: "picker-group" }, heading) : null, ...rows);
     applyModel();
   }
@@ -153,13 +178,16 @@ export async function chatView({ container, params, shell }) {
     else if (model === "auto") {
       modelHint.textContent = `Activo: ${modelInfo?.default_model ?? "predeterminado"}${modelInfo?.fallback?.length ? ` (respaldo: ${modelInfo.fallback.join(", ")})` : ""}`;
       warning = false;
+    } else if (model === "router") {
+      modelHint.textContent = modelInfo?.router?.available ? "NEXARO Router elige el modelo en cada mensaje; si no hay uno adecuado, usa el automático." : "Este proveedor no permite elegir modelo: se usa el automático.";
+      warning = !modelInfo?.router?.available;
     } else if (!(modelInfo?.models ?? []).some((m) => m.name === model)) modelHint.textContent = `«${model}» no está instalado: elige otro.`;
     else {
       modelHint.textContent = `Activo: ${model}`;
       warning = false;
     }
     modelHint.classList.toggle("is-warning", warning);
-    modelLabel.textContent = model === "auto" ? modelInfo?.default_model ?? "Modelo" : model;
+    modelLabel.textContent = model === "auto" ? modelInfo?.default_model ?? "Modelo" : model === "router" ? "Según la tarea" : model;
     modelPicker.button.classList.toggle("is-warning", warning);
   }
   function setModel(value) {
@@ -345,7 +373,7 @@ export async function chatView({ container, params, shell }) {
         row("Proyecto", project ? project.name : "Ninguno", project ? (project.instructions ? "Con sus instrucciones." : "Sin instrucciones.") : null),
         row("Documentos", docsOn ? selectedOrg().name : "No se consultan", docsOn ? "Solo los fragmentos relevantes para el mensaje." : null),
         row("Agente", currentAgent().name),
-        row("Modelo", model === "auto" ? `Automático (${modelInfo?.default_model ?? "predeterminado"})` : model, providerInfo),
+        row("Modelo", model === "auto" ? `Automático (${modelInfo?.default_model ?? "predeterminado"})` : model === "router" ? "Según la tarea (NEXARO Router)" : model, providerInfo),
       ),
       project ? h("a", { class: "picker-footer", href: `#/projects/${encodeURIComponent(project.id)}` }, "Abrir el proyecto") : null,
     );
@@ -590,6 +618,7 @@ export async function chatView({ container, params, shell }) {
     let truncated = false;
     let aborted = false;
     let sources = null;
+    let routing = null; // NEXARO Router: qué modelo eligió (se muestra al terminar)
     const documentOrganizationId = !documentsBar.hidden && !useDocuments.disabled && useDocuments.checked ? documentsOrg.value : null;
     controller = new AbortController();
     try {
@@ -598,6 +627,7 @@ export async function chatView({ container, params, shell }) {
         documentOrganizationId,
         agent: agentId,
         model: modelPicker.element.hidden ? null : model,
+        temperature,
         projectId: project?.id ?? null,
         fileIds,
         onEvent(item) {
@@ -614,7 +644,8 @@ export async function chatView({ container, params, shell }) {
               history.replaceState(null, "", `#/chat/${encodeURIComponent(conversationId)}`);
               setTitle(titleFrom(text));
             }
-          } else if (item.event === "attachments") {
+          } else if (item.event === "routing") routing = item.routing;
+          else if (item.event === "attachments") {
             // Qué entró realmente en el contexto: sustituye a la lista provisional.
             const byId = new Map(sentFiles.map((f) => [f.file_id, f]));
             userNode.querySelector(".message-files")?.replaceWith(messageFiles(item.attachments.map((a) => ({ ...a, size_bytes: byId.get(a.file_id)?.size_bytes }))));
@@ -648,6 +679,10 @@ export async function chatView({ container, params, shell }) {
       } else addNote(pending, failure, "error");
     } else if (truncated) addNote(pending, "Respuesta cortada por el límite de longitud. Pídeme que continúe.");
     if (sources && !failure) addSources(pending, sources);
+    if (routing && started) {
+      const task = TASK_NAMES[routing.task] ?? routing.task;
+      addNote(pending, routing.fallback ? `Según la tarea (${task}): sin modelo preferido instalado, respondió ${routing.model}.` : `Según la tarea (${task}): respondió ${routing.model}.`);
+    }
     if (live.text) addCopy(pending, () => live.text);
     setSending(false);
     input.focus();
@@ -731,9 +766,13 @@ export async function chatView({ container, params, shell }) {
     }
     setTitle(`Nueva conversación en ${pendingProject.name}`);
   }
-  // Borrador preparado desde la biblioteca de prompts: se coloca en el cuadro, no se envía solo.
-  const draft = takeChatDraft();
-  if (draft) input.value = draft;
+  // Borrador preparado desde la biblioteca de prompts o el Learning Hub: se coloca en el cuadro,
+  // no se envía solo. Si esta vista ya se sustituyó (la conversación recordada no existía y se
+  // volvió a /chat), el borrador se deja para la vista nueva en lugar de perderlo.
+  if (input.isConnected) {
+    const draft = takeChatDraft();
+    if (draft) input.value = draft;
+  }
   autosize();
   input.focus();
 

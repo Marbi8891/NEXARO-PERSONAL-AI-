@@ -72,6 +72,26 @@ export function rememberedModel() {
   }
 }
 
+// Temperatura del chat (ADR-0032), preferencia local por usuario. null = la del modelo.
+const temperatureKey = () => `nexaro_chat_temperature:${user?.id ?? "anon"}`;
+export function rememberTemperature(value) {
+  try {
+    if (value === null) localStorage.removeItem(temperatureKey());
+    else localStorage.setItem(temperatureKey(), String(value));
+  } catch {
+    // Sin almacenamiento: vale solo para esta pantalla.
+  }
+}
+export function rememberedTemperature() {
+  try {
+    const raw = localStorage.getItem(temperatureKey());
+    const value = raw === null ? NaN : Number(raw);
+    return Number.isFinite(value) && value >= 0 && value <= 2 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 // Proyecto para la próxima conversación nueva (página del proyecto → chat). Solo en memoria: se
 // consume una vez; las conversaciones existentes ya guardan su proyecto en el servidor.
 let chatProject = null;

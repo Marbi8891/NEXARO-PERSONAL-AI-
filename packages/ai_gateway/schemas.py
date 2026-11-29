@@ -14,6 +14,9 @@ class CompletionRequest(BaseModel):
     model: str = Field(min_length=1)
     messages: list[ChatMessage] = Field(min_length=1)
     max_output_tokens: int | None = Field(default=None, gt=0)
+    # Temperatura de muestreo (ADR-0032). None: la del modelo. Solo la aplica Ollama; Bedrock
+    # y SageMaker la ignoran (sus rangos válidos dependen del modelo: VERIFY antes de usarla).
+    temperature: float | None = Field(default=None, ge=0.0, le=2.0)
     timeout_seconds: float | None = Field(default=None, gt=0)
     # Modelo elegido por el usuario. El gateway lo usa en el proveedor principal y nunca lo
     # cambia por otro: si no está instalado falla con ModelNotAvailableError (sin respaldo).

@@ -52,6 +52,8 @@ class OllamaProvider:
         options: dict[str, Any] = {}
         if request.max_output_tokens is not None:
             options["num_predict"] = request.max_output_tokens
+        if request.temperature is not None:
+            options["temperature"] = request.temperature
         # num_ctx constante entre peticiones: si cambia, Ollama recarga el modelo.
         if self._num_ctx is not None:
             options["num_ctx"] = self._num_ctx

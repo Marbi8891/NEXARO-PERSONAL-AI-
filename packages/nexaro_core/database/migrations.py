@@ -95,6 +95,9 @@ def platform_migrations() -> list[Migration]:
         ),
         sql_migration(17, "files", MIGRATIONS_DIR / "sqlite" / "0017_files.sql"),
         sql_migration(18, "message_files", MIGRATIONS_DIR / "sqlite" / "0018_message_files.sql"),
+        sql_migration(
+            19, "learning_progress", MIGRATIONS_DIR / "sqlite" / "0019_learning_progress.sql"
+        ),
     ]
 
 
