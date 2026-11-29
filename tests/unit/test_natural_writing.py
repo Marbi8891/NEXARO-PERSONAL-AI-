@@ -150,3 +150,20 @@ def test_diff_marks_word_changes_and_identity() -> None:
 )
 def test_strip_wrapping(raw: str, clean: str) -> None:
     assert nwe.strip_wrapping(raw) == clean
+
+
+@pytest.mark.parametrize(
+    ("original", "rewritten", "missing", "added"),
+    [
+        ("El saldo es -25 euros.", "El saldo es 25 euros.", ["-25"], ["25"]),  # el signo cuenta
+        ("Hay 3 casos y 3.7 pruebas.", "Hay 3.7 pruebas.", ["3"], []),  # 3 no está en 3.7
+        ("Entre 2020-2021 bajó un -3 %.", "Bajó un -3 % entre 2020-2021.", [], []),  # rango
+        ("Saldo -25. Fin.", "Fin. Saldo -25.", [], []),
+    ],
+)
+def test_fidelity_numeric_edge_cases(
+    original: str, rewritten: str, missing: list[str], added: list[str]
+) -> None:
+    result = nwe.fidelity(original, rewritten)
+    assert [m["value"] for m in result["missing"]] == missing
+    assert [a["value"] for a in result["added"]] == added

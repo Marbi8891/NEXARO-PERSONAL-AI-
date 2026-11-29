@@ -801,6 +801,12 @@ await check("redacción natural: propuesta con aviso de datos, cambios marcados,
   [...document.querySelectorAll(".nw-tabs button")].find((b) => b.textContent === "Análisis").click();
   assert.match($(".nw-analysis").textContent, /Exageración sin datos «hito histórico»/);
   assert.match($(".nw-analysis").textContent, /No indica si un texto lo escribió una IA/);
+  // Si el texto cambia después de pedir la propuesta, aplicarla pisaría esos cambios: se rechaza.
+  fill("#writing-text", `${original} Añadido después.`);
+  [...document.querySelectorAll(".proposal-actions button")].find((b) => b.textContent === "Aplicar").click();
+  assert.equal($("#writing-text").value, `${original} Añadido después.`, "propuesta desfasada rechazada");
+  assert.match(text(), /El texto ha cambiado desde que pediste la propuesta/);
+  fill("#writing-text", original);
   [...document.querySelectorAll(".proposal-actions button")].find((b) => b.textContent === "Aplicar").click();
   assert.equal($("#writing-text").value, "Hola <b>mundo</b> desde el modelo falso");
   [...document.querySelectorAll(".proposal-actions button")].find((b) => b.textContent === "Deshacer").click();

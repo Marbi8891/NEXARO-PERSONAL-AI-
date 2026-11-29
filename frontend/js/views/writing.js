@@ -329,8 +329,9 @@ export async function writingView({ container, params, shell }) {
       proposalBox.hidden = false;
       proposalBox.replaceChildren(loadingState("Preparando propuesta..."));
       try {
+        const snapshot = text.value; // el texto al pedir: si cambia, la propuesta ya no encaja
         const result = await api.assistWriting(doc.id, { action, text: source, ...extra });
-        showProposal(result, { action, start, end, selection, source });
+        showProposal(result, { action, start, end, selection, source, snapshot });
       } catch (error) {
         proposalBox.replaceChildren(errorState(error.message));
       } finally {
@@ -338,7 +339,15 @@ export async function writingView({ container, params, shell }) {
       }
     }
 
-    function showProposal(result, { action, start, end, selection, source }) {
+    // Una propuesta se calcula sobre el texto de ese momento: si el usuario lo ha editado después,
+    // aplicarla pisaría sus cambios (o el rango ya no apunta a lo mismo). Se rechaza y se avisa.
+    function stale(snapshot) {
+      if (text.value === snapshot) return false;
+      toast("El texto ha cambiado desde que pediste la propuesta: pídela de nuevo o copia lo que te sirva.", { error: true });
+      return true;
+    }
+
+    function showProposal(result, { action, start, end, selection, source, snapshot }) {
       if (result.refused) {
         proposalBox.replaceChildren(h("p", { class: "message-note" }, result.proposal));
         return;
@@ -349,6 +358,7 @@ export async function writingView({ container, params, shell }) {
         h("div", {}, h("p", { class: "picker-group" }, "Original"), h("p", { class: "proposal-text" }, source)),
         h("div", {}, h("p", { class: "picker-group" }, "Propuesta"), h("p", { class: "proposal-text" }, proposal)));
       const apply = () => {
+        if (stale(snapshot)) return;
         if (appendMode) {
           const at = selection ? end : text.value.length;
           const glue = text.value.slice(0, at).endsWith("\n") || !text.value ? "" : "\n\n";
@@ -394,6 +404,7 @@ export async function writingView({ container, params, shell }) {
         nwSamples.replaceChildren(...files.map((f) => h("option", { value: f.id }, f.name)));
         if (!files.length) nwSamplesField.append(h("span", { class: "hint" }, "Sube a Archivos textos tuyos (.txt, .md o .pdf) para usarlos como muestra."));
       } catch (error) {
+        samplesLoaded = false; // se reintenta al volver a elegir «Mi voz»
         toast(error.message, { error: true });
       }
     });
@@ -416,6 +427,7 @@ export async function writingView({ container, params, shell }) {
       proposalBox.hidden = false;
       proposalBox.replaceChildren(loadingState("Analizando y mejorando la redacción..."));
       try {
+        const snapshot = text.value;
         const result = await api.naturalizeWriting({
           text: source,
           kind: kind.value,
@@ -429,7 +441,7 @@ export async function writingView({ container, params, shell }) {
           model: nwModel.value || null,
           temperature: rememberedTemperature(),
         });
-        showNatural(result, { start, end, selection, source });
+        showNatural(result, { start, end, selection, source, snapshot });
       } catch (error) {
         proposalBox.replaceChildren(errorState(error.message));
       } finally {
@@ -453,7 +465,7 @@ export async function writingView({ container, params, shell }) {
         h("p", { class: "hint" }, analysis.original.note));
     }
 
-    function showNatural(result, { start, end, selection, source }) {
+    function showNatural(result, { start, end, selection, source, snapshot }) {
       if (result.refused) return proposalBox.replaceChildren(h("p", { class: "message-note" }, result.message));
       const proposal = result.rewritten_text;
       const warnings = [];
@@ -473,6 +485,7 @@ export async function writingView({ container, params, shell }) {
         for (const b of event.target.parentElement.children) b.setAttribute("aria-pressed", String(b === event.target));
       } }, label));
       const apply = () => {
+        if (stale(snapshot)) return;
         undo = text.value;
         text.value = selection ? `${text.value.slice(0, start)}${proposal}${text.value.slice(end)}` : proposal;
         refresh();

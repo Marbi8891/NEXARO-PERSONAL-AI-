@@ -306,12 +306,18 @@ def build_message(
 # 3. Fidelidad y cambios
 # ---------------------------------------------------------------------------------------------
 
+MINUS = "-\u2212"  # guion y signo menos tipográfico
+
 _PROTECTED: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("url", re.compile(r"https?://\S+[\w/]")),
     ("email", re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.]+\b")),
     ("fecha", re.compile(r"\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b|\b\d{4}-\d{2}-\d{2}\b")),
     ("cita", re.compile(r"\([A-ZÁÉÍÓÚÑ][\w'-]+(?: et al\.)?,? \d{4}[a-z]?\)|\[\d+(?:[,-]\d+)*\]")),
-    ("cifra", re.compile(r"(?<![\w.,])\d+(?:[.,]\d+)*(?:\s?%|\s?€|\s?\$)?(?![\w])")),
+    # El signo cuenta (-25 no es 25); un guion entre cifras («2020-2021») es un rango, no un signo.
+    (
+        "cifra",
+        re.compile(r"(?<![\w.,])(?:[-\u2212](?=\d))?\d+(?:[.,]\d+)*(?:\s?%|\s?€|\s?\$)?(?![\w])"),
+    ),
 )
 _PROPER = re.compile(r"\b[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)*")
 _SENTENCE_START = re.compile(r"(?:^|[.!?:]\s+|[¿¡«\"(])$")
@@ -344,8 +350,14 @@ def _protected(text: str) -> Counter[tuple[str, str]]:
 
 
 def _has(text: str, value: str) -> bool:
-    """`value` aparece como pieza completa («3» no está dentro de «37»)."""
-    return re.search(rf"(?<![\w.,]){re.escape(value)}(?![\w])", text) is not None
+    """`value` aparece como pieza completa: «3» no está dentro de «37», «3.7» ni «-3» (un guion
+    tras una cifra, como en «2020-2021», es un rango y no un signo)."""
+    for match in re.finditer(rf"(?<![\w.,]){re.escape(value)}(?![\w]|[.,]\d)", text):
+        before = text[: match.start()]
+        is_sign = before[-1:] in MINUS and not before[-2:-1].isdigit() and before != ""
+        if not is_sign:
+            return True
+    return False
 
 
 def fidelity(original: str, rewritten: str) -> dict[str, Any]:
