@@ -15,7 +15,9 @@ from ai_gateway.errors import PolicyError, ProviderError
 from ai_gateway.schemas import ChatMessage, CompletionRequest
 from nexaro_api.context import AppContext
 from nexaro_api.deps import acquire_generation
+from products.personal_ai import org_agents
 from products.personal_ai.agents import AGENTS
+from products.personal_ai.custom_agents import AgentNotFoundError, AgentProfile
 from products.personal_ai.guard import REFUSAL, restricted_topic
 from products.personal_ai.projects import get_project
 from products.personal_ai.prompts import build_system_prompt
@@ -29,11 +31,23 @@ def project_context(
     return None if project_id is None else get_project(db, user_id, project_id)
 
 
-def preferred_agent(project: dict[str, Any] | None, default: str) -> str:
-    """El agente integrado preferido del proyecto, si lo hay; si no, el de la experiencia.
-    Los agentes personales no se aplican aquí todavía: ADR-0029, «Pendiente»."""
+def experience_profile(
+    db: sqlite3.Connection, user_id: str, project: dict[str, Any] | None, default: str
+) -> AgentProfile:
+    """Agente de una experiencia (ADR-0031): el del proyecto, con el MISMO perfil que el chat
+    (integrado, personal activo o de organización con `agents:run`); si el proyecto no tiene o ya
+    no se puede usar (desactivado, sin permiso), el integrado propio de la experiencia."""
     agent = (project or {}).get("agent")
-    return agent if agent in AGENTS else default
+    if agent:
+        try:
+            return org_agents.resolve_profile(db, user_id, agent)
+        except AgentNotFoundError:
+            pass
+    return AgentProfile(default, default, "", AGENTS[default].tools, None)
+
+
+def _model(model: str | None) -> str | None:
+    return None if model in (None, "auto") else model
 
 
 async def complete_once(
@@ -44,32 +58,33 @@ async def complete_once(
     message: str,
     screened: str,
     experience: str,
+    profile: AgentProfile,
     model: str | None = None,
-    agent: str = "general",
     project: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """`screened`: lo que escribió el usuario (instrucción o pregunta), para la guardia de temas.
-    `experience`: quién llama, para el registro de uso (ADR-0029). `project`: proyecto ya
-    comprobado del usuario; sus instrucciones entran igual que en el chat (ADR-0027).
-    Devuelve `{text, refused}`; `refused` si la guardia bloquea la petición (no llega al modelo)."""
+    `experience`: quién llama, para el registro de uso (ADR-0029). `profile`: agente ya
+    resuelto (`experience_profile`); sus reglas e instrucciones entran como en el chat.
+    `project`: proyecto ya comprobado del usuario (ADR-0027). Modelo: `model`, si no el del
+    perfil, si no automático. Devuelve `{text, refused}`; `refused` si la guardia bloquea
+    la petición (no llega al modelo)."""
     if restricted_topic(screened) is not None:
         return {"text": REFUSAL, "refused": True}
+    system = build_system_prompt(profile.base_agent, profile.instructions, project) + rules
     lease = acquire_generation(ctx, f"user:{user['id']}")
     try:
         result = await ctx.provider.complete(
             CompletionRequest(
                 model=ctx.personal_ai.model,
                 messages=[
-                    ChatMessage(
-                        role="system", content=build_system_prompt(agent, "", project) + rules
-                    ),
+                    ChatMessage(role="system", content=system),
                     ChatMessage(role="user", content=message),
                 ],
                 user_id=user["id"],
                 experience=experience,
-                agent=agent,
+                agent=profile.base_agent,
                 project_id=project["id"] if project else None,
-            ).model_copy(update={"model_override": None if model in (None, "auto") else model})
+            ).model_copy(update={"model_override": _model(model or profile.model)})
         )
     except PolicyError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -67,7 +67,7 @@ Configuración Docker: `OBSIDIAN_VAULT_HOST_PATH` define el Vault del host; el c
 | GET/PATCH/DELETE | `/writing/{id}` | sesión (+ `Origin`) | PATCH parcial; cambiar título o texto crea una versión (máx. 50). Ajeno: 404. Auditoría `writing.create/delete`, sin contenido |
 | GET | `/writing/{id}/versions` | sesión | `version`, `title`, `characters`, `created_at`, de la más reciente a la más antigua |
 | POST | `/writing/{id}/versions/{n}/restore` | sesión + `Origin` | crea una versión nueva con el contenido de `n` |
-| POST | `/writing/{id}/assist` | sesión + `Origin` | `{action, text, tone?, instruction?, model?}` → `{proposal, refused, action}`. No guarda nada. Si el documento está en un proyecto, usa sus instrucciones, su agente integrado preferido y su modelo (salvo `model`) |
+| POST | `/writing/{id}/assist` | sesión + `Origin` | `{action, text, tone?, instruction?, model?}` → `{proposal, refused, action}`. No guarda nada. Si el documento está en un proyecto, usa sus instrucciones, su agente (integrado, personal o de organización, con las mismas reglas que el chat; si no se puede usar, `productivity`) y su modelo (salvo `model`). ADR-0031 |
 | POST | `/datalab/analyze` | sesión + `Origin` | `{question, summary, project_id?, model?}` → `{answer, refused}`. `summary`: esquema, estadísticas y hasta 50 filas de muestra calculados en el navegador. `project_id` de otro usuario: 404 |
 
 ## Archivos: almacenamiento común (ADR-0030)

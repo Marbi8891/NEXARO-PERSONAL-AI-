@@ -46,10 +46,10 @@ flowchart TD
 Los contratos HTTP están en `API.md`. Contratos internos que una experiencia nueva debe usar en vez
 de crear los suyos:
 
-- **Llamar al modelo:** `complete_once(ctx, user, rules=..., message=..., screened=..., experience=..., model=None, agent=..., project=None)`.
+- **Llamar al modelo:** `complete_once(ctx, user, rules=..., message=..., screened=..., experience=..., profile=..., model=None, project=None)`.
   Para conversaciones con historial, `PersonalAIService.chat/open_stream`. Nunca un proveedor directo.
 - **Contexto de proyecto:** `project_context(db, user_id, project_id)` (404 si es ajeno) y
-  `preferred_agent(project, default)`.
+  `experience_profile(db, user_id, project, default)` (ADR-0031).
 - **Conocimiento:** `docs.search(db, organization_id, query, limit)` para leer;
   `POST /api/organizations/{org}/documents` (permiso `documents:write`) para escribir.
 - **Agentes:** `AgentProfile` (integrado, personal o de organización) con `tools` ⊆ las del agente base.
@@ -95,8 +95,9 @@ respaldo, y 422 si no está instalado. Precedencia en Writing y Data Lab: el mod
 después el del proyecto, después automático.
 
 **Agente.** Chat: el elegido o el del proyecto (incluidos personales y de organización con
-`agents:run`). Writing y Data Lab: el agente **integrado** preferido del proyecto o el propio de la
-experiencia (`productivity`, `data`).
+`agents:run`). Writing y Data Lab: el del proyecto con el mismo perfil que el chat
+(`experience_profile`, ADR-0031) o, si no se puede usar, el propio de la experiencia
+(`productivity`, `data`).
 
 **Herramientas.** Hoy solo `documents`: el usuario la activa, el backend comprueba que el agente
 la tiene y que el usuario tiene `documents:read`, y audita `agent.tool`.
@@ -137,7 +138,6 @@ documentos, agente y modelo a chat, Writing y Data Lab. La página del proyecto 
 | Tasks | Usar `tasks` (reservada) | Interfaz y API de tareas |
 | Catálogo de modelos por organización | Usar `model_providers` (reservada) como filtro del gateway | Necesidad de restringir modelos por organización |
 | Memoria | Hechos persistentes por usuario/proyecto, editables | Diseño de privacidad (qué se guarda y cómo se borra) |
-| Agentes personales en Writing/Data Lab | Instrucciones del agente personal del proyecto | Bajo; siguiente iteración |
 | Repositorios externos (ERP, OWASP auditor) | Adaptadores como herramientas de agente | Registro de herramientas |
 
 ## 8. Hoja de ruta
@@ -145,7 +145,7 @@ documentos, agente y modelo a chat, Writing y Data Lab. La página del proyecto 
 1. **Hecho en esta rama (ADR-0029):** atribución de uso por experiencia, agente y proyecto; Writing
    y Data Lab dentro de proyectos; Writing → Conocimiento; página de proyecto con Writing; uso por
    experiencia en Administración.
-2. Agentes personales y de organización en Writing y Data Lab (mismo `AgentProfile`).
+2. ~~Agentes personales y de organización en Writing y Data Lab~~: hecho (ADR-0031).
 3. Registro de herramientas común (esquema, permiso, auditoría) migrando `documents`.
 4. Conocimiento por proyecto/usuario y Obsidian como fuente.
 5. ~~Almacenamiento de archivos~~ y ~~adjuntos del chat~~: hechos (ADR-0030).

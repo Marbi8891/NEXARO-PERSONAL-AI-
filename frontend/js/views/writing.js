@@ -83,8 +83,13 @@ export async function writingView({ container, params, shell }) {
     clear(pane).append(loadingState("Abriendo documento..."));
     let doc;
     let projects = [];
+    let agents = [];
     try {
-      [doc, { projects }] = await Promise.all([api.writing(documentId), api.projects().catch(() => ({ projects: [] }))]);
+      [doc, { projects }, { agents }] = await Promise.all([
+        api.writing(documentId),
+        api.projects().catch(() => ({ projects: [] })),
+        api.agents().catch(() => ({ agents: [] })),
+      ]);
     } catch (error) {
       if (error.status === 404) {
         clear(pane).append(emptyState({ title: "Documento no encontrado", text: "No existe o no es tuyo." }));
@@ -94,10 +99,10 @@ export async function writingView({ container, params, shell }) {
       return;
     }
     shell.setTitle(doc.title);
-    pane.replaceChildren(editor(doc, projects));
+    pane.replaceChildren(editor(doc, projects, agents));
   }
 
-  function editor(doc, projects) {
+  function editor(doc, projects, agents) {
     let saved = { title: doc.title, kind: doc.kind, content: doc.content, project_id: doc.project_id };
     const title = h("input", { id: "writing-title", class: "writing-title", value: doc.title, maxlength: "200", "aria-label": "Título" });
     const kind = h("select", { id: "writing-kind", "aria-label": "Tipo" }, KINDS.map(([value, label]) => h("option", { value, selected: value === doc.kind }, label)));
@@ -275,6 +280,16 @@ export async function writingView({ container, params, shell }) {
 
     // ----- Asistente: propone sobre la selección o el documento -----
     const scope = h("p", { class: "hint assist-scope" });
+    // Qué agente propone (ADR-0031): el del proyecto si se puede usar; si no, el de Writing.
+    const agentLine = h("p", { class: "hint assist-agent" });
+    const updateAgent = () => {
+      const preferred = projects.find((p) => p.id === project.value)?.agent;
+      const found = preferred && agents.find((a) => a.id === preferred);
+      const fallback = agents.find((a) => a.id === "productivity")?.name ?? "productividad";
+      agentLine.textContent = found ? `Agente del proyecto: ${found.name}` : `Agente: ${fallback}`;
+    };
+    project.addEventListener("change", updateAgent);
+    updateAgent();
     const updateScope = () => {
       const length = text.selectionEnd - text.selectionStart;
       scope.textContent = length > 0 ? `Sobre la selección (${length} caracteres)` : "Sobre todo el documento";
@@ -345,6 +360,7 @@ export async function writingView({ container, params, shell }) {
     const assistPanel = h("aside", { class: "assist", "aria-label": "Asistente" },
       h("h2", {}, "Asistente"),
       scope,
+      agentLine,
       h("div", { class: "assist-actions" }, ACTIONS.map(([action, label]) => h("button", { class: "chip assist-action", type: "button", onclick: () => run(action) }, label))),
       h("div", { class: "assist-row" }, toneSelect, h("button", { class: "button secondary small", type: "button", onclick: () => run("tone", { tone: toneSelect.value }) }, "Cambiar tono")),
       h("form", { class: "assist-row", onsubmit: (event) => { event.preventDefault(); run("custom", { instruction: instruction.value }); } }, instruction, h("button", { class: "button secondary small", type: "submit" }, "Pedir")),
