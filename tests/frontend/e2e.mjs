@@ -782,6 +782,33 @@ await check("writing: crear, escribir, guardar, propuesta del asistente aplicada
   [...document.querySelectorAll("dialog button")].find((b) => b.textContent === "Eliminar").click();
   await until(() => $(".writing-pane .empty-state") && ![...document.querySelectorAll(".writing-link")].some((a) => a.textContent.includes("Carta al banco")), "eliminado");
 });
+await check("redacción natural: propuesta con aviso de datos, cambios marcados, aplicar y deshacer", async () => {
+  location.hash = "#/writing";
+  await until(() => $(".writing-new"), "lista de documentos");
+  $(".writing-new").click();
+  await until(() => $("#writing-text") && $(".nw"), "editor con redacción natural");
+  const original = "Cabe destacar que este hito histórico sumó 1.200 usuarios.";
+  fill("#writing-text", original);
+  $("#writing-text").dispatchEvent(new window.Event("input"));
+  $(".nw").open = true;
+  [...document.querySelectorAll(".nw button")].find((b) => b.textContent === "Mejorar redacción natural").click();
+  await until(() => $(".nw-tabs"), "propuesta");
+  noLeaks(); // nada de «null» ni «undefined» en la propuesta
+  assert.match($(".nw-warning").textContent, /falta cifra «1\.200»/, "avisa de la cifra que desaparece");
+  assert.ok(!$(".proposal-text b"), "la propuesta del modelo se muestra como texto");
+  [...document.querySelectorAll(".nw-tabs button")].find((b) => b.textContent === "Cambios").click();
+  assert.ok($(".nw-diff del") && $(".nw-diff ins"), "cambios marcados con del/ins");
+  [...document.querySelectorAll(".nw-tabs button")].find((b) => b.textContent === "Análisis").click();
+  assert.match($(".nw-analysis").textContent, /Exageración sin datos «hito histórico»/);
+  assert.match($(".nw-analysis").textContent, /No indica si un texto lo escribió una IA/);
+  [...document.querySelectorAll(".proposal-actions button")].find((b) => b.textContent === "Aplicar").click();
+  assert.equal($("#writing-text").value, "Hola <b>mundo</b> desde el modelo falso");
+  [...document.querySelectorAll(".proposal-actions button")].find((b) => b.textContent === "Deshacer").click();
+  assert.equal($("#writing-text").value, original, "deshacer devuelve el texto anterior");
+  // Limpieza: el documento de prueba no debe alterar los pasos siguientes.
+  const id = decodeURIComponent(location.hash.split("/")[2]);
+  assert.equal((await fetch(`/api/writing/${encodeURIComponent(id)}`, { method: "DELETE" })).status, 204);
+});
 await check("router y temperatura: se envían, el chat dice qué modelo eligió y la temperatura se recuerda", async () => {
   const { api } = await import(pathToFileURL(`${REPO}/frontend/js/api.js`).href);
   await enterChat();

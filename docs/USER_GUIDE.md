@@ -169,3 +169,24 @@ En Experiencias, **Learning Hub** reúne cursos propios con lecciones, un ejerci
 tu progreso (pendiente, en curso, completada) con notas que solo ves tú. Al volver, se abre la
 lección que tenías en curso. **Preguntar al tutor** prepara un mensaje para el agente tutor con la
 lección; lo revisas antes de enviarlo.
+
+## Redacción natural (Writing)
+
+En un documento de Writing, abre **Asistente → Redacción natural**. Trabaja sobre la selección o, si
+no hay, sobre todo el documento (hasta 6.000 caracteres).
+
+1. Elige el **modo** (Natural, Edición a fondo, Profesional, Académico, Técnico, Mi voz o Cambios
+   mínimos), el **nivel** (ligero, equilibrado o profundo), el tono y el idioma.
+2. Pulsa **Mejorar redacción natural**. Verás la propuesta, los **cambios** marcados palabra a
+   palabra y, si lo dejas activado, el **análisis**: qué patrones había (exageraciones, lenguaje
+   corporativo, conectores de relleno, conclusiones genéricas...) y cuáles se han resuelto.
+3. Si la propuesta pierde o añade una cifra, fecha, enlace, cita o nombre, aparece un aviso
+   «Revisa». Compruébalo antes de aplicar.
+4. **Aplicar** cambia el texto (guarda para conservarlo); **Deshacer** lo devuelve como estaba.
+
+**Mi voz** imita tu estilo a partir de hasta 3 textos tuyos que hayas subido a Archivos. Solo se
+usan si los eliges, y solo para el estilo.
+
+Las puntuaciones del análisis son una ayuda editorial por reglas. **No indican si un texto lo
+escribió una IA** y la función no promete que un texto pase detectores: su objetivo es que se
+lea mejor sin cambiar lo que dice.

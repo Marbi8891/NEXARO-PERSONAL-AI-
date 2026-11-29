@@ -220,6 +220,7 @@ export const api = {
   writingVersions: (documentId) => request(`/api/writing/${id(documentId)}/versions`),
   restoreWriting: (documentId, version) => request(`/api/writing/${id(documentId)}/versions/${Number(version)}/restore`, { method: "POST" }),
   assistWriting: (documentId, body) => request(`/api/writing/${id(documentId)}/assist`, { method: "POST", body }),
+  naturalizeWriting: (body) => request("/api/writing/naturalize", { method: "POST", body }),
   analyzeData: (summary, question, projectId = null) => request("/api/datalab/analyze", { method: "POST", body: { summary, question, project_id: projectId } }),
   files: ({ projectId = null, kind = null } = {}) => request(`/api/files${fileQuery({ project_id: projectId, kind })}`),
   uploadFile: async (content, name, { projectId = null, source = "files" } = {}) =>

@@ -12,6 +12,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from ai_gateway.errors import PolicyError, ProviderError
+from ai_gateway.router import ROUTER_MODEL, Task, select_model
 from ai_gateway.schemas import ChatMessage, CompletionRequest
 from nexaro_api.context import AppContext
 from nexaro_api.deps import acquire_generation
@@ -50,6 +51,20 @@ def _model(model: str | None) -> str | None:
     return None if model in (None, "auto") else model
 
 
+async def _route(
+    ctx: AppContext, model: str | None, message: str, task: Task | None
+) -> tuple[str | None, dict[str, Any] | None]:
+    """«router» (ADR-0032) también en las experiencias: elige entre los modelos instalados con
+    la tarea de la experiencia. Sin modelo preferido, automático con respaldos."""
+    if model != ROUTER_MODEL:
+        return _model(model), None
+    lister = getattr(ctx.provider, "available_models", None)
+    info: dict[str, Any] = await lister() if lister is not None else {}
+    installed = info.get("models", []) if info.get("available") else []
+    routing = select_model(message, installed, ctx.personal_ai.router_overrides, task=task)
+    return routing.model, routing.to_dict(ctx.personal_ai.model)
+
+
 async def complete_once(
     ctx: AppContext,
     user: dict[str, Any],
@@ -61,18 +76,23 @@ async def complete_once(
     profile: AgentProfile,
     model: str | None = None,
     project: dict[str, Any] | None = None,
+    temperature: float | None = None,
+    task: Task | None = None,
+    max_output_tokens: int | None = None,
 ) -> dict[str, Any]:
     """`screened`: lo que escribió el usuario (instrucción o pregunta), para la guardia de temas.
     `experience`: quién llama, para el registro de uso (ADR-0029). `profile`: agente ya
     resuelto (`experience_profile`); sus reglas e instrucciones entran como en el chat.
     `project`: proyecto ya comprobado del usuario (ADR-0027). Modelo: `model`, si no el del
-    perfil, si no automático. Devuelve `{text, refused}`; `refused` si la guardia bloquea
-    la petición (no llega al modelo)."""
+    perfil, si no automático («router»: lo elige NEXARO Router con `task`). Devuelve `{text,
+    refused, model, routing}`; `refused` si la guardia bloquea la petición (no llega al
+    modelo); `model`: el que respondió de verdad (respaldo incluido)."""
     if restricted_topic(screened) is not None:
-        return {"text": REFUSAL, "refused": True}
+        return {"text": REFUSAL, "refused": True, "model": None, "routing": None}
     system = build_system_prompt(profile.base_agent, profile.instructions, project) + rules
     lease = acquire_generation(ctx, f"user:{user['id']}")
     try:
+        override, routing = await _route(ctx, model or profile.model, message, task)
         result = await ctx.provider.complete(
             CompletionRequest(
                 model=ctx.personal_ai.model,
@@ -84,7 +104,9 @@ async def complete_once(
                 experience=experience,
                 agent=profile.base_agent,
                 project_id=project["id"] if project else None,
-            ).model_copy(update={"model_override": _model(model or profile.model)})
+                temperature=temperature,
+                max_output_tokens=max_output_tokens,
+            ).model_copy(update={"model_override": override})
         )
     except PolicyError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -92,4 +114,11 @@ async def complete_once(
         raise HTTPException(status_code=502, detail="Error al consultar el servicio de IA") from exc
     finally:
         lease.release()
-    return {"text": result.content, "refused": False}
+    truncated = bool(result.metrics and result.metrics.done_reason == "length")
+    return {
+        "text": result.content,
+        "refused": False,
+        "model": result.model,
+        "routing": routing,
+        "truncated": truncated,
+    }

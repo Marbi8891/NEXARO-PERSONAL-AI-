@@ -38,3 +38,4 @@ Una decisión aceptada no se cambia en silencio: se propone un *DECISION REVIEW*
 | [0031](0031-experience-agents.md) | Agentes del proyecto en Writing y Data Lab | Aceptada |
 | [0032](0032-local-work-integration.md) | Temperatura, NEXARO Router, APEX (fase 1) y Learning Hub | Aceptada |
 | [0033](0033-model-management.md) | Instalar y desinstalar modelos desde Administración | Aceptada |
+| [0034](0034-natural-writing-engine.md) | NEXARO Natural Writing Engine | Aceptada |

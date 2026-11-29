@@ -177,6 +177,10 @@ class PersonalAIService:
     def model(self) -> str:
         return self._model
 
+    @property
+    def router_overrides(self) -> dict[str, str]:
+        return dict(self._router_overrides)
+
     async def chat(
         self,
         user_id: str,
