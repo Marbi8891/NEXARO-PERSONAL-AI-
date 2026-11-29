@@ -793,6 +793,15 @@ await check("learning hub: abre la primera lección, guarda progreso y notas, y 
   await until(() => $(".files-list"), "archivos");
   location.hash = "#/learning";
   await until(() => $("#learning-notes")?.value === "<b>repasar</b> tipos", "continúa la lección en curso");
+  // Salir antes de que cargue no devuelve al usuario a la lección.
+  location.hash = "#/learning";
+  await sleep(0);
+  location.hash = "#/files";
+  await until(() => $(".files-list"), "archivos tras salir de Learning Hub");
+  await sleep(400);
+  assert.equal(location.hash, "#/files", "Learning Hub no secuestra la navegación");
+  location.hash = "#/learning";
+  await until(() => $("#learning-notes")?.value === "<b>repasar</b> tipos", "lección en curso de nuevo");
   [...document.querySelectorAll(".learning-actions button")].find((b) => b.textContent === "Preguntar al tutor").click();
   await until(() => $("#message")?.value.includes("Variables y tipos de datos"), "borrador para el tutor");
   assert.equal(picked("chat-agent"), "tutor");

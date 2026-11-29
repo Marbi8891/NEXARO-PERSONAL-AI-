@@ -29,10 +29,12 @@ export async function learningView({ container, params, shell }) {
     clear(pane).append(errorState(error.message, { onRetry: () => { clear(container); learningView({ container, params, shell }); } }));
     return;
   }
+  if (!layout.isConnected) return;
   renderList();
 
   if (!courseId || !lessonId) {
     const current = await api.learningContinue().then((r) => r.lesson, () => null);
+    if (!layout.isConnected) return; // el usuario ya se fue a otra vista: no se le devuelve aquí
     const first = courses[0]?.lessons[0];
     if (current) return navigate(`/learning/${encodeURIComponent(current.course_id)}/${encodeURIComponent(current.lesson_id)}`);
     if (first) return navigate(`/learning/${encodeURIComponent(courses[0].id)}/${encodeURIComponent(first.id)}`);
