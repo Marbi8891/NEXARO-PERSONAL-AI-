@@ -165,8 +165,10 @@ def create_document(
     *,
     source: str | None = None,
     mime_type: str | None = None,
+    file_id: str | None = None,
 ) -> dict[str, Any]:
-    """Debe llamarse dentro de una transacción de escritura."""
+    """Debe llamarse dentro de una transacción de escritura. `file_id`: archivo del almacenamiento
+    común del que sale el texto (ADR-0030); el documento es una copia y sobrevive a su borrado."""
     text = content.replace("\x00", "").replace("\r\n", "\n").strip()
     if not text:
         raise EmptyDocumentError("El documento está vacío")
@@ -189,8 +191,8 @@ def create_document(
     db.execute(
         """
         INSERT INTO documents (id, organization_id, title, source, mime_type, size_bytes, sha256,
-                               status, created_by)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'processed', ?)
+                               status, created_by, file_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'processed', ?, ?)
         """,
         (
             document_id,
@@ -201,6 +203,7 @@ def create_document(
             len(text.encode()),
             digest,
             created_by,
+            file_id,
         ),
     )
     chunks = split_chunks(text)

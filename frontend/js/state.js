@@ -84,6 +84,17 @@ export function takeChatProject() {
   return project;
 }
 
+// Archivo que Data Lab debe abrir al entrar (Archivos o proyecto → Data Lab). Solo en memoria.
+let datalabFile = null;
+export function setDatalabFile(fileId) {
+  datalabFile = fileId;
+}
+export function takeDatalabFile() {
+  const fileId = datalabFile;
+  datalabFile = null;
+  return fileId;
+}
+
 // Borrador para el chat (biblioteca de prompts → chat). Solo en memoria: se consume una vez.
 let chatDraft = "";
 export function setChatDraft(text) {

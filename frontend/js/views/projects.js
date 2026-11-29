@@ -9,6 +9,7 @@ import { toast } from "../components/toast.js";
 import { clear, h, shortDate } from "../dom.js";
 import { navigate } from "../router.js";
 import { rememberConversation, setChatProject } from "../state.js";
+import { ACCEPT, formatBytes, openInDatalab } from "./files.js";
 
 const MAX_INSTRUCTIONS = 8000;
 
@@ -182,7 +183,18 @@ export async function projectView({ container, params, shell }) {
     }
   }
 
-  function render(project, options, documents) {
+  async function uploadToProject(project, input) {
+    for (const file of input.files) {
+      try {
+        await api.uploadFile(file, file.name, { projectId: project.id });
+      } catch (error) {
+        toast(`${file.name}: ${error.message}`, { error: true });
+      }
+    }
+    await load();
+  }
+
+  function render(project, options, documents, files) {
     shell.setTitle(project.name);
     const organization = options.organizations.find((o) => o.id === project.document_organization_id);
     const agent = options.agents.find((a) => a.id === project.agent);
@@ -214,6 +226,17 @@ export async function projectView({ container, params, shell }) {
         ))))
       : h("p", { class: "hint" }, "Los documentos de Writing que asignes a este proyecto aparecerán aquí y usarán sus instrucciones.");
 
+    // Archivos del proyecto (ADR-0030): el almacenamiento común, filtrado aquí.
+    const fileInput = h("input", { id: "project-files-input", type: "file", accept: ACCEPT, multiple: true, class: "visually-hidden", onchange: (e) => uploadToProject(project, e.target) });
+    const filesList = files.length
+      ? h("ul", { class: "recent-list project-files" }, files.map((f) =>
+        h("li", { class: "project-file" },
+          h("a", { href: api.fileUrl(f.id), download: f.name },
+            h("span", { class: "recent-copy" }, h("strong", {}, f.name), h("small", {}, formatBytes(f.size_bytes))),
+            h("time", { datetime: f.updated_at }, shortDate(f.updated_at))),
+          f.kind === "data" ? h("button", { class: "text-link link-button", type: "button", onclick: () => openInDatalab(f.id) }, "Data Lab") : null)))
+      : h("p", { class: "hint" }, "Los archivos que subas aquí o guardes desde Data Lab y Writing en este proyecto aparecerán aquí.");
+
     clear(body).append(
       pageHeader({
         description: project.description || "Proyecto",
@@ -224,7 +247,10 @@ export async function projectView({ container, params, shell }) {
           h("section", { class: "card" }, h("h2", {}, "Conversaciones"), conversations),
           h("section", { class: "card" },
             h("div", { class: "section-heading" }, h("h2", {}, "Documentos de Writing"), h("button", { class: "text-link link-button", type: "button", onclick: () => newDocument(project) }, "Nuevo documento")),
-            writing)),
+            writing),
+          h("section", { class: "card" },
+            h("div", { class: "section-heading" }, h("h2", {}, "Archivos"), fileInput, h("label", { class: "text-link link-button", for: "project-files-input" }, "Subir archivos")),
+            filesList)),
         h("div", { class: "stack" }, contextCard,
           h("section", { class: "card" }, h("h2", {}, "Eliminar"), h("p", { class: "hint" }, "Las conversaciones se conservan, sin proyecto."), h("button", { class: "button danger", type: "button", onclick: () => remove(project) }, "Eliminar proyecto"))),
       ),
@@ -249,12 +275,13 @@ export async function projectView({ container, params, shell }) {
   async function load() {
     clear(body).append(loadingState("Cargando proyecto..."));
     try {
-      const [project, options, writing] = await Promise.all([
+      const [project, options, writing, stored] = await Promise.all([
         api.project(projectId),
         formOptions(),
         api.writings(projectId).catch(() => ({ documents: [] })),
+        api.files({ projectId }).catch(() => ({ files: [] })),
       ]);
-      render(project, options, writing.documents);
+      render(project, options, writing.documents, stored.files);
     } catch (error) {
       if (error.status === 404) {
         clear(body).append(emptyState({ title: "Proyecto no encontrado", text: "No existe o no es tuyo.", action: h("a", { class: "button secondary", href: "#/projects" }, "Ver proyectos") }));

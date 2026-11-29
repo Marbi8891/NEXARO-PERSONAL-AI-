@@ -490,6 +490,36 @@ await scenario("ecosistema: el proyecto reúne Writing y lo guardado pasa a Cono
   assert.ok(titles.includes("Arquitectura del motor de firmas"), "Conocimiento lo guarda como cualquier documento");
 });
 
+await scenario("archivos: almacenamiento común compartido por proyectos, Data Lab y Conocimiento", { scheme: "dark", viewport: { width: 1440, height: 900 } }, async (page) => {
+  await login(page, "admin@x.io");
+  await page.goto("/#/files");
+  await page.waitForSelector(".files-list");
+  await page.setInputFiles("#files-input", [
+    { name: "pedidos-taller.csv", mimeType: "text/csv", buffer: Buffer.from("fecha;cliente;importe\n2026-11-02;Ruiz;120,50\n2026-11-03;Gómez;80\n") },
+    { name: "politica-garantias.md", mimeType: "text/markdown", buffer: Buffer.from("# Garantías\n\nLas reparaciones tienen tres meses de garantía.") },
+  ]);
+  await page.locator(".files-table .file-name", { hasText: "pedidos-taller.csv" }).waitFor();
+  await page.locator(".files-table .file-name", { hasText: "politica-garantias.md" }).waitFor();
+
+  await page.selectOption("select[aria-label='Proyecto de pedidos-taller.csv']", { label: "NEXARO Antivirus" });
+  await page.waitForSelector(".toast:has-text('Archivo movido')");
+  await page.getByRole("button", { name: "Añadir a Conocimiento: politica-garantias.md" }).click();
+  await page.locator(".knowledge-menu:not([hidden]) .menu-item", { hasText: "Demo Docs" }).click();
+  await page.waitForSelector(".toast:has-text('Añadido a los documentos de Demo Docs')");
+  await page.screenshot({ path: `${OUT}d-dark-files.png` });
+
+  await page.getByRole("button", { name: "Abrir en Data Lab" }).click();
+  await page.waitForSelector(".datalab-table");
+  assert.match(await page.locator(".datalab-head").textContent(), /2 filas, 3 columnas/);
+
+  const projectId = await page.evaluate(async () => (await (await fetch("/api/projects")).json()).projects.find((p) => p.name === "NEXARO Antivirus").id);
+  await page.goto(`/#/projects/${encodeURIComponent(projectId)}`);
+  await page.locator(".project-files a", { hasText: "pedidos-taller.csv" }).waitFor();
+  const download = page.waitForEvent("download");
+  await page.locator(".project-files a", { hasText: "pedidos-taller.csv" }).click();
+  assert.equal((await download).suggestedFilename(), "pedidos-taller.csv");
+});
+
 await scenario("data lab: CSV en el navegador, gráfico y pregunta con el resumen visible", { scheme: "dark", viewport: { width: 1440, height: 900 } }, async (page) => {
   await login(page, "admin@x.io");
   await page.goto("/#/datalab");
@@ -527,7 +557,7 @@ await scenario("resoluciones: panel, chat, modelos y administración sin desbord
     await page.reload(); // el marco decide su estado inicial (barra contraída en tablet) al cargarse
     await page.waitForSelector(".app");
     if (width === 768) assert.equal(await page.evaluate(() => document.querySelector(".app").dataset.sidebar), "collapsed", "en tablet la barra empieza contraída");
-    for (const [route, title, ready] of [["dashboard", "Panel", ".stats"], ["chat", null, ".composer"], ["models", "Modelos", ".models-grid"], ["admin", "Administración", "#admin-panel table"], ["writing", "Writing", ".writing-list .writing-new"], ["datalab", "Data Lab", ".datalab-drop"]]) {
+    for (const [route, title, ready] of [["dashboard", "Panel", ".stats"], ["chat", null, ".composer"], ["models", "Modelos", ".models-grid"], ["admin", "Administración", "#admin-panel table"], ["writing", "Writing", ".writing-list .writing-new"], ["datalab", "Data Lab", ".datalab-drop"], ["files", "Archivos", ".files-list"]]) {
       await page.goto(`/#/${route}`);
       if (title) await page.waitForSelector(`#page-title:has-text('${title}')`);
       await page.waitForSelector(ready);

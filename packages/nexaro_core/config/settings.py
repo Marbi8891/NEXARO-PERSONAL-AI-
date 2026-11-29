@@ -88,6 +88,10 @@ class Settings(BaseSettings):
     )
     log_format: Literal["json", "text"] = Field(default="json", alias="LOG_FORMAT")
     max_body_bytes: int = Field(default=2 * 1024 * 1024, gt=0, alias="MAX_BODY_BYTES")
+    # Almacenamiento común de archivos (ADR-0030): tamaño por archivo (solo en la subida de
+    # /api/files se permite superar MAX_BODY_BYTES) y cuota total por usuario.
+    file_max_bytes: int = Field(default=10 * 1024 * 1024, gt=0, alias="FILE_MAX_BYTES")
+    file_quota_bytes: int = Field(default=500 * 1024 * 1024, gt=0, alias="FILE_QUOTA_BYTES")
     # None = solo en desarrollo. Swagger/OpenAPI describen toda la superficie de la API.
     api_docs: bool | None = Field(default=None, alias="API_DOCS")
 

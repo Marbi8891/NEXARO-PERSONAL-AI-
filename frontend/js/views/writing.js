@@ -146,7 +146,10 @@ export async function writingView({ container, params, shell }) {
     // Al salir de la vista con cambios, se guardan (sin preguntar: no se pierde trabajo).
     cleanups.push(() => {
       document.removeEventListener("keydown", onKey);
-      if (dirty()) api.updateWriting(doc.id, current()).catch(() => {});
+      if (dirty()) {
+        const pending = current();
+        api.updateWriting(doc.id, pending).catch((error) => toast(`No se guardaron los últimos cambios de «${pending.title}»: ${error.message}`, { error: true }));
+      }
     });
 
     // ----- Versiones -----
@@ -235,7 +238,20 @@ export async function writingView({ container, params, shell }) {
     exporter.panel.append(
       h("button", { class: "menu-item", type: "button", onclick: () => { exporter.close(); download(fileName(current().title, "md"), text.value, "text/markdown;charset=utf-8"); } }, "Markdown (.md)"),
       h("button", { class: "menu-item", type: "button", onclick: () => { exporter.close(); download(fileName(current().title, "txt"), text.value, "text/plain;charset=utf-8"); } }, "Texto (.txt)"),
+      h("button", { class: "menu-item", type: "button", onclick: saveToFiles }, "A Archivos (.md)"),
     );
+    // Copia en el almacenamiento común (ADR-0030), en el proyecto del documento.
+    async function saveToFiles() {
+      exporter.close();
+      if (!text.value.trim()) return toast("El documento está vacío.", { error: true });
+      const name = fileName(current().title, "md");
+      try {
+        await api.uploadFile(new Blob([text.value], { type: "text/markdown" }), name, { projectId: project.value || null, source: "writing" });
+        toast(`«${name}» guardado en Archivos.`);
+      } catch (error) {
+        toast(error.message, { error: true });
+      }
+    }
     const previewButton = h("button", { class: "button secondary small", type: "button", "aria-pressed": "false", onclick: () => {
       const on = preview.hidden;
       preview.hidden = !on;

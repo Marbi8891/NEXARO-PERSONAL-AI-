@@ -637,6 +637,35 @@ await check("data lab: el archivo se procesa aquí y la IA solo recibe el resume
   [...document.querySelectorAll("button")].find((b) => b.textContent === "Cerrar archivo").click();
   await until(() => $(".datalab-drop"), "cerrado");
 });
+await check("archivos: Data Lab guarda en el almacenamiento común y vuelve a abrir desde él", async () => {
+  location.hash = "#/datalab";
+  await until(() => $(".datalab-drop"), "zona de carga");
+  const drop = new window.Event("drop", { bubbles: true, cancelable: true });
+  drop.dataTransfer = { files: [new window.File(["ciudad,ventas\nMadrid,10\nLeganés,5\nMadrid,10\n"], "tienda.csv", { type: "text/csv" })] };
+  $(".datalab-drop").dispatchEvent(drop);
+  await until(() => $(".datalab-table"), "tabla");
+  [...document.querySelectorAll(".datalab-actions .chip")].find((b) => b.textContent === "Eliminar filas duplicadas").click();
+  await until(() => text().includes("2 filas"), "limpio");
+  [...document.querySelectorAll("button")].find((b) => b.textContent === "Guardar en Archivos").click();
+  const { api } = await import(pathToFileURL(`${REPO}/frontend/js/api.js`).href);
+  let stored = null;
+  for (let i = 0; i < 100 && !stored; i++) {
+    stored = (await api.files({ kind: "data" })).files.find((f) => f.name === "tienda.csv");
+    if (!stored) await sleep(50);
+  }
+  assert.ok(stored, "guardado en Archivos");
+  assert.equal(stored.source, "datalab");
+  assert.equal(await api.fileText(stored.id), "ciudad,ventas\r\nMadrid,10\r\nLeganés,5", "se guarda lo limpio, no el original");
+
+  [...document.querySelectorAll("button")].find((b) => b.textContent === "Cerrar archivo").click();
+  await until(() => $(".datalab-drop"), "cerrado");
+  $(".datalab-or button").click();
+  await until(() => [...document.querySelectorAll(".stored-files-menu .menu-item")].some((b) => b.textContent === "tienda.csv"), "lista de archivos");
+  [...document.querySelectorAll(".stored-files-menu .menu-item")].find((b) => b.textContent === "tienda.csv").click();
+  await until(() => $(".datalab-table") && text().includes("2 filas, 2 columnas"), "reabierto desde Archivos");
+  [...document.querySelectorAll("button")].find((b) => b.textContent === "Cerrar archivo").click();
+  await api.deleteFile(stored.id);
+});
 await check("writing: crear, escribir, guardar, propuesta del asistente aplicada, versiones y restaurar", async () => {
   location.hash = "#/writing";
   await until(() => $(".writing-new"), "lista de documentos");

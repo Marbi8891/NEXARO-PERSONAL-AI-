@@ -23,6 +23,7 @@ from nexaro_api.routers import (
     datalab,
     documents,
     expenses,
+    files,
     health,
     obsidian,
     org_agents,
@@ -166,7 +167,11 @@ def create_app(
             response.headers.setdefault("Cache-Control", "no-cache")
         return response
 
-    app.add_middleware(BodyLimitMiddleware, max_bytes=settings.max_body_bytes)
+    app.add_middleware(
+        BodyLimitMiddleware,
+        max_bytes=settings.max_body_bytes,
+        overrides={("POST", "/api/files"): max(settings.max_body_bytes, settings.file_max_bytes)},
+    )
     # El último añadido es el más externo: mide también los 413 del límite de cuerpo.
     app.add_middleware(RequestContextMiddleware, metrics=ctx.metrics)
 
@@ -205,6 +210,7 @@ def create_app(
         projects,
         prompts,
         datalab,
+        files,
         writing,
     ):
         app.include_router(module.router)

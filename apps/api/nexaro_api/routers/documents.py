@@ -16,6 +16,7 @@ from nexaro_api.deps import (
     validate_origin,
 )
 from nexaro_api.schemas import DocumentAskRequest, DocumentCreateRequest
+from nexaro_core import files
 from nexaro_core.audit import record_event
 from nexaro_core.database import begin_write
 from products.personal_ai import documents as docs
@@ -70,6 +71,7 @@ def _store(
     content: str,
     source: str | None,
     mime_type: str | None,
+    file_id: str | None = None,
 ) -> dict[str, Any]:
     with ctx.database.connect() as db:
         begin_write(db)
@@ -82,6 +84,7 @@ def _store(
                 content,
                 source=source,
                 mime_type=mime_type,
+                file_id=file_id,
             )
         except docs.DocumentError as exc:
             raise HTTPException(status_code=_ERRORS[type(exc)], detail=str(exc)) from exc
@@ -93,7 +96,11 @@ def _store(
             target_type="document",
             target_id=created["id"],
             ip=client_ip(request),
-            details={"organization": organization_id, "chunks": created["chunk_count"]},
+            details={
+                "organization": organization_id,
+                "chunks": created["chunk_count"],
+                **({"from_file": True} if file_id else {}),
+            },
         )
     return created
 
@@ -150,6 +157,44 @@ async def create_from_pdf(
         content=text,
         source=source,
         mime_type="application/pdf",
+    )
+
+
+@router.post("/from-file/{file_id}", status_code=201)
+async def create_from_file(
+    organization_id: str,
+    file_id: str,
+    request: Request,
+    access: CanWrite,
+    ctx: Ctx,
+) -> dict[str, Any]:
+    """Copia a Conocimiento el texto de un archivo propio del almacenamiento común (ADR-0030).
+    Exige `documents:write` en la organización y ser el dueño del archivo (si no, 404)."""
+    validate_origin(request, ctx)
+    try:
+        with ctx.database.connect() as db:
+            meta, data = files.read_file(db, access.user["id"], file_id)
+    except files.StoredFileNotFoundError:
+        raise HTTPException(status_code=404, detail="Archivo no encontrado") from None
+    try:
+        if meta["mime_type"] == "application/pdf":
+            text = await asyncio.to_thread(pdf.extract_text, data)
+        else:
+            text = data.decode("utf-8-sig")
+    except docs.DocumentError as exc:
+        raise HTTPException(status_code=_ERRORS[type(exc)], detail=str(exc)) from exc
+    title = meta["name"].rsplit(".", 1)[0] or meta["name"]
+    return await asyncio.to_thread(
+        _store,
+        ctx,
+        request,
+        access,
+        organization_id,
+        title=title[:200],
+        content=text,
+        source=meta["name"],
+        mime_type=meta["mime_type"],
+        file_id=file_id,
     )
 
 

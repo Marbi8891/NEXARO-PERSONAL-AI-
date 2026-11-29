@@ -69,6 +69,17 @@ Configuración Docker: `OBSIDIAN_VAULT_HOST_PATH` define el Vault del host; el c
 | POST | `/writing/{id}/assist` | sesión + `Origin` | `{action, text, tone?, instruction?, model?}` → `{proposal, refused, action}`. No guarda nada. Si el documento está en un proyecto, usa sus instrucciones, su agente integrado preferido y su modelo (salvo `model`) |
 | POST | `/datalab/analyze` | sesión + `Origin` | `{question, summary, project_id?, model?}` → `{answer, refused}`. `summary`: esquema, estadísticas y hasta 50 filas de muestra calculados en el navegador. `project_id` de otro usuario: 404 |
 
+## Archivos: almacenamiento común (ADR-0030)
+
+| Método | Ruta | Acceso | Notas |
+|---|---|---|---|
+| GET | `/files?project_id=&kind=` | sesión | archivos propios (`kind`: `data` o `document`) y `usage`: `files`, `used_bytes`, `quota_bytes`, `max_file_bytes`, `max_files` |
+| POST | `/files?name=&project_id=&source=` | sesión + `Origin` | cuerpo crudo con su `Content-Type` (o el de la extensión si es genérico). CSV, TSV, JSON, TXT, Markdown o PDF; se comprueba el contenido. Única ruta que admite hasta `FILE_MAX_BYTES` (10 MiB). 201; 413 tamaño o cuota; 415 tipo; 422 contenido no válido; 404 proyecto ajeno. `source`: experiencia de origen (`files`, `datalab`, `writing`...). Auditoría `file.upload` sin nombre |
+| GET | `/files/{id}` | sesión | metadatos. Ajeno: 404 |
+| GET | `/files/{id}/content` | sesión | descarga siempre como adjunto, con `nosniff` y CSP `sandbox` |
+| PATCH | `/files/{id}` | sesión + `Origin` | `{name?, project_id?}` (`null` lo saca del proyecto) |
+| DELETE | `/files/{id}` | sesión + `Origin` | 204; el contenido se borra si ningún otro archivo lo usa. Auditoría `file.delete` |
+
 ## Panel y avisos
 
 | Método | Ruta | Acceso | Notas |
@@ -117,6 +128,7 @@ Bajo `/organizations/{id}/documents`. Lectura: `documents:read` (todos los roles
 | GET | `/documents` | lista con `chunk_count` y `limits` |
 | POST | `/documents` | `{title, content, source?, mime_type?}`. 422 vacío, 413 más de 200 000 caracteres, 409 duplicado o 100 documentos |
 | POST | `/documents/pdf?title=&source=` | cuerpo binario `Content-Type: application/pdf` (límite `MAX_BODY_BYTES`, 2 MiB por defecto). 415 otro tipo, 413 más de 300 páginas o 200 000 caracteres, 422 PDF no válido, cifrado o sin texto (escaneado; no hay OCR), 409 duplicado. Ver [ADR-0018](docs/decisions/0018-pdf-documents.md) |
+| POST | `/documents/from-file/{file_id}` | copia a Conocimiento el texto de un archivo **propio** del almacenamiento común (TXT, Markdown, CSV, JSON o PDF); `documents:write`. 404 si el archivo no es tuyo. El documento guarda `file_id` y sobrevive al borrado del archivo ([ADR-0030](docs/decisions/0030-common-file-storage.md)) |
 | DELETE | `/documents/{doc_id}` | 204; borrado lógico, elimina sus fragmentos; 404 si no es de esa organización |
 | GET | `/documents/search?q=&limit=5` | fragmentos por relevancia (BM25): `document_id, title, ordinal, snippet, score` |
 | POST | `/documents/ask` | `{question}` → `{answer, sources}`. Sin fragmentos relevantes no consulta al modelo |
