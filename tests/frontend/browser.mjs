@@ -51,14 +51,15 @@ for (const [tag, scheme, viewport] of shots) {
     await page.waitForSelector("form.auth-card");
     assert.equal(await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check("14px Inter"); }), true, "Inter no cargó");
     const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    assert.equal(bg, scheme === "dark" ? "rgb(24, 26, 24)" : "rgb(246, 246, 243)");
+    assert.equal(bg, scheme === "dark" ? "rgb(24, 26, 24)" : "rgb(255, 255, 255)");
     await page.screenshot({ path: `${OUT}${tag}-login.png` });
 
     await login(page, "admin@x.io");
     const studioSheet = await page.evaluate(async () => { const response = await fetch("/css/studio.css"); return { status: response.status, text: await response.text() }; });
     assert.equal(studioSheet.status, 200, "la hoja NEXARO Studio debe servirse desde el frontend");
     assert.match(studioSheet.text, /NEXARO STUDIO/, "la hoja de estilos debe ser la del nuevo diseño");
-    assert.equal(await page.locator(".sidebar").evaluate((el) => getComputedStyle(el).backgroundColor), "rgb(19, 21, 19)");
+    // La barra lateral sigue el tema: gris muy claro en claro, carbón en oscuro.
+    assert.equal(await page.locator(".sidebar").evaluate((el) => getComputedStyle(el).backgroundColor), scheme === "dark" ? "rgb(20, 22, 20)" : "rgb(247, 247, 245)");
     await page.fill("#message", "Hola, ¿qué puedes hacer?");
     await page.press("#message", "Enter");
     await page.waitForSelector(".message.assistant:not(:has-text('Pensando'))");

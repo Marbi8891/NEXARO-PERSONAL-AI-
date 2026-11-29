@@ -19,7 +19,7 @@ export async function securityView({ container, shell }) {
   const period = field({ id: "sec-days", label: "Periodo", options: PERIODS, value: "14" });
   period.input.addEventListener("change", load);
   container.append(body);
-  body.append(pageHeader({ title: "Seguridad", description: "Accesos fallidos, acciones denegadas y bloqueos del registro de auditoría." }));
+  body.append(pageHeader({ description: "Accesos fallidos, acciones denegadas y bloqueos del registro de auditoría." }));
   append(body, [
     h("section", { class: "card security-controls" },
       h("div", { class: "section-heading" },

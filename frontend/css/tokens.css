@@ -14,19 +14,15 @@
 
   /* ---- Primitivos: carbón (oscuro), gris neutro (claro) y verde lima (acento) ---- */
   --carbon-950: #181a18;
-  --carbon-900: #131513;
-  --carbon-850: #1f221f;
-  --carbon-800: #272a26;
-  --carbon-750: #252924;
-  --carbon-700: #333731;
+  --carbon-900: #141614;
+  --carbon-825: #222521;
   --carbon-600: #454b44;
   --carbon-500: #7f867e;
   --gray-400: #a2a8a0;
   --gray-300: #bcc1ba;
-  --gray-200: #dfe1dc;
-  --gray-150: #efefeb;
   --gray-100: #ededea;
-  --gray-50: #f6f6f3;
+  --gray-75: #f4f4f1;
+  --gray-50: #f7f7f5;
   --white: #ffffff;
   --ink-900: #1d1f1c;
   --ink-600: #5c615a;
@@ -38,12 +34,13 @@
   --lime-ink: #171f10;
 
   /* ---- Superficies ---- */
-  --bg: light-dark(var(--gray-50), var(--carbon-950));
-  --panel: light-dark(var(--white), var(--carbon-850));
-  --panel-2: light-dark(var(--gray-150), var(--carbon-800));
-  --border: light-dark(var(--gray-200), var(--carbon-700));
+  /* Página y tarjetas comparten fondo: las zonas se delimitan con un borde fino, no con relieve. */
+  --bg: light-dark(var(--white), var(--carbon-950));
+  --panel: light-dark(var(--white), var(--carbon-950));
+  --panel-2: light-dark(var(--gray-75), var(--carbon-825));
+  --border: light-dark(#e7e8e4, #30342f);
   --border-input: light-dark(var(--ink-500), var(--carbon-500));
-  --surface-glass: light-dark(rgb(255 255 255 / 94%), rgb(24 26 24 / 94%));
+  --surface-glass: light-dark(var(--white), var(--carbon-950));
   --scrim: rgb(4 9 6 / 66%);
 
   /* ---- Texto ---- */
@@ -59,15 +56,16 @@
   --accent-line: light-dark(rgb(77 111 37 / 28%), rgb(196 228 108 / 26%));
   --focus: light-dark(var(--lime-700), var(--lime-400));
 
-  /* ---- Barra lateral: siempre carbón, también en tema claro ---- */
-  --sidebar: var(--carbon-900);
-  --sidebar-text: var(--gray-100);
-  --sidebar-muted: var(--gray-400);
-  --sidebar-subtle: var(--gray-300);
-  --sidebar-active: var(--carbon-750);
-  --sidebar-hover: rgb(255 255 255 / 5%);
-  --sidebar-border: var(--carbon-700);
-  --sidebar-control: var(--carbon-600);
+  /* ---- Barra lateral: sigue el tema (gris muy claro / carbón), un paso por debajo de la página ---- */
+  --sidebar: light-dark(var(--gray-50), var(--carbon-900));
+  --sidebar-text: light-dark(var(--ink-900), var(--gray-100));
+  --sidebar-muted: light-dark(var(--ink-600), var(--gray-400));
+  --sidebar-subtle: light-dark(#3e433d, var(--gray-300));
+  --sidebar-active: light-dark(#ebece8, #242823);
+  --sidebar-hover: light-dark(rgb(0 0 0 / 4%), rgb(255 255 255 / 5%));
+  --sidebar-border: light-dark(#e7e8e4, #2b2f2a);
+  --sidebar-control: light-dark(#d5d7d2, var(--carbon-600));
+  --nav-indicator: light-dark(var(--lime-800), var(--lime-400));
 
   /* ---- Estados ---- */
   --ok: light-dark(#26774b, #9cda74);
@@ -76,7 +74,7 @@
   --warn-bg: light-dark(#fbf3df, #3b301b);
   --danger: light-dark(#a8443d, #f2a39a);
   --danger-bg: light-dark(#f8e8e5, #3c2421);
-  --info-bg: light-dark(var(--gray-150), #262a25);
+  --info-bg: light-dark(var(--gray-75), #262a25);
 
   /* ---- Familia de producto (docs/brand-architecture.md) ---- */
   --module-personal-ai: light-dark(#43658e, #a0b5ce);
@@ -112,7 +110,7 @@
   --touch-target: 44px;
 
   /* ---- Sombras: discretas; la separación la hacen los bordes ---- */
-  --shadow: 0 1px 2px light-dark(rgb(26 36 29 / 6%), rgb(0 0 0 / 24%));
+  --shadow: none;
   --shadow-overlay: 0 12px 32px light-dark(rgb(26 36 29 / 12%), rgb(0 0 0 / 40%));
   --shadow-auth: 0 16px 48px light-dark(rgb(26 36 29 / 8%), rgb(0 0 0 / 32%));
 

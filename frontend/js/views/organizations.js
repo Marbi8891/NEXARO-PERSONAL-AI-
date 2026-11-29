@@ -115,6 +115,6 @@ export async function organizationsView({ container, shell }) {
       )
     : null;
 
-  container.append(h("div", { class: "page-body stack" }, pageHeader({ title: "Organizaciones", description: "Miembros y roles de cada organización." }), create, h("section", { class: "card organization-list" }, h("div", { class: "section-heading" }, h("div", {}, h("h2", {}, "Tus organizaciones")), h("span", { class: "period-label" }, "Membresías")), listArea), detail));
+  container.append(h("div", { class: "page-body stack" }, pageHeader({ description: "Miembros y roles de cada organización." }), create, h("section", { class: "card organization-list" }, h("div", { class: "section-heading" }, h("div", {}, h("h2", {}, "Tus organizaciones")), h("span", { class: "period-label" }, "Membresías")), listArea), detail));
   await loadOrganizations();
 }

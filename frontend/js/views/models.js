@@ -101,7 +101,7 @@ function routesCard(routes) {
 
 export async function modelsView({ container, shell }) {
   shell.setTitle("Modelos");
-  const header = pageHeader({ title: "Modelos", description: "Lo que hay instalado en el proveedor ahora mismo." });
+  const header = pageHeader({ description: "Lo que hay instalado en el proveedor ahora mismo." });
   const body = h("div", { class: "page-body stack models-page" });
   container.append(body);
   const isAdmin = getUser()?.role === "admin";

@@ -30,17 +30,81 @@ defines colours, in two layers:
 
 | Token | Light | Dark | Purpose |
 |---|---|---|---|
-| `--bg` | `#f6f6f3` | `#181a18` | Workspace |
-| `--panel` | `#ffffff` | `#1f221f` | Cards and primary surfaces |
-| `--panel-2` | `#efefeb` | `#272a26` | Secondary surfaces |
+| `--bg` | `#ffffff` | `#181a18` | Workspace |
+| `--panel` | `#ffffff` | `#181a18` | Cards and primary surfaces |
+| `--panel-2` | `#f4f4f1` | `#222521` | Secondary surfaces |
 | `--text` | `#1d1f1c` | `#ededea` | Primary text |
 | `--muted` | `#5c615a` | `#a2a8a0` | Secondary text |
 | `--primary` | `#c4e46c` | `#c4e46c` | Primary action (lime, dark text on top) |
 | `--accent` | `#4d6f25` | `#c4e46c` | Links, eyebrows, emphasis (AA on `--bg`/`--panel`) |
-| `--sidebar` | `#131513` | `#131513` | Navigation shell (charcoal in both themes) |
+| `--sidebar` | `#f7f7f5` | `#141614` | Navigation shell (follows the theme) |
 
 `tests/unit/test_design_tokens.py` resolves `var()` and `light-dark()` and enforces WCAG 2.1 AA for
 every text/background pair in both themes, and fails if any other stylesheet hardcodes a colour.
 State colours communicate status only. Module colours are muted, reserved for small identifiers and
 never used as large decorative blocks.
 
+## Not a template
+
+The workspace should read as a working tool, not as a generated landing page. Rules, enforced by
+`tests/frontend/browser.mjs` where they can be measured:
+
+- No all-caps labels above headings and no `text-transform: uppercase` anywhere visible.
+- No metadata joined with middle dots (`A · B`); write `A, B` or use separate elements.
+- Monospace only for technical values: model names, identifiers, code.
+- Numbers are a row of values with dividers, not identical big-number cards.
+- Charcoal is a neutral grey, not a green-tinted near-black. Lime only for the primary action and focus.
+- Plain copy that says what is on the page. No "How can I help you?", no promotional taglines.
+- Dates from the server are UTC; the interface shows them in the browser's local time.
+
+## Minimal by default
+
+- One title per page: the `h1` in the top bar. Views add one line of context and their actions, not a second heading.
+- One surface. Page and cards share the background; areas are separated by 1px borders, without shadows.
+- The sidebar follows the theme (very light grey in light mode, charcoal in dark mode). Navigation groups are separated by space, with no headings.
+- Secondary controls appear when needed: copy appears on hover (always visible on touch screens); the agent and model hints appear only when they warn about something.
+
+## Typography and layout
+
+Inter remains the main typeface. System monospace is used for code, IDs and technical values.
+The layout uses compact spacing, a radius hierarchy of 4/6/10px (badges, controls, areas), 1px
+borders and no shadows. Avoid oversized promotional headings inside the operational application.
+
+## Interface principles
+
+1. Prefer neutral surfaces and clear information hierarchy.
+2. Use lime sparingly: primary action and focus. No gradients or decorative shapes.
+3. Keep status colours semantic and consistent.
+4. Use real API data only; do not introduce decorative or simulated metrics.
+5. Preserve keyboard navigation, reduced motion and WCAG AA contrast requirements.
+6. The identity refresh does not change API contracts, routing, authentication, data model or deployment.
+
+## Brand family
+
+NEXARO is the master brand. Product names retain the same wordmark and symbol, with a descriptor and a restrained accent. Current naming and governance rules are documented in [Brand Architecture](brand-architecture.md). Future product identities must not imply functionality that has not shipped.
+
+## Implementation
+
+- Tokens: `frontend/css/tokens.css` (single source of colour, type, spacing, radius, shadow, motion and layout values)
+- Workspace layer: `frontend/css/studio.css`, loaded last; uses semantic tokens only
+- Icons: `frontend/js/components/icons.js` (inline SVG built with `createElementNS`, no `innerHTML`, CSP-safe)
+- Symbol: `frontend/icons/symbol.svg`
+- Wordmark lockup: `frontend/js/components/brand.js`
+- Browser metadata: `frontend/index.html`
+- PWA metadata: `frontend/manifest.webmanifest`
+
+No new runtime dependencies or framework migration are introduced.
+
+
+## Page composition
+
+The authenticated workspace uses one page title (top bar), section headings and bordered areas.
+The dashboard presents only API-backed account and platform metrics. Agent management separates the
+built-in catalogue from personal agents; available tools are shown from the agent data returned by the
+API. Responsive grids collapse to a single column on narrow viewports. These patterns are presentation
+only and do not introduce new API capabilities.
+
+
+## Reusable view patterns
+
+Authenticated modules share the pageHeader component for a context line and page actions (the page title is the top bar `h1`). Documents, prompts, finance, organizations, developer, security, administration and profile views use the same surface, form, table, filter and responsive rules. The sign-in and access-request forms share the same account surface and focus treatment. These patterns are presentation-only: authorization, form behavior, API calls and data ownership remain enforced by the existing application.

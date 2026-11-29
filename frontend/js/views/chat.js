@@ -15,13 +15,14 @@ export async function chatView({ container, sidebar, params, shell }) {
 
   const messages = h("div", { class: "messages", role: "log", "aria-live": "polite" });
   const PLACEHOLDERS = { tutor: "Cuéntame tu ejercicio o pega tu código..." };
-  const DEFAULT_PLACEHOLDER = "Escribe tu mensaje...";
-  const input = h("textarea", { id: "message", rows: "2", placeholder: DEFAULT_PLACEHOLDER, "aria-label": "Mensaje", maxlength: "8000" });
+  const DEFAULT_PLACEHOLDER = "Escribe un mensaje";
+  const input = h("textarea", { id: "message", rows: "2", placeholder: DEFAULT_PLACEHOLDER, "aria-label": "Mensaje", "aria-describedby": "message-keys", title: "Intro envía. Mayús + Intro salta de línea.", maxlength: "8000" });
   // Agente especializado (ADR-0022): la lista llega de GET /api/agents; hasta entonces, el general.
   // Se recuerda entre visitas.
   let agents = [{ id: "general", name: "Asistente general", description: "", tools: ["documents"] }];
-  const agentSelect = h("select", { id: "chat-agent" });
-  const agentHint = h("span", { class: "hint", id: "chat-agent-hint" });
+  const agentSelect = h("select", { id: "chat-agent", "aria-describedby": "chat-agent-hint" });
+  // La descripción del agente va en el title del selector; aquí solo para lectores de pantalla.
+  const agentHint = h("span", { class: "visually-hidden", id: "chat-agent-hint" });
   const agentBar = h("label", { class: "mode-toggle" }, h("span", {}, "Agente"), agentSelect, agentHint);
   const currentAgent = () => agents.find((a) => a.id === agentSelect.value) || agents[0];
   function renderAgents(selected) {
@@ -40,6 +41,7 @@ export async function chatView({ container, sidebar, params, shell }) {
     const agent = currentAgent();
     input.placeholder = PLACEHOLDERS[agent.id] || DEFAULT_PLACEHOLDER;
     agentHint.textContent = agent.description;
+    agentSelect.title = agent.description || agent.name;
     const canRead = agent.tools.includes("documents");
     useDocuments.disabled = !canRead;
     documentsOrg.disabled = !canRead;
@@ -86,6 +88,8 @@ export async function chatView({ container, sidebar, params, shell }) {
     else if (value === "auto") modelHint.textContent = `Activo: ${modelInfo?.default_model ?? "predeterminado"}${modelInfo?.fallback?.length ? " (con respaldo)" : ""}`;
     else if (!(modelInfo?.models ?? []).some((m) => m.name === value)) modelHint.textContent = `«${value}» no está instalado: elige otro.`;
     else modelHint.textContent = `Activo: ${value}`;
+    // «Activo: …» repite lo que ya dice el selector: solo se muestra si hay un problema.
+    modelHint.classList.toggle("is-warning", !/^Activo: /.test(modelHint.textContent));
   }
   modelSelect.addEventListener("change", () => {
     applyModel();
@@ -131,7 +135,7 @@ export async function chatView({ container, sidebar, params, shell }) {
   // Copia el texto original del mensaje (no el HTML pintado). Solo con la API del portapapeles:
   // si el navegador la bloquea (contexto no seguro, permisos), se avisa en lugar de fallar en silencio.
   function addCopy(node, getText) {
-    const label = h("span", {}, "Copiar");
+    const label = h("span", { class: "visually-hidden" }, "Copiar");
     const button = h("button", { class: "message-copy", type: "button", "aria-label": "Copiar mensaje", title: "Copiar mensaje" }, icon("copy", { size: 15 }), label);
     let timer = null;
     button.addEventListener("click", async () => {
@@ -144,10 +148,12 @@ export async function chatView({ container, sidebar, params, shell }) {
       }
       button.replaceChildren(icon("check", { size: 15 }), label);
       label.textContent = "Copiado";
+      button.setAttribute("aria-label", "Copiado");
       clearTimeout(timer);
       timer = setTimeout(() => {
         button.replaceChildren(icon("copy", { size: 15 }), label);
         label.textContent = "Copiar";
+        button.setAttribute("aria-label", "Copiar mensaje");
       }, 1600);
     });
     node.append(h("div", { class: "message-actions" }, button));
@@ -390,10 +396,8 @@ export async function chatView({ container, sidebar, params, shell }) {
         "div",
         { class: "composer-wrap" },
         h("form", { class: "composer", onsubmit: onSubmit }, input, send),
-        agentBar,
-        modelBar,
-        documentsBar,
-        h("div", { class: "composer-hint" }, "Mayús + Intro para saltar de línea"),
+        h("span", { class: "visually-hidden", id: "message-keys" }, "Intro envía. Mayús + Intro salta de línea."),
+        h("div", { class: "chat-options" }, agentBar, modelBar, documentsBar),
       ),
     ),
   );

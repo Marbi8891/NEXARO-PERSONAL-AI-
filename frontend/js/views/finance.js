@@ -28,7 +28,7 @@ export async function financeView({ container, shell }) {
   shell.setTitle("Finanzas");
   const body = h("div", { class: "page-body stack" });
   container.append(body);
-  body.append(pageHeader({ title: "Finanzas", description: "Gastos de las organizaciones que administras." }));
+  body.append(pageHeader({ description: "Gastos de las organizaciones que administras." }));
 
   let organizations;
   try {

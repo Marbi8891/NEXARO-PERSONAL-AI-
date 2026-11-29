@@ -18,7 +18,7 @@ export async function documentsView({ container, shell }) {
   shell.setTitle("Documentos");
   const body = h("div", { class: "page-body stack" });
   container.append(body);
-  body.append(pageHeader({ title: "Documentos", description: "Documentos de cada organización. Las respuestas citan el fragmento del que salen." }));
+  body.append(pageHeader({ description: "Documentos de cada organización. Las respuestas citan el fragmento del que salen." }));
 
   let organizations;
   try {

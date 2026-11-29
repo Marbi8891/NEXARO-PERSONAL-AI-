@@ -17,6 +17,7 @@
 
 - Interfaz sin rasgos de plantilla: fuera las 26 etiquetas en mayúsculas sobre los títulos, los separadores «·», la monoespaciada decorativa, las cifras en tarjetas idénticas, los accesos rápidos del Panel y el descriptor «PRIVATE AI WORKSPACE». Carbón neutro (#181a18) en lugar de negro verdoso y lima menos fluorescente (#c4e46c); radios con jerarquía (4/6/10 px). Iconos en lugar de los glifos ✎ × +.
 - Panel: cifras y gráfico en una sola tarjeta; cabecera reducida al periodo y la acción principal.
+- Minimalista: un solo título por página (el h1 de la barra superior); página y tarjetas comparten fondo y se separan con borde fino, sin sombras; la barra lateral sigue el tema (gris muy claro en claro, carbón en oscuro); navegación sin encabezados de grupo; agente y modelo en una fila; ayudas solo cuando avisan; copiar aparece al pasar el ratón.
 
 ### Corregido
 - Las pestañas de Administración se encogían a 0 px de alto (contenedor flex con scroll).
@@ -24,6 +25,7 @@
 - Formularios en línea desalineados cuando un campo tiene texto de ayuda.
 - Contraste del acento en tema claro (`#6f9e38` → `#557b2c`, AA).
 - El service worker no cacheaba `tokens.css` ni `studio.css`.
+- `docs/design-system.md` había quedado truncado tras la paleta en el primer commit de esta rama; restauradas sus secciones.
 - Las horas se mostraban en UTC (SQLite guarda `CURRENT_TIMESTAMP` sin zona): ahora en la hora local. Las fechas sin hora no se tocan.
 
 ## [1.0.0-rc] — rama `claude/nexaro-v1-consolidation-921fe0` (2026-11-23)

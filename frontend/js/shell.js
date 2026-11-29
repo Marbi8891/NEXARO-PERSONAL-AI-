@@ -36,8 +36,7 @@ export function createShell({ user }) {
     ]],
   ];
   const links = [];
-  const navGroups = groups.map(([heading, items]) => h("div", { class: "nav-group" },
-    h("p", { class: "nav-heading" }, heading),
+  const navGroups = groups.map(([heading, items]) => h("div", { class: "nav-group", role: "group", "aria-label": heading },
     items.map((item) => {
       const link = h("a", { href: item.href, "data-nav": item.nav, title: item.label, onclick: () => setDrawer(false) }, icon(item.icon), h("span", { class: "nav-label" }, item.label));
       links.push(link);

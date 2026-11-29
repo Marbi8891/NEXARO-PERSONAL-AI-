@@ -23,7 +23,7 @@ export async function developerView({ container, shell }) {
   shell.setTitle("Desarrollador");
   const body = h("div", { class: "page-body stack" });
   container.append(body);
-  body.append(pageHeader({ title: "Desarrollador", description: "Claves de API y consumo por organización." }));
+  body.append(pageHeader({ description: "Claves de API y consumo por organización." }));
 
   let organizations;
   try {

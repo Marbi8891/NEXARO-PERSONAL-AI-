@@ -10,11 +10,8 @@ import { append, clear, formatDate, h } from "../dom.js";
 const TOOL_LABELS = { documents: "Consultar documentos" };
 
 function intro() {
-  return h("section", { class: "page-intro" },
-    h("div", { class: "page-intro-copy" },
-      h("h2", {}, "Agentes"),
-      h("p", {}, "Los integrados y los que crees tú, con sus propias instrucciones."),
-    ),
+  return h("section", { class: "page-intro page-intro-compact" },
+    h("p", { class: "page-intro-meta" }, "Los integrados y los que crees tú, con sus propias instrucciones."),
     h("a", { class: "button primary", href: "#/chat" }, "Abrir chat"),
   );
 }

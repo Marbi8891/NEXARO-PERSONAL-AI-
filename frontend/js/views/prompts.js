@@ -52,7 +52,7 @@ export async function promptsView({ container, shell }) {
   shell.setTitle("Prompts");
   const body = h("div", { class: "page-body stack" });
   container.append(body);
-  body.append(pageHeader({ title: "Prompts", description: "Plantillas con versiones que puedes llevar al chat." }));
+  body.append(pageHeader({ description: "Plantillas con versiones que puedes llevar al chat." }));
 
   let organizations;
   try {

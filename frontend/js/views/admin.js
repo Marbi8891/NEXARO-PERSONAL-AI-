@@ -31,7 +31,7 @@ export function adminView({ container, shell }) {
     }
   }
 
-  container.append(h("div", { class: "page-body stack admin-page" }, pageHeader({ title: "Administración", description: "Cuentas, auditoría, uso y operaciones de esta instalación." }), h("div", { class: "tabs", role: "tablist" }, buttons), panel));
+  container.append(h("div", { class: "page-body stack admin-page" }, pageHeader({ description: "Cuentas, auditoría, uso y operaciones de esta instalación." }), h("div", { class: "tabs", role: "tablist" }, buttons), panel));
   return select("users", usersPanel);
 }
 

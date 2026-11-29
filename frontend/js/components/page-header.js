@@ -1,10 +1,12 @@
-// Encabezado común de las vistas: título y, si aporta algo, una línea de contexto.
+// Contexto de la vista: una línea que explica qué hay en ella. El título es el h1 de la barra
+// superior (shell.setTitle); repetirlo aquí solo añadiría ruido.
 import { h } from "../dom.js";
 
-export function pageHeader({ title, description }) {
+export function pageHeader({ description, actions = null }) {
   return h(
     "header",
-    { class: "page-intro" },
-    h("div", { class: "page-intro-copy" }, h("h2", {}, title), description ? h("p", {}, description) : null),
+    { class: "page-intro page-intro-compact" },
+    description ? h("p", { class: "page-intro-meta" }, description) : null,
+    actions,
   );
 }
