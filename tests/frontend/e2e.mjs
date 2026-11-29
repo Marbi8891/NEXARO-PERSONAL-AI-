@@ -782,6 +782,15 @@ await check("writing: crear, escribir, guardar, propuesta del asistente aplicada
   [...document.querySelectorAll("dialog button")].find((b) => b.textContent === "Eliminar").click();
   await until(() => $(".writing-pane .empty-state") && ![...document.querySelectorAll(".writing-link")].some((a) => a.textContent.includes("Carta al banco")), "eliminado");
 });
+await check("markdown: líneas de cierre raras o con información extra no cuelgan el render", async () => {
+  const { renderMarkdown } = await import(pathToFileURL(`${REPO}/frontend/js/markdown.js`).href);
+  const text = (blocks) => blocks.map((b) => b.textContent).join("|");
+  const withInfo = renderMarkdown("Antes\n```python title=app.py\nprint(1)\n```\nDespués");
+  assert.match(text(withInfo), /print\(1\)/);
+  assert.ok(withInfo.some((b) => b.querySelector?.("code") || b.tagName === "PRE" || b.classList?.contains("code")), "bloque de código");
+  const inline = renderMarkdown("```a``` suelto\nfin");
+  assert.match(text(inline), /suelto/, "la línea rara se muestra como texto");
+});
 await check("redacción natural: propuesta con aviso de datos, cambios marcados, aplicar y deshacer", async () => {
   location.hash = "#/writing";
   await until(() => $(".writing-new"), "lista de documentos");

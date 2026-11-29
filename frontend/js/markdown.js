@@ -75,7 +75,8 @@ export function renderMarkdown(source) {
   let index = 0;
   while (index < lines.length) {
     const line = lines[index];
-    const fence = line.match(/^\s*```\s*([\w+#.-]*)\s*$/);
+    // Apertura con lenguaje y, opcionalmente, más información («```python title=x»).
+    const fence = line.match(/^\s*```\s*([\w+#.-]*)[^`]*$/);
     if (fence) {
       const body = [];
       index += 1;
@@ -117,6 +118,9 @@ export function renderMarkdown(source) {
     while (index < lines.length && lines[index].trim() && !/^\s*```/.test(lines[index]) && !/^(#{1,4}\s|\s*([-*]|\d+[.)])\s)/.test(lines[index]) && !isTableStart(lines, index)) {
       para.push(lines[index++]);
     }
+    // Una línea que ninguna regla consume (p. ej. «```a```») se muestra como texto: sin esto el
+    // bucle no avanzaría y la pestaña se quedaría colgada.
+    if (!para.length) para.push(lines[index++]);
     blocks.push(paragraph(para));
   }
   return blocks;
