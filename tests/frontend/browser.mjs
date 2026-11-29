@@ -109,6 +109,21 @@ await scenario("tabla y confirmación en administración", { scheme: "light", vi
   await page.screenshot({ path: `${OUT}d-light-admin-table.png` });
 });
 
+await scenario("administración: instalar un modelo con progreso", { scheme: "light", viewport: { width: 1280, height: 860 } }, async (page) => {
+  await login(page, "admin@x.io");
+  await page.goto("/#/admin");
+  await page.getByRole("tab", { name: "Modelos" }).click();
+  await page.getByLabel("Modelo de la biblioteca de Ollama").fill("gemma3:1b");
+  await page.locator(".model-install").getByRole("button", { name: "Instalar", exact: true }).click();
+  await page.locator("dialog[open]").getByRole("button", { name: "Instalar" }).click();
+  await page.waitForSelector(".model-install progress:not([hidden])");
+  await page.screenshot({ path: `${OUT}d-light-admin-models.png` });
+  await page.getByRole("button", { name: "Desinstalar gemma3:1b" }).waitFor();
+  await page.getByRole("button", { name: "Desinstalar gemma3:1b" }).click();
+  await page.locator("dialog[open]").getByRole("button", { name: "Desinstalar" }).click();
+  await page.getByRole("button", { name: "Desinstalar gemma3:1b" }).waitFor({ state: "detached" });
+});
+
 await scenario("panel y campana de avisos (escritorio)", { scheme: "light", viewport: { width: 1280, height: 800 } }, async (page) => {
   await login(page, "admin@x.io");
   await page.goto("/#/dashboard");

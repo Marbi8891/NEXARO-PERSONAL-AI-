@@ -1,13 +1,20 @@
+import asyncio
+import json
 import sqlite3
-from typing import Any
+from collections.abc import AsyncIterator
+from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import StreamingResponse
 
+from ai_gateway.errors import ModelNotAvailableError, PolicyError, ProviderError
 from ai_gateway.usage import UsageStore
 from nexaro_api import system_status
 from nexaro_api.deps import AdminUser, Ctx, client_ip, validate_origin
 from nexaro_api.schemas import (
+    MODEL_NAME,
     AdminCreateUserRequest,
+    ModelPullRequest,
     RegistrationSettingRequest,
     UserActiveRequest,
 )
@@ -27,6 +34,9 @@ from nexaro_core.identity import (
 )
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
+
+# Una sola descarga de modelo a la vez por proceso: ocupa la red, el disco y a Ollama.
+_PULL_LOCK = asyncio.Lock()
 
 
 @router.get("/users")
@@ -198,6 +208,96 @@ async def admin_models(admin: AdminUser, ctx: Ctx) -> dict[str, Any]:
     """Rutas del gateway: modelo configurado, si está instalado, salud y cortacircuitos."""
     describe = getattr(ctx.provider, "describe", None)
     return {"routes": await describe() if describe is not None else []}
+
+
+def _sse(payload: dict[str, Any]) -> str:
+    return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+
+def _audit_model(
+    ctx: Ctx, request: Request, admin: dict[str, Any], action: str, outcome: str, model: str
+) -> None:
+    with ctx.database.connect() as db:
+        record_event(
+            db,
+            action,
+            outcome,  # type: ignore[arg-type]
+            actor_user_id=admin["id"],
+            target_type="model",
+            target_id=model,
+            ip=client_ip(request),
+        )
+
+
+@router.post("/models/pull")
+async def admin_pull_model(
+    request: Request, body: ModelPullRequest, admin: AdminUser, ctx: Ctx
+) -> StreamingResponse:
+    """Descarga un modelo en Ollama (solo administradores). SSE: start, progress*, done | error.
+    Una sola descarga a la vez; si ya hay una, el primer evento es `error`. Cerrar la petición
+    corta la conexión con Ollama."""
+    validate_origin(request, ctx)
+    pull = getattr(ctx.provider, "pull_model", None)
+    if pull is None:
+        raise HTTPException(
+            status_code=422, detail="El proveedor configurado no permite instalar modelos"
+        )
+
+    async def events() -> AsyncIterator[str]:
+        if _PULL_LOCK.locked():
+            yield _sse(
+                {"event": "error", "message": "Ya hay una descarga en curso. Espera a que termine."}
+            )
+            return
+        async with _PULL_LOCK:
+            yield _sse({"event": "start", "model": body.model})
+            outcome = "failure"
+            try:
+                async for item in pull(body.model):
+                    yield _sse({"event": "progress", **item})
+                outcome = "success"
+                yield _sse({"event": "done", "model": body.model})
+            except ModelNotAvailableError as exc:
+                yield _sse({"event": "error", "message": str(exc)})
+            except ProviderError:
+                # El detalle del proveedor (URLs internas) no se devuelve al cliente.
+                yield _sse({"event": "error", "message": "Ollama no ha podido descargar el modelo"})
+            finally:
+                _audit_model(ctx, request, admin, "admin.model_pull", outcome, body.model)
+
+    return StreamingResponse(
+        events(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )
+
+
+@router.delete("/models")
+async def admin_delete_model(
+    request: Request,
+    admin: AdminUser,
+    ctx: Ctx,
+    name: Annotated[str, Query(min_length=1, max_length=200, pattern=MODEL_NAME)],
+) -> dict[str, Any]:
+    """Desinstala un modelo de Ollama. No se puede borrar uno de las rutas configuradas."""
+    validate_origin(request, ctx)
+    delete = getattr(ctx.provider, "delete_model", None)
+    if delete is None:
+        raise HTTPException(
+            status_code=422, detail="El proveedor configurado no permite desinstalar modelos"
+        )
+    try:
+        deleted = await delete(name)
+    except ModelNotAvailableError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except PolicyError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ProviderError as exc:
+        raise HTTPException(status_code=502, detail="Ollama no ha podido borrar el modelo") from exc
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Ese modelo no está instalado")
+    _audit_model(ctx, request, admin, "admin.model_delete", "success", name)
+    return {"deleted": True, "model": name}
 
 
 @router.get("/usage")

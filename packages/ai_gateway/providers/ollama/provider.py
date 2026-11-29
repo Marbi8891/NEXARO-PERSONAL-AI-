@@ -5,10 +5,17 @@ from typing import Any
 
 import httpx
 
-from ai_gateway.errors import ProviderError, ProviderTimeoutError, ProviderUnavailableError
+from ai_gateway.errors import (
+    ModelNotAvailableError,
+    ProviderError,
+    ProviderTimeoutError,
+    ProviderUnavailableError,
+)
 from ai_gateway.schemas import CompletionRequest, CompletionResult, InferenceMetrics, StreamChunk
 
 DEFAULT_TIMEOUT_SECONDS = 180.0
+# Descarga de modelos: puede durar mucho; solo se limita la espera ENTRE líneas de progreso.
+PULL_IDLE_TIMEOUT_SECONDS = 300.0
 HEALTH_TIMEOUT_SECONDS = 8.0
 CONNECT_TIMEOUT_SECONDS = 5.0
 _NS_PER_MS = 1_000_000
@@ -16,6 +23,17 @@ _NS_PER_MS = 1_000_000
 
 def _ms(nanoseconds: object) -> float | None:
     return round(nanoseconds / _NS_PER_MS, 1) if isinstance(nanoseconds, int) else None
+
+
+def _pull_error(status: int, body: bytes) -> Exception:
+    """Ollama informa de un modelo inexistente con un error de manifiesto («file does not
+    exist», «not found»): eso es un error del usuario, apto para mostrarse; el resto no."""
+    text = body.decode("utf-8", "replace").lower()
+    if status == 404 or "not found" in text or "does not exist" in text or "manifest" in text:
+        return ModelNotAvailableError(
+            "Ese modelo no existe en la biblioteca de Ollama. Revisa el nombre y la etiqueta."
+        )
+    return ProviderError(f"Ollama rechazó la descarga ({status})")
 
 
 class OllamaProvider:
@@ -182,6 +200,60 @@ class OllamaProvider:
             raise ProviderUnavailableError("Ollama no está disponible") from exc
         except (httpx.HTTPStatusError, KeyError, TypeError, ValueError) as exc:
             raise ProviderError("Respuesta no válida de Ollama") from exc
+
+    async def pull_model(self, model: str) -> AsyncIterator[dict[str, Any]]:
+        """Descarga un modelo (`/api/pull`) y emite su progreso: `status` y, al descargar,
+        `total`/`completed` en bytes. Si el consumidor deja de iterar, se cierra la conexión.
+        Un modelo inexistente o un error de Ollama lanza ModelNotAvailableError/ProviderError."""
+        try:
+            async with self._http.stream(
+                "POST",
+                f"{self._base_url}/api/pull",
+                json={"model": model, "stream": True},
+                timeout=httpx.Timeout(PULL_IDLE_TIMEOUT_SECONDS, connect=CONNECT_TIMEOUT_SECONDS),
+            ) as response:
+                if response.status_code >= 400:
+                    body = await response.aread()
+                    raise _pull_error(response.status_code, body)
+                async for line in response.aiter_lines():
+                    if not line.strip():
+                        continue
+                    item = json.loads(line)
+                    if "error" in item:
+                        raise _pull_error(200, str(item["error"]).encode())
+                    yield {
+                        "status": str(item.get("status", "")),
+                        "total": item.get("total"),
+                        "completed": item.get("completed"),
+                    }
+                    if item.get("status") == "success":
+                        return
+        except httpx.TimeoutException as exc:
+            raise ProviderTimeoutError("Ollama dejó de informar del progreso") from exc
+        except httpx.TransportError as exc:
+            raise ProviderUnavailableError("Ollama no está disponible") from exc
+        except (TypeError, ValueError) as exc:
+            raise ProviderError("Respuesta no válida de Ollama") from exc
+        raise ProviderError("Ollama cerró la descarga sin terminarla")
+
+    async def delete_model(self, model: str) -> bool:
+        """Borra un modelo instalado (`/api/delete`). False si no estaba instalado."""
+        try:
+            response = await self._http.request(
+                "DELETE",
+                f"{self._base_url}/api/delete",
+                json={"model": model},
+                timeout=HEALTH_TIMEOUT_SECONDS,
+            )
+        except httpx.TimeoutException as exc:
+            raise ProviderTimeoutError("Ollama agotó el tiempo de espera") from exc
+        except httpx.TransportError as exc:
+            raise ProviderUnavailableError("Ollama no está disponible") from exc
+        if response.status_code == 404:
+            return False
+        if response.status_code >= 400:
+            raise ProviderError(f"Ollama rechazó el borrado ({response.status_code})")
+        return True
 
     async def health(self) -> bool:
         try:

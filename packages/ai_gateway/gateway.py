@@ -152,6 +152,27 @@ class Gateway:
             )
         return [Route(self.name, model)]
 
+    def protected_models(self) -> set[str]:
+        """Modelos de las rutas configuradas: no se pueden borrar desde la aplicación."""
+        return {_canonical_model(r.model) for r in self._routes}
+
+    def _manager(self, method: str) -> Any:
+        """El proveedor principal, si sabe gestionar modelos (hoy, solo Ollama)."""
+        handler = getattr(self._providers[self.name], method, None)
+        if handler is None:
+            raise ModelNotAvailableError("El proveedor configurado no permite gestionar modelos")
+        return handler
+
+    def pull_model(self, model: str) -> AsyncIterator[dict[str, Any]]:
+        stream: AsyncIterator[dict[str, Any]] = self._manager("pull_model")(model)
+        return stream
+
+    async def delete_model(self, model: str) -> bool:
+        if _canonical_model(model) in self.protected_models():
+            raise PolicyError("Ese modelo lo usa la configuración: cámbiala antes de borrarlo")
+        deleted: bool = await self._manager("delete_model")(model)
+        return deleted
+
     async def aclose(self) -> None:
         """Cierra los clientes HTTP de los proveedores que los mantienen abiertos."""
         for provider in self._providers.values():

@@ -39,12 +39,33 @@ class FakeProvider:
     async def health(self) -> bool:
         return True
 
+    def __init__(self) -> None:
+        self.installed: list[tuple[str, str]] = [("qwen2.5:3b", "3B"), ("llama3.2:latest", "3B")]
+
     async def list_models(self) -> list[dict[str, Any]]:
         """Modelos «instalados» del proveedor falso (para el selector de modelo)."""
         return [
             {"name": name, "size_bytes": 1, "parameter_size": size, "quantization": None}
-            for name, size in (("qwen2.5:3b", "3B"), ("llama3.2:latest", "3B"))
+            for name, size in self.installed
         ]
+
+    async def pull_model(self, model: str) -> AsyncIterator[dict[str, Any]]:
+        """Descarga simulada (ADR-0033): «no-existe» falla como lo haría Ollama."""
+        from ai_gateway.errors import ModelNotAvailableError
+
+        yield {"status": "pulling manifest", "total": None, "completed": None}
+        if model.startswith("no-existe"):
+            raise ModelNotAvailableError("Ese modelo no existe en la biblioteca de Ollama.")
+        for done in (2_000_000_000, 4_000_000_000):
+            await asyncio.sleep(0.1)
+            yield {"status": "downloading", "total": 4_000_000_000, "completed": done}
+        self.installed = [*self.installed, (model, "4B")]
+        yield {"status": "success", "total": None, "completed": None}
+
+    async def delete_model(self, model: str) -> bool:
+        before = len(self.installed)
+        self.installed = [m for m in self.installed if m[0] != model]
+        return len(self.installed) < before
 
     async def stream(self, request: CompletionRequest) -> AsyncIterator[StreamChunk]:
         """Streaming de pruebas: «lento» genera durante varios segundos (para probar «Detener»)

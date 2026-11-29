@@ -1,5 +1,10 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/model-management`
+
+### Añadido
+- **Instalar y desinstalar modelos desde Administración → Modelos** (ADR-0033): nombre de la biblioteca de Ollama, confirmación, progreso real en GB, cancelar, errores claros (modelo inexistente) y desinstalar con confirmación. Solo administradores; una descarga a la vez; los modelos de la configuración no se pueden desinstalar. `POST /api/admin/models/pull` (SSE) y `DELETE /api/admin/models`, auditados.
+
 ## [Sin publicar] — rama `feat/local-integration` (apilada sobre `feat/experience-agents`)
 
 Integración a mano del trabajo local (APEX, AI Router, temperatura, Learning Hub), sin `apply_patch.ps1` (ADR-0032).
