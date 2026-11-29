@@ -5,6 +5,11 @@
 ### Añadido
 - **Fábrica de software, fase 1** (ADR-0036), experiencia «Fábrica» (`#/factory`): encargos de clientes con brief, requisitos y desglose de trabajo en horas que la IA propone y la persona elige, presupuesto calculado por código (tarifa, imprevistos e IVA, al céntimo) y propuesta comercial como documento de Writing en el proyecto del encargo. API `/api/factory/engagements` (8 rutas, solo del propietario). Migración 20 (`factory_*`). Variables `FACTORY_VAT_PERCENT`, `FACTORY_HOURLY_RATE` y `FACTORY_CONTINGENCY_PERCENT`.
 
+## [Sin publicar] — rama `feat/admin-personal-space`
+
+### Añadido
+- **Espacio «Personal» del administrador** (ADR-0035): si un administrador sin organizaciones abre la Biblioteca de prompts, Conocimiento, Finanzas o Desarrollador, NEXARO crea su organización «Personal» (propietario) y la función se abre directamente. `POST /api/organizations/personal`, idempotente y auditado. Los usuarios normales no cambian.
+
 ## [Sin publicar] — rama `feat/prompt-catalogue-es`
 
 ### Cambiado

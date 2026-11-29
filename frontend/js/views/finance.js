@@ -1,6 +1,7 @@
 // Módulo Finance: gastos de una organización (resumen mensual, alta/edición, exportación CSV).
 // Solo propietarios y administradores (lo impone el servidor). Importes: céntimos en la API.
 import { api } from "../api.js";
+import { organizationsOrPersonal } from "../personal-space.js";
 import { barChart } from "../components/chart.js";
 import { confirmDialog } from "../components/dialog.js";
 import { field } from "../components/form.js";
@@ -32,7 +33,7 @@ export async function financeView({ container, shell }) {
 
   let organizations;
   try {
-    organizations = (await api.organizations()).organizations.filter(canUse);
+    organizations = (await organizationsOrPersonal()).filter(canUse);
   } catch (error) {
     body.append(errorState(error.message));
     return;

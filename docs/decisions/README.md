@@ -39,4 +39,5 @@ Una decisión aceptada no se cambia en silencio: se propone un *DECISION REVIEW*
 | [0032](0032-local-work-integration.md) | Temperatura, NEXARO Router, APEX (fase 1) y Learning Hub | Aceptada |
 | [0033](0033-model-management.md) | Instalar y desinstalar modelos desde Administración | Aceptada |
 | [0034](0034-natural-writing-engine.md) | NEXARO Natural Writing Engine | Aceptada |
+| [0035](0035-admin-personal-space.md) | Espacio «Personal» del administrador | Aceptada |
 | [0036](0036-software-factory.md) | Fábrica de software, fase 1: encargos de clientes | Aceptada |

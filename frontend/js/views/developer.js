@@ -1,6 +1,7 @@
 // Módulo Developer: claves de API de una organización, su uso real y cómo llamar a /api/v1.
 // Solo propietarios y administradores de la organización gestionan claves (lo impone el servidor).
 import { api } from "../api.js";
+import { organizationsOrPersonal } from "../personal-space.js";
 import { confirmDialog } from "../components/dialog.js";
 import { field } from "../components/form.js";
 import { emptyState, errorState, loadingState } from "../components/states.js";
@@ -27,7 +28,7 @@ export async function developerView({ container, shell }) {
 
   let organizations;
   try {
-    organizations = (await api.organizations()).organizations.filter(canManage);
+    organizations = (await organizationsOrPersonal()).filter(canManage);
   } catch (error) {
     body.append(errorState(error.message));
     return;

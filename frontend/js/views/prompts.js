@@ -2,6 +2,7 @@
 // «Usar en el chat» (rellena las variables, el servidor renderiza y el chat recibe el borrador
 // para que el usuario lo revise y lo envíe). Todo el texto se pinta con h(): nunca innerHTML.
 import { api } from "../api.js";
+import { organizationsOrPersonal } from "../personal-space.js";
 import { confirmDialog } from "../components/dialog.js";
 import { field } from "../components/form.js";
 import { emptyState, errorState, loadingState } from "../components/states.js";
@@ -56,7 +57,7 @@ export async function promptsView({ container, shell }) {
 
   let organizations;
   try {
-    organizations = (await api.organizations()).organizations;
+    organizations = await organizationsOrPersonal();
   } catch (error) {
     body.append(errorState(error.message));
     return;

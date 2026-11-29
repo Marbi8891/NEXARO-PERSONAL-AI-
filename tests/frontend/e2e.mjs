@@ -347,6 +347,19 @@ await check("operaciones: estado real de servicios, base de datos y copias", asy
   assert.ok(text().includes("Sin configurar"), "sin BACKUP_STATUS_PATH no se inventa una copia");
   assert.ok(text().includes("Sin errores"), "sin 5xx se dice, no se inventan errores");
 });
+await check("admin sin organizaciones: la biblioteca de prompts crea su espacio Personal", async () => {
+  const { api } = await import(pathToFileURL(`${REPO}/frontend/js/api.js`).href);
+  // Con BROWSER=1 el navegador real ya ha creado organizaciones: entonces no debe crearse nada.
+  const before = (await api.organizations()).organizations;
+  location.hash = "#/prompts";
+  await until(() => !text().includes("Sin organizaciones") && text().includes("Catálogo"), "biblioteca disponible");
+  const after = (await api.organizations()).organizations;
+  if (before.length === 0) {
+    assert.deepEqual(after.map((o) => [o.name, o.role]), [["Personal", "owner"]]);
+  } else {
+    assert.equal(after.length, before.length, "con organizaciones no se crea el espacio Personal");
+  }
+});
 await check("admin crea organización y añade miembro", async () => {
   location.hash = "#/organizations";
   await until(() => text().includes("Crear organización"), "orgform");
