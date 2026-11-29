@@ -1,5 +1,10 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/admin-personal-space`
+
+### Añadido
+- **Espacio «Personal» del administrador** (ADR-0035): si un administrador sin organizaciones abre la Biblioteca de prompts, Conocimiento, Finanzas o Desarrollador, NEXARO crea su organización «Personal» (propietario) y la función se abre directamente. `POST /api/organizations/personal`, idempotente y auditado. Los usuarios normales no cambian.
+
 ## [Sin publicar] — rama `feat/prompt-catalogue-es`
 
 ### Cambiado
