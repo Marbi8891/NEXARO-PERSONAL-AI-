@@ -13,7 +13,9 @@ import { loginView } from "./views/login.js";
 import { modelsView } from "./views/models.js";
 import { organizationsView } from "./views/organizations.js";
 import { profileView } from "./views/profile.js";
+import { datalabView } from "./views/datalab.js";
 import { projectView, projectsView } from "./views/projects.js";
+import { writingView } from "./views/writing.js";
 import { promptsView } from "./views/prompts.js";
 import { securityView } from "./views/security.js";
 import { registerView } from "./views/register.js";
@@ -29,6 +31,8 @@ export async function boot(root) {
     { pattern: /^\/experiences$/, nav: "experiences", view: experiencesView },
     { pattern: /^\/projects$/, nav: "projects", view: projectsView },
     { pattern: /^\/projects\/([^/]+)$/, nav: "projects", view: projectView },
+    { pattern: /^\/writing(?:\/([^/]+))?$/, nav: "writing", view: writingView },
+    { pattern: /^\/datalab$/, nav: "datalab", view: datalabView },
     { pattern: /^\/documents$/, nav: "documents", view: documentsView },
     { pattern: /^\/prompts$/, nav: "prompts", view: promptsView },
     { pattern: /^\/finance$/, nav: "finance", view: financeView },

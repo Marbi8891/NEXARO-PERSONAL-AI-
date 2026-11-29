@@ -47,8 +47,8 @@ primero la base compartida, después una experiencia por iteración, en una rama
 
 | Experiencia | Qué falta | Bloqueo |
 |---|---|---|
-| Writing | Documentos editables con versiones y edición asistida | Ninguno: solo modelo local |
-| Data Lab | Carga CSV/JSON, vista previa, estadísticas y gráficos en el cliente | Ninguno: solo modelo local |
+| ~~Writing~~ | Hecho en ADR-0028 | — |
+| ~~Data Lab~~ | Hecho en ADR-0028 | — |
 | Prompt Studio | Pruebas y comparación sobre la biblioteca existente | Depende de Model Arena |
 | Model Arena | Mismo prompt contra varios modelos, latencia y tokens (ya se miden) | Varios modelos instalados |
 | Workspace / Code | Explorador y editor de archivos de proyecto; sin terminal simulada | Almacenamiento de archivos por proyecto |

@@ -35,6 +35,8 @@ const ICONS = {
   grid: [["rect", { x: 4, y: 4, width: 6, height: 6, rx: 1.5 }], ["rect", { x: 14, y: 4, width: 6, height: 6, rx: 1.5 }], ["rect", { x: 4, y: 14, width: 6, height: 6, rx: 1.5 }], ["rect", { x: 14, y: 14, width: 6, height: 6, rx: 1.5 }]],
   star: [p("M12 4l2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z")],
   library: [p("M5 4v16M10 4v16"), p("M14.5 4.8l4.6 14.4")],
+  writing: [p("M4 19.5h16"), p("M6 15.5l8.5-8.5a2.1 2.1 0 0 1 3 3L9 18.5H6z")],
+  datalab: [["rect", { x: 3.5, y: 4, width: 17, height: 16, rx: 2 }], p("M3.5 9h17M9 9v11")],
   trash: [p("M4 7h16"), p("M9 7V4.5h6V7"), p("M6.5 7l1 13h9l1-13")],
 };
 

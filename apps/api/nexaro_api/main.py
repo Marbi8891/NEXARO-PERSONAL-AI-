@@ -20,6 +20,7 @@ from nexaro_api.routers import (
     auth,
     chat,
     dashboard,
+    datalab,
     documents,
     expenses,
     health,
@@ -28,6 +29,7 @@ from nexaro_api.routers import (
     organizations,
     projects,
     prompts,
+    writing,
 )
 from nexaro_core.config import Settings, get_settings
 from nexaro_core.database import Database
@@ -202,6 +204,8 @@ def create_app(
         org_agents,
         projects,
         prompts,
+        datalab,
+        writing,
     ):
         app.include_router(module.router)
     app.include_router(prompts.catalogue_router)

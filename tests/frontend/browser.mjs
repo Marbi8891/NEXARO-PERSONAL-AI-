@@ -424,6 +424,63 @@ await scenario("experiencias: buscar, fijar en la barra lateral y ocultar", { sc
   await page.waitForSelector(".nav-pinned a[data-nav='finance']"); // se recuerda
 });
 
+await scenario("writing: documento con propuesta del asistente, versiones y exportación", { scheme: "light", viewport: { width: 1440, height: 900 } }, async (page) => {
+  await login(page, "admin@x.io");
+  await page.goto("/#/writing");
+  await page.getByRole("button", { name: "Nuevo documento" }).first().click();
+  await page.waitForSelector("#writing-text");
+  await page.fill("#writing-title", "Propuesta para Talleres Ruiz");
+  await page.selectOption("#writing-kind", "proposal");
+  await page.fill("#writing-text", "## Objetivo\n\nDigitalizar las citas del taller.\n\n## Alcance\n\nReserva en línea y recordatorios por correo.");
+  await page.keyboard.press("Control+s");
+  await page.waitForSelector(".writing-status:text-is('Guardado')");
+  await page.locator(".writing-link", { hasText: "Propuesta para Talleres Ruiz" }).waitFor();
+  await page.getByRole("button", { name: "Resumir" }).click();
+  await page.waitForSelector(".proposal-actions");
+  assert.equal(await page.locator(".proposal b").count(), 0, "la propuesta es texto");
+  await page.getByRole("button", { name: "Comparar" }).click();
+  await page.screenshot({ path: `${OUT}d-light-writing.png` });
+  await page.getByRole("button", { name: "Descartar" }).click();
+  assert.match(await page.inputValue("#writing-text"), /Digitalizar las citas/, "descartar no toca el texto");
+  await page.getByRole("button", { name: "Vista previa" }).click();
+  await page.waitForSelector(".writing-preview .md-heading");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Exportar" }).click();
+  await page.getByRole("button", { name: "Markdown (.md)" }).click();
+  assert.equal((await download).suggestedFilename(), "Propuesta para Talleres Ruiz.md");
+  await page.getByRole("button", { name: "Versiones" }).click();
+  await page.waitForSelector(".versions-menu .menu-item");
+  await page.keyboard.press("Escape");
+});
+
+await scenario("data lab: CSV en el navegador, gráfico y pregunta con el resumen visible", { scheme: "dark", viewport: { width: 1440, height: 900 } }, async (page) => {
+  await login(page, "admin@x.io");
+  await page.goto("/#/datalab");
+  await page.waitForSelector(".datalab-drop");
+  const rows = ["fecha;cliente;servicio;importe"];
+  const services = ["Revisión", "Cambio de aceite", "Neumáticos", "Frenos"];
+  for (let i = 0; i < 120; i++) rows.push(`2026-${String(1 + (i % 11)).padStart(2, "0")}-${String(1 + (i % 27)).padStart(2, "0")};Cliente ${1 + (i % 37)};${services[i % 4]};${(40 + ((i * 37) % 260)).toString().replace(".", ",")},50`);
+  const uploads = [];
+  page.on("request", (request) => { if (request.method() !== "GET") uploads.push(request.url()); });
+  await page.setInputFiles("#datalab-file", { name: "taller.csv", mimeType: "text/csv", buffer: Buffer.from(rows.join("\n")) });
+  await page.waitForSelector(".datalab-table");
+  assert.deepEqual(uploads, [], "el archivo no sale del navegador");
+  assert.match(await page.locator(".datalab-head").textContent(), /120 filas, 4 columnas/);
+  await page.selectOption("#datalab-chart-column", { label: "importe" });
+  await page.waitForSelector(".chart-figure");
+  await page.fill("#datalab-question", "¿Qué servicio factura más de media?");
+  await page.getByRole("button", { name: "Revisar y enviar" }).click();
+  await page.waitForSelector(".datalab-payload");
+  await page.screenshot({ path: `${OUT}d-dark-datalab.png` });
+  const shown = JSON.parse(await page.locator(".datalab-payload").textContent());
+  assert.equal(shown.sample.length, 10, "solo 10 filas de muestra");
+  let body = null;
+  page.on("request", (request) => { if (request.url().endsWith("/api/datalab/analyze")) body = JSON.parse(request.postData()); });
+  await page.getByRole("button", { name: "Enviar", exact: true }).click();
+  await page.waitForSelector(".datalab-answer .md");
+  assert.deepEqual(body.summary, shown);
+});
+
 // Matriz de resoluciones del encargo: sin desbordamiento horizontal y con navegación accesible.
 const VIEWPORTS = [[1920, 1080], [1440, 900], [1366, 768], [768, 1024], [390, 844], [360, 800]];
 await scenario("resoluciones: panel, chat, modelos y administración sin desbordamiento", { scheme: "dark", viewport: { width: 1920, height: 1080 } }, async (page) => {
@@ -433,7 +490,7 @@ await scenario("resoluciones: panel, chat, modelos y administración sin desbord
     await page.reload(); // el marco decide su estado inicial (barra contraída en tablet) al cargarse
     await page.waitForSelector(".app");
     if (width === 768) assert.equal(await page.evaluate(() => document.querySelector(".app").dataset.sidebar), "collapsed", "en tablet la barra empieza contraída");
-    for (const [route, title, ready] of [["dashboard", "Panel", ".stats"], ["chat", null, ".composer"], ["models", "Modelos", ".models-grid"], ["admin", "Administración", "#admin-panel table"]]) {
+    for (const [route, title, ready] of [["dashboard", "Panel", ".stats"], ["chat", null, ".composer"], ["models", "Modelos", ".models-grid"], ["admin", "Administración", "#admin-panel table"], ["writing", "Writing", ".writing-list .writing-new"], ["datalab", "Data Lab", ".datalab-drop"]]) {
       await page.goto(`/#/${route}`);
       if (title) await page.waitForSelector(`#page-title:has-text('${title}')`);
       await page.waitForSelector(ready);

@@ -479,6 +479,69 @@ tbody tr:hover { background: var(--accent-soft); }
 .launcher-actions .icon-button.is-on .icon { fill: currentColor; }
 .launcher-toggle { align-self: flex-start; color: var(--accent); font-size: var(--fs-sm); font-weight: 600; }
 
+/* ---------- Writing ---------- */
+.writing { display: grid; grid-template-columns: 240px minmax(0, 1fr); flex: 1; min-height: 0; }
+.writing-list { display: flex; flex-direction: column; gap: var(--space-2); min-height: 0; padding: var(--space-4) var(--space-3); border-right: 1px solid var(--border); overflow-y: auto; }
+.writing-list ul { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }
+.writing-link { display: flex; flex-direction: column; gap: 2px; padding: var(--space-2); border-radius: var(--radius-sm); color: var(--text); text-decoration: none; }
+.writing-link:hover { background: var(--panel-2); }
+.writing-link.active { background: var(--panel-2); box-shadow: inset 2px 0 0 var(--nav-indicator); }
+.writing-link strong { overflow: hidden; font-size: var(--fs-sm); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.writing-link small { color: var(--muted); font-size: var(--fs-xs); }
+.writing-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; }
+.writing-pane > .empty, .writing-pane > .state { margin: var(--space-6) auto; max-width: 480px; }
+.writing-editor { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.writing-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border); }
+.writing-meta, .writing-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.writing-meta select { min-height: 32px; padding: 0 var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); color: var(--text); font: inherit; font-size: var(--fs-xs); }
+.writing-status, .writing-counter { color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.writing-status.is-dirty { color: var(--warn); }
+.writing-body { display: grid; grid-template-columns: minmax(0, 1fr) 300px; flex: 1; min-height: 0; }
+.writing-sheet { display: flex; flex-direction: column; width: 100%; max-width: 760px; margin: 0 auto; padding: var(--space-5) var(--space-5) var(--space-6); }
+.writing-title { width: 100%; padding: var(--space-1) 0; border: 0; border-bottom: 1px solid transparent; background: none; color: var(--text); font: inherit; font-size: var(--fs-xl); font-weight: 650; letter-spacing: -.02em; }
+.writing-title:focus { border-bottom-color: var(--border); outline: none; }
+.writing-text { flex: 1; width: 100%; min-height: 60vh; margin-top: var(--space-3); padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: var(--fs-md); line-height: 1.7; resize: none; }
+.writing-text:focus { outline: none; }
+.writing-title:focus-visible, .writing-text:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 2px; }
+.writing-preview { margin-top: var(--space-3); }
+.assist { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border-left: 1px solid var(--border); overflow-y: auto; }
+.assist h2 { margin: 0; font-size: var(--fs-sm); font-weight: 600; }
+.assist-scope { margin: 0; }
+.assist-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.assist-row { display: flex; gap: var(--space-2); }
+.assist-row input, .assist-row select { flex: 1; min-width: 0; min-height: 32px; padding: 0 var(--space-2); border: 1px solid var(--border-input); border-radius: var(--radius-sm); background: var(--panel); color: var(--text); font: inherit; font-size: var(--fs-sm); }
+.proposal { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--accent-line); border-radius: var(--radius); background: var(--accent-soft); }
+.proposal-text { margin: 0; max-height: 40vh; overflow-y: auto; font-size: var(--fs-sm); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.proposal-compare { display: grid; gap: var(--space-2); }
+.proposal-compare > div { padding-top: var(--space-2); border-top: 1px solid var(--accent-line); }
+.proposal-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.versions-menu { min-width: 260px; max-height: 50vh; overflow-y: auto; }
+
+/* ---------- Data Lab ---------- */
+.datalab-drop { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); max-width: 640px; margin: var(--space-6) auto 0; padding: var(--space-6) var(--space-5); border: 1px dashed var(--border-input); border-radius: var(--radius-lg); background: var(--panel); text-align: center; cursor: pointer; }
+.datalab-drop:hover, .datalab-drop.is-over { border-color: var(--accent); background: var(--accent-soft); }
+#datalab-file:focus-visible + .datalab-drop { outline: 2px solid var(--focus); outline-offset: 2px; }
+.datalab-drop span { color: var(--muted); font-size: var(--fs-sm); }
+.datalab-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
+.datalab-head h2 { margin: 0; font-size: var(--fs-lg); font-weight: 650; overflow-wrap: anywhere; }
+.datalab-head p { margin: var(--space-1) 0 0; }
+.datalab-actions, .datalab-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.datalab-filter { margin-bottom: var(--space-3); }
+.datalab-filter input, .datalab-filter select, .datalab-ask textarea { min-height: 32px; padding: 0 var(--space-2); border: 1px solid var(--border-input); border-radius: var(--radius-sm); background: var(--panel); color: var(--text); font: inherit; font-size: var(--fs-sm); }
+.datalab-filter input[type="search"] { flex: 1 1 14rem; }
+.datalab-section > summary { margin-bottom: var(--space-3); cursor: pointer; font-size: var(--fs-sm); font-weight: 600; }
+.datalab-section > h2 { margin: 0 0 var(--space-1); font-size: var(--fs-sm); font-weight: 600; }
+.table-scroll { max-width: 100%; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.table-scroll .table { margin: 0; }
+.datalab-table td { max-width: 24rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.datalab-section .pager { justify-content: flex-end; margin-top: var(--space-2); }
+.datalab-ask { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); max-width: 720px; }
+.datalab-ask textarea { width: 100%; padding: var(--space-2); line-height: 1.5; resize: vertical; }
+.datalab-review { display: flex; flex-direction: column; gap: var(--space-2); max-width: 720px; margin-top: var(--space-3); padding: var(--space-3); border: 1px solid var(--accent-line); border-radius: var(--radius); background: var(--accent-soft); font-size: var(--fs-sm); }
+.datalab-review p { margin: 0; }
+.datalab-payload { max-height: 320px; margin: 0; padding: var(--space-3); overflow: auto; border-radius: var(--radius-sm); background: var(--code-bg); color: var(--text); font-family: var(--font-mono); font-size: var(--fs-xs); line-height: 1.5; }
+.datalab-answer { max-width: 720px; margin-top: var(--space-3); }
+
 /* ---------- Acceso ---------- */
 .auth { min-height: 100vh; background: var(--bg); }
 .auth-card { max-width: 400px; padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--panel); box-shadow: none; }
@@ -490,6 +553,8 @@ tbody tr:hover { background: var(--accent-soft); }
 /* ---------- Responsive ---------- */
 @media (max-width: 1050px) {
   .dashboard-grid, .models-grid, .project-grid { grid-template-columns: minmax(0, 1fr); }
+  .writing-body { grid-template-columns: minmax(0, 1fr); }
+  .assist { border-top: 1px solid var(--border); border-left: 0; }
 }
 @media (max-width: 760px) {
   .app { grid-template-columns: minmax(0, 1fr); }
@@ -528,6 +593,11 @@ tbody tr:hover { background: var(--accent-soft); }
   .page-body .inline-form > .button { margin-top: var(--space-1); }
   .form-row { grid-template-columns: minmax(0, 1fr); }
   .context-trigger .chip-label { display: none; }
+  .writing { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .writing-list { max-height: 30dvh; border-right: 0; border-bottom: 1px solid var(--border); }
+  .writing-sheet { padding: var(--space-4) var(--space-3); }
+  .writing-text { min-height: 40dvh; }
+  .writing-meta select, .assist-row input, .assist-row select, .datalab-filter input, .datalab-filter select, .datalab-ask textarea { min-height: var(--touch-target); font-size: 1rem; }
   .launcher-actions .icon-button { width: var(--touch-target); height: var(--touch-target); }
   .auth-card { padding: var(--space-5); }
 }
