@@ -229,6 +229,93 @@ await scenario("navegación por teclado", { scheme: "light", viewport: { width: 
   assert.equal(await page.evaluate(() => document.activeElement?.id), "view", "el enlace de salto debe mover el foco al contenido");
 });
 
+await scenario("modelos: lista real del proveedor y rutas del gateway (admin)", { scheme: "light", viewport: { width: 1280, height: 800 } }, async (page) => {
+  await login(page, "admin@x.io");
+  await page.getByRole("link", { name: "Modelos" }).click();
+  await page.waitForSelector("#page-title:has-text('Modelos')");
+  await page.waitForSelector(".models-grid table");
+  const names = await page.locator(".models-grid tbody td:first-child .mono").allTextContents();
+  assert.ok(names.includes("qwen2.5:3b"), `el modelo del proveedor debe aparecer: ${names}`);
+  assert.equal(await page.locator(".model-default").count(), 1, "se marca el modelo predeterminado");
+  await page.waitForSelector("text=Rutas del gateway");
+  assert.ok((await page.locator("table").last().locator("tbody tr").count()) >= 1, "el admin ve las rutas");
+  assert.equal(await page.locator("a[data-nav='models']").getAttribute("aria-current"), "page");
+  await page.screenshot({ path: `${OUT}d-light-models.png`, fullPage: true });
+});
+
+await scenario("barra lateral contraída: solo iconos, se recuerda y se puede expandir", { scheme: "dark", viewport: { width: 1440, height: 900 } }, async (page) => {
+  await login(page, "admin@x.io");
+  await page.goto("/#/dashboard");
+  await page.waitForSelector(".stats");
+  await page.getByRole("button", { name: "Contraer barra lateral" }).click();
+  // La columna se anima (0,2 s): se espera al ancho final en lugar de medir a mitad.
+  await page.waitForFunction(() => document.querySelector("#sidebar").getBoundingClientRect().width <= 72, null, { timeout: 2000 });
+  assert.equal(await page.locator(".nav-label").first().isVisible(), false, "las etiquetas se ocultan");
+  assert.equal(await page.locator("a[data-nav='chat']").getAttribute("title"), "Chat", "cada icono conserva su nombre");
+  await page.reload();
+  await page.waitForSelector(".app");
+  assert.equal(await page.evaluate(() => document.querySelector(".app").dataset.sidebar), "collapsed", "la preferencia persiste");
+  await page.screenshot({ path: `${OUT}d-dark-collapsed.png` });
+  await page.getByRole("button", { name: "Expandir barra lateral" }).click();
+  await page.locator(".nav-label").first().waitFor({ state: "visible", timeout: 2000 });
+  assert.equal(await page.evaluate(() => localStorage.getItem("nexaro_sidebar")), "expanded", "expandir también se recuerda");
+});
+
+await scenario("chat: copiar mensaje al portapapeles y Ajustes desde el menú", { scheme: "light", viewport: { width: 1280, height: 800 } }, async (page) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
+  // admin: user@x.io debe llegar sin conversaciones al E2E de jsdom, que comparte la base de datos.
+  await login(page, "admin@x.io");
+  await page.goto("/#/chat");
+  await page.fill("#message", "texto para copiar");
+  await page.press("#message", "Enter");
+  await page.waitForSelector(".message.assistant .message-copy");
+  await page.locator(".message.assistant .message-copy").last().click();
+  await page.waitForSelector(".message.assistant .message-copy:has-text('Copiado')");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  assert.equal(copied, "Hola <b>mundo</b> desde el modelo falso", "se copia el texto original, no el HTML pintado");
+  await page.getByRole("link", { name: "Ajustes" }).click();
+  await page.waitForSelector("fieldset.choices");
+  assert.equal(await page.evaluate(() => location.hash), "#/settings");
+});
+
+await scenario("administración: las pestañas son visibles", { scheme: "light", viewport: { width: 1366, height: 768 } }, async (page) => {
+  await login(page, "admin@x.io");
+  await page.goto("/#/admin");
+  await page.waitForSelector("table");
+  const tabs = await page.locator("[role=tab]").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
+  assert.ok(tabs.length >= 3 && tabs.every((height) => height >= 32), `pestañas aplastadas: ${tabs}`);
+});
+
+// Matriz de resoluciones del encargo: sin desbordamiento horizontal y con navegación accesible.
+const VIEWPORTS = [[1920, 1080], [1440, 900], [1366, 768], [768, 1024], [390, 844], [360, 800]];
+await scenario("resoluciones: panel, chat, modelos y administración sin desbordamiento", { scheme: "dark", viewport: { width: 1920, height: 1080 } }, async (page) => {
+  await login(page, "admin@x.io");
+  for (const [width, height] of VIEWPORTS) {
+    await page.setViewportSize({ width, height });
+    await page.reload(); // el marco decide su estado inicial (barra contraída en tablet) al cargarse
+    await page.waitForSelector(".app");
+    if (width === 768) assert.equal(await page.evaluate(() => document.querySelector(".app").dataset.sidebar), "collapsed", "en tablet la barra empieza contraída");
+    for (const [route, title, ready] of [["dashboard", "Panel", ".stats"], ["chat", "Chat", ".composer"], ["models", "Modelos", ".models-grid"], ["admin", "Administración", "#admin-panel table"]]) {
+      await page.goto(`/#/${route}`);
+      await page.waitForSelector(`#page-title:has-text('${title}')`);
+      await page.waitForSelector(ready);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.ok(overflow <= 0, `${width}×${height} #/${route}: desbordamiento horizontal de ${overflow}px`);
+      const mobile = width <= 760;
+      assert.equal(await page.locator(".menu-button").isVisible(), mobile, `${width}px: botón de menú ${mobile ? "visible" : "oculto"}`);
+      if (!mobile) assert.equal(await page.locator("#sidebar").isVisible(), true, `${width}px: barra lateral visible`);
+      const small = await page.locator(".composer .button, .page-intro .button").evaluateAll((els) => els.filter((el) => el.offsetParent && el.getBoundingClientRect().height < 40).length);
+      assert.equal(small, 0, `${width}px #/${route}: botones principales demasiado pequeños`);
+    }
+    if (width === 768) await page.screenshot({ path: `${OUT}t-dark-admin-768.png` });
+    if (width === 360) {
+      await page.goto("/#/dashboard");
+      await page.waitForSelector(".stats");
+      await page.screenshot({ path: `${OUT}m-dark-dashboard-360.png`, fullPage: true });
+    }
+  }
+});
+
 assert.deepEqual(problems, [], `errores en el navegador:\n${problems.join("\n")}`);
 console.log("\nNavegador real: todo OK");
 process.exit(0);

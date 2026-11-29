@@ -1,5 +1,27 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/nexaro-studio-frontend` (PR #31)
+
+### Añadido
+- Vista **Modelos** (`#/models`): proveedor, modelo predeterminado, estado, respaldo y modelos instalados desde `GET /api/models`; para administradores, rutas del gateway (salud, cortacircuitos, fallos) desde `GET /api/admin/models`. Sin listas fijas.
+- **Ajustes** en la navegación (`#/settings`; `#/profile` sigue funcionando).
+- Barra lateral agrupada con iconos SVG, **contraíble** en escritorio (se recuerda; contraída por defecto entre 761 y 1050 px).
+- Chat: botón **Copiar** en cada mensaje (texto original, no el HTML pintado).
+- Panel: tarjeta de estado del servicio (`/api/health`, `/api/models`, `/api/agents`) y accesos rápidos.
+- Tests de navegador: Modelos, barra contraída, copiar, Ajustes, pestañas de Administración y matriz 1920/1440/1366/768/390/360 sin desbordamiento.
+
+### Cambiado
+- `tokens.css` es la única fuente de valores (primitivos con nombre + tokens semánticos); se eliminan los 85 `--studio-palette-NN` y la segunda definición de la paleta en `studio.css`.
+- `studio.css` reescrita: sin gradientes, anillos decorativos ni glifos Unicode; tamaño mínimo de texto 11 px; campos a 16 px en móvil.
+- El test de contraste WCAG resuelve `var()`/`light-dark()`: ahora valida los colores que se ven de verdad.
+
+### Corregido
+- Las pestañas de Administración se encogían a 0 px de alto (contenedor flex con scroll).
+- Historial del chat relegado al final de la barra lateral: ahora tiene espacio propio con scroll.
+- Formularios en línea desalineados cuando un campo tiene texto de ayuda.
+- Contraste del acento en tema claro (`#6f9e38` → `#557b2c`, AA).
+- El service worker no cacheaba `tokens.css` ni `studio.css`.
+
 ## [1.0.0-rc] — rama `claude/nexaro-v1-consolidation-921fe0` (2026-11-23)
 
 Detalle: [RELEASE_NOTES_V1.md](RELEASE_NOTES_V1.md).

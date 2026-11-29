@@ -1,5 +1,6 @@
 import { api } from "../api.js";
 import { confirmDialog, promptDialog } from "../components/dialog.js";
+import { icon } from "../components/icons.js";
 import { toast } from "../components/toast.js";
 import { clear, formatDate, h } from "../dom.js";
 import { renderMarkdown } from "../markdown.js";
@@ -115,15 +116,41 @@ export async function chatView({ container, sidebar, params, shell }) {
     );
   }
 
-  function addMessage(role, text) {
+  function addMessage(role, text, { copy = false } = {}) {
     messages.querySelector(".welcome")?.remove();
     const markdown = role === "assistant";
     const node = h("div", { class: `message ${role}${markdown ? " md" : ""}` });
     if (markdown) node.append(...renderMarkdown(text));
     else node.textContent = text;
+    if (copy && text) addCopy(node, () => text);
     messages.append(node);
     messages.scrollTop = messages.scrollHeight;
     return node;
+  }
+
+  // Copia el texto original del mensaje (no el HTML pintado). Solo con la API del portapapeles:
+  // si el navegador la bloquea (contexto no seguro, permisos), se avisa en lugar de fallar en silencio.
+  function addCopy(node, getText) {
+    const label = h("span", {}, "Copiar");
+    const button = h("button", { class: "message-copy", type: "button", "aria-label": "Copiar mensaje", title: "Copiar mensaje" }, icon("copy", { size: 15 }), label);
+    let timer = null;
+    button.addEventListener("click", async () => {
+      try {
+        if (!navigator.clipboard?.writeText) throw new Error("sin portapapeles");
+        await navigator.clipboard.writeText(getText());
+      } catch {
+        toast("No se pudo copiar. Selecciona el texto y cópialo manualmente.", { error: true });
+        return;
+      }
+      button.replaceChildren(icon("check", { size: 15 }), label);
+      label.textContent = "Copiado";
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        button.replaceChildren(icon("copy", { size: 15 }), label);
+        label.textContent = "Copiar";
+      }, 1600);
+    });
+    node.append(h("div", { class: "message-actions" }, button));
   }
 
   function addNote(parent, text, kind = "note") {
@@ -254,7 +281,7 @@ export async function chatView({ container, sidebar, params, shell }) {
       conversationId = id;
       rememberConversation(id);
       clear(messages);
-      for (const message of data.messages) addMessage(message.role === "user" ? "user" : "assistant", message.content);
+      for (const message of data.messages) addMessage(message.role === "user" ? "user" : "assistant", message.content, { copy: true });
       // Al reabrir una conversación se continúa con su modelo y con el agente de la última respuesta.
       await modelsReady;
       renderModels(data.conversation.model || "auto");
@@ -283,7 +310,7 @@ export async function chatView({ container, sidebar, params, shell }) {
     if (!text || sending) return;
     setSending(true);
     input.value = "";
-    addMessage("user", text);
+    addMessage("user", text, { copy: true });
     const pending = addMessage("assistant", "Pensando...");
     pending.classList.add("generating");
     pending.setAttribute("aria-busy", "true");
@@ -337,6 +364,7 @@ export async function chatView({ container, sidebar, params, shell }) {
       } else addNote(pending, failure, "error");
     } else if (truncated) addNote(pending, "Respuesta cortada por el límite de longitud. Pídeme que continúe.");
     if (sources && !failure) addSources(pending, sources);
+    if (live.text) addCopy(pending, () => live.text);
     setSending(false);
     input.focus();
     await loadHistory();

@@ -9,6 +9,7 @@ import { documentsView } from "./views/documents.js";
 import { financeView } from "./views/finance.js";
 import { developerView } from "./views/developer.js";
 import { loginView } from "./views/login.js";
+import { modelsView } from "./views/models.js";
 import { organizationsView } from "./views/organizations.js";
 import { profileView } from "./views/profile.js";
 import { promptsView } from "./views/prompts.js";
@@ -22,6 +23,7 @@ export async function boot(root) {
     { pattern: /^\/dashboard$/, nav: "dashboard", view: dashboardView },
     { pattern: /^\/chat(?:\/([^/]+))?$/, nav: "chat", view: chatView },
     { pattern: /^\/agents$/, nav: "agents", view: agentsView },
+    { pattern: /^\/models$/, nav: "models", view: modelsView },
     { pattern: /^\/documents$/, nav: "documents", view: documentsView },
     { pattern: /^\/prompts$/, nav: "prompts", view: promptsView },
     { pattern: /^\/finance$/, nav: "finance", view: financeView },
@@ -29,7 +31,8 @@ export async function boot(root) {
     { pattern: /^\/organizations$/, nav: "organizations", view: organizationsView },
     { pattern: /^\/security$/, nav: "security", admin: true, view: securityView },
     { pattern: /^\/admin$/, nav: "admin", admin: true, view: adminView },
-    { pattern: /^\/profile$/, nav: null, view: profileView },
+    // Ajustes de la cuenta. /profile se mantiene: es el enlace «Perfil» del menú de usuario.
+    { pattern: /^\/(?:settings|profile)$/, nav: "settings", view: profileView },
   ]);
 
   // Sesión caducada en cualquier llamada autenticada: volver al acceso con un aviso.

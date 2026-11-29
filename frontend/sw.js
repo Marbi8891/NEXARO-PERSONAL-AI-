@@ -1,7 +1,7 @@
 // Service worker mínimo: guarda el armazón estático para abrir la app sin red.
 // Nunca toca /api: las respuestas autenticadas no se almacenan en caché.
-const CACHE = "nexaro-shell-v14";
-const SHELL = ["/", "/css/base.css", "/css/layout.css", "/css/components.css", "/manifest.webmanifest", "/icons/icon.svg"];
+const CACHE = "nexaro-shell-v15";
+const SHELL = ["/", "/css/tokens.css", "/css/base.css", "/css/layout.css", "/css/components.css", "/css/studio.css", "/manifest.webmanifest", "/icons/icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));

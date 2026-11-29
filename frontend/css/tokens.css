@@ -1,4 +1,6 @@
-/* NEXARO Enterprise design tokens — conservative enterprise software palette. */
+/* NEXARO Studio — tokens de diseño. ÚNICA fuente de valores visuales de la interfaz.
+   Capa 1 (primitivos): la paleta con nombre. Capa 2 (semánticos): lo que usan los componentes.
+   Los componentes solo usan tokens semánticos; un color nuevo se añade aquí, nunca en otra hoja. */
 @font-face {
   font-family: "Inter";
   src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2");
@@ -10,55 +12,84 @@
 :root {
   color-scheme: light dark;
 
-  /* Neutral surfaces */
-  --bg: light-dark(#f6f7f2, #0b100f);
-  --panel: light-dark(#ffffff, #111917);
-  --panel-2: light-dark(#edf1e9, #17221e);
-  --border: light-dark(#dce4d9, #26342e);
-  --border-input: light-dark(#858f86, #758579);
+  /* ---- Primitivos: carbón (oscuro), gris neutro (claro) y verde lima (acento) ---- */
+  --carbon-950: #0b100f;
+  --carbon-900: #0d1411;
+  --carbon-850: #111917;
+  --carbon-800: #17221e;
+  --carbon-750: #1a2b20;
+  --carbon-700: #26342e;
+  --carbon-600: #3a4a41;
+  --carbon-500: #758579;
+  --gray-400: #8e9d93;
+  --gray-300: #a8b5aa;
+  --gray-200: #dce4d9;
+  --gray-150: #edf1e9;
+  --gray-100: #f0f5ed;
+  --gray-50: #f6f7f2;
+  --white: #ffffff;
+  --ink-900: #1a241d;
+  --ink-600: #5f6c61;
+  --ink-500: #858f86;
+  --lime-300: #d7ff9b;
+  --lime-400: #c8fa68;
+  --lime-500: #b5e95a;
+  --lime-700: #6b9a34;
+  --lime-800: #557b2c;
+  --lime-ink: #14200d;
 
-  /* Typography */
-  --text: light-dark(#1a241d, #f0f5ed);
-  --muted: light-dark(#5f6c61, #8e9d93);
+  /* ---- Superficies ---- */
+  --bg: light-dark(var(--gray-50), var(--carbon-950));
+  --panel: light-dark(var(--white), var(--carbon-850));
+  --panel-2: light-dark(var(--gray-150), var(--carbon-800));
+  --border: light-dark(var(--gray-200), var(--carbon-700));
+  --border-input: light-dark(var(--ink-500), var(--carbon-500));
+  --surface-glass: light-dark(rgb(255 255 255 / 92%), rgb(13 20 17 / 92%));
+  --scrim: rgb(4 9 6 / 66%);
 
-  /* Corporate actions */
-  --primary: light-dark(#c8fa68, #c8fa68);
-  --primary-hover: light-dark(#b5e95a, #b5e95a);
-  --primary-text: light-dark(#14200d, #14200d);
-  --accent: light-dark(#557b2c, #c8fa68);
-  --focus: light-dark(#6b9a34, #c8fa68);
+  /* ---- Texto ---- */
+  --text: light-dark(var(--ink-900), var(--gray-100));
+  --muted: light-dark(var(--ink-600), var(--gray-400));
 
-  /* Navigation shell */
-  --sidebar: #0d1411;
-  --sidebar-text: #f0f5ed;
-  --sidebar-muted: #95a397;
-  --sidebar-active: #1a2b20;
-  --sidebar-border: #26342e;
+  /* ---- Acción y acento. --accent es para texto/enlaces: contraste AA sobre --bg y --panel. ---- */
+  --primary: var(--lime-400);
+  --primary-hover: var(--lime-500);
+  --primary-text: var(--lime-ink);
+  --accent: light-dark(var(--lime-800), var(--lime-400));
+  --accent-soft: light-dark(rgb(85 123 44 / 10%), rgb(200 250 104 / 10%));
+  --accent-line: light-dark(rgb(85 123 44 / 28%), rgb(200 250 104 / 26%));
+  --focus: light-dark(var(--lime-700), var(--lime-400));
 
-  /* State semantics */
+  /* ---- Barra lateral: siempre carbón, también en tema claro ---- */
+  --sidebar: var(--carbon-900);
+  --sidebar-text: var(--gray-100);
+  --sidebar-muted: var(--gray-400);
+  --sidebar-subtle: var(--gray-300);
+  --sidebar-active: var(--carbon-750);
+  --sidebar-hover: rgb(255 255 255 / 5%);
+  --sidebar-border: var(--carbon-700);
+  --sidebar-control: var(--carbon-600);
+
+  /* ---- Estados ---- */
   --ok: light-dark(#26774b, #9cda74);
   --ok-bg: light-dark(#eaf4e4, #1d3322);
   --warn: light-dark(#89641e, #e9c575);
   --warn-bg: light-dark(#fbf3df, #3b301b);
   --danger: light-dark(#a8443d, #f2a39a);
   --danger-bg: light-dark(#f8e8e5, #3c2421);
-  --info-bg: light-dark(#edf2e9, #1c2922);
+  --info-bg: light-dark(var(--gray-150), #1c2922);
 
-  /* Product family accents: restrained and semantic */
+  /* ---- Familia de producto (docs/brand-architecture.md) ---- */
   --module-personal-ai: light-dark(#43658e, #a0b5ce);
   --module-finance: light-dark(#36766b, #81b8ad);
   --module-business: light-dark(#5b6388, #a8afd0);
   --module-security: light-dark(#9a5156, #d5a0a3);
   --module-developer: light-dark(#687b50, #b0c194);
 
-  /* Refined NEXARO workspace surfaces */
-  --sidebar-width: 252px;
-  --content-gutter: clamp(1rem, 2.5vw, 2.5rem);
-  --surface-glass: light-dark(rgb(255 255 255 / 88%), rgb(17 29 45 / 92%));
-
-  /* Type scale */
+  /* ---- Tipografía ---- */
   --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --fs-2xs: 0.6875rem; /* 11 px: mínimo legible (etiquetas, metadatos) */
   --fs-xs: 0.75rem;
   --fs-sm: 0.8125rem;
   --fs-md: 0.9375rem;
@@ -66,7 +97,7 @@
   --fs-xl: 1.5rem;
   --fs-2xl: 2rem;
 
-  /* Spacing and shape */
+  /* ---- Espaciado y forma ---- */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -74,99 +105,34 @@
   --space-5: 1.5rem;
   --space-6: 2rem;
   --radius-sm: 8px;
-  --radius: 13px;
-  --radius-lg: 18px;
-  --scrim: rgb(5 12 22 / 62%);
-  --shadow: 0 1px 3px light-dark(rgb(16 26 43 / 8%), rgb(0 0 0 / 24%));
-  --shadow-overlay: 0 8px 24px light-dark(rgb(16 26 43 / 8%), rgb(0 0 0 / 26%));
-  --shadow-auth: 0 12px 36px light-dark(rgb(16 26 43 / 7%), rgb(0 0 0 / 22%));
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+  --control-height: 40px;
+  --touch-target: 44px;
 
-  /* NEXARO Studio palette: secondary surfaces, translucencies and decoration. */
-  --studio-palette-01: #f6f7f2;
-  --studio-palette-02: #0b100f;
-  --studio-palette-03: #ffffff;
-  --studio-palette-04: #111917;
-  --studio-palette-05: #edf1e9;
-  --studio-palette-06: #17221e;
-  --studio-palette-07: #dce4d9;
-  --studio-palette-08: #26342e;
-  --studio-palette-09: #8c9a8d;
-  --studio-palette-10: #526257;
-  --studio-palette-11: #1a241d;
-  --studio-palette-12: #f0f5ed;
-  --studio-palette-13: #647267;
-  --studio-palette-14: #8e9d93;
-  --studio-palette-15: #c8fa68;
-  --studio-palette-16: #b5e95a;
-  --studio-palette-17: #14200d;
-  --studio-palette-18: #6f9e38;
-  --studio-palette-19: #6b9a34;
-  --studio-palette-20: #0d1411;
-  --studio-palette-21: #95a397;
-  --studio-palette-22: #1a2b20;
-  --studio-palette-23: #26774b;
-  --studio-palette-24: #9cda74;
-  --studio-palette-25: #eaf4e4;
-  --studio-palette-26: #1d3322;
-  --studio-palette-27: #89641e;
-  --studio-palette-28: #e9c575;
-  --studio-palette-29: #fbf3df;
-  --studio-palette-30: #3b301b;
-  --studio-palette-31: #a8443d;
-  --studio-palette-32: #f2a39a;
-  --studio-palette-33: #f8e8e5;
-  --studio-palette-34: #3c2421;
-  --studio-palette-35: #edf2e9;
-  --studio-palette-36: #1c2922;
-  --studio-palette-37: rgb(255 255 255 / 90%);
-  --studio-palette-38: rgb(13 20 17 / 88%);
-  --studio-palette-39: rgb(30 45 32 / 6%);
-  --studio-palette-40: rgb(0 0 0 / 22%);
-  --studio-palette-41: rgb(0 0 0 / 32%);
-  --studio-palette-42: rgb(30 45 32 / 9%);
-  --studio-palette-43: rgb(0 0 0 / 35%);
-  --studio-palette-44: rgb(121 167 72 / 9%);
-  --studio-palette-45: rgb(91 139 62 / 17%);
-  --studio-palette-46: rgb(200 250 104 / 35%);
-  --studio-palette-47: #8d9b90;
-  --studio-palette-48: rgb(200 250 104 / 10%);
-  --studio-palette-49: #ef827b;
-  --studio-palette-50: rgb(239 130 123 / 12%);
-  --studio-palette-51: #a8b5aa;
-  --studio-palette-52: #829187;
-  --studio-palette-53: #f1f5ee;
-  --studio-palette-54: rgb(255 255 255 / 5%);
-  --studio-palette-55: #415148;
-  --studio-palette-56: rgb(255 255 255 / 3%);
-  --studio-palette-57: #edf3ec;
-  --studio-palette-58: rgb(200 250 104 / 9%);
-  --studio-palette-59: #637f4c;
-  --studio-palette-60: #dce6d2;
-  --studio-palette-61: #40523d;
-  --studio-palette-62: #edf4e6;
-  --studio-palette-63: #1d2c21;
-  --studio-palette-64: #f7f8f3;
-  --studio-palette-65: #121c17;
-  --studio-palette-66: rgb(200 250 104 / 22%);
-  --studio-palette-67: rgb(200 250 104 / 4%);
-  --studio-palette-68: rgb(200 250 104 / 3%);
-  --studio-palette-69: #d4e0ca;
-  --studio-palette-70: #34482f;
-  --studio-palette-71: rgb(200 250 104 / 13%);
-  --studio-palette-72: #8d9c91;
-  --studio-palette-73: #c8d2ca;
-  --studio-palette-74: #1b2b20;
-  --studio-palette-75: #3b5735;
-  --studio-palette-76: #85948a;
-  --studio-palette-77: rgb(200 250 104 / 25%);
-  --studio-palette-78: #f5f8f1;
-  --studio-palette-79: #17221d;
-  --studio-palette-80: #334b35;
-  --studio-palette-81: #d7ff9b;
-  --studio-palette-82: #526e4a;
-  --studio-palette-83: rgb(4 9 6 / 70%);
-  --studio-palette-84: rgb(121 167 72 / 12%);
-  --studio-palette-85: rgb(91 139 62 / 19%);
+  /* ---- Sombras: discretas; la separación la hacen los bordes ---- */
+  --shadow: 0 1px 2px light-dark(rgb(26 36 29 / 6%), rgb(0 0 0 / 24%));
+  --shadow-overlay: 0 12px 32px light-dark(rgb(26 36 29 / 12%), rgb(0 0 0 / 40%));
+  --shadow-auth: 0 16px 48px light-dark(rgb(26 36 29 / 8%), rgb(0 0 0 / 32%));
+
+  /* ---- Movimiento ---- */
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --transition-fast: .14s var(--ease);
+  --transition: .2s var(--ease);
+
+  /* ---- Marco de la aplicación ---- */
+  --sidebar-width: 248px;
+  --sidebar-width-collapsed: 68px;
+  --topbar-height: 60px;
+  --content-max: 1440px;
+  --reading-max: 880px;
+  --content-gutter: clamp(1rem, 2.5vw, 2rem);
+
+  /* ---- Puntos de corte. Las media queries no admiten var(): estos valores se repiten
+     literalmente en las hojas; si cambias uno, búscalo por su valor. ---- */
+  --bp-mobile: 760px;
+  --bp-tablet: 1050px;
 }
 
 :root[data-theme="light"] { color-scheme: light; }

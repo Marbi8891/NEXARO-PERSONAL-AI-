@@ -1,0 +1,40 @@
+// Iconos de línea (24×24) construidos con createElementNS: sin innerHTML, sin estilos en línea
+// (la CSP los bloquea) y sin dependencias. Heredan el color del texto (stroke="currentColor").
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+const p = (d) => ["path", { d }];
+const ICONS = {
+  dashboard: [["rect", { x: 3.5, y: 3.5, width: 7, height: 7, rx: 1.5 }], ["rect", { x: 13.5, y: 3.5, width: 7, height: 4.5, rx: 1.5 }], ["rect", { x: 13.5, y: 11, width: 7, height: 9.5, rx: 1.5 }], ["rect", { x: 3.5, y: 13.5, width: 7, height: 7, rx: 1.5 }]],
+  chat: [p("M20.5 11.5a8 8 0 0 1-11.7 7.1L3.5 20l1.4-4.9A8 8 0 1 1 20.5 11.5z")],
+  agents: [["rect", { x: 4, y: 8, width: 16, height: 12, rx: 3 }], p("M12 4v4"), p("M9 13.5v1.5"), p("M15 13.5v1.5")],
+  models: [["rect", { x: 7, y: 7, width: 10, height: 10, rx: 1.5 }], p("M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4")],
+  prompts: [p("M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5z"), p("M5 20.5A2.5 2.5 0 0 0 7.5 21H19"), p("M9 8h6M9 11.5h4")],
+  documents: [p("M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"), p("M14 3v5h5"), p("M9 13h6M9 17h4")],
+  security: [p("M12 3l7.5 3v5.5c0 4.6-3.1 8-7.5 9.5-4.4-1.5-7.5-4.9-7.5-9.5V6z"), p("M9 12l2 2 4-4")],
+  finance: [p("M4 20h16"), p("M5 16l4.5-4.5 3.5 3.5L19 9"), p("M15 9h4v4")],
+  organizations: [["circle", { cx: 9, cy: 8.5, r: 3.5 }], p("M3 20a6 6 0 0 1 12 0"), p("M16 5.2a3.5 3.5 0 0 1 0 6.6"), p("M18 14.5a6 6 0 0 1 3 5.5")],
+  developer: [p("M9 7.5L4.5 12 9 16.5"), p("M15 7.5l4.5 4.5-4.5 4.5")],
+  settings: [p("M4 7h9M17 7h3M4 17h3M11 17h9"), ["circle", { cx: 15, cy: 7, r: 2 }], ["circle", { cx: 9, cy: 17, r: 2 }]],
+  admin: [["rect", { x: 3.5, y: 4, width: 17, height: 7, rx: 1.5 }], ["rect", { x: 3.5, y: 13, width: 17, height: 7, rx: 1.5 }], p("M7 7.5h.01M7 16.5h.01")],
+  menu: [p("M4 7h16M4 12h16M4 17h16")],
+  close: [p("M6 6l12 12M18 6L6 18")],
+  collapse: [["rect", { x: 3.5, y: 4, width: 17, height: 16, rx: 2 }], p("M9 4v16"), p("M15.5 10l-2 2 2 2")],
+  expand: [["rect", { x: 3.5, y: 4, width: 17, height: 16, rx: 2 }], p("M9 4v16"), p("M13.5 10l2 2-2 2")],
+  copy: [["rect", { x: 8.5, y: 8.5, width: 12, height: 12, rx: 2 }], p("M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3")],
+  check: [p("M5 12.5l4.5 4.5L19 7.5")],
+  plus: [p("M12 5v14M5 12h14")],
+};
+
+/** Icono decorativo (aria-hidden). El nombre accesible lo pone siempre el control que lo contiene. */
+export function icon(name, { size = 18 } = {}) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  for (const [key, value] of Object.entries({ viewBox: "0 0 24 24", width: size, height: size, fill: "none", stroke: "currentColor", "stroke-width": "1.75", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", focusable: "false", class: "icon" })) {
+    svg.setAttribute(key, String(value));
+  }
+  for (const [tag, attrs] of ICONS[name] ?? []) {
+    const child = document.createElementNS(SVG_NS, tag);
+    for (const [key, value] of Object.entries(attrs)) child.setAttribute(key, String(value));
+    svg.append(child);
+  }
+  return svg;
+}

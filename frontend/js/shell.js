@@ -1,10 +1,11 @@
 // Marco de la aplicación: barra lateral (navegación y estado del modelo), cabecera y contenido.
 import { api } from "./api.js";
 import { brand } from "./components/brand.js";
+import { icon } from "./components/icons.js";
 import { notificationBell } from "./components/notifications.js";
 import { userMenu } from "./components/user-menu.js";
 import { clear, h } from "./dom.js";
-import { rememberConversation, setNotice, setUser } from "./state.js";
+import { rememberConversation, rememberSidebar, rememberedSidebar, setNotice, setUser } from "./state.js";
 
 const HEALTH_INTERVAL_MS = 60_000;
 
@@ -12,22 +13,37 @@ export function createShell({ user }) {
   const dot = h("span", { class: "dot", "aria-hidden": "true" });
   const statusText = h("span", {}, "Comprobando conexión...");
 
-  const links = [
-    { nav: "dashboard", href: "#/dashboard", label: "Panel" },
-    { nav: "chat", href: "#/chat", label: "Chat" },
-    { nav: "agents", href: "#/agents", label: "Agentes" },
-    { nav: "documents", href: "#/documents", label: "Documentos" },
-    { nav: "prompts", href: "#/prompts", label: "Biblioteca de prompts" },
-    { nav: "finance", href: "#/finance", label: "Finanzas" },
-    { nav: "organizations", href: "#/organizations", label: "Organizaciones" },
-    { nav: "developer", href: "#/developer", label: "Desarrollador" },
-    ...(user.role === "admin"
-      ? [
-          { nav: "security", href: "#/security", label: "Seguridad" },
-          { nav: "admin", href: "#/admin", label: "Administración" },
-        ]
-      : []),
-  ].map((link) => h("a", { href: link.href, "data-nav": link.nav, onclick: () => setDrawer(false) }, link.label));
+  // Navegación agrupada. Seguridad y Administración solo existen para administradores
+  // (el router y el backend también lo exigen; ocultarlas aquí es solo orden visual).
+  const groups = [
+    ["Espacio de trabajo", [
+      { nav: "dashboard", href: "#/dashboard", label: "Panel", icon: "dashboard" },
+      { nav: "chat", href: "#/chat", label: "Chat", icon: "chat" },
+      { nav: "agents", href: "#/agents", label: "Agentes", icon: "agents" },
+      { nav: "models", href: "#/models", label: "Modelos", icon: "models" },
+      { nav: "prompts", href: "#/prompts", label: "Biblioteca de prompts", icon: "prompts" },
+      { nav: "documents", href: "#/documents", label: "Documentos", icon: "documents" },
+    ]],
+    ["Módulos", [
+      ...(user.role === "admin" ? [{ nav: "security", href: "#/security", label: "Seguridad", icon: "security" }] : []),
+      { nav: "finance", href: "#/finance", label: "Finanzas", icon: "finance" },
+      { nav: "developer", href: "#/developer", label: "Desarrollador", icon: "developer" },
+      { nav: "organizations", href: "#/organizations", label: "Organizaciones", icon: "organizations" },
+    ]],
+    ["Cuenta", [
+      { nav: "settings", href: "#/settings", label: "Ajustes", icon: "settings" },
+      ...(user.role === "admin" ? [{ nav: "admin", href: "#/admin", label: "Administración", icon: "admin" }] : []),
+    ]],
+  ];
+  const links = [];
+  const navGroups = groups.map(([heading, items]) => h("div", { class: "nav-group" },
+    h("p", { class: "nav-heading" }, heading),
+    items.map((item) => {
+      const link = h("a", { href: item.href, "data-nav": item.nav, title: item.label, onclick: () => setDrawer(false) }, icon(item.icon), h("span", { class: "nav-label" }, item.label));
+      links.push(link);
+      return link;
+    }),
+  ));
 
   const sidebarSlot = h("div", { class: "sidebar-slot" });
   const main = h("main", { class: "main", id: "view", tabindex: "-1" });
@@ -38,16 +54,31 @@ export function createShell({ user }) {
   const bell = notificationBell();
   topbarActions.append(bell.element, menu.element);
 
-  const menuButton = h("button", { class: "menu-button", type: "button", "aria-controls": "sidebar", "aria-expanded": "false", "aria-label": "Abrir navegación", onclick: () => setDrawer(app.dataset.navOpen !== "true") }, "☰");
+  const menuButton = h("button", { class: "menu-button", type: "button", "aria-controls": "sidebar", "aria-expanded": "false", "aria-label": "Abrir navegación", onclick: () => setDrawer(app.dataset.navOpen !== "true") }, icon("menu", { size: 20 }));
   const scrim = h("div", { class: "scrim", onclick: () => setDrawer(false) });
+  // Escritorio: barra lateral contraída (solo iconos). Preferencia de interfaz, por navegador.
+  const collapseLabel = h("span", { class: "nav-label" });
+  const collapseButton = h("button", { class: "collapse-button", type: "button", "aria-controls": "sidebar", onclick: () => setCollapsed(app.dataset.sidebar !== "collapsed") });
   const sidebar = h(
     "aside",
     { class: "sidebar", id: "sidebar", "aria-label": "Navegación" },
-    h("div", { class: "sidebar-head" }, h("div", {}, brand(), h("div", { class: "status", role: "status" }, dot, statusText)), h("button", { class: "drawer-close", type: "button", "aria-label": "Cerrar navegación", onclick: () => { setDrawer(false); menuButton.focus(); } }, "✕")),
-    h("nav", { class: "nav", "aria-label": "Principal" }, links),
+    h("div", { class: "sidebar-head" }, h("div", { class: "sidebar-brand" }, brand(), h("div", { class: "status", role: "status", title: "Estado del servicio de IA" }, dot, statusText)), h("button", { class: "drawer-close", type: "button", "aria-label": "Cerrar navegación", onclick: () => { setDrawer(false); menuButton.focus(); } }, icon("close"))),
+    h("nav", { class: "nav", "aria-label": "Principal" }, navGroups),
     sidebarSlot,
+    h("div", { class: "sidebar-foot" }, collapseButton),
   );
   const app = h("div", { class: "app" }, scrim, sidebar, h("div", { class: "content" }, h("header", { class: "topbar" }, menuButton, title, topbarActions), main));
+
+  function setCollapsed(collapsed, { remember = true } = {}) {
+    app.dataset.sidebar = collapsed ? "collapsed" : "expanded";
+    collapseButton.setAttribute("aria-expanded", String(!collapsed));
+    collapseButton.setAttribute("aria-label", collapsed ? "Expandir barra lateral" : "Contraer barra lateral");
+    collapseButton.title = collapsed ? "Expandir barra lateral" : "Contraer barra lateral";
+    collapseLabel.textContent = collapsed ? "Expandir" : "Contraer";
+    collapseButton.replaceChildren(icon(collapsed ? "expand" : "collapse"), collapseLabel);
+    if (remember) rememberSidebar(collapsed);
+  }
+  setCollapsed(rememberedSidebar(), { remember: false });
 
   function setDrawer(open) {
     app.dataset.navOpen = String(open);

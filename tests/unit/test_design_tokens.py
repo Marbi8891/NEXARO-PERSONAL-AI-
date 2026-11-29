@@ -9,16 +9,27 @@ import pytest
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 TOKENS = (FRONTEND / "css" / "tokens.css").read_text(encoding="utf-8")
-LIGHT_DARK = re.compile(
-    r"--([a-z0-9-]+):\s*light-dark\(\s*(#[0-9a-f]{6})\s*,\s*(#[0-9a-f]{6})\s*\)"
-)
-SINGLE = re.compile(r"--([a-z0-9-]+):\s*(#[0-9a-f]{6})\s*;")
+# Cualquier propiedad personalizada de tokens.css. Los valores pueden ser hex, light-dark(a, b) o
+# var(--otro) (primitivos con nombre), en cualquier combinación: se resuelven hasta el hex final.
+DECLARATION = re.compile(r"--([a-z0-9-]+):\s*([^;]+);")
+LIGHT_DARK = re.compile(r"light-dark\(\s*(.+?)\s*,\s*(.+?)\s*\)")
+VAR = re.compile(r"var\(--([a-z0-9-]+)\)")
+HEX = re.compile(r"#[0-9a-f]{6}")
 
 
 def _palette(mode: int) -> dict[str, str]:
-    colors = {m.group(1): m.group(2) for m in SINGLE.finditer(TOKENS)}
-    colors.update({m.group(1): m.group(2 + mode) for m in LIGHT_DARK.finditer(TOKENS)})
-    return colors
+    raw = {name: value.strip() for name, value in DECLARATION.findall(TOKENS)}
+
+    def resolve(value: str, depth: int = 0) -> str | None:
+        assert depth < 10, f"referencia circular en tokens.css: {value}"
+        if match := LIGHT_DARK.fullmatch(value):
+            return resolve(match.group(1 + mode), depth + 1)
+        if match := VAR.fullmatch(value):
+            return resolve(raw[match.group(1)], depth + 1)
+        return value if HEX.fullmatch(value) else None  # rgb()/sombras: no son pares de texto
+
+    resolved = {name: resolve(value) for name, value in raw.items()}
+    return {name: color for name, color in resolved.items() if color is not None}
 
 
 def _luminance(hex_color: str) -> float:
@@ -52,6 +63,9 @@ PAIRS = [
     ("sidebar-text", "sidebar-active", 4.5),
     ("sidebar-muted", "sidebar", 4.5),
     ("sidebar-muted", "sidebar-active", 4.5),
+    ("sidebar-subtle", "sidebar", 4.5),
+    ("primary", "sidebar-active", 4.5),  # enlace activo de la navegación
+    ("primary", "sidebar", 4.5),
     ("ok", "ok-bg", 4.5),
     ("ok", "panel", 4.5),
     ("warn", "warn-bg", 4.5),

@@ -19,61 +19,28 @@ The mark uses a square-cornered deep-navy field, a white N and a restrained stee
 Do not add gradients, glow, shadows, decorative circuit patterns or rounded app-store styling.
 Preserve proportions and clear space equal to at least one quarter of the mark width.
 
-## Corporate palette
+## Corporate palette (NEXARO Studio)
+
+Charcoal surfaces, neutral greys and a lime accent. `frontend/css/tokens.css` is the only file that
+defines colours, in two layers:
+
+1. **Primitives** with descriptive names (`--carbon-950`, `--gray-150`, `--lime-400`…).
+2. **Semantic tokens** used by components (`--bg`, `--panel`, `--text`, `--accent`…), built with
+   `light-dark()` from the primitives.
 
 | Token | Light | Dark | Purpose |
 |---|---|---|---|
-| `--bg` | `#f3f5f8` | `#101a2b` | Workspace |
-| `--panel` | `#ffffff` | `#172438` | Cards and primary surfaces |
-| `--panel-2` | `#e9edf2` | `#202f43` | Secondary surfaces |
-| `--text` | `#172334` | `#edf1f6` | Primary text |
-| `--muted` | `#4c5b6d` | `#aeb9c7` | Secondary text |
-| `--primary` | `#344f70` | `#91a8c4` | Primary action |
-| `--accent` | `#43658e` | `#a0b5ce` | Links and emphasis |
-| `--sidebar` | `#101a2b` | `#0b1422` | Navigation shell |
+| `--bg` | `#f6f7f2` | `#0b100f` | Workspace |
+| `--panel` | `#ffffff` | `#111917` | Cards and primary surfaces |
+| `--panel-2` | `#edf1e9` | `#17221e` | Secondary surfaces |
+| `--text` | `#1a241d` | `#f0f5ed` | Primary text |
+| `--muted` | `#5f6c61` | `#8e9d93` | Secondary text |
+| `--primary` | `#c8fa68` | `#c8fa68` | Primary action (lime, dark text on top) |
+| `--accent` | `#557b2c` | `#c8fa68` | Links, eyebrows, emphasis (AA on `--bg`/`--panel`) |
+| `--sidebar` | `#0d1411` | `#0d1411` | Navigation shell (charcoal in both themes) |
 
+`tests/unit/test_design_tokens.py` resolves `var()` and `light-dark()` and enforces WCAG 2.1 AA for
+every text/background pair in both themes, and fails if any other stylesheet hardcodes a colour.
 State colours communicate status only. Module colours are muted, reserved for small identifiers and
-never used as large decorative blocks. All palette definitions remain in `frontend/css/tokens.css`.
+never used as large decorative blocks.
 
-## Typography and layout
-
-Inter remains the main typeface. System monospace is used for code, IDs and technical values.
-The layout uses compact enterprise spacing, restrained 5/8/11px radii, subtle borders and low-elevation
-shadows. Avoid oversized promotional headings inside the operational application.
-
-## Interface principles
-
-1. Prefer neutral surfaces and clear information hierarchy.
-2. Use steel blue sparingly for actions and selected states.
-3. Keep status colours semantic and consistent.
-4. Use real API data only; do not introduce decorative or simulated metrics.
-5. Preserve keyboard navigation, reduced motion and WCAG AA contrast requirements.
-6. The identity refresh does not change API contracts, routing, authentication, data model or deployment.
-
-## Brand family
-
-NEXARO is the master brand. Product names retain the same wordmark and symbol, with a descriptor and a restrained accent. Current naming and governance rules are documented in [Brand Architecture](brand-architecture.md). Future product identities must not imply functionality that has not shipped.
-
-## Implementation
-
-- Tokens: `frontend/css/tokens.css`
-- Symbol: `frontend/icons/symbol.svg`
-- Wordmark lockup: `frontend/js/components/brand.js`
-- Browser metadata: `frontend/index.html`
-- PWA metadata: `frontend/manifest.webmanifest`
-
-No new runtime dependencies or framework migration are introduced.
-
-
-## Page composition
-
-The authenticated workspace uses a consistent page introduction, section heading and card hierarchy.
-The dashboard presents only API-backed account and platform metrics. Agent management separates the
-built-in catalogue from personal agents; available tools are shown from the agent data returned by the
-API. Responsive grids collapse to a single column on narrow viewports. These patterns are presentation
-only and do not introduce new API capabilities.
-
-
-## Reusable view patterns
-
-Authenticated modules share the pageHeader component for a consistent heading, context line and page spacing. Documents, prompts, finance, organizations, developer, security, administration and profile views use the same surface, form, table, filter and responsive rules. The sign-in and access-request forms share the same account surface and focus treatment. These patterns are presentation-only: authorization, form behavior, API calls and data ownership remain enforced by the existing application.
