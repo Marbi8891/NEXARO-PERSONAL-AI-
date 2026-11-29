@@ -153,7 +153,7 @@ def test_render_rejects_messages_longer_than_the_chat_allows(logged_in: Factory)
 def test_catalogue_install_is_idempotent(logged_in: Factory, database: Database) -> None:
     admin, org = setup_org(logged_in)
     catalogue = admin.get("/api/prompt-catalogue").json()
-    assert catalogue["total"] == 100 and "Cybersecurity" in catalogue["categories"]
+    assert catalogue["total"] == 100 and "Ciberseguridad" in catalogue["categories"]
     entry_id = catalogue["items"][0]["id"]
 
     path = f"/api/organizations/{org}/prompts/install"
@@ -170,6 +170,18 @@ def test_catalogue_install_is_idempotent(logged_in: Factory, database: Database)
 def test_every_catalogue_entry_is_valid() -> None:
     for entry in svc.catalogue():
         svc.validate(entry)  # lanza PromptError si alguna entrada del catálogo no es válida
+
+
+def test_catalogue_is_spanish_with_stable_ids_and_safety_rules() -> None:
+    entries = svc.catalogue()
+    # Los ids no cambian nunca: las organizaciones guardan `catalogue_id` al instalar.
+    assert [e["id"][:11] for e in entries] == [f"catalog-{n:03d}" for n in range(1, 101)]
+    for entry in entries:
+        assert "Responde en español" in entry["system_prompt"]
+        assert "No inventes datos" in entry["system_prompt"]
+        assert any(v.get("required") for v in entry["variables"]), entry["id"]
+        if entry["category"] == "Ciberseguridad":
+            assert "autorización explícita" in entry["system_prompt"], entry["id"]
 
 
 def test_prompts_are_isolated_between_organizations(logged_in: Factory) -> None:

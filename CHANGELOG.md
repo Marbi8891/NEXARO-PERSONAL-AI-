@@ -1,5 +1,10 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/prompt-catalogue-es`
+
+### Cambiado
+- **Catálogo de la Biblioteca de prompts en español**: los 100 prompts reescritos con un rol y un método concretos para cada uno, variables propias (antes las seis mismas en todos), reglas comunes (no inventar, marcar supuestos) y, en Ciberseguridad, uso solo autorizado con detección y mitigación. Categorías en español. Los identificadores no cambian; los prompts ya instalados en una organización no se modifican (son copias).
+
 ## [Sin publicar] — rama `feat/model-management`
 
 ### Añadido
