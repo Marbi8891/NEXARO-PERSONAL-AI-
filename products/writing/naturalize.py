@@ -316,7 +316,9 @@ _PROTECTED: tuple[tuple[str, re.Pattern[str]], ...] = (
     # El signo cuenta (-25 no es 25); un guion entre cifras («2020-2021») es un rango, no un signo.
     (
         "cifra",
-        re.compile(r"(?<![\w.,])(?:[-\u2212](?=\d))?\d+(?:[.,]\d+)*(?:\s?%|\s?€|\s?\$)?(?![\w])"),
+        re.compile(
+            r"(?<![\w.,])(?:[-\u2212](?=\d))?(?>\d+(?:[.,]\d+)*)(?:\s?%|\s?€|\s?\$)?(?![\w])"
+        ),
     ),
 )
 _PROPER = re.compile(r"\b[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+(?:\s[A-ZÁÉÍÓÚÑ][a-záéíóúñ]+)*")
@@ -354,7 +356,9 @@ def _has(text: str, value: str) -> bool:
     tras una cifra, como en «2020-2021», es un rango y no un signo)."""
     for match in re.finditer(rf"(?<![\w.,]){re.escape(value)}(?![\w]|[.,]\d)", text):
         before = text[: match.start()]
-        is_sign = before[-1:] in MINUS and not before[-2:-1].isdigit() and before != ""
+        # Mismo criterio que la extracción: el guion es signo solo si delante no hay letra ni
+        # cifra («-25», «(-3»), no en «2020-2021» ni en «COVID-19».
+        is_sign = before != "" and before[-1] in MINUS and not before[-2:-1].isalnum()
         if not is_sign:
             return True
     return False

@@ -159,6 +159,8 @@ def test_strip_wrapping(raw: str, clean: str) -> None:
         ("Hay 3 casos y 3.7 pruebas.", "Hay 3.7 pruebas.", ["3"], []),  # 3 no está en 3.7
         ("Entre 2020-2021 bajó un -3 %.", "Bajó un -3 % entre 2020-2021.", [], []),  # rango
         ("Saldo -25. Fin.", "Fin. Saldo -25.", [], []),
+        ("Mide 3.7cm.", "Mide 3.7cm.", [], []),  # sin extraer «3» de un decimal con unidad
+        ("El COVID-19 llegó.", "Llegó el COVID-19.", [], []),  # guion tras letra: no es signo
     ],
 )
 def test_fidelity_numeric_edge_cases(

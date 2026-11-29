@@ -809,6 +809,10 @@ await check("redacción natural: propuesta con aviso de datos, cambios marcados,
   fill("#writing-text", original);
   [...document.querySelectorAll(".proposal-actions button")].find((b) => b.textContent === "Aplicar").click();
   assert.equal($("#writing-text").value, "Hola <b>mundo</b> desde el modelo falso");
+  fill("#writing-text", "Hola <b>mundo</b> desde el modelo falso y algo más.");
+  [...document.querySelectorAll(".proposal-actions button")].find((b) => b.textContent === "Deshacer").click();
+  assert.equal($("#writing-text").value, "Hola <b>mundo</b> desde el modelo falso y algo más.", "no deshace si se siguió editando");
+  fill("#writing-text", "Hola <b>mundo</b> desde el modelo falso");
   [...document.querySelectorAll(".proposal-actions button")].find((b) => b.textContent === "Deshacer").click();
   assert.equal($("#writing-text").value, original, "deshacer devuelve el texto anterior");
   // Limpieza: el documento de prueba no debe alterar los pasos siguientes.

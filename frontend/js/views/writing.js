@@ -488,12 +488,14 @@ export async function writingView({ container, params, shell }) {
         if (stale(snapshot)) return;
         undo = text.value;
         text.value = selection ? `${text.value.slice(0, start)}${proposal}${text.value.slice(end)}` : proposal;
+        const applied = text.value; // deshacer solo si no se ha seguido editando
         refresh();
         text.focus();
         proposalBox.replaceChildren(
           h("p", { class: "hint" }, "Propuesta aplicada. Guarda para conservarla."),
           h("div", { class: "proposal-actions" }, h("button", { class: "button secondary small", type: "button", onclick: () => {
             if (undo === null) return;
+            if (text.value !== applied) return toast("Has seguido editando: deshacer borraría esos cambios. Usa Versiones si necesitas el texto anterior.", { error: true });
             text.value = undo;
             undo = null;
             refresh();
