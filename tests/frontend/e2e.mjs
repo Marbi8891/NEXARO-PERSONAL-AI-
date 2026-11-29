@@ -848,6 +848,55 @@ await check("redacción natural: propuesta con aviso de datos, cambios marcados,
   const id = decodeURIComponent(location.hash.split("/")[2]);
   assert.equal((await fetch(`/api/writing/${encodeURIComponent(id)}`, { method: "DELETE" })).status, 204);
 });
+await check("fábrica: encargo con proyecto, requisitos y desglose propuestos por IA, presupuesto y propuesta en Writing", async () => {
+  const { api } = await import(pathToFileURL(`${REPO}/frontend/js/api.js`).href);
+  location.hash = "#/factory";
+  const newButton = () => [...document.querySelectorAll(".writing-new")].find((b) => b.textContent === "Nuevo encargo");
+  await until(newButton, "fábrica");
+  newButton().click();
+  await until(() => $("#factory-client") && $(".factory-form"), "formulario");
+  fill("#factory-client", "Peluquería Ana");
+  fill("#factory-title", "Web de reservas");
+  fill("#factory-brief", "Reservas online para dos peluqueras.");
+  submit($(".factory-form"));
+  await until(() => $(".factory-sheet") && location.hash.startsWith("#/factory/"), "encargo creado");
+  const id = decodeURIComponent(location.hash.split("/")[2]);
+  const button = (label) => [...document.querySelectorAll(".factory-sheet button")].find((b) => b.textContent === label);
+  const section = (title) => [...document.querySelectorAll(".factory-section")].find((s) => s.querySelector("h2")?.textContent === title);
+
+  section("Requisitos").querySelector("button:not([type=submit])").click(); // Proponer con IA
+  await until(() => section("Requisitos").querySelectorAll(".factory-suggestion-list li").length === 3, "requisitos propuestos");
+  assert.ok(!$(".factory-suggestion-list b"), "la propuesta del modelo se muestra como texto");
+  assert.match($(".factory-suggestions .hint").textContent, /1 líneas descartadas/);
+  section("Requisitos").querySelector(".factory-suggestion-list input").click(); // desmarca el primero
+  button("Añadir seleccionados").click();
+  assert.equal(document.querySelectorAll(".factory-reqs li").length, 2);
+  button("Guardar requisitos").click();
+  await until(() => text().includes("Requisitos guardados"), "guardado");
+  assert.deepEqual((await api.engagement(id)).requirements.map((r) => r.kind), ["no_funcional", "pregunta"]);
+
+  [...section("Desglose del trabajo").querySelectorAll("button")].find((b) => b.textContent === "Proponer con IA").click();
+  await until(() => section("Desglose del trabajo").querySelectorAll(".factory-suggestion-list li").length === 2, "desglose propuesto");
+  [...section("Desglose del trabajo").querySelectorAll("button")].find((b) => b.textContent === "Añadir seleccionados").click();
+  button("Guardar desglose").click();
+  await until(() => text().includes("Desglose guardado"), "desglose guardado");
+  fill("#factory-rate", "40");
+  button("Recalcular").click();
+  // 9,5 h a 40 € = 380 €; +10 % = 418 €; IVA 21 % = 87,78 €; total 505,78 €.
+  await until(() => $(".factory-budget-table tr:last-child td").textContent.replace(/\s/g, " ").includes("505,78"), "presupuesto");
+
+  button("Crear o actualizar propuesta").click();
+  await until(() => [...document.querySelectorAll(".factory-section a")].some((a) => a.textContent === "Abrir la propuesta en Writing"), "propuesta");
+  const engagement = await api.engagement(id);
+  const doc = await api.writing(engagement.proposal_document_id);
+  assert.match(doc.content, /# Propuesta: Web de reservas/);
+  assert.match(doc.content, /505,78 €/);
+  assert.equal(doc.project_id, engagement.project_id);
+  // Limpieza: los pasos siguientes cuentan documentos y proyectos.
+  await fetch(`/api/factory/engagements/${encodeURIComponent(id)}`, { method: "DELETE" });
+  await fetch(`/api/writing/${encodeURIComponent(doc.id)}`, { method: "DELETE" });
+  await fetch(`/api/projects/${encodeURIComponent(engagement.project_id)}`, { method: "DELETE" });
+});
 await check("router y temperatura: se envían, el chat dice qué modelo eligió y la temperatura se recuerda", async () => {
   const { api } = await import(pathToFileURL(`${REPO}/frontend/js/api.js`).href);
   await enterChat();

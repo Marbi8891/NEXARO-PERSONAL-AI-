@@ -71,6 +71,20 @@ Configuración Docker: `OBSIDIAN_VAULT_HOST_PATH` define el Vault del host; el c
 | POST | `/writing/naturalize` | sesión + `Origin` | NEXARO Natural Writing Engine (ADR-0034). `{text (≤6000), kind?, mode? (natural_rewrite, editorial, professional, academic, technical, personal_voice, minimal), tone? (auto o los de assist), edit_level? (light, balanced, deep), language? (auto, es, en), analysis?, sample_file_ids? (≤3, archivos propios, solo personal_voice), project_id?, model? («router» admitido), temperature?}` → `{refused, original_text, rewritten_text, analysis {original, rewritten, resolved} \| null, fidelity {ok, missing, added}, changes {segments, changes, similarity, unchanged}, truncated, model_used, routing, prompt_version, processing_time_ms}`. No guarda nada. Las puntuaciones son heurísticas de calidad editorial, no un detector de IA. Archivo o proyecto ajeno: 404 |
 | POST | `/datalab/analyze` | sesión + `Origin` | `{question, summary, project_id?, model?}` → `{answer, refused}`. `summary`: esquema, estadísticas y hasta 50 filas de muestra calculados en el navegador. `project_id` de otro usuario: 404 |
 
+## Fábrica: encargos de clientes (ADR-0036)
+
+Solo del propietario: lo ajeno responde 404. Importes en céntimos, IVA en puntos básicos (2100 = 21 %).
+
+| Método | Ruta | Acceso | Notas |
+|---|---|---|---|
+| GET/POST | `/factory/engagements` | sesión (+ `Origin` al crear) | Lista con `hours` total. Crear: `{client_name, title, brief?, project_id?, create_project?, hourly_rate_cents?, contingency_pct?, vat_bp?}` → 201; sin importes usa `FACTORY_*`. Auditoría `factory.create` |
+| GET/PATCH/DELETE | `/factory/engagements/{id}` | sesión (+ `Origin`) | GET trae `requirements`, `work_items` (`hours` decimal) y `budget {hours, subtotal_cents, contingency_cents, base_cents, vat_cents, total_cents, phases}`. PATCH parcial, incluido `status` (`brief`, `requisitos`, `presupuesto`, `propuesta`, `en_curso`, `entregado`, `cancelado`). DELETE 204; no borra el proyecto ni la propuesta. Auditoría `factory.delete` |
+| PUT | `/factory/engagements/{id}/requirements` | sesión + `Origin` | `{items: [{kind (funcional, no_funcional, supuesto, pregunta), text, origin? (ia, usuario)}]}` (≤100). Sustituye la lista |
+| PUT | `/factory/engagements/{id}/work-items` | sesión + `Origin` | `{items: [{phase, description, hours (0,01–1000), origin?}]}` (≤200). Sustituye la lista |
+| POST | `/factory/engagements/{id}/requirements/suggest` | sesión + `Origin` | `{model? («router» admitido), temperature?}` → `{items, ignored_lines, refused, model_used, truncated}`. Exige brief. No guarda nada |
+| POST | `/factory/engagements/{id}/work-items/suggest` | sesión + `Origin` | igual; `items` con `phase`, `description`, `hours` (0,25–200) |
+| POST | `/factory/engagements/{id}/proposal` | sesión + `Origin` | Crea o actualiza (versión nueva) un documento de Writing `proposal` con lo guardado, en el proyecto del encargo → `{document_id, created, version}`. Auditoría `factory.proposal`, sin contenido |
+
 ## Archivos: almacenamiento común (ADR-0030)
 
 | Método | Ruta | Acceso | Notas |

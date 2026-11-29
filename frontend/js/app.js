@@ -7,6 +7,7 @@ import { chatView } from "./views/chat.js";
 import { dashboardView } from "./views/dashboard.js";
 import { documentsView } from "./views/documents.js";
 import { experiencesView } from "./views/experiences.js";
+import { factoryView } from "./views/factory.js";
 import { filesView } from "./views/files.js";
 import { financeView } from "./views/finance.js";
 import { developerView } from "./views/developer.js";
@@ -36,6 +37,7 @@ export async function boot(root) {
     { pattern: /^\/writing(?:\/([^/]+))?$/, nav: "writing", view: writingView },
     { pattern: /^\/datalab$/, nav: "datalab", view: datalabView },
     { pattern: /^\/files$/, nav: "files", view: filesView },
+    { pattern: /^\/factory(?:\/([^/]+))?$/, nav: "factory", view: factoryView },
     { pattern: /^\/learning(?:\/([^/]+)\/([^/]+))?$/, nav: "learning", view: learningView },
     { pattern: /^\/documents$/, nav: "documents", view: documentsView },
     { pattern: /^\/prompts$/, nav: "prompts", view: promptsView },

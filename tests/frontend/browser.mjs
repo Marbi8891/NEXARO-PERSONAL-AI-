@@ -535,6 +535,43 @@ await scenario("writing: documento con propuesta del asistente, versiones y expo
   await page.keyboard.press("Escape");
 });
 
+await scenario("fábrica: encargo, requisitos y desglose propuestos, presupuesto y propuesta", { scheme: "light", viewport: { width: 1440, height: 900 } }, async (page) => {
+  await login(page, "admin@x.io");
+  await page.goto("/#/factory");
+  await page.getByRole("button", { name: "Nuevo encargo" }).click();
+  await page.fill("#factory-client", "Clínica Dental Sur");
+  await page.fill("#factory-title", "Reservas online");
+  await page.fill("#factory-brief", "Quieren que sus pacientes pidan cita desde la web y reciban un recordatorio.");
+  await page.getByRole("button", { name: "Crear encargo" }).click();
+  await page.waitForSelector(".factory-sheet");
+  const requirements = page.locator(".factory-section", { has: page.locator("h2", { hasText: "Requisitos" }) });
+  await requirements.getByRole("button", { name: "Proponer con IA" }).click();
+  await requirements.locator(".factory-suggestion-list li").nth(2).waitFor();
+  assert.equal(await page.locator(".factory-suggestion-list b").count(), 0, "lo que propone el modelo es texto");
+  await requirements.getByRole("button", { name: "Añadir seleccionados" }).click();
+  await page.getByRole("button", { name: "Guardar requisitos" }).click();
+  const work = page.locator(".factory-section", { has: page.locator("h2", { hasText: "Desglose del trabajo" }) });
+  await work.getByRole("button", { name: "Proponer con IA" }).click();
+  await work.locator(".factory-suggestion-list li").nth(1).waitFor();
+  await work.getByRole("button", { name: "Añadir seleccionados" }).click();
+  await page.getByRole("button", { name: "Guardar desglose" }).click();
+  await page.fill("#factory-rate", "45");
+  await page.getByRole("button", { name: "Recalcular" }).click();
+  await page.locator(".factory-budget-table").waitFor();
+  await page.setViewportSize({ width: 1440, height: 1500 }); // el panel tiene su propio scroll
+  await page.locator(".factory-sheet").evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await page.screenshot({ path: `${OUT}d-light-factory.png` });
+  await page.getByRole("button", { name: "Crear o actualizar propuesta" }).click();
+  await page.getByRole("link", { name: "Abrir la propuesta en Writing" }).click();
+  await page.waitForSelector("#writing-text");
+  assert.match(await page.inputValue("#writing-text"), /# Propuesta: Reservas online/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goBack();
+  await page.waitForSelector(".factory-sheet");
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `la fábrica no desborda en móvil (${overflow}px)`);
+});
+
 await scenario("ecosistema: el proyecto reúne Writing y lo guardado pasa a Conocimiento", { scheme: "light", viewport: { width: 1440, height: 900 } }, async (page) => {
   await login(page, "admin@x.io");
   const projectId = await page.evaluate(async () => {
