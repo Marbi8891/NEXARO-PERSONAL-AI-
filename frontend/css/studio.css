@@ -529,7 +529,7 @@ tbody tr:hover { background: var(--accent-soft); }
 .writing-preview { margin-top: var(--space-3); }
 .assist { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); border-left: 1px solid var(--border); overflow-y: auto; }
 .assist h2 { margin: 0; font-size: var(--fs-sm); font-weight: 600; }
-.assist-scope { margin: 0; }
+.assist-scope, .assist-agent { margin: 0; }
 .assist-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); }
 .assist-row { display: flex; gap: var(--space-2); }
 .assist-row input, .assist-row select { flex: 1; min-width: 0; min-height: 32px; padding: 0 var(--space-2); border: 1px solid var(--border-input); border-radius: var(--radius-sm); background: var(--panel); color: var(--text); font: inherit; font-size: var(--fs-sm); }

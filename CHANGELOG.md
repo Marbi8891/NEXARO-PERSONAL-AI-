@@ -1,5 +1,10 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/experience-agents` (apilada sobre el PR #36)
+
+### Añadido
+- Writing y Data Lab usan el agente del proyecto con el mismo perfil que el chat: integrado, personal activo o de organización con `agents:run`, con sus instrucciones y su modelo; si ya no se puede usar, vuelven a su agente propio sin filtrar nada (ADR-0031). Writing muestra qué agente propone.
+
 ## [Sin publicar] — rama `feat/nexaro-chat-attachments` (apilada sobre el PR #35)
 
 ### Cambiado

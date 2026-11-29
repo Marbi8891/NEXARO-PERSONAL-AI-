@@ -8,7 +8,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
-from nexaro_api.assist import complete_once, preferred_agent, project_context
+from nexaro_api.assist import complete_once, experience_profile, project_context
 from nexaro_api.deps import Ctx, CurrentUser, validate_origin
 from nexaro_api.schemas import DataAnalyzeRequest
 from products.datalab import analysis
@@ -26,6 +26,7 @@ async def analyze(
         message = analysis.build_user_message(body.summary.model_dump(), body.question)
         with ctx.database.connect() as db:
             project = project_context(db, user["id"], body.project_id)
+            profile = experience_profile(db, user["id"], project, "data")
     except analysis.AnalysisValidationError as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
     except ProjectNotFoundError:
@@ -38,7 +39,7 @@ async def analyze(
         screened=body.question,
         experience="datalab",
         model=body.model or (project or {}).get("model"),
-        agent=preferred_agent(project, "data"),
+        profile=profile,
         project=project,
     )
     return {"answer": result["text"], "refused": result["refused"]}

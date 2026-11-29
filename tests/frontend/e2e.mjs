@@ -723,6 +723,7 @@ await check("writing: crear, escribir, guardar, propuesta del asistente aplicada
   $("#writing-text").setSelectionRange(0, 6); // «Primer»
   $("#writing-text").dispatchEvent(new window.Event("select"));
   assert.match($(".assist-scope").textContent, /selección \(6 caracteres\)/);
+  assert.match($(".assist-agent").textContent, /^Agente: /, "se dice qué agente propone");
   let sent = null;
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (path, opts) => { if (String(path).endsWith("/assist")) sent = JSON.parse(opts.body); return realFetch(path, opts); };
