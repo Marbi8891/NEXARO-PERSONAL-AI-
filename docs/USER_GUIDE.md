@@ -190,3 +190,22 @@ usan si los eliges, y solo para el estilo.
 Las puntuaciones del análisis son una ayuda editorial por reglas. **No indican si un texto lo
 escribió una IA** y la función no promete que un texto pase detectores: su objetivo es que se
 lea mejor sin cambiar lo que dice.
+
+## Fábrica (encargos de clientes)
+
+En **Experiencias → Fábrica** preparas un encargo desde el primer contacto hasta la propuesta.
+
+1. **Nuevo encargo:** cliente, nombre y brief (lo que pide el cliente, con sus palabras). Si lo
+   dejas marcado, se crea un proyecto para guardar ahí conversaciones, documentos y archivos.
+2. **Requisitos:** escríbelos o pulsa **Proponer con IA**. La IA solo sugiere: marca los que
+   quieras, pulsa **Añadir seleccionados** y después **Guardar requisitos**. Las «preguntas al
+   cliente» son lo que falta por aclarar.
+3. **Desglose del trabajo:** fases, tareas y horas. También puedes pedir una propuesta a la IA y
+   corregir las horas antes de guardar.
+4. **Presupuesto:** tarifa por hora, imprevistos e IVA. El total lo calcula NEXARO, no la IA. El
+   IVA por defecto es el tipo general (21 %); compruébalo para cada servicio y cliente.
+5. **Propuesta:** crea o actualiza un documento de Writing con todo lo guardado. Revísalo y
+   completa las condiciones (plazos, forma de pago, validez) antes de enviarlo.
+
+Borrar un encargo no borra su proyecto ni su propuesta.
+

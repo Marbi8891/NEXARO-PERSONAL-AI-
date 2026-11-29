@@ -23,6 +23,7 @@ from nexaro_api.routers import (
     datalab,
     documents,
     expenses,
+    factory,
     files,
     health,
     learning,
@@ -228,6 +229,7 @@ def create_app(
         writing,
         learning,
         reasoning,
+        factory,
     ):
         app.include_router(module.router)
     app.include_router(prompts.catalogue_router)

@@ -304,3 +304,58 @@ class NaturalizeRequest(BaseModel):
     project_id: str | None = Field(default=None, max_length=64)
     model: str | None = MODEL_FIELD
     temperature: float | None = Field(default=None, ge=0.0, le=2.0)
+
+
+FactoryStatus = Literal[
+    "brief", "requisitos", "presupuesto", "propuesta", "en_curso", "entregado", "cancelado"
+]
+
+
+class EngagementCreateRequest(BaseModel):
+    """Fábrica (ADR-0036). Importes en céntimos e IVA en puntos básicos: enteros exactos."""
+
+    client_name: str = Field(min_length=1, max_length=120)
+    title: str = Field(min_length=1, max_length=160)
+    brief: str = Field(default="", max_length=20_000)
+    project_id: str | None = Field(default=None, max_length=64)
+    create_project: bool = False
+    hourly_rate_cents: int | None = Field(default=None, ge=0, le=100_000_000)
+    contingency_pct: int | None = Field(default=None, ge=0, le=100)
+    vat_bp: int | None = Field(default=None, ge=0, le=10_000)
+
+
+class EngagementUpdateRequest(BaseModel):
+    client_name: str | None = Field(default=None, min_length=1, max_length=120)
+    title: str | None = Field(default=None, min_length=1, max_length=160)
+    brief: str | None = Field(default=None, max_length=20_000)
+    status: FactoryStatus | None = None
+    project_id: str | None = Field(default=None, max_length=64)
+    hourly_rate_cents: int | None = Field(default=None, ge=0, le=100_000_000)
+    contingency_pct: int | None = Field(default=None, ge=0, le=100)
+    vat_bp: int | None = Field(default=None, ge=0, le=10_000)
+
+
+class RequirementItem(BaseModel):
+    kind: Literal["funcional", "no_funcional", "supuesto", "pregunta"]
+    text: str = Field(min_length=1, max_length=1000)
+    origin: Literal["ia", "usuario"] = "usuario"
+
+
+class RequirementsRequest(BaseModel):
+    items: list[RequirementItem] = Field(default_factory=list, max_length=100)
+
+
+class WorkItem(BaseModel):
+    phase: str = Field(min_length=1, max_length=80)
+    description: str = Field(min_length=1, max_length=300)
+    hours: float = Field(gt=0, le=1000)
+    origin: Literal["ia", "usuario"] = "usuario"
+
+
+class WorkItemsRequest(BaseModel):
+    items: list[WorkItem] = Field(default_factory=list, max_length=200)
+
+
+class FactorySuggestRequest(BaseModel):
+    model: str | None = MODEL_FIELD
+    temperature: float | None = Field(default=None, ge=0.0, le=2.0)

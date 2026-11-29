@@ -42,6 +42,14 @@ class Settings(BaseSettings):
     router_model_writing: str = Field(default="", alias="NEXARO_ROUTER_MODEL_WRITING")
     router_model_reasoning: str = Field(default="", alias="NEXARO_ROUTER_MODEL_REASONING")
     router_model_general: str = Field(default="", alias="NEXARO_ROUTER_MODEL_GENERAL")
+    # Fábrica de software (ADR-0036): valores iniciales de un encargo nuevo; cada encargo guarda
+    # los suyos. IVA: tipo general vigente en España, 21 % (Ley 37/1992, art. 90.Uno; consultado
+    # el 2026-11-29). VERIFY si cambia o si el servicio tiene otro tipo o exención.
+    factory_vat_percent: float = Field(default=21.0, ge=0, le=100, alias="FACTORY_VAT_PERCENT")
+    factory_hourly_rate: float = Field(default=0.0, ge=0, le=1_000_000, alias="FACTORY_HOURLY_RATE")
+    factory_contingency_percent: int = Field(
+        default=10, ge=0, le=100, alias="FACTORY_CONTINGENCY_PERCENT"
+    )
 
     # AI Gateway. Nube desactivada por defecto; activarla exige región, presupuesto y precios.
     ai_provider_order: Annotated[tuple[str, ...], NoDecode] = Field(

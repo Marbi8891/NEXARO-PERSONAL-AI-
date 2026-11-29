@@ -1,5 +1,10 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/software-factory`
+
+### Añadido
+- **Fábrica de software, fase 1** (ADR-0036), experiencia «Fábrica» (`#/factory`): encargos de clientes con brief, requisitos y desglose de trabajo en horas que la IA propone y la persona elige, presupuesto calculado por código (tarifa, imprevistos e IVA, al céntimo) y propuesta comercial como documento de Writing en el proyecto del encargo. API `/api/factory/engagements` (8 rutas, solo del propietario). Migración 20 (`factory_*`). Variables `FACTORY_VAT_PERCENT`, `FACTORY_HOURLY_RATE` y `FACTORY_CONTINGENCY_PERCENT`.
+
 ## [Sin publicar] — rama `feat/prompt-catalogue-es`
 
 ### Cambiado
