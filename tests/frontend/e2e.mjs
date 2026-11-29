@@ -346,6 +346,9 @@ await check("operaciones: estado real de servicios, base de datos y copias", asy
   assert.ok(text().includes("Íntegra"), "la base de datos de pruebas está íntegra");
   assert.ok(text().includes("Sin configurar"), "sin BACKUP_STATUS_PATH no se inventa una copia");
   assert.ok(text().includes("Sin errores"), "sin 5xx se dice, no se inventan errores");
+  assert.match(text(), /Generaciones en curso\s*0 de \d+/);
+  const loaded = [...document.querySelectorAll("table")].find((t) => t.querySelector("caption")?.textContent === "Modelos en memoria ahora");
+  assert.ok(loaded && loaded.textContent.includes("qwen2.5:3b") && loaded.textContent.includes("No (CPU)"), "modelo cargado en CPU");
 });
 await check("admin sin organizaciones: la biblioteca de prompts crea su espacio Personal", async () => {
   const { api } = await import(pathToFileURL(`${REPO}/frontend/js/api.js`).href);

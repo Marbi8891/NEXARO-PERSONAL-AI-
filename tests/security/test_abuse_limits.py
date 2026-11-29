@@ -60,8 +60,11 @@ def test_guard_leases_expire_so_a_cancelled_request_cannot_hold_a_slot() -> None
     guard.acquire("a")
     with pytest.raises(TooBusy):
         guard.acquire("b")
+    assert guard.active() == 1
     clock.now = 11
+    assert guard.active() == 0, "una concesión caducada no cuenta como generación en curso"
     guard.acquire("b")
+    assert guard.limits == (1, 1)
 
 
 def test_chat_is_rate_limited_per_user_and_does_not_affect_others(

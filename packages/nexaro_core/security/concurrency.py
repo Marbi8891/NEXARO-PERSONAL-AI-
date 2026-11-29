@@ -59,5 +59,12 @@ class ConcurrencyGuard:
             self._leases.pop(token, None)
 
     def active(self) -> int:
+        """Concesiones vigentes (las caducadas no cuentan)."""
+        now = self._clock()
         with self._lock:
-            return len(self._leases)
+            return sum(1 for _, deadline in self._leases.values() if deadline > now)
+
+    @property
+    def limits(self) -> tuple[int, int]:
+        """(global, por clave)."""
+        return self._max_global, self._max_per_key

@@ -1,5 +1,14 @@
 # Changelog
 
+## [Sin publicar] — rama `docs/apex-audit`
+
+### Añadido
+- **APEX, fase 0** (`docs/APEX/`): auditoría del repositorio, arquitectura objetivo, hoja de ruta por hitos y estado.
+- **Operaciones:** modelos cargados en memoria en Ollama (`/api/ps`) y generaciones en curso frente al límite (`GET /api/admin/status`: `ollama.loaded`, `generations`).
+
+### Corregido
+- Las generaciones caducadas ya no cuentan como «en curso».
+
 ## [Sin publicar] — rama `feat/software-factory`
 
 ### Añadido

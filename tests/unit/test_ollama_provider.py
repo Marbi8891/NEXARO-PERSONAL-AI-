@@ -167,3 +167,48 @@ def test_delete_model_maps_status() -> None:
     assert asyncio.run(provider.delete_model("phi4-mini")) is True
     assert asyncio.run(provider.delete_model("nada")) is False
     assert calls[0] == ("DELETE", {"model": "phi4-mini"})
+
+
+def test_loaded_models_maps_ps() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/ps"
+        return httpx.Response(
+            200,
+            json={
+                "models": [
+                    {
+                        "name": "qwen2.5:3b",
+                        "size": 2_400_000_000,
+                        "size_vram": 0,
+                        "expires_at": "2026-11-30T12:05:00Z",
+                        "details": {"parameter_size": "3.1B"},
+                    }
+                ]
+            },
+        )
+
+    assert asyncio.run(provider_with(handler).loaded_models()) == [
+        {
+            "name": "qwen2.5:3b",
+            "size_bytes": 2_400_000_000,
+            "vram_bytes": 0,
+            "expires_at": "2026-11-30T12:05:00Z",
+            "parameter_size": "3.1B",
+        }
+    ]
+    # Ollama sin nada cargado puede devolver null.
+    assert (
+        asyncio.run(
+            provider_with(lambda r: httpx.Response(200, json={"models": None})).loaded_models()
+        )
+        == []
+    )
+
+
+def test_loaded_models_errors_are_provider_errors() -> None:
+    with pytest.raises(ProviderUnavailableError):
+        asyncio.run(
+            provider_with(lambda r: (_ for _ in ()).throw(httpx.ConnectError("c"))).loaded_models()
+        )
+    with pytest.raises(ProviderError):
+        asyncio.run(provider_with(lambda r: httpx.Response(500)).loaded_models())

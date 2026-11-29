@@ -40,8 +40,8 @@ lógica), **No existe**.
 | Model Fallback | **Existe** | Rutas de respaldo por proveedor, clasificación de errores (`errors.py`, `aws_errors.py`), reintentos solo ante indisponibilidad, breaker |
 | Model Registry | **Parcial** | `GET /api/models` lista lo instalado en vivo; tabla `model_providers` reservada sin uso. No guarda capacidades, ventana de contexto ni métricas por modelo |
 | Gestión de modelos | **Existe** | Instalar con progreso y desinstalar (ADR-0033) |
-| Health Monitor | **Parcial** | `describe()` (estado del breaker y fallos), `/api/health/*`, panel de operaciones. Sin histórico ni tasa de error por modelo |
-| Balance Loader | **No existe** | No hay medición de CPU/RAM, cola ni concurrencia por modelo. Ollama expone `/api/ps` (modelos cargados y memoria) y no se usa |
+| Health Monitor | **Parcial** | `describe()` (breaker y fallos por ruta), `/api/health/*` y `GET /api/admin/status` con rendimiento por modelo de las últimas 24 h (TTFT, carga, tokens/s, cargas en frío) desde `model_usage`. Sin tasa de error por modelo en el panel |
+| Balance Loader | **Parcial** | `system_status.py` (panel Operaciones) mide carga de CPU, cuota de cgroup, memoria del contenedor, RSS y disco, y devuelve `null` si no puede medir. `ConcurrencyGuard` limita las generaciones simultáneas (global y por usuario) y rechaza al instante con 503/429 (backpressure, sin cola ilimitada) en chat, documentos, claves de API y `complete_once`. Falta: modelos cargados en Ollama (`/api/ps`, no se usa) y ver cuántas generaciones hay en curso |
 | Benchmark Engine | **Parcial** | `tests/unit/test_quality_eval.py` y `AI_EVALUATION.md`: evaluación con casos fijos, sin ejecución periódica ni resultados guardados |
 | Cost Optimizer | **Parcial** | Coste real de nube y presupuesto con bloqueo; para local solo tokens y latencia (correcto: no inventa euros) |
 | Cache Manager | **No existe** | |
@@ -121,8 +121,8 @@ se ha comprobado aquí con un modelo real sigue como **NOT_VERIFIED** en `IMPLEM
    `docs/APEX/`. Para no duplicar, `docs/APEX/IMPLEMENTATION_STATUS.md` solo sigue los módulos
    APEX y remite al de la raíz para el MVP.
 3. **Planificador sin interfaz** (`/api/reasoning/plan`): código que el usuario no puede usar.
-4. **Métricas en memoria:** se pierden al reiniciar; un Balance Loader con histórico necesitaría
-   persistencia o aceptar ventana volátil.
+4. **Métricas de peticiones en memoria:** se pierden al reiniciar (las de inferencia sí se guardan
+   en `model_usage`).
 5. **El router clasifica por palabras clave:** falsos positivos conocidos («docker» → coding).
 
 ## 5. Riesgos de seguridad
@@ -155,9 +155,9 @@ La especificación tiene unos 80 módulos. Construirlos todos crearía un produc
 y que el equipo no puede mantener. Recomendación: avanzar por **valor demostrable sobre lo que ya
 existe**, con este orden (detalle en `MASTER_ROADMAP.md`):
 
-1. Hacer observable y medible lo que hay: registro de modelos con capacidades, monitor de recursos
-   real (Ollama `/api/ps` + memoria del sistema) y cola con límite de concurrencia. Sin esto,
-   cualquier «router adaptativo» decide a ciegas.
+1. Completar la observación que ya existe en el panel Operaciones: modelos cargados en Ollama
+   (`/api/ps`) y generaciones en curso frente al límite. Después, registro de modelos con
+   capacidades. Sin esto, cualquier «router adaptativo» decide a ciegas.
 2. Router con políticas explícitas (local only, rápido, calidad) usando esos datos.
 3. Tareas persistentes (usando la tabla `tasks` reservada o retirándola) y dar interfaz al
    planificador existente.

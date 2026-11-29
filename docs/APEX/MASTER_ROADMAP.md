@@ -17,8 +17,8 @@ una instalación personal; se puede reabrir con una DECISION REVIEW.
 | Hito | Contenido | Prioridad | Depende de | Estado |
 |---|---|---|---|---|
 | A0 | Auditoría, arquitectura y hoja de ruta | P0 | — | Implemented |
-| A1 | **Monitor de recursos**: instantánea real (memoria y carga del sistema, modelos cargados en Ollama `/api/ps`), sin inventar lo que no se puede medir; en Administración | P0 | — | Planned |
-| A2 | **Cola del gateway**: límite de peticiones simultáneas al modelo, espera con tope y rechazo claro (backpressure); activos y en espera en el monitor | P0 | A1 | Planned |
+| A1 | **Monitor de recursos**: el panel Operaciones ya mide CPU, memoria y disco; se añaden los modelos cargados en Ollama (`/api/ps`: tamaño, memoria de GPU, caducidad) y las generaciones en curso frente al límite | P0 | — | Implemented |
+| A2 | **Concurrencia**: ya existe (`ConcurrencyGuard`, rechazo inmediato). Solo se revisa si las mediciones de A1 muestran que hace falta una espera corta en vez de rechazar | P1 | A1 | Planned |
 | A3 | **Registro de modelos**: capacidades, contexto, local/nube y métricas observadas (latencia, errores) por modelo, de datos reales de uso | P0 | A1 | Planned |
 | A4 | **Router con políticas**: automático, solo local, rápido, calidad; decisión con candidatos y motivo | P1 | A2, A3 | Planned |
 | A5 | **Tareas**: API y vista sobre la tabla `tasks` (o su sustituta), estados de la especificación, con el planificador existente generando los pasos | P1 | — | Planned |
@@ -36,7 +36,7 @@ una instalación personal; se puede reabrir con una DECISION REVIEW.
 | Módulo | Prioridad | Destino |
 |---|---|---|
 | AI Router, Adaptive Router | P1 | A4 (amplía `ai_gateway/router.py`) |
-| Balance Loader, Load Balancer | P0 | A1 + A2 (una réplica: sin balanceo entre nodos) |
+| Balance Loader, Load Balancer | P0 | Parcial: A1 completa la observación; la concurrencia existe (A2). Una réplica: sin balanceo entre nodos |
 | Model Registry, Health Monitor | P0 | A3 |
 | Model Fallback | — | Existe; A4 añade el motivo a la decisión |
 | Benchmark Engine | P2 | Tras A3, con los casos de `AI_EVALUATION.md` |
