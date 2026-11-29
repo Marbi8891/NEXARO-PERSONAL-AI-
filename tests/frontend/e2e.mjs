@@ -666,6 +666,48 @@ await check("archivos: Data Lab guarda en el almacenamiento común y vuelve a ab
   [...document.querySelectorAll("button")].find((b) => b.textContent === "Cerrar archivo").click();
   await api.deleteFile(stored.id);
 });
+await check("chat: adjuntar un archivo de Archivos, enviarlo como referencia y recuperarlo al reabrir", async () => {
+  const { api } = await import(pathToFileURL(`${REPO}/frontend/js/api.js`).href);
+  const stored = await api.uploadFile(new Blob(["pieza,stock\nfiltro,12\n"], { type: "text/csv" }), "stock.csv", { source: "chat" });
+  await enterChat();
+  const before = (await api.files()).usage.files;
+  $(".tools-trigger").click();
+  [...document.querySelectorAll(".tools-picker .menu-item")].find((b) => b.textContent.includes("Elegir de Archivos")).click();
+  await until(() => [...document.querySelectorAll(".file-picker .menu-item")].some((b) => b.textContent.includes("stock.csv")), "lista de Archivos");
+  fill("#chat-file-search", "sto");
+  $("#chat-file-search").dispatchEvent(new window.Event("input"));
+  [...document.querySelectorAll(".file-picker .menu-item")].find((b) => b.textContent.includes("stock.csv")).click();
+  await until(() => $(".composer-file.is-ready"), "adjunto listo");
+  [...document.querySelectorAll(".composer-file .chip-remove")][0].click();
+  assert.equal($(".composer-file"), null, "quitar antes de enviar");
+  $(".tools-trigger").click();
+  [...document.querySelectorAll(".tools-picker .menu-item")].find((b) => b.textContent.includes("Elegir de Archivos")).click();
+  await until(() => [...document.querySelectorAll(".file-picker .menu-item")].some((b) => b.textContent.includes("stock.csv")), "lista otra vez");
+  [...document.querySelectorAll(".file-picker .menu-item")].find((b) => b.textContent.includes("stock.csv")).click();
+
+  let body = null;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (path, opts) => { if (String(path).endsWith("/api/chat/stream")) body = JSON.parse(opts.body); return realFetch(path, opts); };
+  try {
+    fill("#message", "¿cuánto stock hay?");
+    submit($(".composer"));
+    await until(() => body && !$(".message.generating"), "respuesta");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.deepEqual(body.file_ids, [stored.id]);
+  await until(() => [...document.querySelectorAll(".message.user .message-file a")].some((a) => a.textContent === "stock.csv"), "adjunto en el mensaje");
+  assert.equal((await api.files()).usage.files, before, "sin duplicar el archivo");
+
+  const id = decodeURIComponent(location.hash.split("/")[2]);
+  const saved = await api.conversation(id);
+  const sentMessage = saved.messages.find((m) => m.content === "¿cuánto stock hay?");
+  assert.equal(sentMessage.attachments[0].name, "stock.csv");
+  location.hash = "#/files";
+  await until(() => $(".files-list"), "archivos");
+  location.hash = `#/chat/${encodeURIComponent(id)}`;
+  await until(() => [...document.querySelectorAll(".message.user .message-file a")].some((a) => a.textContent === "stock.csv"), "recuperado al reabrir");
+});
 await check("writing: crear, escribir, guardar, propuesta del asistente aplicada, versiones y restaurar", async () => {
   location.hash = "#/writing";
   await until(() => $(".writing-new"), "lista de documentos");

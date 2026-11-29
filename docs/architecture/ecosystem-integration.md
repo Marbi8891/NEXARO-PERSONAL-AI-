@@ -104,8 +104,8 @@ la tiene y que el usuario tiene `documents:read`, y audita `agent.tool`.
 **Archivos (ADR-0030).** Un único almacenamiento: `nexaro_core/files` y `/api/files`. Cada archivo
 es de un usuario (con proyecto opcional); el contenido se guarda una vez por SHA-256 en la base.
 Data Lab guarda y abre desde él (procesa en el navegador), Writing exporta a él, la página del
-proyecto lo lista y Conocimiento copia su texto con `documents:write`. El chat todavía convierte
-los adjuntos directamente en documentos de una organización.
+proyecto lo lista, Conocimiento copia su texto con `documents:write` y el chat adjunta archivos
+por referencia (`message_files`, [chat-file-integration.md](chat-file-integration.md)).
 
 **Proyecto.** Agrupa conversaciones, documentos de Writing y archivos; aporta instrucciones, organización de
 documentos, agente y modelo a chat, Writing y Data Lab. La página del proyecto lista ambos.
@@ -126,7 +126,6 @@ documentos, agente y modelo a chat, Writing y Data Lab. La página del proyecto 
 
 | Integración | Qué falta | Bloqueo |
 |---|---|---|
-| Chat → archivos | Guardar los adjuntos en el almacenamiento común además de (o en vez de) convertirlos en documento | Bajo; decidir el flujo de adjuntar |
 | Research, agentes, Workspace → archivos | Consumidores del almacenamiento común | Esas experiencias aún no existen |
 | Conocimiento de usuario o de proyecto | Documentos sin organización | Ampliar `documents` con propietario usuario/proyecto (migración) |
 | Obsidian en Conocimiento | Interfaz y uso como fuente de recuperación | Ninguno técnico; decidir si se indexa o se consulta en vivo |
@@ -149,7 +148,7 @@ documentos, agente y modelo a chat, Writing y Data Lab. La página del proyecto 
 2. Agentes personales y de organización en Writing y Data Lab (mismo `AgentProfile`).
 3. Registro de herramientas común (esquema, permiso, auditoría) migrando `documents`.
 4. Conocimiento por proyecto/usuario y Obsidian como fuente.
-5. ~~Almacenamiento de archivos~~: hecho (ADR-0030). Siguiente: adjuntos del chat.
+5. ~~Almacenamiento de archivos~~ y ~~adjuntos del chat~~: hechos (ADR-0030).
 6. Model Arena y Prompt Studio sobre el gateway y la biblioteca existentes.
 7. Automations, Security Lab y Research encima de 3–5.
 

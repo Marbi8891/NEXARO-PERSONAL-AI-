@@ -298,6 +298,29 @@ body { background: var(--bg); color: var(--text); }
 .composer-context[hidden] { display: none; }
 .context-chip { display: inline-flex; align-items: center; gap: var(--space-1); max-width: 100%; padding: 2px var(--space-1) 2px var(--space-2); border-radius: var(--radius-sm); background: var(--panel-2); color: var(--text); font-size: var(--fs-xs); }
 .chip-remove { display: inline-flex; padding: 2px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); }
+/* Adjuntos (ADR-0030): bandeja del composer y lista de cada mensaje */
+.composer.is-dropping { border-color: var(--accent); background: var(--accent-soft); }
+.composer-files { display: flex; flex-wrap: wrap; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.composer-files[hidden] { display: none; }
+.composer-file { display: inline-flex; align-items: center; gap: var(--space-2); max-width: 100%; padding: var(--space-1) var(--space-1) var(--space-1) var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel-2); color: var(--text); font-size: var(--fs-xs); }
+.composer-file.is-error { border-color: var(--danger); background: var(--danger-bg); }
+.composer-file-copy { display: flex; flex-direction: column; min-width: 0; }
+.composer-file-name { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.composer-file-meta { color: var(--muted); font-variant-numeric: tabular-nums; }
+.composer-file.is-error .composer-file-meta { color: var(--danger); }
+.composer-file progress { width: 4.5rem; height: 4px; accent-color: var(--accent); }
+.composer-file-retry { min-height: 24px; padding: 0 var(--space-2); border: 1px solid var(--border-input); border-radius: 6px; background: transparent; color: var(--text); font: inherit; font-weight: 600; }
+.file-picker { width: min(360px, 90vw); }
+.file-pick-filters { display: flex; gap: var(--space-1); padding: var(--space-2) var(--space-2) var(--space-1); }
+.file-pick-filters input, .file-pick-filters select { min-height: 32px; padding: 0 var(--space-2); border: 1px solid var(--border-input); border-radius: 6px; background: var(--panel); color: var(--text); font: inherit; font-size: var(--fs-sm); }
+.file-pick-filters input { flex: 1; min-width: 0; }
+.file-pick-list { max-height: 40vh; overflow-y: auto; }
+.message-files { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: var(--space-2) 0 0; padding: var(--space-2) 0 0; border-top: 1px solid var(--border); list-style: none; font-size: var(--fs-xs); }
+.message-file { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); color: var(--muted); }
+.message-file a { color: var(--text); font-weight: 600; text-decoration: none; }
+.message-file a:hover { text-decoration: underline; }
+.message-file.is-skipped a, .message-file.is-skipped > span:first-of-type { text-decoration: line-through; }
+.message-file-note { flex-basis: 100%; color: var(--warn); }
 .chip-remove:hover { color: var(--text); }
 .send-button {
   display: inline-flex; align-items: center; justify-content: center; flex: none;
@@ -594,7 +617,7 @@ tbody tr:hover { background: var(--accent-soft); }
   .icon-button { width: var(--touch-target); height: var(--touch-target); }
   .history-item, .menu-item, .new-chat, .nav a { min-height: var(--touch-target); }
   /* Selectores en móvil: hoja anclada abajo, a lo ancho. */
-  .model-picker, .agent-picker, .tools-picker { position: fixed; left: var(--space-2); right: var(--space-2); top: auto; bottom: var(--space-2); width: auto; max-width: none; max-height: 70dvh; }
+  .model-picker, .agent-picker, .tools-picker, .file-picker { position: fixed; left: var(--space-2); right: var(--space-2); top: auto; bottom: var(--space-2); width: auto; max-width: none; max-height: 70dvh; }
   /* 16 px en móvil: por debajo, Safari para iOS amplía la página al enfocar un campo. */
   .composer textarea, .history-search,
   .page-body .field input, .page-body .field select, .page-body .field textarea,
@@ -610,6 +633,8 @@ tbody tr:hover { background: var(--accent-soft); }
   .writing-sheet { padding: var(--space-4) var(--space-3); }
   .writing-text { min-height: 40dvh; }
   .files-table select { min-height: var(--touch-target); font-size: 1rem; }
+  .file-pick-filters input, .file-pick-filters select { min-height: var(--touch-target); font-size: 1rem; }
+  .composer-file-name { max-width: 10rem; }
   .writing-meta select, .assist-row input, .assist-row select, .datalab-filter input, .datalab-filter select, .datalab-ask textarea { min-height: var(--touch-target); font-size: 1rem; }
   .launcher-actions .icon-button { width: var(--touch-target); height: var(--touch-target); }
   .auth-card { padding: var(--space-5); }

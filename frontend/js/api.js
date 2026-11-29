@@ -62,14 +62,15 @@ export function parseSse(buffer) {
 // `documentOrganizationId` (opcional) activa la consulta de los documentos de esa organización.
 // `agent`: agente especializado que responde (GET /api/agents).
 // `projectId`: solo al crear la conversación, la mete en ese proyecto (ADR-0027).
-export async function chatStream(message, conversationId, { signal, onEvent, documentOrganizationId = null, agent = "general", model = null, projectId = null }) {
+// `fileIds`: adjuntos, ids de archivos propios del almacenamiento común (ADR-0030).
+export async function chatStream(message, conversationId, { signal, onEvent, documentOrganizationId = null, agent = "general", model = null, projectId = null, fileIds = [] }) {
   let response;
   try {
     response = await fetch("/api/chat/stream", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, conversation_id: conversationId, document_organization_id: documentOrganizationId, agent, model, project_id: conversationId ? null : projectId }),
+      body: JSON.stringify({ message, conversation_id: conversationId, document_organization_id: documentOrganizationId, agent, model, project_id: conversationId ? null : projectId, file_ids: fileIds }),
       signal,
     });
   } catch (error) {
@@ -138,6 +139,33 @@ async function raw(path, { method = "GET", body, type } = {}) {
   }
   return response;
 }
+// Subida con progreso y cancelación (fetch no informa del progreso de envío): XMLHttpRequest.
+// Devuelve { promise, abort }. La promesa se rechaza con ApiError (status 0 si se cancela).
+export function uploadWithProgress(content, name, { projectId = null, source = "files", onProgress = () => {} } = {}) {
+  const xhr = new XMLHttpRequest();
+  const promise = new Promise((resolve, reject) => {
+    xhr.open("POST", `/api/files${fileQuery({ name, project_id: projectId, source })}`);
+    xhr.withCredentials = true;
+    xhr.setRequestHeader("Content-Type", content.type || "application/octet-stream");
+    xhr.upload.onprogress = (event) => { if (event.lengthComputable) onProgress(event.loaded / event.total); };
+    xhr.onload = () => {
+      let data = null;
+      try {
+        data = JSON.parse(xhr.responseText);
+      } catch {
+        // respuesta sin JSON (p. ej. un proxy): mensaje genérico
+      }
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(data);
+      if (xhr.status === 401) unauthorizedHandler();
+      reject(new ApiError(xhr.status, messageFrom(data, xhr.status)));
+    };
+    xhr.onerror = () => reject(new ApiError(0, "No se ha podido conectar con el servidor."));
+    xhr.onabort = () => reject(new ApiError(0, "Subida cancelada."));
+    xhr.send(content);
+  });
+  return { promise, abort: () => xhr.abort() };
+}
+
 function fileQuery(params) {
   const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== null && value !== undefined && value !== ""));
   return query.size ? `?${query}` : "";

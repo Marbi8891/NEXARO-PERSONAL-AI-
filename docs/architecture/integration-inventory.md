@@ -64,7 +64,7 @@ código que lo use), **Duplicado**.
 | Embeddings / RAG vectorial | No | — | — | `embeddings` (reservada, contrato verificado) | **Reservada** para Conocimiento/RAG ([reserved-tables.md](reserved-tables.md)) |
 | PDF a texto | Sí: `personal_ai/pdf.py` | `/documents/pdf` | Conocimiento, adjuntar | — | Reutilizable |
 | Obsidian Vault (solo lectura, lista de correos permitidos) | Sí: `nexaro_core/obsidian` | `/api/obsidian/*` | **No** | — | **Integrar**: backend sin interfaz ni conexión con Conocimiento |
-| Almacenamiento de archivos común | Sí (ADR-0030): `nexaro_core/files`, contenido por SHA-256 en la base | `/api/files*`, `/documents/from-file/{id}` | Archivos, Data Lab, Writing, Proyectos | `files`, `file_blobs`, `documents.file_id` | **Nuevo**. Pendiente: chat, Research, agentes, Workspace |
+| Almacenamiento de archivos común | Sí (ADR-0030): `nexaro_core/files`, contenido por SHA-256 en la base | `/api/files*`, `/documents/from-file/{id}` | Archivos, Data Lab, Writing, Proyectos | `files`, `file_blobs`, `documents.file_id` | **Nuevo**; el chat lo usa para adjuntos (`message_files`). Pendiente: Research, agentes, Workspace |
 | Proyectos | Sí | `/api/projects*` | Proyectos | `projects`, `conversations.project_id`, `writing_documents.project_id` | **Ampliado**: ahora agrupan también documentos de Writing |
 | Biblioteca de prompts | Sí | `/api/organizations/{org}/prompts*`, `/api/prompt-catalogue` | Biblioteca | `prompts`, `prompt_versions` | Reutilizable |
 | Tareas | No | — | — | `tasks` (reservada; permisos `tasks:*` sembrados) | **Reservada** para Tasks ([reserved-tables.md](reserved-tables.md)) |

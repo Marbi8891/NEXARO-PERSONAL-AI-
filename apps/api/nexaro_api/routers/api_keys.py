@@ -110,6 +110,8 @@ def usage(organization_id: str, access: CanReadUsage, ctx: Ctx, days: int = 30) 
 
 @router.post("/api/v1/chat")
 async def public_chat(body: ChatRequest, key: ChatKey, ctx: Ctx) -> dict[str, Any]:
+    if body.file_ids:  # los archivos son de un usuario, no de la organización de la clave
+        raise HTTPException(status_code=422, detail="Los adjuntos solo se admiten en el chat web")
     # Ya hay límite por minuto y clave (key_limiter); aquí solo el tope de generaciones.
     profile = resolve_agent(ctx, key.user_id, body.agent_id)
     lease = acquire_generation(ctx, f"key:{key.key_id}", rate_limit=False)

@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     output_tokens_default: int = Field(default=1024, gt=0, alias="OUTPUT_TOKENS_DEFAULT")
     output_tokens_code: int = Field(default=2048, gt=0, alias="OUTPUT_TOKENS_CODE")
     chat_history_max_chars: int = Field(default=8000, gt=0, alias="CHAT_HISTORY_MAX_CHARS")
+    # Texto de los adjuntos de un mensaje que va al modelo (ADR-0030). Además se recorta para no
+    # pasar de AI_MAX_INPUT_CHARS con el prompt, el historial y el mensaje.
+    chat_attachment_max_chars: int = Field(default=12_000, gt=0, alias="CHAT_ATTACHMENT_MAX_CHARS")
 
     # AI Gateway. Nube desactivada por defecto; activarla exige región, presupuesto y precios.
     ai_provider_order: Annotated[tuple[str, ...], NoDecode] = Field(

@@ -1,3 +1,4 @@
+import asyncio
 import json
 from collections.abc import AsyncIterator
 from typing import Any
@@ -17,7 +18,7 @@ from nexaro_api.deps import (
 from nexaro_api.schemas import ChatRequest, ConversationRenameRequest
 from nexaro_core.audit import record_event
 from nexaro_core.audit.service import Outcome
-from products.personal_ai import custom_agents, org_agents, projects
+from products.personal_ai import attachments, custom_agents, org_agents, projects
 from products.personal_ai.agents import TOOL_PERMISSIONS, public_agents
 from products.personal_ai.custom_agents import AgentNotFoundError, AgentProfile
 from products.personal_ai.service import ConversationNotFoundError
@@ -101,6 +102,7 @@ async def chat(request: Request, body: ChatRequest, user: CurrentUser, ctx: Ctx)
     validate_origin(request, ctx)
     profile = resolve_agent(ctx, user["id"], body.agent_id)
     document_org = _document_scope(request, ctx, user, body, profile)
+    files = await _attachments(ctx, user, body)
     lease = acquire_generation(ctx, f"user:{user['id']}")
 
     try:
@@ -113,6 +115,7 @@ async def chat(request: Request, body: ChatRequest, user: CurrentUser, ctx: Ctx)
             model=body.model,
             profile=profile,
             project_id=body.project_id,
+            attachments=files,
         )
     except ConversationNotFoundError:
         raise NOT_FOUND from None
@@ -129,6 +132,8 @@ async def chat(request: Request, body: ChatRequest, user: CurrentUser, ctx: Ctx)
         "answer": outcome.answer,
         "agent": body.agent_id,
     }
+    if outcome.attachments is not None:
+        response["attachments"] = outcome.attachments
     if outcome.sources is not None:
         response["sources"] = outcome.sources
         _record_tool(request, ctx, user, body, "success", sources=len(outcome.sources))
@@ -174,6 +179,24 @@ def _document_scope(
     return body.document_organization_id
 
 
+async def _attachments(
+    ctx: Ctx, user: dict[str, Any], body: ChatRequest
+) -> list[attachments.Attachment] | None:
+    """Resuelve los adjuntos con el usuario de la sesión (nunca con datos del cliente) y extrae
+    su texto fuera del bucle de eventos. Ajeno o inexistente: 404 sin decir cuál."""
+    if not body.file_ids:
+        return None
+
+    def load() -> list[attachments.Attachment]:
+        with ctx.database.connect() as db:
+            return attachments.load_attachments(db, user["id"], body.file_ids)
+
+    try:
+        return await asyncio.to_thread(load)
+    except attachments.AttachmentNotFoundError:
+        raise HTTPException(status_code=404, detail="Archivo adjunto no encontrado") from None
+
+
 def _sse(payload: dict[str, Any]) -> str:
     return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
 
@@ -186,6 +209,7 @@ async def chat_stream(
     validate_origin(request, ctx)
     profile = resolve_agent(ctx, user["id"], body.agent_id)
     document_org = _document_scope(request, ctx, user, body, profile)
+    files = await _attachments(ctx, user, body)
     lease = acquire_generation(ctx, f"user:{user['id']}")
     try:
         conversation_id, events = await ctx.personal_ai.open_stream(
@@ -197,6 +221,7 @@ async def chat_stream(
             model=body.model,
             profile=profile,
             project_id=body.project_id,
+            attachments=files,
         )
         # Qué usa este mensaje (ADR-0027): proyecto, documentos, agente y modelo. Va en `start`
         # (campo aditivo) para no cambiar la secuencia de eventos que ya consumen los clientes.
@@ -207,6 +232,7 @@ async def chat_stream(
             "documents_organization_id": document_org,
             "agent": body.agent_id,
             "model": body.model or stored["model"] or profile.model or "auto",
+            "attachments": len(files or []),  # el detalle llega en el evento `attachments`
         }
     except BaseException as exc:
         lease.release()

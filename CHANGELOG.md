@@ -1,5 +1,16 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/nexaro-chat-attachments` (apilada sobre el PR #35)
+
+### Cambiado
+- **Adjuntos del chat sobre el almacenamiento común** (ADR-0030, ampliación): el chat ya no convierte los adjuntos en documentos de una organización; los sube a `/api/files` (con progreso y cancelación) o los elige de Archivos sin duplicarlos, y el mensaje envía `file_ids`. Bandeja con nombre, tamaño, estado, quitar, reintentar y arrastrar y soltar. Los mensajes muestran sus adjuntos con descarga, también al reabrir la conversación.
+
+### Añadido
+- Migración 18 (SQLite y PostgreSQL): `message_files`, solo referencias (orden, si entró en el contexto, caracteres, motivo) con trigger de mismo dueño.
+- `products/personal_ai/attachments.py`: resolución con el usuario de la sesión (404 si ajeno), extracción compartida con Conocimiento y bloque `<adjunto>` como datos no confiables con presupuesto (`CHAT_ATTACHMENT_MAX_CHARS`) dentro de `AI_MAX_INPUT_CHARS`.
+- Evento `attachments` en el streaming (aditivo) y `attachments` en `/api/chat` y en cada mensaje de `GET /api/conversations/{id}`.
+- `docs/architecture/chat-file-integration.md`.
+
 ## [Sin publicar] — rama `feat/nexaro-file-storage` (apilada sobre el PR #34)
 
 ### Añadido
