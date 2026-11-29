@@ -74,6 +74,54 @@ def create(
     return organization
 
 
+PERSONAL_NAME = "Personal"
+
+
+@router.post("/personal")
+def personal_space(request: Request, admin: AdminUser, ctx: Ctx) -> dict[str, Any]:
+    """Espacio «Personal» del administrador (ADR-0035): una organización propia para usar las
+    funciones de equipo (prompts, Conocimiento, Finanzas, claves de API) sin crearla a mano.
+    Idempotente: si ya existe, la devuelve. Solo administradores de plataforma, como el alta
+    normal de organizaciones; no da acceso a datos de otros usuarios."""
+    validate_origin(request, ctx)
+    slug = f"personal-{admin['id'].replace('-', '')[:12]}"
+    with ctx.database.connect() as db:
+        begin_write(db)
+        existing = db.execute(
+            "SELECT o.id FROM organizations o JOIN memberships m ON m.organization_id = o.id"
+            " WHERE o.slug = ? AND m.user_id = ?",
+            (slug, admin["id"]),
+        ).fetchone()
+        if existing is not None:
+            active = [
+                o for o in list_user_organizations(db, admin["id"]) if o["id"] == existing["id"]
+            ]
+            if not active:  # desactivada o sin pertenencia activa: no se reactiva sola
+                raise HTTPException(
+                    status_code=409,
+                    detail="Tu espacio Personal está desactivado. Revísalo en Organizaciones.",
+                )
+            return {"organization": active[0], "created": False}
+        try:
+            created = create_organization(db, PERSONAL_NAME, slug, admin["id"])
+        except OrganizationError as exc:
+            raise _http(exc) from exc
+        record_event(
+            db,
+            "org.create",
+            "success",
+            actor_user_id=admin["id"],
+            target_type="organization",
+            target_id=created["id"],
+            ip=client_ip(request),
+            details={"personal": True},
+        )
+        organization = next(
+            o for o in list_user_organizations(db, admin["id"]) if o["id"] == created["id"]
+        )
+    return {"organization": organization, "created": True}
+
+
 @router.get("")
 def mine(user: CurrentUser, ctx: Ctx) -> dict[str, Any]:
     with ctx.database.connect() as db:

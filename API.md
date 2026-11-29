@@ -95,6 +95,7 @@ Configuración Docker: `OBSIDIAN_VAULT_HOST_PATH` define el Vault del host; el c
 |---|---|---|---|
 | GET | `/organizations` | sesión | organizaciones del usuario y su rol |
 | POST | `/organizations` | admin plataforma | el creador es propietario (ASSUMPTION: solo admins de plataforma crean organizaciones) |
+| POST | `/organizations/personal` | admin plataforma + `Origin` | ADR-0035. Espacio «Personal» del administrador (organización propia, rol `owner`). Idempotente → `{organization, created}`. 409 si existe pero está desactivado. Auditoría `org.create` con `details.personal` |
 | GET | `/organizations/{id}/members` | `members:read` | 404 si no eres miembro (también para admins de plataforma) |
 | POST | `/organizations/{id}/members` | `members:manage` | `{email, role}`; el usuario debe existir |
 | PATCH/DELETE | `/organizations/{id}/members/{user_id}` | `members:manage` | solo propietarios tocan propietarios; el último no se puede quitar |

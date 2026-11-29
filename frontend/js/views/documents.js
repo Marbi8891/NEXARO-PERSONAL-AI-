@@ -1,6 +1,7 @@
 // Documentos de una organización: cargar texto, buscar y preguntar con fuentes.
 // Leen todos los miembros; suben y borran propietarios, administradores y miembros (lo impone el servidor).
 import { api } from "../api.js";
+import { organizationsOrPersonal } from "../personal-space.js";
 import { confirmDialog } from "../components/dialog.js";
 import { field } from "../components/form.js";
 import { emptyState, errorState, loadingState } from "../components/states.js";
@@ -22,7 +23,7 @@ export async function documentsView({ container, shell }) {
 
   let organizations;
   try {
-    organizations = (await api.organizations()).organizations;
+    organizations = await organizationsOrPersonal();
   } catch (error) {
     body.append(errorState(error.message));
     return;

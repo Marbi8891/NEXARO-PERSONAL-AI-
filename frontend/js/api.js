@@ -280,6 +280,7 @@ export const api = {
   installPrompt: (orgId, catalogueId) => request(`/api/organizations/${id(orgId)}/prompts/install`, { method: "POST", body: { catalogue_id: catalogueId } }),
 
   organizations: () => request("/api/organizations"),
+  personalSpace: () => request("/api/organizations/personal", { method: "POST" }),
   createOrganization: (name, slug) => request("/api/organizations", { method: "POST", body: { name, slug } }),
   members: (orgId) => request(`/api/organizations/${id(orgId)}/members`),
   addMember: (orgId, email, role) => request(`/api/organizations/${id(orgId)}/members`, { method: "POST", body: { email, role } }),
