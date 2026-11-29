@@ -55,7 +55,9 @@ class FakeProvider:
                 yield StreamChunk(content="parte ")
                 await asyncio.sleep(0.05)
         elif "quemodelo" in asked:
-            yield StreamChunk(content=f"respondo con {request.model}")
+            yield StreamChunk(
+                content=f"respondo con {request.model} (temperatura {request.temperature})"
+            )
         elif "codigo" in asked:
             for piece in ["**Hola** con `x`\n\n", "```py\nprint(1)\n", "```\n", "<b>x</b>"]:
                 yield StreamChunk(content=piece)

@@ -317,7 +317,7 @@ await scenario("selector de modelo: lista real agrupada y cambio sin salir de la
   await page.getByRole("button", { name: "Modelo", exact: true }).click();
   await page.waitForSelector(".model-picker:not([hidden])");
   const names = await page.locator(".model-picker .picker-name").allTextContents();
-  assert.deepEqual(names, ["Automático", "qwen2.5:3b", "llama3.2:latest"], "solo los modelos que devuelve el proveedor");
+  assert.deepEqual(names, ["Automático", "Según la tarea", "qwen2.5:3b", "llama3.2:latest"], "solo los modelos que devuelve el proveedor, más el router (ADR-0032)");
   assert.match(await page.locator(".model-picker .picker-group").textContent(), /^Local, fake$/);
   await page.screenshot({ path: `${OUT}d-dark-model-picker.png` });
   await page.locator(".model-picker label", { hasText: "llama3.2:latest" }).click();
@@ -609,7 +609,7 @@ await scenario("resoluciones: panel, chat, modelos y administración sin desbord
     await page.reload(); // el marco decide su estado inicial (barra contraída en tablet) al cargarse
     await page.waitForSelector(".app");
     if (width === 768) assert.equal(await page.evaluate(() => document.querySelector(".app").dataset.sidebar), "collapsed", "en tablet la barra empieza contraída");
-    for (const [route, title, ready] of [["dashboard", "Panel", ".stats"], ["chat", null, ".composer"], ["models", "Modelos", ".models-grid"], ["admin", "Administración", "#admin-panel table"], ["writing", "Writing", ".writing-list .writing-new"], ["datalab", "Data Lab", ".datalab-drop"], ["files", "Archivos", ".files-list"]]) {
+    for (const [route, title, ready] of [["dashboard", "Panel", ".stats"], ["chat", null, ".composer"], ["models", "Modelos", ".models-grid"], ["admin", "Administración", "#admin-panel table"], ["writing", "Writing", ".writing-list .writing-new"], ["datalab", "Data Lab", ".datalab-drop"], ["files", "Archivos", ".files-list"], ["learning", "Learning Hub", "#learning-status"]]) {
       await page.goto(`/#/${route}`);
       if (title) await page.waitForSelector(`#page-title:has-text('${title}')`);
       await page.waitForSelector(ready);
@@ -631,6 +631,11 @@ await scenario("resoluciones: panel, chat, modelos y administración sin desbord
       assert.equal(small, 0, `${width}px #/${route}: botones principales demasiado pequeños`);
     }
     if (width === 768) await page.screenshot({ path: `${OUT}t-dark-admin-768.png` });
+    if (width === 1440) {
+      await page.goto("/#/learning");
+      await page.waitForSelector("#learning-status");
+      await page.screenshot({ path: `${OUT}d-dark-learning.png` });
+    }
     if (width === 360) {
       await page.goto("/#/dashboard");
       await page.waitForSelector(".stats");

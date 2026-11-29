@@ -1,5 +1,18 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/local-integration` (apilada sobre `feat/experience-agents`)
+
+Integración a mano del trabajo local (APEX, AI Router, temperatura, Learning Hub), sin `apply_patch.ps1` (ADR-0032).
+
+### Añadido
+- **Temperatura** opcional por mensaje (`temperature`, 0-2) en `/api/chat`, `/api/chat/stream` y `/api/v1/chat`; la aplica Ollama. Sin enviarla, la del modelo. Control en el panel del modelo.
+- **NEXARO Router** (`model: "router"`, «Según la tarea»): clasifica el mensaje con reglas locales y elige un modelo instalado; si no hay uno preferido, usa el automático con sus respaldos. Evento SSE `routing` y campo `routing` (aditivos), `router` en `/api/models`, `NEXARO_ROUTER_MODEL_*`.
+- **APEX, fase 1:** `POST /api/reasoning/plan` y `GET /api/reasoning/status`, planes deterministas de solo lectura.
+- **Learning Hub** (`#/learning`, en Experiencias): curso de Python con lecciones, ejercicio, estado y notas personales; «Preguntar al tutor». Migración 19 `learning_progress` (SQLite y PostgreSQL); `/api/learning/*`.
+
+### Corregido
+- El borrador para el chat (biblioteca de prompts, Learning Hub) se perdía si la conversación recordada ya no existía.
+
 ## [Sin publicar] — rama `feat/experience-agents` (apilada sobre el PR #36)
 
 ### Añadido

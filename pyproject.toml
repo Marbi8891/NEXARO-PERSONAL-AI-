@@ -27,6 +27,8 @@ ignore = ["S101"]  # assert es válido en tests; el código de producción no lo
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S105", "S106", "S311"]  # contraseñas y tokens ficticios en tests
 "products/**/prompts.py" = ["E501"]  # texto de prompt: prosa, no código
+"products/reasoning/planner.py" = ["E501"]  # plantillas de plan: prosa
+"products/learning/content.py" = ["E501"]  # lecciones: prosa y Markdown
 
 [tool.mypy]
 python_version = "3.10"

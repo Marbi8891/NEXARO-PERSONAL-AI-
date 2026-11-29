@@ -10,6 +10,7 @@ import { experiencesView } from "./views/experiences.js";
 import { filesView } from "./views/files.js";
 import { financeView } from "./views/finance.js";
 import { developerView } from "./views/developer.js";
+import { learningView } from "./views/learning.js";
 import { loginView } from "./views/login.js";
 import { modelsView } from "./views/models.js";
 import { organizationsView } from "./views/organizations.js";
@@ -35,6 +36,7 @@ export async function boot(root) {
     { pattern: /^\/writing(?:\/([^/]+))?$/, nav: "writing", view: writingView },
     { pattern: /^\/datalab$/, nav: "datalab", view: datalabView },
     { pattern: /^\/files$/, nav: "files", view: filesView },
+    { pattern: /^\/learning(?:\/([^/]+)\/([^/]+))?$/, nav: "learning", view: learningView },
     { pattern: /^\/documents$/, nav: "documents", view: documentsView },
     { pattern: /^\/prompts$/, nav: "prompts", view: promptsView },
     { pattern: /^\/finance$/, nav: "finance", view: financeView },

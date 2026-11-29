@@ -25,11 +25,13 @@ from nexaro_api.routers import (
     expenses,
     files,
     health,
+    learning,
     obsidian,
     org_agents,
     organizations,
     projects,
     prompts,
+    reasoning,
     writing,
 )
 from nexaro_core.config import Settings, get_settings
@@ -115,6 +117,16 @@ def create_app(
             history_max_chars=settings.chat_history_max_chars,
             input_max_chars=settings.ai_max_input_chars,
             attachment_max_chars=settings.chat_attachment_max_chars,
+            router_overrides={
+                task: value.strip()
+                for task, value in (
+                    ("coding", settings.router_model_coding),
+                    ("writing", settings.router_model_writing),
+                    ("reasoning", settings.router_model_reasoning),
+                    ("general", settings.router_model_general),
+                )
+                if value.strip()
+            },
         ),
         metrics=RequestMetrics(),
     )
@@ -214,6 +226,8 @@ def create_app(
         datalab,
         files,
         writing,
+        learning,
+        reasoning,
     ):
         app.include_router(module.router)
     app.include_router(prompts.catalogue_router)

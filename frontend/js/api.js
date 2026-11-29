@@ -63,14 +63,14 @@ export function parseSse(buffer) {
 // `agent`: agente especializado que responde (GET /api/agents).
 // `projectId`: solo al crear la conversación, la mete en ese proyecto (ADR-0027).
 // `fileIds`: adjuntos, ids de archivos propios del almacenamiento común (ADR-0030).
-export async function chatStream(message, conversationId, { signal, onEvent, documentOrganizationId = null, agent = "general", model = null, projectId = null, fileIds = [] }) {
+export async function chatStream(message, conversationId, { signal, onEvent, documentOrganizationId = null, agent = "general", model = null, temperature = null, projectId = null, fileIds = [] }) {
   let response;
   try {
     response = await fetch("/api/chat/stream", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, conversation_id: conversationId, document_organization_id: documentOrganizationId, agent, model, project_id: conversationId ? null : projectId, file_ids: fileIds }),
+      body: JSON.stringify({ message, conversation_id: conversationId, document_organization_id: documentOrganizationId, agent, model, temperature, project_id: conversationId ? null : projectId, file_ids: fileIds }),
       signal,
     });
   } catch (error) {
@@ -217,6 +217,10 @@ export const api = {
   fileUrl: (fileId) => `/api/files/${id(fileId)}/content`,
   updateFile: (fileId, body) => request(`/api/files/${id(fileId)}`, { method: "PATCH", body }),
   deleteFile: (fileId) => request(`/api/files/${id(fileId)}`, { method: "DELETE" }),
+  learningCourses: () => request("/api/learning/courses"),
+  learningLesson: (courseId, lessonId) => request(`/api/learning/courses/${id(courseId)}/lessons/${id(lessonId)}`),
+  learningProgress: (courseId, lessonId, body) => request(`/api/learning/courses/${id(courseId)}/lessons/${id(lessonId)}/progress`, { method: "PUT", body }),
+  learningContinue: () => request("/api/learning/continue"),
   fileToKnowledge: (orgId, fileId) => request(`/api/organizations/${id(orgId)}/documents/from-file/${id(fileId)}`, { method: "POST" }),
   chat: (message, conversationId) => request("/api/chat", { method: "POST", body: { message, conversation_id: conversationId } }),
 

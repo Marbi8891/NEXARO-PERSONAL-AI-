@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from ai_gateway.errors import PolicyError, ProviderError
+from ai_gateway.router import ROUTER_TASKS
 from nexaro_api.deps import (
     Ctx,
     CurrentUser,
@@ -92,8 +93,11 @@ async def list_models(user: CurrentUser, ctx: Ctx) -> dict[str, Any]:
             "default_installed": None,
             "fallback": [],
             "models": [],
+            "router": {"available": False, "tasks": list(ROUTER_TASKS)},
         }
     info: dict[str, Any] = await describe()
+    # NEXARO Router (ADR-0032): disponible si el proveedor sabe listar modelos.
+    info["router"] = {"available": bool(info.get("selectable")), "tasks": list(ROUTER_TASKS)}
     return info
 
 
@@ -116,6 +120,7 @@ async def chat(request: Request, body: ChatRequest, user: CurrentUser, ctx: Ctx)
             profile=profile,
             project_id=body.project_id,
             attachments=files,
+            temperature=body.temperature,
         )
     except ConversationNotFoundError:
         raise NOT_FOUND from None
@@ -134,6 +139,8 @@ async def chat(request: Request, body: ChatRequest, user: CurrentUser, ctx: Ctx)
     }
     if outcome.attachments is not None:
         response["attachments"] = outcome.attachments
+    if outcome.routing is not None:
+        response["routing"] = outcome.routing
     if outcome.sources is not None:
         response["sources"] = outcome.sources
         _record_tool(request, ctx, user, body, "success", sources=len(outcome.sources))
@@ -222,6 +229,7 @@ async def chat_stream(
             profile=profile,
             project_id=body.project_id,
             attachments=files,
+            temperature=body.temperature,
         )
         # Qué usa este mensaje (ADR-0027): proyecto, documentos, agente y modelo. Va en `start`
         # (campo aditivo) para no cambiar la secuencia de eventos que ya consumen los clientes.

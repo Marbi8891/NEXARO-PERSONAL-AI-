@@ -24,6 +24,9 @@ class ChatRequest(BaseModel):
     model: str | None = Field(
         default=None, min_length=1, max_length=200, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$"
     )
+    # Temperatura de este mensaje (ADR-0032). Sin ella, la del modelo: no cambia el
+    # comportamiento de los clientes que no la envían.
+    temperature: float | None = Field(default=None, ge=0.0, le=2.0)
 
     # Adjuntos (ADR-0030): ids de archivos PROPIOS del almacenamiento común. Se comprueban con
     # el usuario autenticado; uno ajeno o inexistente da 404 y no se procesa nada.

@@ -36,3 +36,4 @@ Una decisión aceptada no se cambia en silencio: se propone un *DECISION REVIEW*
 | [0029](0029-ecosystem-integration.md) | Integración del ecosistema sobre los servicios existentes | Aceptada |
 | [0030](0030-common-file-storage.md) | Almacenamiento común de archivos | Aceptada |
 | [0031](0031-experience-agents.md) | Agentes del proyecto en Writing y Data Lab | Aceptada |
+| [0032](0032-local-work-integration.md) | Temperatura, NEXARO Router, APEX (fase 1) y Learning Hub | Aceptada |

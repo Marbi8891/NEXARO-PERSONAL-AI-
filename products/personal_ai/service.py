@@ -5,12 +5,13 @@ import logging
 import re
 import sqlite3
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
 from ai_gateway.errors import PolicyError, ProviderError
 from ai_gateway.providers.base import ChatProvider
+from ai_gateway.router import ROUTER_MODEL, select_model
 from ai_gateway.schemas import ChatMessage, CompletionRequest
 from ai_gateway.streaming import stream_completion
 from nexaro_core.database import Database, begin_write
@@ -136,6 +137,7 @@ class ChatOutcome:
     answer: str
     sources: list[dict[str, Any]] | None = None  # None: no se consultaron documentos
     attachments: list[dict[str, Any]] | None = None  # None: mensaje sin adjuntos
+    routing: dict[str, Any] | None = None  # None: no se usó NEXARO Router (ADR-0032)
 
 
 @dataclass(frozen=True)
@@ -160,6 +162,7 @@ class PersonalAIService:
         history_max_chars: int | None = None,
         input_max_chars: int = 32_000,
         attachment_max_chars: int = 12_000,
+        router_overrides: Mapping[str, str] | None = None,
     ) -> None:
         self._database = database
         self._provider = provider
@@ -168,6 +171,7 @@ class PersonalAIService:
         self._history_max_chars = history_max_chars
         self._input_max_chars = input_max_chars
         self._attachment_max_chars = attachment_max_chars
+        self._router_overrides = dict(router_overrides or {})
 
     @property
     def model(self) -> str:
@@ -187,6 +191,7 @@ class PersonalAIService:
         profile: AgentProfile | None = None,
         project_id: str | None = None,
         attachments: list[att.Attachment] | None = None,
+        temperature: float | None = None,
     ) -> ChatOutcome:
         profile = profile or AgentProfile(agent, agent, "", get_agent(agent).tools, None)
         agent = profile.base_agent
@@ -212,8 +217,11 @@ class PersonalAIService:
             turn.project,
             attachments,
         )
+        override, routing = await self._resolve_model(
+            _effective_model(model, turn.model, profile.model), message
+        )
         request = request.model_copy(
-            update={"model_override": _effective_model(model, turn.model, profile.model)}
+            update={"model_override": override, "temperature": temperature}
         )
         if summary is not None:
             await asyncio.to_thread(self._link_attachments, turn.user_message_id, summary)
@@ -226,7 +234,7 @@ class PersonalAIService:
 
         await asyncio.to_thread(self._save_answer, conv_id, result.content, record, model)
         sources = None if hits is None else [_source(h) for h in hits]
-        return ChatOutcome(conv_id, result.content, sources, summary)
+        return ChatOutcome(conv_id, result.content, sources, summary, routing)
 
     async def open_stream(
         self,
@@ -242,6 +250,7 @@ class PersonalAIService:
         profile: AgentProfile | None = None,
         project_id: str | None = None,
         attachments: list[att.Attachment] | None = None,
+        temperature: float | None = None,
     ) -> tuple[str, AsyncIterator[dict[str, Any]]]:
         """Prepara el turno (lanza ConversationNotFoundError antes de emitir nada) y devuelve
         el id de la conversación y el flujo de eventos: [sources], token*, done o error."""
@@ -270,13 +279,32 @@ class PersonalAIService:
             turn.project,
             attachments,
         )
+        override, routing = await self._resolve_model(
+            _effective_model(model, turn.model, profile.model), message
+        )
         request = request.model_copy(
-            update={"model_override": _effective_model(model, turn.model, profile.model)}
+            update={"model_override": override, "temperature": temperature}
         )
         if summary is not None:
             await asyncio.to_thread(self._link_attachments, turn.user_message_id, summary)
         sources = None if hits is None else [_source(h) for h in hits]
-        return conv_id, self._events(conv_id, request, turn, sources, record, model, summary)
+        return conv_id, self._events(
+            conv_id, request, turn, sources, record, model, summary, routing
+        )
+
+    async def _resolve_model(
+        self, choice: str | None, message: str
+    ) -> tuple[str | None, dict[str, Any] | None]:
+        """Modelo fijado para el turno y, con «router», qué eligió NEXARO Router y por qué.
+        El router solo elige entre los modelos instalados; si no encuentra uno preferido (o el
+        proveedor no lista modelos), devuelve None: modelo configurado con sus respaldos."""
+        if choice != ROUTER_MODEL:
+            return choice, None
+        lister = getattr(self._provider, "available_models", None)
+        info: dict[str, Any] = await lister() if lister is not None else {}
+        installed = info.get("models", []) if info.get("available") else []
+        routing = select_model(message, installed, self._router_overrides)
+        return routing.model, routing.to_dict(self._model)
 
     def _build_request(
         self,
@@ -439,11 +467,14 @@ class PersonalAIService:
         agent: str = "general",
         model: str | None = None,
         attachments: list[dict[str, Any]] | None = None,
+        routing: dict[str, Any] | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
         parts: list[str] = []
         completed = False  # el proveedor terminó con `chunk.done`
         cancelled = False  # el cliente cerró el flujo o la tarea se canceló
         try:
+            if routing is not None:  # aditivo: modelo elegido por NEXARO Router (ADR-0032)
+                yield {"event": "routing", "routing": routing}
             if attachments is not None:  # aditivo: qué adjuntos entraron y cuáles no (ADR-0030)
                 yield {"event": "attachments", "attachments": attachments}
             if sources is not None:

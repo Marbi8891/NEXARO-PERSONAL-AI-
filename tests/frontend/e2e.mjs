@@ -117,9 +117,9 @@ await check("renombrar conversación desde el historial: título propio y Cancel
 });
 await check("modelo: la lista viene del proveedor, el elegido se usa y la conversación lo recuerda", async () => {
   [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Nueva")).click();
-  await until(() => $(".welcome") && $("#chat-model") && !$("#chat-model").closest(".popover-anchor").hidden && radios("chat-model").length === 3, "selector de modelo");
+  await until(() => $(".welcome") && $("#chat-model") && !$("#chat-model").closest(".popover-anchor").hidden && radios("chat-model").length === 4, "selector de modelo");
   const options = radios("chat-model").map((r) => r.value);
-  assert.deepEqual(options, ["auto", "qwen2.5:3b", "llama3.2:latest"]);
+  assert.deepEqual(options, ["auto", "router", "qwen2.5:3b", "llama3.2:latest"]); // «router»: ADR-0032
   assert.match($("#chat-model-hint").textContent, /Activo: qwen2\.5:3b/);
   pick("chat-model", "llama3.2:latest");
   assert.match($("#chat-model-hint").textContent, /Activo: llama3\.2:latest/);
@@ -750,6 +750,62 @@ await check("writing: crear, escribir, guardar, propuesta del asistente aplicada
   await until(() => document.querySelector("dialog"), "confirmación");
   [...document.querySelectorAll("dialog button")].find((b) => b.textContent === "Eliminar").click();
   await until(() => $(".writing-pane .empty-state") && ![...document.querySelectorAll(".writing-link")].some((a) => a.textContent.includes("Carta al banco")), "eliminado");
+});
+await check("router y temperatura: se envían, el chat dice qué modelo eligió y la temperatura se recuerda", async () => {
+  const { api } = await import(pathToFileURL(`${REPO}/frontend/js/api.js`).href);
+  await enterChat();
+  [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Nueva")).click();
+  await until(() => $(".welcome") && radios("chat-model").length === 4, "selector de modelo");
+  assert.equal($(".temperature-value").textContent, "Del modelo");
+  pick("chat-model", "router");
+  assert.match($("#chat-model-hint").textContent, /NEXARO Router/);
+  $("#chat-temperature").value = "0.3";
+  $("#chat-temperature").dispatchEvent(new window.Event("input"));
+  assert.equal($(".temperature-value").textContent, "0.3");
+  $("#message").value = "quemodelo";
+  submit($(".composer"));
+  await until(() => text().includes("respondo con qwen2.5:3b (temperatura 0.3)"), "respuesta con router y temperatura");
+  await until(() => [...document.querySelectorAll(".message-note")].some((n) => /Según la tarea \(general\): respondió qwen2\.5:3b/.test(n.textContent)), "nota del router");
+  const id = decodeURIComponent(location.hash.split("/").pop());
+  assert.equal((await api.conversation(id)).conversation.model, "router", "la conversación recuerda el router");
+  // Vuelve a «la del modelo» y deja el estado como estaba para los pasos siguientes.
+  [...document.querySelectorAll(".temperature-control button")].find((b) => b.textContent === "Usar la del modelo").click();
+  assert.equal($(".temperature-value").textContent, "Del modelo");
+  assert.equal((await fetch(`/api/conversations/${encodeURIComponent(id)}`, { method: "DELETE" })).status, 204);
+  pick("chat-model", "auto");
+  // Sin pulsar «Nueva» a propósito: la conversación recordada ya no existe y el paso siguiente
+  // comprueba que el borrador para el tutor no se pierde al volver a /chat.
+});
+await check("learning hub: abre la primera lección, guarda progreso y notas, y lleva la lección al tutor", async () => {
+  const { api } = await import(pathToFileURL(`${REPO}/frontend/js/api.js`).href);
+  location.hash = "#/learning";
+  await until(() => $("#learning-status") && location.hash === "#/learning/python-fundamentos/py-01", "primera lección");
+  assert.ok($(".learning-content .md-heading, .learning-content h1, .learning-content h2"), "contenido en Markdown seguro");
+  assert.match($(".learning-course .hint").textContent, /0 de 4 completadas/);
+  $("#learning-status").value = "in_progress";
+  fill("#learning-notes", "<b>repasar</b> tipos");
+  [...document.querySelectorAll(".learning-actions button")].find((b) => b.textContent === "Guardar progreso").click();
+  await until(() => [...document.querySelectorAll(".lesson-status")].some((s) => s.textContent === "En curso"), "estado en la lista");
+  const saved = await api.learningLesson("python-fundamentos", "py-01");
+  assert.deepEqual([saved.progress.status, saved.progress.notes], ["in_progress", "<b>repasar</b> tipos"]);
+  // Al volver sin lección, abre la que estaba en curso.
+  location.hash = "#/files";
+  await until(() => $(".files-list"), "archivos");
+  location.hash = "#/learning";
+  await until(() => $("#learning-notes")?.value === "<b>repasar</b> tipos", "continúa la lección en curso");
+  // Salir antes de que cargue no devuelve al usuario a la lección.
+  location.hash = "#/learning";
+  await sleep(0);
+  location.hash = "#/files";
+  await until(() => $(".files-list"), "archivos tras salir de Learning Hub");
+  await sleep(400);
+  assert.equal(location.hash, "#/files", "Learning Hub no secuestra la navegación");
+  location.hash = "#/learning";
+  await until(() => $("#learning-notes")?.value === "<b>repasar</b> tipos", "lección en curso de nuevo");
+  [...document.querySelectorAll(".learning-actions button")].find((b) => b.textContent === "Preguntar al tutor").click();
+  await until(() => $("#message")?.value.includes("Variables y tipos de datos"), "borrador para el tutor");
+  assert.equal(picked("chat-agent"), "tutor");
+  $("#message").value = "";
 });
 await check("sesión caducada (cookie borrada) devuelve a login con aviso", async () => {
   globalThis.fetch = async () => new Response(JSON.stringify({ detail: "No autenticado" }), { status: 401 });

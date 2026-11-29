@@ -36,6 +36,12 @@ class Settings(BaseSettings):
     # Texto de los adjuntos de un mensaje que va al modelo (ADR-0030). Además se recorta para no
     # pasar de AI_MAX_INPUT_CHARS con el prompt, el historial y el mensaje.
     chat_attachment_max_chars: int = Field(default=12_000, gt=0, alias="CHAT_ATTACHMENT_MAX_CHARS")
+    # NEXARO Router (ADR-0032): modelo exacto preferido por tarea. Vacío = preferencias por
+    # familia del router. Solo se usa si está instalado en el proveedor.
+    router_model_coding: str = Field(default="", alias="NEXARO_ROUTER_MODEL_CODING")
+    router_model_writing: str = Field(default="", alias="NEXARO_ROUTER_MODEL_WRITING")
+    router_model_reasoning: str = Field(default="", alias="NEXARO_ROUTER_MODEL_REASONING")
+    router_model_general: str = Field(default="", alias="NEXARO_ROUTER_MODEL_GENERAL")
 
     # AI Gateway. Nube desactivada por defecto; activarla exige región, presupuesto y precios.
     ai_provider_order: Annotated[tuple[str, ...], NoDecode] = Field(
