@@ -92,9 +92,12 @@ def select_model(
     message: str,
     installed: list[dict[str, Any]],
     overrides: Mapping[str, str] | None = None,
+    *,
+    task: Task | None = None,
 ) -> Routing:
-    """`overrides`: modelo exacto por tarea (configuración). Solo se usa si está instalado."""
-    task = classify_task(message)
+    """`overrides`: modelo exacto por tarea (configuración). Solo se usa si está instalado.
+    `task`: la experiencia ya sabe la tarea (Writing: redacción); si no, se clasifica."""
+    task = task or classify_task(message)
     names = [str(m["name"]) for m in installed if m.get("name")]
     configured = (overrides or {}).get(task)
     if configured and model_installed(configured, installed):
