@@ -1,5 +1,13 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/nexaro-writing-datalab` (apilada sobre el PR #32)
+
+### Añadido
+- **Writing** (ADR-0028): migración 15 (SQLite y PostgreSQL) con triggers de mismo propietario; API `/api/writing` con versiones (restaurar crea una nueva) y `POST /api/writing/{id}/assist`. Editor Markdown con tipo, proyecto, contador, Ctrl+S, vista previa, exportación `.md`/`.txt` y asistente que propone sobre la selección o el documento: comparar, aplicar o descartar; nada se guarda sin el usuario.
+- **Data Lab** (ADR-0028): CSV/TSV/JSON procesados en el navegador (no se suben ni se guardan): tipos, estadísticas, búsqueda y filtros, limpieza con deshacer, gráfico por columna y exportación CSV/JSON. `POST /api/datalab/analyze` recibe solo el resumen, que la interfaz enseña antes de enviarlo.
+- `nexaro_api/assist.py`: llamada única al modelo con el guardián, la concesión y el gateway del chat.
+- Tests: aislamiento de Writing, integración de Writing y Data Lab, inventario de rutas, E2E jsdom y escenarios en Chromium (incluida la matriz de resoluciones).
+
 ## [Sin publicar] — rama `feat/nexaro-ai-platform` (apilada sobre el PR #31)
 
 ### Añadido

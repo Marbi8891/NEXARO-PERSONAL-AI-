@@ -568,6 +568,117 @@ await check("lo detenido queda guardado: al reabrir la conversación está el te
   }
   assert.ok(saved, "respuesta parcial persistida");
 });
+await check("data lab: lectura de CSV/JSON, tipos, estadísticas, filtros, limpieza y exportación en el navegador", async () => {
+  const ds = await import(pathToFileURL(`${REPO}/frontend/js/dataset.js`).href);
+  const csv = "región;importe;fecha;activo\nNorte;1.234,50;2026-01-05;sí\nSur;12,5;2026-02-01;no\n\nNorte;1.234,50;2026-01-05;sí\n\"Este; centro\";7;2026-03-10;sí\n";
+  const data = ds.readDataset("ventas.csv", csv);
+  assert.equal(ds.detectDelimiter(csv), ";");
+  assert.deepEqual(data.columns.map((c) => c.type), ["text", "number", "date", "boolean"]);
+  assert.equal(data.rows[3][0], "Este; centro", "comillas RFC 4180");
+  assert.equal(ds.parseNumber("1.234,50"), 1234.5); assert.equal(ds.parseNumber("12,5"), 12.5); assert.equal(ds.parseNumber("abc"), null);
+  const summary = ds.summarize(data);
+  assert.equal(summary.rows, 4);
+  assert.deepEqual([summary.columns[1].min, summary.columns[1].max], [7, 1234.5]);
+  assert.equal(typeof summary.sample[0][1], "number", "la muestra lleva los números como números");
+  assert.equal(ds.filterRows(data, { column: 1, operator: "gt", value: "100" }).length, 2);
+  assert.equal(ds.filterRows(data, { query: "sur" }).length, 1);
+  assert.equal(ds.clean(data, "duplicates").rows.length, 3);
+  assert.deepEqual(ds.dropColumn(data, 3).columns.map((c) => c.name), ["región", "importe", "fecha"]);
+  assert.equal(ds.chartSeries(data, 0)[0].label, "Norte");
+  assert.equal(ds.readDataset("x.csv", ds.toCsv(data)).rows[3][0], "Este; centro", "CSV exportado se vuelve a leer igual");
+  assert.equal(JSON.parse(ds.toJson(data))[0].importe, 1234.5);
+  const json = ds.readDataset("d.json", JSON.stringify({ datos: [{ a: 1, b: "x" }, { a: 2, c: true }] }));
+  assert.deepEqual(json.columns.map((c) => c.name), ["a", "b", "c"]);
+  assert.throws(() => ds.readDataset("v.json", "{roto"), ds.DatasetError);
+  assert.throws(() => ds.readDataset("v.csv", ""), ds.DatasetError);
+  const big = Array.from({ length: 100_000 }, (_, i) => String(i)).join("\n");
+  assert.equal(ds.chartSeries(ds.readDataset("n.csv", `n\n${big}`), 0).length, 10, "100 000 filas sin desbordar la pila");
+});
+await check("data lab: el archivo se procesa aquí y la IA solo recibe el resumen que se enseña antes", async () => {
+  location.hash = "#/datalab";
+  await until(() => $(".datalab-drop"), "zona de carga");
+  const drop = new window.Event("drop", { bubbles: true, cancelable: true });
+  drop.dataTransfer = { files: [new window.File(["ciudad,ventas\nMadrid,10\nLeganés,5\nMadrid,10\n"], "ventas.csv", { type: "text/csv" })] };
+  const uploads = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (path, opts) => { uploads.push(String(path)); return realFetch(path, opts); };
+  try {
+    $(".datalab-drop").dispatchEvent(drop);
+    await until(() => $(".datalab-table"), "tabla de datos");
+    assert.equal(uploads.length, 0, "cargar el archivo no hace ninguna petición");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.ok(text().includes("3 filas, 2 columnas"));
+  [...document.querySelectorAll(".datalab-actions .chip")].find((b) => b.textContent === "Eliminar filas duplicadas").click();
+  await until(() => text().includes("2 filas, 2 columnas"), "duplicado eliminado");
+  [...document.querySelectorAll("button")].find((b) => b.textContent === "Deshacer").click();
+  await until(() => text().includes("3 filas, 2 columnas"), "deshacer");
+  fill("#datalab-search", "leganés");
+  submit($(".datalab-filter"));
+  await until(() => $(".datalab-table tbody").children.length === 1, "filtro");
+  assert.ok($(".chart-figure"), "gráfico");
+
+  fill("#datalab-question", "¿Qué ciudad vende más?");
+  submit($(".datalab-ask"));
+  await until(() => $(".datalab-payload"), "vista previa de lo que se envía");
+  const shown = JSON.parse($(".datalab-payload").textContent);
+  assert.equal(shown.rows, 3); assert.equal(shown.sample.length, 3);
+  let body = null;
+  globalThis.fetch = async (path, opts) => { if (String(path).endsWith("/api/datalab/analyze")) body = JSON.parse(opts.body); return realFetch(path, opts); };
+  try {
+    [...document.querySelectorAll(".datalab-review button")].find((b) => b.textContent === "Enviar").click();
+    await until(() => $(".datalab-answer .md"), "respuesta");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.deepEqual(body.summary, shown, "se envía exactamente lo que se enseñó");
+  assert.ok(!$(".datalab-answer b"), "la respuesta del modelo se muestra como texto");
+  [...document.querySelectorAll("button")].find((b) => b.textContent === "Cerrar archivo").click();
+  await until(() => $(".datalab-drop"), "cerrado");
+});
+await check("writing: crear, escribir, guardar, propuesta del asistente aplicada, versiones y restaurar", async () => {
+  location.hash = "#/writing";
+  await until(() => $(".writing-new"), "lista de documentos");
+  $(".writing-new").click();
+  await until(() => $("#writing-text"), "editor");
+  fill("#writing-title", "Carta al banco");
+  fill("#writing-text", "Primer borrador de la carta.");
+  $("#writing-text").dispatchEvent(new window.Event("input"));
+  assert.ok(text().includes("Cambios sin guardar"));
+  [...document.querySelectorAll(".writing-tools button")].find((b) => b.textContent === "Guardar").click();
+  await until(() => $(".writing-status").textContent === "Guardado" && text().includes("Carta al banco"), "guardado");
+
+  $("#writing-text").setSelectionRange(0, 6); // «Primer»
+  $("#writing-text").dispatchEvent(new window.Event("select"));
+  assert.match($(".assist-scope").textContent, /selección \(6 caracteres\)/);
+  let sent = null;
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (path, opts) => { if (String(path).endsWith("/assist")) sent = JSON.parse(opts.body); return realFetch(path, opts); };
+  try {
+    [...document.querySelectorAll(".assist-action")].find((b) => b.textContent === "Mejorar redacción").click();
+    await until(() => $(".proposal-actions"), "propuesta");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  assert.deepEqual([sent.action, sent.text], ["improve", "Primer"], "solo viaja la selección");
+  assert.equal($("#writing-text").value, "Primer borrador de la carta.", "la propuesta no cambia el texto sola");
+  assert.ok(!$(".proposal b"), "la propuesta del modelo se muestra como texto");
+  [...document.querySelectorAll(".proposal-actions button")].find((b) => b.textContent === "Aplicar").click();
+  assert.equal($("#writing-text").value, "Hola <b>mundo</b> desde el modelo falso borrador de la carta.");
+  [...document.querySelectorAll(".writing-tools button")].find((b) => b.textContent === "Guardar").click();
+  await until(() => $(".writing-status").textContent === "Guardado", "guardado con la propuesta");
+
+  $(".versions-menu").previousElementSibling.click();
+  await until(() => document.querySelectorAll(".versions-menu .menu-item").length === 3, "tres versiones (creación y dos guardados)");
+  [...document.querySelectorAll(".versions-menu .menu-item")].find((b) => !b.disabled).click();
+  await until(() => $("#writing-text").value === "Primer borrador de la carta.", "versión restaurada");
+
+  [...document.querySelectorAll(".writing-tools button")].find((b) => b.textContent === "Eliminar").click();
+  await until(() => document.querySelector("dialog"), "confirmación");
+  [...document.querySelectorAll("dialog button")].find((b) => b.textContent === "Eliminar").click();
+  await until(() => $(".writing-pane .empty-state") && ![...document.querySelectorAll(".writing-link")].some((a) => a.textContent.includes("Carta al banco")), "eliminado");
+});
 await check("sesión caducada (cookie borrada) devuelve a login con aviso", async () => {
   globalThis.fetch = async () => new Response(JSON.stringify({ detail: "No autenticado" }), { status: 401 });
   location.hash = "#/chat";

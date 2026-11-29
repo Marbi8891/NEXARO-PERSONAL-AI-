@@ -1,4 +1,5 @@
 from datetime import date
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -194,3 +195,61 @@ class ProjectUpdateRequest(BaseModel):
 
 class ConversationProjectRequest(BaseModel):
     project_id: str | None = Field(default=None, max_length=64)
+
+
+MODEL_FIELD = Field(
+    default=None, min_length=1, max_length=200, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$"
+)
+
+
+class WritingCreateRequest(BaseModel):
+    """Documento de Writing (ADR-0028). Normalización y límites en products/writing/documents."""
+
+    title: str = Field(min_length=1, max_length=200)
+    kind: str = Field(default="document", max_length=20)
+    content: str = Field(default="", max_length=200_000)
+    project_id: str | None = Field(default=None, max_length=64)
+
+
+class WritingUpdateRequest(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    kind: str | None = Field(default=None, max_length=20)
+    content: str | None = Field(default=None, max_length=200_000)
+    project_id: str | None = Field(default=None, max_length=64)
+
+
+class WritingAssistRequest(BaseModel):
+    """`text`: la selección o el documento entero. El resultado es una propuesta: no se guarda."""
+
+    action: str = Field(max_length=20)
+    text: str = Field(min_length=1, max_length=24_000)
+    tone: str | None = Field(default=None, max_length=20)
+    instruction: str | None = Field(default=None, max_length=500)
+    model: str | None = MODEL_FIELD
+
+
+class DataColumn(BaseModel):
+    name: str = Field(max_length=200)
+    type: Literal["number", "text", "date", "boolean", "empty"]
+    missing: int = Field(ge=0)
+    unique: int = Field(ge=0)
+    min: float | str | None = None
+    max: float | str | None = None
+    mean: float | None = None
+    median: float | None = None
+    top: list[tuple[str, int]] = Field(default_factory=list, max_length=10)
+
+
+class DataSummary(BaseModel):
+    """Resumen que la interfaz enseña al usuario antes de enviarlo (ADR-0028)."""
+
+    name: str = Field(max_length=200)
+    rows: int = Field(ge=0)
+    columns: list[DataColumn] = Field(min_length=1, max_length=200)
+    sample: list[list[str | float | int | bool | None]] = Field(default_factory=list, max_length=50)
+
+
+class DataAnalyzeRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+    summary: DataSummary
+    model: str | None = MODEL_FIELD
