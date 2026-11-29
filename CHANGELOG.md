@@ -1,5 +1,18 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/nexaro-ecosystem-integration` (apilada sobre el PR #33)
+
+### Añadido
+- Auditoría del ecosistema: `docs/architecture/integration-inventory.md` (inventario real clasificado) y `docs/architecture/ecosystem-integration.md` (mapa, flujos, contratos, fronteras de seguridad, pendientes y hoja de ruta). ADR-0029.
+- **Atribución de uso** (migración 16, SQLite y PostgreSQL): `model_usage.experience`, `agent` y `project_id` (`chat`, `api`, `writing`, `datalab`, `knowledge`). `GET /api/admin/usage` añade `by_experience`; Administración lo muestra.
+- Writing y Data Lab usan el contexto del proyecto (instrucciones, agente integrado y modelo) con el mismo ensamblador de prompt que el chat. `POST /api/datalab/analyze` acepta `project_id` opcional.
+- Página del proyecto: documentos de Writing y «Nuevo documento» dentro del proyecto.
+- Writing → **Guardar en Conocimiento** con el endpoint de documentos existente.
+- Tests de integración entre experiencias y servicios compartidos y escenario de navegador del proyecto.
+
+### Documentación
+- `API.md`: sección de Writing y Data Lab (faltaba desde el PR #33) y `by_experience`.
+
 ## [Sin publicar] — rama `feat/nexaro-writing-datalab` (apilada sobre el PR #32)
 
 ### Añadido

@@ -292,6 +292,9 @@ class PersonalAIService:
             user_id=user_id,
             organization_id=organization_id,
             api_key_id=api_key_id,
+            experience="api" if api_key_id else "chat",  # ADR-0029
+            agent=agent,
+            project_id=project["id"] if project else None,
         )
 
     def _retrieve(self, organization_id: str | None, message: str) -> list[docs.Hit] | None:

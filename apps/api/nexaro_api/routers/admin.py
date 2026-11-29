@@ -206,6 +206,7 @@ def admin_usage(admin: AdminUser, ctx: Ctx, days: int = 30) -> dict[str, Any]:
     return {
         "usage": store.summary(min(max(days, 1), 365)),
         "inference": store.inference(min(max(days, 1), 365)),
+        "by_experience": store.by_experience(min(max(days, 1), 365)),  # ADR-0029 (aditivo)
         "month_cost_usd": store.month_cost_usd(),
     }
 

@@ -58,6 +58,17 @@ Configuración Docker: `OBSIDIAN_VAULT_HOST_PATH` define el Vault del host; el c
 | PATCH | `/conversations/{id}` | sesión + `Origin` | `{title}` (1–120 caracteres tras normalizar espacios; 422 si queda vacío o es más largo). Devuelve `{id, title}`. 404 si no es del usuario. Queda `conversation.rename` en la auditoría, sin el título. Sin título propio, la lista usa el primer mensaje |
 | DELETE | `/conversations/{id}` | sesión + `Origin` | 204. Borra la conversación y todos sus mensajes (incluidas las creadas con claves de API); 404 si no es del usuario. Queda `conversation.delete` en la auditoría |
 
+## Writing y Data Lab (ADR-0028, ADR-0029)
+
+| Método | Ruta | Acceso | Notas |
+|---|---|---|---|
+| GET/POST | `/writing` | sesión (+ `Origin` al escribir) | documentos propios; `?project_id=` filtra. Crear: `{title, kind?, content?, project_id?}` → 201. `kind`: `document`, `email`, `report`, `article`, `cv`, `cover_letter`, `proposal`. La lista no trae el texto (`characters`) |
+| GET/PATCH/DELETE | `/writing/{id}` | sesión (+ `Origin`) | PATCH parcial; cambiar título o texto crea una versión (máx. 50). Ajeno: 404. Auditoría `writing.create/delete`, sin contenido |
+| GET | `/writing/{id}/versions` | sesión | `version`, `title`, `characters`, `created_at`, de la más reciente a la más antigua |
+| POST | `/writing/{id}/versions/{n}/restore` | sesión + `Origin` | crea una versión nueva con el contenido de `n` |
+| POST | `/writing/{id}/assist` | sesión + `Origin` | `{action, text, tone?, instruction?, model?}` → `{proposal, refused, action}`. No guarda nada. Si el documento está en un proyecto, usa sus instrucciones, su agente integrado preferido y su modelo (salvo `model`) |
+| POST | `/datalab/analyze` | sesión + `Origin` | `{question, summary, project_id?, model?}` → `{answer, refused}`. `summary`: esquema, estadísticas y hasta 50 filas de muestra calculados en el navegador. `project_id` de otro usuario: 404 |
+
 ## Panel y avisos
 
 | Método | Ruta | Acceso | Notas |
@@ -151,7 +162,7 @@ Bajo `/organizations/{id}/prompts`. `prompts:read` (todos los roles) y `prompts:
 | GET | `/admin/security?days=14` | admin | `days` 1–90. Resumen derivado de la auditoría: totales (accesos fallidos y correctos, denegaciones, bloqueos), serie diaria sin huecos, 5 IP con más fallos, incidencias por tipo y las 10 últimas. Sin correos, seudónimos ni `details` |
 | GET | `/admin/models` | admin | rutas del gateway: `provider`, `model`, `cloud`, `healthy`, `circuit` (`closed`/`open`/`half_open`), `consecutive_failures`, `installed_models` (Ollama: nombre, tamaño, parámetros, cuantización; `null` si no responde) y `model_installed` |
 | GET | `/admin/status` | admin | panel de operaciones (OPERATIONS.md): `backend`, `ollama` (estado, modelo, `model_ready`, rutas), `database` (`quick_check`, versión del esquema, tamaño), `agents`, `system` (CPU, memoria del contenedor por cgroups, disco del volumen), `requests` (total por clase, latencia p50/p95, últimos 5xx con `request_id`), `generation_last_24h` y `backups` (`ok`, `stale` > 26 h, `failed`, `never`, `not_configured`) |
-| GET | `/admin/usage` | admin | uso de modelos por proveedor/modelo (`days`, máx. 365), coste del mes y `inference`: medias de primer token, carga, lectura del prompt, total, tokens/s y cargas en frío |
+| GET | `/admin/usage` | admin | uso de modelos por proveedor/modelo (`days`, máx. 365), coste del mes, `inference`: medias de primer token, carga, lectura del prompt, total, tokens/s y cargas en frío, y `by_experience` (ADR-0029): peticiones, errores, tokens y latencia media por experiencia (`chat`, `api`, `writing`, `datalab`, `knowledge` o `sin atribuir`) y agente base |
 
 ## Códigos
 

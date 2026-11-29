@@ -453,6 +453,43 @@ await scenario("writing: documento con propuesta del asistente, versiones y expo
   await page.keyboard.press("Escape");
 });
 
+await scenario("ecosistema: el proyecto reúne Writing y lo guardado pasa a Conocimiento", { scheme: "light", viewport: { width: 1440, height: 900 } }, async (page) => {
+  await login(page, "admin@x.io");
+  const projectId = await page.evaluate(async () => {
+    const response = await fetch("/api/projects", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "NEXARO Antivirus", instructions: "Usa terminología MITRE ATT&CK." }) });
+    return (await response.json()).id;
+  });
+  await page.goto(`/#/projects/${encodeURIComponent(projectId)}`);
+  await page.getByRole("button", { name: "Nuevo documento" }).click();
+  await page.waitForSelector("#writing-text");
+  assert.equal(await page.locator("#writing-project option:checked").textContent(), "NEXARO Antivirus", "el documento nace en el proyecto");
+  await page.fill("#writing-title", "Arquitectura del motor de firmas");
+  await page.fill("#writing-text", "El motor compara hashes SHA-256 con la base de firmas firmada.");
+  await page.keyboard.press("Control+s");
+  await page.waitForSelector(".writing-status:text-is('Guardado')");
+
+  let assist = null;
+  page.on("request", (request) => { if (request.url().endsWith("/assist")) assist = request.url(); });
+  await page.getByRole("button", { name: "Mejorar redacción" }).click();
+  await page.waitForSelector(".proposal-actions");
+  assert.ok(assist, "la asistencia sale desde el documento del proyecto");
+
+  await page.getByRole("button", { name: "Guardar en Conocimiento" }).click();
+  await page.locator(".knowledge-menu .menu-item", { hasText: "Demo Docs" }).click();
+  await page.waitForSelector(".toast:has-text('Guardado en los documentos de Demo Docs')");
+
+  await page.goto(`/#/projects/${encodeURIComponent(projectId)}`);
+  await page.locator(".project-writing a", { hasText: "Arquitectura del motor de firmas" }).waitFor();
+  await page.screenshot({ path: `${OUT}d-light-project-writing.png` });
+  const titles = await page.evaluate(async () => {
+    const { organizations } = await (await fetch("/api/organizations")).json();
+    const org = organizations.find((o) => o.name === "Demo Docs");
+    const { documents } = await (await fetch(`/api/organizations/${org.id}/documents`)).json();
+    return documents.map((d) => d.title);
+  });
+  assert.ok(titles.includes("Arquitectura del motor de firmas"), "Conocimiento lo guarda como cualquier documento");
+});
+
 await scenario("data lab: CSV en el navegador, gráfico y pregunta con el resumen visible", { scheme: "dark", viewport: { width: 1440, height: 900 } }, async (page) => {
   await login(page, "admin@x.io");
   await page.goto("/#/datalab");

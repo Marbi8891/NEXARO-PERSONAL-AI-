@@ -70,6 +70,9 @@ class UsageStore:
         organization_id: str | None = None,
         api_key_id: str | None = None,
         metrics: InferenceMetrics | None = None,
+        experience: str | None = None,
+        agent: str | None = None,
+        project_id: str | None = None,
     ) -> None:
         columns = {
             "user_id": user_id, "provider": provider, "model": model, "status": status,
@@ -81,6 +84,9 @@ class UsageStore:
             columns["organization_id"] = organization_id
         if api_key_id is not None:
             columns["api_key_id"] = api_key_id
+        # Columnas de la migración 16 (atribución, ADR-0029): solo con valor.
+        attribution = {"experience": experience, "agent": agent, "project_id": project_id}
+        columns.update({k: v for k, v in attribution.items() if v is not None})
         if metrics is not None:  # columnas de la migración 6
             columns.update(
                 ttft_ms=metrics.ttft_ms,
@@ -121,6 +127,30 @@ class UsageStore:
                 (f"-{int(days)} days",),
             ).fetchall()
         return [dict(row) for row in rows]
+
+    def by_experience(self, days: int = 30) -> list[dict[str, Any]]:
+        """Uso por experiencia y agente base (ADR-0029). `experience` NULL: llamadas anteriores a
+        la migración 16 o sin atribuir; se devuelven como «sin atribuir», no se ocultan."""
+        with self._database.connect() as db:
+            rows = db.execute(
+                """
+                SELECT COALESCE(experience, 'sin atribuir') AS experience,
+                       COALESCE(agent, '') AS agent, COUNT(*) AS requests,
+                       COALESCE(SUM(status != 'ok'), 0) AS errors,
+                       COALESCE(SUM(input_tokens), 0) AS input_tokens,
+                       COALESCE(SUM(output_tokens), 0) AS output_tokens,
+                       AVG(latency_ms) AS avg_latency_ms
+                FROM model_usage
+                WHERE created_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)
+                GROUP BY COALESCE(experience, 'sin atribuir'), COALESCE(agent, '')
+                ORDER BY requests DESC
+                """,
+                (f"-{int(days)} days",),
+            ).fetchall()
+        return [
+            {k: (round(v, 1) if isinstance(v, float) else v) for k, v in dict(row).items()}
+            for row in rows
+        ]
 
     def inference(self, days: int) -> list[dict[str, Any]]:
         """Rendimiento medio por modelo (solo peticiones correctas con métricas): TTFT, carga y

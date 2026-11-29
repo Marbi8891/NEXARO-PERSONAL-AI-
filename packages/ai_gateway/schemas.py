@@ -22,6 +22,10 @@ class CompletionRequest(BaseModel):
     user_id: str | None = None
     organization_id: str | None = None
     api_key_id: str | None = None
+    # Atribución (ADR-0029): experiencia («chat», «writing», «datalab»...), agente base y proyecto.
+    experience: str | None = Field(default=None, max_length=40)
+    agent: str | None = Field(default=None, max_length=64)
+    project_id: str | None = Field(default=None, max_length=64)
 
 
 class InferenceMetrics(BaseModel):

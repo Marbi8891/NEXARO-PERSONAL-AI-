@@ -217,6 +217,8 @@ async def ask(
                 ],
                 user_id=access.user["id"],
                 organization_id=organization_id,
+                experience="knowledge",  # ADR-0029
+                agent="general",
             )
         )
     except PolicyError as exc:

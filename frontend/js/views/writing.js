@@ -184,6 +184,46 @@ export async function writingView({ container, params, shell }) {
       }
     }
 
+    // ----- Guardar en Conocimiento (ADR-0029): el servicio de documentos existente -----
+    // Solo organizaciones donde el rol permite escribir; el servidor vuelve a comprobarlo.
+    const WRITABLE = new Set(["owner", "admin", "member"]);
+    const knowledge = popover({
+      trigger: { class: "button secondary small", "aria-label": "Guardar en Conocimiento", content: ["Guardar en Conocimiento"] },
+      panelClass: "menu knowledge-menu",
+      panelLabel: "Guardar en Conocimiento",
+      placement: "down-end",
+      onOpen: async (panel) => {
+        panel.replaceChildren(h("p", { class: "picker-group" }, "Cargando..."));
+        let organizations = [];
+        try {
+          organizations = (await api.organizations()).organizations.filter((o) => WRITABLE.has(o.role));
+        } catch (error) {
+          panel.replaceChildren(h("p", { class: "picker-status" }, error.message));
+          return;
+        }
+        if (!organizations.length) {
+          panel.replaceChildren(h("p", { class: "picker-status" }, "No puedes añadir documentos en ninguna organización."));
+          return;
+        }
+        const preferred = projects.find((p) => p.id === project.value)?.document_organization_id;
+        organizations.sort((a, b) => (b.id === preferred) - (a.id === preferred));
+        panel.replaceChildren(h("p", { class: "picker-group" }, "Se guarda una copia del texto actual; la verán los miembros de la organización."),
+          ...organizations.map((o) => h("button", { class: "menu-item", type: "button", onclick: () => toKnowledge(o) },
+            h("span", {}, o.name), o.id === preferred ? h("span", { class: "picker-desc" }, "Documentos del proyecto") : null)));
+      },
+    });
+    cleanups.push(knowledge.destroy);
+    async function toKnowledge(organization) {
+      knowledge.close();
+      if (!text.value.trim()) return toast("El documento está vacío.", { error: true });
+      try {
+        await api.createDocument(organization.id, { title: current().title, content: text.value, source: "Writing", mime_type: "text/markdown" });
+        toast(`Guardado en los documentos de ${organization.name}.`);
+      } catch (error) {
+        toast(error.message, { error: true });
+      }
+    }
+
     // ----- Exportar, vista previa y eliminar -----
     const exporter = popover({
       trigger: { class: "button secondary small", "aria-label": "Exportar", content: ["Exportar"] },
@@ -302,7 +342,7 @@ export async function writingView({ container, params, shell }) {
         h("div", { class: "writing-meta" }, kind, project, status, counter),
         h("div", { class: "writing-tools" },
           h("button", { class: "button primary small", type: "button", onclick: save, title: "Guardar (Ctrl+S)" }, "Guardar"),
-          versions.element, exporter.element, previewButton,
+          versions.element, exporter.element, knowledge.element, previewButton,
           h("button", { class: "button danger small", type: "button", onclick: remove }, "Eliminar")),
       ),
       h("div", { class: "writing-body" }, h("div", { class: "writing-sheet" }, title, text, preview), assistPanel),

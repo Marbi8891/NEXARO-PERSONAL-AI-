@@ -179,6 +179,12 @@ export async function datalabView({ container, shell }) {
   const question = h("textarea", { id: "datalab-question", rows: "3", maxlength: String(MAX_QUESTION), placeholder: "Ej.: ¿qué región tiene el importe medio más alto?", "aria-label": "Pregunta sobre los datos" });
   const review = h("div", { class: "datalab-review", hidden: true });
   const answer = h("div", { class: "datalab-answer", "aria-live": "polite" });
+  // Proyecto opcional (ADR-0029): sus instrucciones, agente y modelo entran en el análisis.
+  const projectSelect = h("select", { id: "datalab-project", "aria-label": "Proyecto", hidden: true }, h("option", { value: "" }, "Sin proyecto"));
+  api.projects().then(({ projects }) => {
+    projectSelect.append(...projects.map((p) => h("option", { value: p.id }, p.name)));
+    projectSelect.hidden = !projects.length;
+  }).catch(() => {});
 
   function analysisPanel() {
     function prepare(event) {
@@ -199,7 +205,7 @@ export async function datalabView({ container, shell }) {
       review.hidden = true;
       answer.replaceChildren(loadingState("Analizando..."));
       try {
-        const result = await api.analyzeData(summary, text);
+        const result = await api.analyzeData(summary, text, projectSelect.value || null);
         answer.replaceChildren(result.refused ? h("p", { class: "message-note" }, result.answer) : h("div", { class: "md" }, renderMarkdown(result.answer)));
       } catch (error) {
         answer.replaceChildren(errorState(error.message));
@@ -209,7 +215,7 @@ export async function datalabView({ container, shell }) {
     return h("section", { class: "datalab-section", "aria-label": "Preguntar a la IA" },
       h("h2", {}, "Preguntar sobre los datos"),
       h("p", { class: "hint" }, "El modelo solo ve el resumen y unas filas de muestra, no el archivo completo. Revisa sus cifras antes de usarlas."),
-      h("form", { class: "datalab-ask", onsubmit: prepare }, question, h("button", { class: "button secondary small", type: "submit" }, "Revisar y enviar")),
+      h("form", { class: "datalab-ask", onsubmit: prepare }, question, h("div", { class: "datalab-filter" }, projectSelect, h("button", { class: "button secondary small", type: "submit" }, "Revisar y enviar"))),
       review, answer);
   }
 
