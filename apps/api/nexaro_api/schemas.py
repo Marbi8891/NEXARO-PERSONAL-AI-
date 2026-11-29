@@ -280,3 +280,27 @@ class ModelPullRequest(BaseModel):
     «qwen2.5:3b»). Mismo formato que el selector de modelo del chat."""
 
     model: str = Field(min_length=1, max_length=200, pattern=MODEL_NAME)
+
+
+class NaturalizeRequest(BaseModel):
+    """NEXARO Natural Writing Engine (ADR-0034). El texto no se guarda."""
+
+    text: str = Field(min_length=1, max_length=6_000)
+    kind: Literal["document", "email", "report", "article", "cv", "cover_letter", "proposal"] = (
+        "document"
+    )
+    mode: Literal[
+        "natural_rewrite", "editorial", "professional", "academic", "technical",
+        "personal_voice", "minimal",
+    ] = "natural_rewrite"  # fmt: skip
+    tone: Literal["auto", "formal", "friendly", "neutral", "persuasive", "concise"] = "auto"
+    edit_level: Literal["light", "balanced", "deep"] = "balanced"
+    language: Literal["auto", "es", "en"] = "auto"
+    analysis: bool = True
+    # Voz personal: archivos PROPIOS del almacenamiento común como muestras de estilo.
+    sample_file_ids: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field(
+        default_factory=list, max_length=3
+    )
+    project_id: str | None = Field(default=None, max_length=64)
+    model: str | None = MODEL_FIELD
+    temperature: float | None = Field(default=None, ge=0.0, le=2.0)

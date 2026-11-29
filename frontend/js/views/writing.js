@@ -10,6 +10,7 @@ import { toast } from "../components/toast.js";
 import { clear, h, shortDate } from "../dom.js";
 import { renderMarkdown } from "../markdown.js";
 import { navigate } from "../router.js";
+import { rememberedTemperature } from "../state.js";
 
 export const KINDS = [
   ["document", "Documento"],
@@ -30,6 +31,22 @@ const ACTIONS = [
 ];
 const TONES = [["formal", "Formal"], ["friendly", "Cercano"], ["neutral", "Neutro"], ["persuasive", "Persuasivo"], ["concise", "Conciso"]];
 const MAX_ASSIST = 24_000;
+
+// NEXARO Natural Writing Engine (ADR-0034).
+const NW_MODES = [
+  ["natural_rewrite", "Natural"],
+  ["editorial", "Edición a fondo"],
+  ["professional", "Profesional"],
+  ["academic", "Académico"],
+  ["technical", "Técnico"],
+  ["personal_voice", "Mi voz"],
+  ["minimal", "Cambios mínimos"],
+];
+const NW_LEVELS = [["light", "Ligero"], ["balanced", "Equilibrado"], ["deep", "Profundo"]];
+const NW_TONES = [["auto", "Tono original"], ...TONES];
+const NW_LANGUAGES = [["auto", "Idioma del texto"], ["es", "Español"], ["en", "Inglés"]];
+const NW_MAX = 6_000;
+const FIDELITY_TYPES = { cifra: "cifra", fecha: "fecha", url: "enlace", email: "correo", cita: "cita", nombre: "nombre" };
 
 function download(name, text, type) {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -122,6 +139,8 @@ export async function writingView({ container, params, shell }) {
       status.classList.toggle("is-dirty", dirty());
       const words = text.value.trim() ? text.value.trim().split(/\s+/).length : 0;
       counter.textContent = `${words} ${words === 1 ? "palabra" : "palabras"}`;
+      // Con la vista previa abierta, aplicar o deshacer una propuesta también debe verse ahí.
+      if (!preview.hidden) preview.replaceChildren(...renderMarkdown(text.value));
     }
     for (const control of [title, kind, project, text]) control.addEventListener("input", refresh);
 
@@ -312,8 +331,9 @@ export async function writingView({ container, params, shell }) {
       proposalBox.hidden = false;
       proposalBox.replaceChildren(loadingState("Preparando propuesta..."));
       try {
+        const snapshot = text.value; // el texto al pedir: si cambia, la propuesta ya no encaja
         const result = await api.assistWriting(doc.id, { action, text: source, ...extra });
-        showProposal(result, { action, start, end, selection, source });
+        showProposal(result, { action, start, end, selection, source, snapshot });
       } catch (error) {
         proposalBox.replaceChildren(errorState(error.message));
       } finally {
@@ -321,7 +341,15 @@ export async function writingView({ container, params, shell }) {
       }
     }
 
-    function showProposal(result, { action, start, end, selection, source }) {
+    // Una propuesta se calcula sobre el texto de ese momento: si el usuario lo ha editado después,
+    // aplicarla pisaría sus cambios (o el rango ya no apunta a lo mismo). Se rechaza y se avisa.
+    function stale(snapshot) {
+      if (text.value === snapshot) return false;
+      toast("El texto ha cambiado desde que pediste la propuesta: pídela de nuevo o copia lo que te sirva.", { error: true });
+      return true;
+    }
+
+    function showProposal(result, { action, start, end, selection, source, snapshot }) {
       if (result.refused) {
         proposalBox.replaceChildren(h("p", { class: "message-note" }, result.proposal));
         return;
@@ -332,6 +360,7 @@ export async function writingView({ container, params, shell }) {
         h("div", {}, h("p", { class: "picker-group" }, "Original"), h("p", { class: "proposal-text" }, source)),
         h("div", {}, h("p", { class: "picker-group" }, "Propuesta"), h("p", { class: "proposal-text" }, proposal)));
       const apply = () => {
+        if (stale(snapshot)) return;
         if (appendMode) {
           const at = selection ? end : text.value.length;
           const glue = text.value.slice(0, at).endsWith("\n") || !text.value ? "" : "\n\n";
@@ -357,6 +386,162 @@ export async function writingView({ container, params, shell }) {
       );
     }
 
+    // ----- Redacción natural: análisis + reescritura + comprobación de datos (ADR-0034) -----
+    const select = (id, label, options, value) => h("select", { id, "aria-label": label }, options.map(([v, text]) => h("option", { value: v, selected: v === value }, text)));
+    const nwMode = select("nw-mode", "Modo", NW_MODES, "natural_rewrite");
+    const nwLevel = select("nw-level", "Nivel de edición", NW_LEVELS, "balanced");
+    const nwTone = select("nw-tone", "Tono", NW_TONES, "auto");
+    const nwLanguage = select("nw-language", "Idioma", NW_LANGUAGES, "auto");
+    const nwModel = h("select", { id: "nw-model", "aria-label": "Modelo" }, h("option", { value: "" }, "Modelo del proyecto o automático"), h("option", { value: "router" }, "Según la tarea"));
+    const nwSamples = h("select", { id: "nw-samples", multiple: true, size: "3", "aria-label": "Muestras de tu estilo (hasta 3 archivos)" });
+    const nwSamplesField = h("label", { class: "nw-field", hidden: true }, h("span", {}, "Muestras de tu estilo, de Archivos (hasta 3)"), nwSamples);
+    const nwAnalysis = h("input", { id: "nw-analysis", type: "checkbox", checked: true });
+    let samplesLoaded = false;
+    nwMode.addEventListener("change", async () => {
+      nwSamplesField.hidden = nwMode.value !== "personal_voice";
+      if (nwSamplesField.hidden || samplesLoaded) return;
+      samplesLoaded = true;
+      try {
+        const { files } = await api.files({ kind: "document" });
+        nwSamples.replaceChildren(...files.map((f) => h("option", { value: f.id }, f.name)));
+        if (!files.length) nwSamplesField.append(h("span", { class: "hint" }, "Sube a Archivos textos tuyos (.txt, .md o .pdf) para usarlos como muestra."));
+      } catch (error) {
+        samplesLoaded = false; // se reintenta al volver a elegir «Mi voz»
+        toast(error.message, { error: true });
+      }
+    });
+    api.models().then((info) => {
+      for (const m of info.models ?? []) nwModel.append(h("option", { value: m.name }, m.name));
+    }, () => {});
+    let undo = null; // texto anterior a aplicar una propuesta de redacción natural
+
+    async function naturalize() {
+      if (busy) return;
+      const start = text.selectionStart;
+      const end = text.selectionEnd;
+      const selection = end > start ? text.value.slice(start, end) : "";
+      const source = selection || text.value;
+      if (!source.trim()) return toast("Escribe algo antes de mejorarlo.", { error: true });
+      if (source.length > NW_MAX) return toast(`La redacción natural trabaja con ${NW_MAX} caracteres como máximo: selecciona una parte.`, { error: true });
+      const samples = [...nwSamples.selectedOptions].map((o) => o.value);
+      if (nwMode.value === "personal_voice" && samples.length > 3) return toast("Elige como máximo 3 muestras.", { error: true });
+      busy = true;
+      proposalBox.hidden = false;
+      proposalBox.replaceChildren(loadingState("Analizando y mejorando la redacción..."));
+      try {
+        const snapshot = text.value;
+        const result = await api.naturalizeWriting({
+          text: source,
+          kind: kind.value,
+          mode: nwMode.value,
+          tone: nwTone.value,
+          edit_level: nwLevel.value,
+          language: nwLanguage.value,
+          analysis: nwAnalysis.checked,
+          sample_file_ids: nwMode.value === "personal_voice" ? samples : [],
+          project_id: project.value || null,
+          model: nwModel.value || null,
+          temperature: rememberedTemperature(),
+        });
+        showNatural(result, { start, end, selection, source, snapshot });
+      } catch (error) {
+        proposalBox.replaceChildren(errorState(error.message));
+      } finally {
+        busy = false;
+      }
+    }
+
+    function diffView(segments) {
+      return h("p", { class: "proposal-text nw-diff" }, segments.map((s) => (s.op === "equal" ? s.text : h(s.op === "insert" ? "ins" : "del", {}, s.text))));
+    }
+
+    function analysisView(analysis) {
+      const original = analysis.original.detected_patterns;
+      const remaining = analysis.rewritten.detected_patterns;
+      const list = (items) => h("ul", { class: "nw-patterns" }, items.map((p) => h("li", {}, h("strong", {}, p.label), ` «${p.excerpt}»`)));
+      return h("div", { class: "nw-analysis" },
+        h("p", { class: "hint" }, original.length ? `${original.length} patrones en el original, ${analysis.resolved.length} resueltos, ${remaining.length} siguen.` : "El análisis no encontró patrones de redacción artificial."),
+        original.length ? list(original) : null,
+        remaining.length ? h("p", { class: "picker-group" }, "Siguen en la propuesta") : null,
+        remaining.length ? list(remaining) : null,
+        h("p", { class: "hint" }, analysis.original.note));
+    }
+
+    function showNatural(result, { start, end, selection, source, snapshot }) {
+      if (result.refused) return proposalBox.replaceChildren(h("p", { class: "message-note" }, result.message));
+      const proposal = result.rewritten_text;
+      const warnings = [];
+      const describe = (items) => items.map((i) => `${FIDELITY_TYPES[i.type] ?? i.type} «${i.value}»`).join(", ");
+      if (result.fidelity.missing.length) warnings.push(`Revisa: en la propuesta falta ${describe(result.fidelity.missing)}.`);
+      if (result.fidelity.added.length) warnings.push(`Revisa: la propuesta añade ${describe(result.fidelity.added)}, que no está en el original.`);
+      if (result.truncated) warnings.push("La respuesta se cortó por longitud: mejora el texto por partes.");
+      const views = {
+        result: h("p", { class: "proposal-text" }, proposal),
+        changes: diffView(result.changes.segments),
+        analysis: result.analysis ? analysisView(result.analysis) : null,
+      };
+      const body = h("div", { class: "nw-view" }, views.result);
+      const tabs = [["result", "Resultado"], ["changes", "Cambios"], ...(views.analysis ? [["analysis", "Análisis"]] : [])];
+      const tabButtons = tabs.map(([key, label]) => h("button", { class: "chip", type: "button", "aria-pressed": String(key === "result"), onclick: (event) => {
+        body.replaceChildren(views[key]);
+        for (const b of event.target.parentElement.children) b.setAttribute("aria-pressed", String(b === event.target));
+      } }, label));
+      const apply = () => {
+        if (stale(snapshot)) return;
+        undo = text.value;
+        text.value = selection ? `${text.value.slice(0, start)}${proposal}${text.value.slice(end)}` : proposal;
+        const applied = text.value; // deshacer solo si no se ha seguido editando
+        refresh();
+        text.focus();
+        proposalBox.replaceChildren(
+          h("p", { class: "hint" }, "Propuesta aplicada. Guarda para conservarla."),
+          h("div", { class: "proposal-actions" }, h("button", { class: "button secondary small", type: "button", onclick: () => {
+            if (undo === null) return;
+            if (text.value !== applied) return toast("Has seguido editando: deshacer borraría esos cambios. Usa Versiones si necesitas el texto anterior.", { error: true });
+            text.value = undo;
+            undo = null;
+            refresh();
+            proposalBox.hidden = true;
+            toast("Cambio deshecho.");
+          } }, "Deshacer")),
+        );
+      };
+      const copy = async () => {
+        try {
+          await navigator.clipboard.writeText(proposal);
+          toast("Copiado.");
+        } catch {
+          toast("No se ha podido copiar: selecciona el texto y cópialo a mano.", { error: true });
+        }
+      };
+      const model = result.routing ? `Según la tarea: ${result.model_used}` : result.model_used;
+      // replaceChildren escribiría «null» como texto: solo nodos reales.
+      proposalBox.replaceChildren(...[
+        h("p", { class: "picker-group" }, selection ? "Redacción natural de la selección" : "Redacción natural del documento"),
+        ...warnings.map((w) => h("p", { class: "nw-warning", role: "alert" }, w)),
+        result.changes.unchanged ? h("p", { class: "hint" }, "El texto ya estaba bien: no hay cambios que proponer.") : null,
+        h("div", { class: "nw-tabs", role: "group", "aria-label": "Vista" }, tabButtons),
+        body,
+        h("p", { class: "hint" }, `${result.changes.changes} cambios. Modelo: ${model}.`),
+        h("div", { class: "proposal-actions" },
+          h("button", { class: "button primary small", type: "button", onclick: apply, disabled: result.changes.unchanged }, "Aplicar"),
+          h("button", { class: "button secondary small", type: "button", onclick: copy }, "Copiar"),
+          h("button", { class: "button secondary small", type: "button", onclick: naturalize }, "Regenerar"),
+          h("button", { class: "button secondary small", type: "button", onclick: () => { proposalBox.hidden = true; } }, "Descartar"),
+        ),
+      ].filter(Boolean));
+    }
+
+    const naturalSection = h("details", { class: "nw" },
+      h("summary", {}, "Redacción natural"),
+      h("p", { class: "hint" }, "Quita relleno, exageraciones y frases de plantilla sin tocar tus datos. Comprueba cifras, fechas, enlaces, citas y nombres."),
+      h("div", { class: "nw-grid" }, nwMode, nwLevel, nwTone, nwLanguage),
+      nwModel,
+      nwSamplesField,
+      h("label", { class: "nw-check" }, nwAnalysis, h("span", {}, "Incluir análisis")),
+      h("button", { class: "button secondary small", type: "button", onclick: naturalize }, "Mejorar redacción natural"),
+    );
+
     const assistPanel = h("aside", { class: "assist", "aria-label": "Asistente" },
       h("h2", {}, "Asistente"),
       scope,
@@ -364,6 +549,7 @@ export async function writingView({ container, params, shell }) {
       h("div", { class: "assist-actions" }, ACTIONS.map(([action, label]) => h("button", { class: "chip assist-action", type: "button", onclick: () => run(action) }, label))),
       h("div", { class: "assist-row" }, toneSelect, h("button", { class: "button secondary small", type: "button", onclick: () => run("tone", { tone: toneSelect.value }) }, "Cambiar tono")),
       h("form", { class: "assist-row", onsubmit: (event) => { event.preventDefault(); run("custom", { instruction: instruction.value }); } }, instruction, h("button", { class: "button secondary small", type: "submit" }, "Pedir")),
+      naturalSection,
       proposalBox,
     );
     updateScope();

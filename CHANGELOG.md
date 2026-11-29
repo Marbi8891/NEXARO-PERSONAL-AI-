@@ -1,5 +1,13 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/natural-writing-engine`
+
+### Añadido
+- **NEXARO Natural Writing Engine** (ADR-0034) en Writing → Asistente → «Redacción natural»: análisis por reglas de patrones de redacción artificial (español e inglés), reescritura con 7 modos, 3 niveles, tono e idioma, comprobación de que no cambian cifras, fechas, enlaces, citas ni nombres, cambios marcados palabra a palabra, aplicar, copiar, regenerar y deshacer. Voz personal con muestras propias de Archivos. Usa el gateway (temperatura y NEXARO Router). `POST /api/writing/naturalize`; no guarda nada.
+
+### Cambiado
+- `complete_once` (Writing y Data Lab) admite temperatura, «router» y límite de salida, y devuelve el modelo que respondió y si la respuesta se cortó (claves nuevas; las respuestas de la API no cambian).
+
 ## [Sin publicar] — rama `feat/model-management`
 
 ### Añadido

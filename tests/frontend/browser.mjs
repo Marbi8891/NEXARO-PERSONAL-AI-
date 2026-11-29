@@ -124,6 +124,21 @@ await scenario("administración: instalar un modelo con progreso", { scheme: "li
   await page.getByRole("button", { name: "Desinstalar gemma3:1b" }).waitFor({ state: "detached" });
 });
 
+await scenario("writing: redacción natural con cambios marcados", { scheme: "light", viewport: { width: 1440, height: 900 } }, async (page) => {
+  await login(page, "admin@x.io");
+  await page.goto("/#/writing");
+  await page.locator(".writing-new").click();
+  await page.locator("#writing-text").fill("Cabe destacar que este hito histórico sumó 1.200 usuarios. En definitiva, el futuro es prometedor.");
+  await page.locator(".nw > summary").click();
+  await page.getByRole("button", { name: "Mejorar redacción natural" }).click();
+  await page.locator(".nw-tabs").getByRole("button", { name: "Cambios" }).click();
+  await page.waitForSelector(".nw-diff ins");
+  await page.screenshot({ path: `${OUT}d-light-writing-natural.png` });
+  await page.locator(".writing-tools").getByRole("button", { name: "Eliminar" }).click();
+  await page.locator("dialog[open]").getByRole("button", { name: "Eliminar" }).click();
+  await page.waitForSelector(".writing-pane .empty-state");
+});
+
 await scenario("panel y campana de avisos (escritorio)", { scheme: "light", viewport: { width: 1280, height: 800 } }, async (page) => {
   await login(page, "admin@x.io");
   await page.goto("/#/dashboard");

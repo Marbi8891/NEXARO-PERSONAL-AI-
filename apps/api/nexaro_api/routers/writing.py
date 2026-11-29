@@ -4,17 +4,27 @@ Solo el propietario: un documento ajeno responde 404, igual que uno inexistente.
 devuelve una PROPUESTA y no guarda nada: aplicarla es una edición normal del usuario.
 """
 
+import asyncio
+import time
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
 from nexaro_api.assist import complete_once, experience_profile, project_context
 from nexaro_api.deps import Ctx, CurrentUser, client_ip, validate_origin
-from nexaro_api.schemas import WritingAssistRequest, WritingCreateRequest, WritingUpdateRequest
+from nexaro_api.schemas import (
+    NaturalizeRequest,
+    WritingAssistRequest,
+    WritingCreateRequest,
+    WritingUpdateRequest,
+)
 from nexaro_core.audit import record_event
 from nexaro_core.database import begin_write
+from products.personal_ai import attachments
+from products.personal_ai.projects import ProjectNotFoundError
 from products.writing import assist
 from products.writing import documents as store
+from products.writing import naturalize as nwe
 from products.writing.documents import WritingNotFoundError, WritingValidationError
 
 router = APIRouter(prefix="/api/writing", tags=["writing"])
@@ -149,3 +159,83 @@ async def assist_document(
         project=project,
     )
     return {"proposal": result["text"], "refused": result["refused"], "action": body.action}
+
+
+def _voice_samples(ctx: Ctx, user_id: str, file_ids: list[str]) -> list[str]:
+    """Texto de los archivos PROPIOS elegidos como muestra de estilo, acotado en total."""
+    with ctx.database.connect() as db:
+        loaded = attachments.load_attachments(db, user_id, file_ids)
+    samples: list[str] = []
+    budget = nwe.MAX_SAMPLE_CHARS
+    for item in loaded:
+        if item.text and budget > 0:
+            samples.append(item.text[:budget])
+            budget -= len(samples[-1])
+    if not samples:
+        raise nwe.NaturalizeValidationError(
+            "Las muestras elegidas no tienen texto legible. Elige otros archivos."
+        )
+    return samples
+
+
+@router.post("/naturalize")
+async def naturalize(
+    body: NaturalizeRequest, request: Request, user: CurrentUser, ctx: Ctx
+) -> dict[str, Any]:
+    """NEXARO Natural Writing Engine (ADR-0034): análisis, reescritura y comprobación de que no
+    cambian cifras, fechas, enlaces, citas ni nombres. Devuelve una propuesta; no guarda nada."""
+    validate_origin(request, ctx)
+    started = time.perf_counter()
+    try:
+        with ctx.database.connect() as db:
+            project = project_context(db, user["id"], body.project_id)
+            profile = experience_profile(db, user["id"], project, "productivity")
+        samples = None
+        if body.mode == "personal_voice" and body.sample_file_ids:
+            samples = await asyncio.to_thread(_voice_samples, ctx, user["id"], body.sample_file_ids)
+        before = nwe.analyze(body.text, body.kind)
+        rules = nwe.build_rules(body.mode, body.edit_level, body.tone, body.language)
+        message = nwe.build_message(body.text, body.kind, before["detected_patterns"], samples)
+    except ProjectNotFoundError:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado") from None
+    except attachments.AttachmentNotFoundError:
+        raise HTTPException(status_code=404, detail="Archivo no encontrado") from None
+    except nwe.NaturalizeValidationError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    result = await complete_once(
+        ctx,
+        user,
+        rules=rules,
+        message=message,
+        screened="",  # el texto son datos del usuario, no una pregunta al asistente
+        experience="writing",
+        model=body.model or (project or {}).get("model"),
+        profile=profile,
+        project=project,
+        temperature=body.temperature,
+        task="writing",
+    )
+    elapsed = round((time.perf_counter() - started) * 1000)
+    if result["refused"]:
+        return {"refused": True, "message": result["text"], "processing_time_ms": elapsed}
+    rewritten = nwe.strip_wrapping(result["text"])
+    after = nwe.analyze(rewritten, body.kind) if body.analysis else None
+    resolved: list[dict[str, Any]] = []
+    if after is not None:
+        remaining = {p["excerpt"].lower() for p in after["detected_patterns"]}
+        resolved = [p for p in before["detected_patterns"] if p["excerpt"].lower() not in remaining]
+    return {
+        "refused": False,
+        "original_text": body.text,
+        "rewritten_text": rewritten,
+        "analysis": {"original": before, "rewritten": after, "resolved": resolved}
+        if after is not None
+        else None,
+        "fidelity": nwe.fidelity(body.text, rewritten),
+        "changes": nwe.diff(body.text, rewritten),
+        "truncated": result["truncated"],
+        "model_used": result["model"],
+        "routing": result["routing"],
+        "prompt_version": nwe.PROMPT_VERSION,
+        "processing_time_ms": elapsed,
+    }

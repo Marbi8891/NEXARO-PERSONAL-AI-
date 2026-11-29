@@ -68,6 +68,17 @@ function table(lines) {
   );
 }
 
+// Apertura de bloque: «```», «```python» o «```python title=x». Sin expresiones regulares con
+// repeticiones solapadas: una línea larga y malformada no debe costar tiempo cuadrático.
+function fenceOpening(line) {
+  const trimmed = line.trimStart();
+  if (!trimmed.startsWith("```")) return null;
+  const info = trimmed.slice(3);
+  if (info.includes("`")) return null; // «```a``` suelto» no es una apertura
+  const language = info.trim().split(/\s+/, 1)[0] ?? "";
+  return [line, /^[\w+#.-]*$/.test(language) ? language : ""];
+}
+
 // Un bloque de código sin cerrar (streaming en curso) se muestra ya como código.
 export function renderMarkdown(source) {
   const blocks = [];
@@ -75,7 +86,7 @@ export function renderMarkdown(source) {
   let index = 0;
   while (index < lines.length) {
     const line = lines[index];
-    const fence = line.match(/^\s*```\s*([\w+#.-]*)\s*$/);
+    const fence = fenceOpening(line);
     if (fence) {
       const body = [];
       index += 1;
@@ -117,6 +128,9 @@ export function renderMarkdown(source) {
     while (index < lines.length && lines[index].trim() && !/^\s*```/.test(lines[index]) && !/^(#{1,4}\s|\s*([-*]|\d+[.)])\s)/.test(lines[index]) && !isTableStart(lines, index)) {
       para.push(lines[index++]);
     }
+    // Una línea que ninguna regla consume (p. ej. «```a```») se muestra como texto: sin esto el
+    // bucle no avanzaría y la pestaña se quedaría colgada.
+    if (!para.length) para.push(lines[index++]);
     blocks.push(paragraph(para));
   }
   return blocks;
