@@ -8,7 +8,7 @@ import { toast } from "../components/toast.js";
 import { clear, h } from "../dom.js";
 import { renderMarkdown } from "../markdown.js";
 import { navigate } from "../router.js";
-import { rememberAgent, rememberConversation, rememberModel, rememberedAgent, rememberedConversation, rememberedModel, takeChatDraft } from "../state.js";
+import { rememberAgent, rememberConversation, rememberModel, rememberedAgent, rememberedConversation, rememberedModel, takeChatDraft, takeChatProject } from "../state.js";
 import { formatBytes } from "./models.js";
 
 const PLACEHOLDERS = { tutor: "Cuéntame tu ejercicio o pega tu código..." };
@@ -25,6 +25,9 @@ const titleFrom = (text) => {
 
 export async function chatView({ container, params, shell }) {
   let conversationId = params[0] || null;
+  // Proyecto (ADR-0027): el de la conversación abierta o, en una nueva, el elegido en su página.
+  const pendingProject = conversationId ? null : takeChatProject();
+  let project = pendingProject ? { id: pendingProject.id, name: pendingProject.name, instructions: Boolean(pendingProject.instructions) } : null;
   let sending = false;
   let controller = null;
   const destroyers = [];
@@ -246,6 +249,39 @@ export async function chatView({ container, params, shell }) {
     renderContextChips();
   }
 
+  // ---------- Contexto (cabecera): qué acompaña a tus mensajes ----------
+  // Se calcula con el estado de la pantalla y se confirma con lo que devuelve el servidor en
+  // `start.context` al enviar. No muestra contenido, solo qué se usa.
+  const contextPicker = popover({
+    trigger: { class: "chip context-trigger", "aria-label": "Contexto de la conversación", title: "Qué recibe el modelo", content: [icon("context", { size: 16 }), h("span", { class: "chip-label context-label" }, "Contexto")] },
+    panelClass: "picker context-panel",
+    panelLabel: "Contexto de la conversación",
+    placement: "down-end",
+    onOpen: () => renderContext(),
+  });
+  destroyers.push(contextPicker.destroy);
+  const contextLabel = contextPicker.button.querySelector(".context-label");
+  function renderContext() {
+    const providerInfo = modelInfo?.provider ? `${modelInfo.provider}, ${modelInfo.cloud ? "en la nube" : "local"}` : "Sin datos del proveedor";
+    const docsOn = useDocuments.checked && !useDocuments.disabled && selectedOrg();
+    const row = (label, value, note) => h("div", { class: "context-row" }, h("dt", {}, label), h("dd", {}, value, note ? h("span", { class: "picker-desc" }, note) : null));
+    contextPicker.panel.replaceChildren(
+      h("p", { class: "picker-group" }, "Con cada mensaje se envía"),
+      h("dl", { class: "context-list" },
+        row("Historial", "Esta conversación", "Los mensajes recientes, no los de otras conversaciones."),
+        row("Proyecto", project ? project.name : "Ninguno", project ? (project.instructions ? "Con sus instrucciones." : "Sin instrucciones.") : null),
+        row("Documentos", docsOn ? selectedOrg().name : "No se consultan", docsOn ? "Solo los fragmentos relevantes para el mensaje." : null),
+        row("Agente", currentAgent().name),
+        row("Modelo", model === "auto" ? `Automático (${modelInfo?.default_model ?? "predeterminado"})` : model, providerInfo),
+      ),
+      project ? h("a", { class: "picker-footer", href: `#/projects/${encodeURIComponent(project.id)}` }, "Abrir el proyecto") : null,
+    );
+  }
+  function renderContextLabel() {
+    contextLabel.textContent = project ? project.name : "Contexto";
+    contextPicker.button.classList.toggle("has-project", Boolean(project));
+  }
+
   // ---------- Menú de la conversación (cabecera) ----------
   const chatMenu = popover({
     trigger: { class: "icon-button", "aria-label": "Opciones de la conversación", title: "Opciones de la conversación", content: [icon("more", { size: 18 })] },
@@ -256,17 +292,50 @@ export async function chatView({ container, params, shell }) {
       panel.replaceChildren(
         h("button", { class: "menu-item", type: "button", onclick: () => { chatMenu.close(); startNew(); } }, icon("plus", { size: 16 }), "Nueva conversación"),
         conversationId ? h("button", { class: "menu-item", type: "button", onclick: renameCurrent }, icon("edit", { size: 16 }), "Renombrar") : null,
+        conversationId ? moveMenu : null,
         conversationId ? h("button", { class: "menu-item danger", type: "button", onclick: () => { chatMenu.close(); shell.history.remove(conversationId); } }, icon("trash", { size: 16 }), "Eliminar") : null,
       );
     },
   });
   destroyers.push(chatMenu.destroy);
+  // Mover a un proyecto: la lista se pide al abrir el menú (proyectos reales del usuario).
+  const moveMenu = h("div", { class: "menu-group move-menu" });
+  chatMenu.button.addEventListener("click", async () => {
+    if (!conversationId || chatMenu.panel.hidden) return;
+    moveMenu.replaceChildren(h("p", { class: "picker-group" }, "Proyecto"));
+    let list = [];
+    try {
+      ({ projects: list } = await api.projects());
+    } catch {
+      moveMenu.append(h("p", { class: "picker-status" }, "No se pudieron cargar los proyectos."));
+      return;
+    }
+    for (const item of list) {
+      if (item.id === project?.id) continue;
+      moveMenu.append(h("button", { class: "menu-item", type: "button", onclick: () => moveTo(item) }, icon("projects", { size: 16 }), `Mover a «${item.name}»`));
+    }
+    if (project) moveMenu.append(h("button", { class: "menu-item", type: "button", onclick: () => moveTo(null) }, icon("close", { size: 16 }), "Quitar del proyecto"));
+    if (!list.length) moveMenu.append(h("a", { class: "menu-item", href: "#/projects" }, icon("plus", { size: 16 }), "Crear un proyecto"));
+  });
+  async function moveTo(target) {
+    chatMenu.close();
+    try {
+      await api.moveConversation(conversationId, target?.id ?? null);
+    } catch (error) {
+      toast(error.message, { error: true });
+      return;
+    }
+    project = target ? { id: target.id, name: target.name, instructions: Boolean(target.has_instructions) } : null;
+    renderContextLabel();
+    toast(target ? `Movida a «${target.name}».` : "Quitada del proyecto.");
+  }
   async function renameCurrent() {
     chatMenu.close();
     const title = await shell.history.rename(conversationId, document.getElementById("page-title")?.textContent ?? "");
     if (title) setTitle(title);
   }
-  shell.setControls(modelPicker.element, chatMenu.element);
+  shell.setControls(contextPicker.element, modelPicker.element, chatMenu.element);
+  renderContextLabel();
 
   // ---------- Mensajes ----------
   function startNew() {
@@ -391,6 +460,8 @@ export async function chatView({ container, params, shell }) {
       clear(messages);
       chatMain.classList.remove("is-empty");
       setTitle(data.conversation.title || titleFrom(data.messages.find((m) => m.role === "user")?.content));
+      project = data.conversation.project ?? null;
+      renderContextLabel();
       for (const message of data.messages) addMessage(message.role === "user" ? "user" : "assistant", message.content, { copy: true });
       // Al reabrir una conversación se continúa con su modelo y con el agente de la última respuesta.
       await modelsReady;
@@ -436,8 +507,13 @@ export async function chatView({ container, params, shell }) {
         documentOrganizationId,
         agent: agentId,
         model: modelPicker.element.hidden ? null : model,
+        projectId: project?.id ?? null,
         onEvent(item) {
           if (item.event === "start") {
+            if (item.context) {
+              project = item.context.project ?? null;
+              renderContextLabel();
+            }
             const isNew = item.conversation_id !== conversationId;
             conversationId = item.conversation_id;
             rememberConversation(conversationId);
@@ -532,6 +608,16 @@ export async function chatView({ container, params, shell }) {
     } else showWelcome();
   } else await openConversation(conversationId);
   await Promise.all([agentsReady, modelsReady, organizationsReady, historyReady]);
+  if (pendingProject && !conversationId) {
+    if (pendingProject.agent) chooseAgent(pendingProject.agent);
+    if (pendingProject.model) renderModels(pendingProject.model); // sin guardarlo como preferencia general
+    // La organización se propone, pero la consulta de documentos sigue siendo opt-in.
+    if (pendingProject.document_organization_id && organizations.some((o) => o.id === pendingProject.document_organization_id)) {
+      documentsOrg.value = pendingProject.document_organization_id;
+      renderContextChips();
+    }
+    setTitle(`Nueva conversación en ${pendingProject.name}`);
+  }
   // Borrador preparado desde la biblioteca de prompts: se coloca en el cuadro, no se envía solo.
   const draft = takeChatDraft();
   if (draft) input.value = draft;

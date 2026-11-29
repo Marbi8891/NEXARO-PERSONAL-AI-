@@ -61,14 +61,15 @@ export function parseSse(buffer) {
 // Chat en streaming: llama a onEvent por cada evento (start, sources, token, done, error) según llega.
 // `documentOrganizationId` (opcional) activa la consulta de los documentos de esa organización.
 // `agent`: agente especializado que responde (GET /api/agents).
-export async function chatStream(message, conversationId, { signal, onEvent, documentOrganizationId = null, agent = "general", model = null }) {
+// `projectId`: solo al crear la conversación, la mete en ese proyecto (ADR-0027).
+export async function chatStream(message, conversationId, { signal, onEvent, documentOrganizationId = null, agent = "general", model = null, projectId = null }) {
   let response;
   try {
     response = await fetch("/api/chat/stream", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message, conversation_id: conversationId, document_organization_id: documentOrganizationId, agent, model }),
+      body: JSON.stringify({ message, conversation_id: conversationId, document_organization_id: documentOrganizationId, agent, model, project_id: conversationId ? null : projectId }),
       signal,
     });
   } catch (error) {
@@ -143,6 +144,13 @@ export const api = {
   renameConversation: (conversationId, title) => request(`/api/conversations/${id(conversationId)}`, { method: "PATCH", body: { title } }),
   deleteConversation: (conversationId) => request(`/api/conversations/${id(conversationId)}`, { method: "DELETE" }),
   chatStream,
+
+  projects: () => request("/api/projects"),
+  project: (projectId) => request(`/api/projects/${id(projectId)}`),
+  createProject: (body) => request("/api/projects", { method: "POST", body }),
+  updateProject: (projectId, body) => request(`/api/projects/${id(projectId)}`, { method: "PATCH", body }),
+  deleteProject: (projectId) => request(`/api/projects/${id(projectId)}`, { method: "DELETE" }),
+  moveConversation: (conversationId, projectId) => request(`/api/conversations/${id(conversationId)}/project`, { method: "PUT", body: { project_id: projectId } }),
   chat: (message, conversationId) => request("/api/chat", { method: "POST", body: { message, conversation_id: conversationId } }),
 
   adminUsers: () => request("/api/admin/users"),

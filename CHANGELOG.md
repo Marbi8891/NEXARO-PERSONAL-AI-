@@ -1,5 +1,13 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/nexaro-ai-platform` (apilada sobre el PR #31)
+
+### Añadido
+- **Proyectos** (ADR-0027): migración 14 (SQLite y PostgreSQL) con aislamiento por propietario impuesto por triggers; API `/api/projects` y `PUT /api/conversations/{id}/project`; vistas Proyectos y detalle; nueva conversación dentro de un proyecto con su agente y modelo preseleccionados.
+- **Contexto visible**: instrucciones del proyecto en el prompt (delimitadas y subordinadas); `start.context` en el streaming; panel «Contexto» en el chat (historial, proyecto, documentos, agente, modelo y proveedor local/nube). Los documentos siguen siendo opt-in.
+- **Experiencias**: launcher `#/experiences` con búsqueda, fijadas en la barra lateral, ocultas y recientes; solo experiencias que funcionan hoy. Hoja de ruta de las pendientes en ADR-0027.
+- Mover una conversación a un proyecto desde el menú del chat.
+
 ## [Sin publicar] — rama `feat/nexaro-studio-frontend` (PR #31)
 
 ### Añadido

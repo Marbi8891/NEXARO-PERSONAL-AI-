@@ -17,7 +17,7 @@ from nexaro_api.deps import (
 from nexaro_api.schemas import ChatRequest, ConversationRenameRequest
 from nexaro_core.audit import record_event
 from nexaro_core.audit.service import Outcome
-from products.personal_ai import custom_agents, org_agents
+from products.personal_ai import custom_agents, org_agents, projects
 from products.personal_ai.agents import TOOL_PERMISSIONS, public_agents
 from products.personal_ai.custom_agents import AgentNotFoundError, AgentProfile
 from products.personal_ai.service import ConversationNotFoundError
@@ -112,6 +112,7 @@ async def chat(request: Request, body: ChatRequest, user: CurrentUser, ctx: Ctx)
             agent=profile.base_agent,
             model=body.model,
             profile=profile,
+            project_id=body.project_id,
         )
     except ConversationNotFoundError:
         raise NOT_FOUND from None
@@ -195,7 +196,18 @@ async def chat_stream(
             agent=profile.base_agent,
             model=body.model,
             profile=profile,
+            project_id=body.project_id,
         )
+        # Qué usa este mensaje (ADR-0027): proyecto, documentos, agente y modelo. Va en `start`
+        # (campo aditivo) para no cambiar la secuencia de eventos que ya consumen los clientes.
+        with ctx.database.connect() as db:
+            stored = projects.message_context(db, user["id"], conversation_id)
+        context = {
+            "project": stored["project"],
+            "documents_organization_id": document_org,
+            "agent": body.agent_id,
+            "model": body.model or stored["model"] or profile.model or "auto",
+        }
     except BaseException as exc:
         lease.release()
         if isinstance(exc, ConversationNotFoundError):
@@ -206,7 +218,14 @@ async def chat_stream(
         _record_tool(request, ctx, user, body, "success")
 
     async def body_iter() -> AsyncIterator[str]:
-        yield _sse({"event": "start", "conversation_id": conversation_id, "agent": body.agent_id})
+        yield _sse(
+            {
+                "event": "start",
+                "conversation_id": conversation_id,
+                "agent": body.agent_id,
+                "context": context,
+            }
+        )
         try:
             async for event in events:
                 yield _sse(event)

@@ -16,6 +16,7 @@ from ai_gateway.streaming import stream_completion
 from nexaro_core.database import Database, begin_write
 from nexaro_core.timeseries import fill_days, last_days
 from products.personal_ai import documents as docs
+from products.personal_ai import projects
 from products.personal_ai.agents import get_agent
 from products.personal_ai.custom_agents import AgentProfile
 from products.personal_ai.guard import REFUSAL, restricted_topic
@@ -143,6 +144,7 @@ class _Turn:
     user_message_id: int
     created_conversation: bool
     model: str | None = None  # modelo guardado en la conversación (None: automático)
+    project: dict[str, Any] | None = None  # proyecto de la conversación (ADR-0027)
 
 
 class PersonalAIService:
@@ -177,6 +179,7 @@ class PersonalAIService:
         agent: str = "general",
         model: str | None = None,
         profile: AgentProfile | None = None,
+        project_id: str | None = None,
     ) -> ChatOutcome:
         profile = profile or AgentProfile(agent, agent, "", get_agent(agent).tools, None)
         agent = profile.base_agent
@@ -188,7 +191,7 @@ class PersonalAIService:
             return ChatOutcome(refused_id, REFUSAL)
         hits = await asyncio.to_thread(self._retrieve, document_organization_id, message)
         conv_id, turn = await asyncio.to_thread(
-            self._begin_turn, user_id, message, conversation_id, organization_id
+            self._begin_turn, user_id, message, conversation_id, organization_id, project_id
         )
         request = self._build_request(
             user_id,
@@ -199,6 +202,7 @@ class PersonalAIService:
             hits,
             agent,
             profile.instructions,
+            turn.project,
         ).model_copy(update={"model_override": _effective_model(model, turn.model, profile.model)})
         try:
             result = await self._provider.complete(request)
@@ -223,6 +227,7 @@ class PersonalAIService:
         agent: str = "general",
         model: str | None = None,
         profile: AgentProfile | None = None,
+        project_id: str | None = None,
     ) -> tuple[str, AsyncIterator[dict[str, Any]]]:
         """Prepara el turno (lanza ConversationNotFoundError antes de emitir nada) y devuelve
         el id de la conversación y el flujo de eventos: [sources], token*, done o error."""
@@ -237,7 +242,7 @@ class PersonalAIService:
             return refused_id, _refusal_events()
         hits = await asyncio.to_thread(self._retrieve, document_organization_id, message)
         conv_id, turn = await asyncio.to_thread(
-            self._begin_turn, user_id, message, conversation_id, organization_id
+            self._begin_turn, user_id, message, conversation_id, organization_id, project_id
         )
         request = self._build_request(
             user_id,
@@ -248,6 +253,7 @@ class PersonalAIService:
             hits,
             agent,
             profile.instructions,
+            turn.project,
         ).model_copy(update={"model_override": _effective_model(model, turn.model, profile.model)})
         sources = None if hits is None else [_source(h) for h in hits]
         return conv_id, self._events(conv_id, request, turn, sources, record, model)
@@ -262,11 +268,12 @@ class PersonalAIService:
         hits: list[docs.Hit] | None = None,
         agent: str = "general",
         instructions: str = "",
+        project: dict[str, Any] | None = None,
     ) -> CompletionRequest:
         """`hits` None: documentos desactivados. Lista (aunque vacía): activados. Los fragmentos
         solo viajan al modelo en este mensaje; en la base se guarda el texto tal cual lo escribió
         el usuario."""
-        system = build_system_prompt(agent, instructions)
+        system = build_system_prompt(agent, instructions, project)
         content = message
         if hits is not None:
             if hits:
@@ -296,12 +303,18 @@ class PersonalAIService:
             return docs.search(db, organization_id, message, DOCUMENT_FRAGMENTS)
 
     def _begin_turn(
-        self, user_id: str, message: str, conversation_id: str | None, organization_id: str | None
+        self,
+        user_id: str,
+        message: str,
+        conversation_id: str | None,
+        organization_id: str | None,
+        project_id: str | None = None,
     ) -> tuple[str, _Turn]:
         with self._database.connect() as db:
             conversation_id, created = self._claim_conversation(
-                db, user_id, conversation_id, organization_id
+                db, user_id, conversation_id, organization_id, project_id
             )
+            project = projects.project_for_conversation(db, user_id, conversation_id)
             stored = db.execute(
                 "SELECT model FROM conversations WHERE id = ?", (conversation_id,)
             ).fetchone()
@@ -312,7 +325,7 @@ class PersonalAIService:
             )
             user_message_id = int(cursor.lastrowid or 0)
         return conversation_id, _Turn(
-            history, user_message_id, created, stored["model"] if stored else None
+            history, user_message_id, created, stored["model"] if stored else None, project
         )
 
     def _record_refusal(
@@ -436,6 +449,7 @@ class PersonalAIService:
         user_id: str,
         conversation_id: str | None,
         organization_id: str | None = None,
+        project_id: str | None = None,
     ) -> tuple[str, bool]:
         """Devuelve (id, creada). Sin `conversation_id` se crea una nueva con id del servidor y
         propietario = usuario autenticado. Con `conversation_id` solo se continúa una propia y del
@@ -444,10 +458,20 @@ class PersonalAIService:
         dan la misma respuesta (no se revela si existe ni se aceptan ids elegidos por el cliente).
         """
         if conversation_id is None:
+            # Un proyecto ajeno o inexistente da 404, igual que una conversación ajena. Las
+            # conversaciones de claves de API (organization_id) no entran en proyectos.
+            if project_id is not None:
+                if organization_id is not None:
+                    raise ConversationNotFoundError(project_id)
+                try:
+                    projects.get_project(db, user_id, project_id)
+                except projects.ProjectNotFoundError:
+                    raise ConversationNotFoundError(project_id) from None
             conversation_id = str(uuid.uuid4())
             db.execute(
-                "INSERT INTO conversations (id, user_id, organization_id) VALUES (?, ?, ?)",
-                (conversation_id, user_id, organization_id),
+                "INSERT INTO conversations (id, user_id, organization_id, project_id) "
+                "VALUES (?, ?, ?, ?)",
+                (conversation_id, user_id, organization_id, project_id),
             )
             return conversation_id, True
 
@@ -563,7 +587,12 @@ class PersonalAIService:
                 (conversation_id,),
             ).fetchall()
 
-        return {"conversation": dict(conversation), "messages": [dict(r) for r in rows]}
+            # Proyecto de la conversación (ADR-0027): id, nombre y si tiene instrucciones.
+            project = projects.message_context(db, user_id, conversation_id)["project"]
+        return {
+            "conversation": {**dict(conversation), "project": project},
+            "messages": [dict(r) for r in rows],
+        }
 
     def rename_conversation(self, user_id: str, conversation_id: str, title: str) -> str:
         """Pone un título propio a una conversación del usuario y devuelve el título guardado.

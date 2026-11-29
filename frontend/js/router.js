@@ -1,6 +1,7 @@
 // Enrutador por hash (#/ruta): no necesita configuración en el servidor.
 import { clear } from "./dom.js";
 import { getUser } from "./state.js";
+import { recordVisit } from "./experiences.js";
 import { createShell } from "./shell.js";
 
 const routes = [];
@@ -67,6 +68,7 @@ export async function render() {
     clear(root).append(shell.element);
   }
   shell.setActive(route.nav);
+  recordVisit(route.nav);
   clear(shell.main);
   cleanup = await route.view({ container: shell.main, params: found.params, shell });
 }

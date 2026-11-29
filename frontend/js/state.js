@@ -72,6 +72,18 @@ export function rememberedModel() {
   }
 }
 
+// Proyecto para la próxima conversación nueva (página del proyecto → chat). Solo en memoria: se
+// consume una vez; las conversaciones existentes ya guardan su proyecto en el servidor.
+let chatProject = null;
+export function setChatProject(project) {
+  chatProject = project;
+}
+export function takeChatProject() {
+  const project = chatProject;
+  chatProject = null;
+  return project;
+}
+
 // Borrador para el chat (biblioteca de prompts → chat). Solo en memoria: se consume una vez.
 let chatDraft = "";
 export function setChatDraft(text) {

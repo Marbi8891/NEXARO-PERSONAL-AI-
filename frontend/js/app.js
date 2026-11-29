@@ -6,12 +6,14 @@ import { agentsView } from "./views/agents.js";
 import { chatView } from "./views/chat.js";
 import { dashboardView } from "./views/dashboard.js";
 import { documentsView } from "./views/documents.js";
+import { experiencesView } from "./views/experiences.js";
 import { financeView } from "./views/finance.js";
 import { developerView } from "./views/developer.js";
 import { loginView } from "./views/login.js";
 import { modelsView } from "./views/models.js";
 import { organizationsView } from "./views/organizations.js";
 import { profileView } from "./views/profile.js";
+import { projectView, projectsView } from "./views/projects.js";
 import { promptsView } from "./views/prompts.js";
 import { securityView } from "./views/security.js";
 import { registerView } from "./views/register.js";
@@ -24,6 +26,9 @@ export async function boot(root) {
     { pattern: /^\/chat(?:\/([^/]+))?$/, nav: "chat", view: chatView },
     { pattern: /^\/agents$/, nav: "agents", view: agentsView },
     { pattern: /^\/models$/, nav: "models", view: modelsView },
+    { pattern: /^\/experiences$/, nav: "experiences", view: experiencesView },
+    { pattern: /^\/projects$/, nav: "projects", view: projectsView },
+    { pattern: /^\/projects\/([^/]+)$/, nav: "projects", view: projectView },
     { pattern: /^\/documents$/, nav: "documents", view: documentsView },
     { pattern: /^\/prompts$/, nav: "prompts", view: promptsView },
     { pattern: /^\/finance$/, nav: "finance", view: financeView },
