@@ -115,6 +115,6 @@ export async function organizationsView({ container, shell }) {
       )
     : null;
 
-  container.append(h("div", { class: "page-body stack" }, pageHeader({ eyebrow: "ESPACIOS COMPARTIDOS", title: "Organizaciones", description: "Consulta tus organizaciones, gestiona miembros y revisa los roles de acceso." }), create, h("section", { class: "card organization-list" }, h("div", { class: "section-heading" }, h("div", {}, h("p", { class: "eyebrow" }, "ACCESO"), h("h2", {}, "Tus organizaciones")), h("span", { class: "period-label" }, "Membresías")), listArea), detail));
+  container.append(h("div", { class: "page-body stack" }, pageHeader({ title: "Organizaciones", description: "Miembros y roles de cada organización." }), create, h("section", { class: "card organization-list" }, h("div", { class: "section-heading" }, h("div", {}, h("h2", {}, "Tus organizaciones")), h("span", { class: "period-label" }, "Membresías")), listArea), detail));
   await loadOrganizations();
 }

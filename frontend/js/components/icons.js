@@ -23,6 +23,8 @@ const ICONS = {
   copy: [["rect", { x: 8.5, y: 8.5, width: 12, height: 12, rx: 2 }], p("M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3")],
   check: [p("M5 12.5l4.5 4.5L19 7.5")],
   plus: [p("M12 5v14M5 12h14")],
+  edit: [p("M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"), p("M13.5 6.5l4 4")],
+  trash: [p("M4 7h16"), p("M9 7V4.5h6V7"), p("M6.5 7l1 13h9l1-13")],
 };
 
 /** Icono decorativo (aria-hidden). El nombre accesible lo pone siempre el control que lo contiene. */

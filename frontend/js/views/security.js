@@ -19,11 +19,11 @@ export async function securityView({ container, shell }) {
   const period = field({ id: "sec-days", label: "Periodo", options: PERIODS, value: "14" });
   period.input.addEventListener("change", load);
   container.append(body);
-  body.append(pageHeader({ eyebrow: "PLATAFORMA", title: "Seguridad", description: "Revisa accesos fallidos, acciones denegadas y bloqueos a partir de los eventos de auditoría." }));
+  body.append(pageHeader({ title: "Seguridad", description: "Accesos fallidos, acciones denegadas y bloqueos del registro de auditoría." }));
   append(body, [
     h("section", { class: "card security-controls" },
       h("div", { class: "section-heading" },
-        h("div", {}, h("p", { class: "eyebrow" }, "FILTROS"), h("h2", {}, "Periodo de análisis")),
+        h("div", {}, h("h2", {}, "Periodo de análisis")),
         period.element,
       ),
     ),

@@ -2,7 +2,7 @@ import { api } from "../api.js";
 import { confirmDialog, promptDialog } from "../components/dialog.js";
 import { icon } from "../components/icons.js";
 import { toast } from "../components/toast.js";
-import { clear, formatDate, h } from "../dom.js";
+import { clear, h, shortDate } from "../dom.js";
 import { renderMarkdown } from "../markdown.js";
 import { navigate } from "../router.js";
 import { rememberAgent, rememberConversation, rememberModel, rememberedAgent, rememberedConversation, rememberedModel, takeChatDraft } from "../state.js";
@@ -26,7 +26,7 @@ export async function chatView({ container, sidebar, params, shell }) {
   const currentAgent = () => agents.find((a) => a.id === agentSelect.value) || agents[0];
   function renderAgents(selected) {
     // Los de organización llevan su nombre: dos organizaciones pueden tener un agente igual.
-    agentSelect.replaceChildren(...agents.map((a) => h("option", { value: a.id, title: a.description }, a.scope === "organization" ? `${a.name} · ${a.organization_name}` : a.name)));
+    agentSelect.replaceChildren(...agents.map((a) => h("option", { value: a.id, title: a.description }, a.scope === "organization" ? `${a.name} (${a.organization_name})` : a.name)));
     agentSelect.value = agents.some((a) => a.id === selected) ? selected : "general";
   }
   renderAgents("general");
@@ -72,7 +72,7 @@ export async function chatView({ container, sidebar, params, shell }) {
   function renderModels(selected) {
     const installed = modelInfo?.models ?? [];
     const options = [h("option", { value: "auto" }, `Automático (${modelInfo?.default_model ?? "predeterminado"})`)];
-    for (const m of installed) options.push(h("option", { value: m.name }, m.parameter_size ? `${m.name} · ${m.parameter_size}` : m.name));
+    for (const m of installed) options.push(h("option", { value: m.name }, m.parameter_size ? `${m.name} (${m.parameter_size})` : m.name));
     if (selected && selected !== "auto" && !installed.some((m) => m.name === selected)) {
       options.push(h("option", { value: selected }, `${selected} (no instalado)`));
     }
@@ -106,13 +106,13 @@ export async function chatView({ container, sidebar, params, shell }) {
     rememberConversation(null);
     navigate("/chat");
   };
-  const newChat = h("button", { class: "button secondary", type: "button", onclick: startNew }, "+ Nueva conversación");
+  const newChat = h("button", { class: "button secondary", type: "button", onclick: startNew }, icon("plus", { size: 16 }), "Nueva conversación");
 
   sidebar.append(newChat, h("h2", { class: "history-heading" }, "Historial"), list);
 
   function welcome() {
     clear(messages).append(
-      h("div", { class: "welcome" }, h("h2", {}, "¿En qué puedo ayudarte?"), h("p", {}, "Tus conversaciones se guardan en tu cuenta y solo tú puedes verlas.")),
+      h("div", { class: "welcome" }, h("h2", {}, "Nueva conversación"), h("p", {}, "Se guarda en tu cuenta y solo tú puedes verla.")),
     );
   }
 
@@ -164,7 +164,7 @@ export async function chatView({ container, sidebar, params, shell }) {
         "details",
         { class: "message-sources" },
         h("summary", {}, `Fuentes (${sources.length})`),
-        h("ol", { class: "sources" }, sources.map((s) => h("li", {}, h("strong", {}, s.title), h("span", { class: "hint" }, ` · fragmento ${s.ordinal + 1}`), h("p", {}, s.snippet)))),
+        h("ol", { class: "sources" }, sources.map((s) => h("li", {}, h("strong", {}, s.title), h("span", { class: "hint" }, `, fragmento ${s.ordinal + 1}`), h("p", {}, s.snippet)))),
       ),
     );
   }
@@ -229,10 +229,10 @@ export async function chatView({ container, sidebar, params, shell }) {
               "button",
               { class: `history-item${active ? " active" : ""}`, type: "button", "aria-current": active ? "true" : null, onclick: () => navigate(`/chat/${encodeURIComponent(item.id)}`) },
               h("span", { class: "history-title" }, title),
-              h("span", { class: "history-meta" }, `${item.message_count} mensajes · ${formatDate(item.last_activity)}`),
+              h("span", { class: "history-meta" }, `${item.message_count} ${item.message_count === 1 ? "mensaje" : "mensajes"}, ${shortDate(item.last_activity)}`),
             ),
-            h("button", { class: "history-action history-rename", type: "button", "aria-label": `Renombrar la conversación: ${title}`, title: "Renombrar", onclick: () => renameConversation(item.id, title) }, "✎"),
-            h("button", { class: "history-action history-delete", type: "button", "aria-label": `Eliminar la conversación: ${title}`, title: "Eliminar", onclick: () => removeConversation(item.id) }, "×"),
+            h("button", { class: "history-action history-rename", type: "button", "aria-label": `Renombrar la conversación: ${title}`, title: "Renombrar", onclick: () => renameConversation(item.id, title) }, icon("edit", { size: 15 })),
+            h("button", { class: "history-action history-delete", type: "button", "aria-label": `Eliminar la conversación: ${title}`, title: "Eliminar", onclick: () => removeConversation(item.id) }, icon("trash", { size: 15 })),
           ),
         );
       }
@@ -393,7 +393,7 @@ export async function chatView({ container, sidebar, params, shell }) {
         agentBar,
         modelBar,
         documentsBar,
-        h("div", { class: "composer-hint" }, "Enter envía · Mayús+Enter salta de línea"),
+        h("div", { class: "composer-hint" }, "Mayús + Intro para saltar de línea"),
       ),
     ),
   );

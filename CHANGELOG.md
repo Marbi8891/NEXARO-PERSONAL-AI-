@@ -15,12 +15,16 @@
 - `studio.css` reescrita: sin gradientes, anillos decorativos ni glifos Unicode; tamaño mínimo de texto 11 px; campos a 16 px en móvil.
 - El test de contraste WCAG resuelve `var()`/`light-dark()`: ahora valida los colores que se ven de verdad.
 
+- Interfaz sin rasgos de plantilla: fuera las 26 etiquetas en mayúsculas sobre los títulos, los separadores «·», la monoespaciada decorativa, las cifras en tarjetas idénticas, los accesos rápidos del Panel y el descriptor «PRIVATE AI WORKSPACE». Carbón neutro (#181a18) en lugar de negro verdoso y lima menos fluorescente (#c4e46c); radios con jerarquía (4/6/10 px). Iconos en lugar de los glifos ✎ × +.
+- Panel: cifras y gráfico en una sola tarjeta; cabecera reducida al periodo y la acción principal.
+
 ### Corregido
 - Las pestañas de Administración se encogían a 0 px de alto (contenedor flex con scroll).
 - Historial del chat relegado al final de la barra lateral: ahora tiene espacio propio con scroll.
 - Formularios en línea desalineados cuando un campo tiene texto de ayuda.
 - Contraste del acento en tema claro (`#6f9e38` → `#557b2c`, AA).
 - El service worker no cacheaba `tokens.css` ni `studio.css`.
+- Las horas se mostraban en UTC (SQLite guarda `CURRENT_TIMESTAMP` sin zona): ahora en la hora local. Las fechas sin hora no se tocan.
 
 ## [1.0.0-rc] — rama `claude/nexaro-v1-consolidation-921fe0` (2026-11-23)
 

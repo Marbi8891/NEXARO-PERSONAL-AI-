@@ -62,7 +62,7 @@ export function createShell({ user }) {
   const sidebar = h(
     "aside",
     { class: "sidebar", id: "sidebar", "aria-label": "Navegación" },
-    h("div", { class: "sidebar-head" }, h("div", { class: "sidebar-brand" }, brand(), h("div", { class: "status", role: "status", title: "Estado del servicio de IA" }, dot, statusText)), h("button", { class: "drawer-close", type: "button", "aria-label": "Cerrar navegación", onclick: () => { setDrawer(false); menuButton.focus(); } }, icon("close"))),
+    h("div", { class: "sidebar-head" }, h("div", { class: "sidebar-brand" }, brand(), h("div", { class: "status", role: "status", title: "Estado del proveedor de modelos" }, dot, statusText)), h("button", { class: "drawer-close", type: "button", "aria-label": "Cerrar navegación", onclick: () => { setDrawer(false); menuButton.focus(); } }, icon("close"))),
     h("nav", { class: "nav", "aria-label": "Principal" }, navGroups),
     sidebarSlot,
     h("div", { class: "sidebar-foot" }, collapseButton),
@@ -98,7 +98,7 @@ export function createShell({ user }) {
     try {
       const data = await api.health();
       dot.className = "dot online";
-      statusText.textContent = data.ollama === "connected" ? "Conectado · Ollama" : "Modelo disponible";
+      statusText.textContent = data.ollama === "connected" ? "Ollama conectado" : "Modelo disponible";
     } catch {
       dot.className = "dot offline";
       statusText.textContent = "Modelo no disponible";

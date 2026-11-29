@@ -28,7 +28,7 @@ export async function financeView({ container, shell }) {
   shell.setTitle("Finanzas");
   const body = h("div", { class: "page-body stack" });
   container.append(body);
-  body.append(pageHeader({ eyebrow: "GESTIÓN", title: "Finanzas", description: "Consulta gastos, resúmenes mensuales y exportaciones de las organizaciones que administras." }));
+  body.append(pageHeader({ title: "Finanzas", description: "Gastos de las organizaciones que administras." }));
 
   let organizations;
   try {
@@ -148,7 +148,7 @@ export async function financeView({ container, shell }) {
 
   function expenseTable(org, list, range, done) {
     const table = dataTable({
-      caption: `Gastos (${list.total}) · total ${euros(list.total_cents)}`,
+      caption: `Gastos (${list.total}), total ${euros(list.total_cents)}`,
       rows: list.expenses,
       empty: { title: "Sin gastos este mes", text: "Añade el primero con el formulario de arriba." },
       initialSort: null,

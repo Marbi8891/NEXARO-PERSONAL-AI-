@@ -39,7 +39,7 @@ function table(caption, headers, rows) {
 function summaryCard(info) {
   const fallback = info.fallback?.length ? info.fallback.join(", ") : "Sin respaldo configurado";
   return h("section", { class: "card" },
-    h("div", { class: "section-heading" }, h("div", {}, h("p", { class: "eyebrow" }, "CONFIGURACIÓN"), h("h2", {}, "Modelo activo"))),
+    h("h2", {}, "Configuración"),
     h("dl", { class: "details" },
       h("dt", {}, "Proveedor"), h("dd", {}, info.provider ?? "No configurado"),
       h("dt", {}, "Modelo predeterminado"), h("dd", { class: "mono" }, info.default_model ?? "—"),
@@ -70,8 +70,8 @@ function installedCard(info) {
   }
   return h("section", { class: "card" },
     h("div", { class: "section-heading" },
-      h("div", {}, h("p", { class: "eyebrow" }, "PROVEEDOR"), h("h2", {}, "Modelos instalados")),
-      info.models?.length ? h("span", { class: "period-label" }, `${info.models.length} ${info.models.length === 1 ? "modelo" : "modelos"}`) : null,
+      h("h2", {}, "Instalados"),
+      info.models?.length ? h("span", { class: "period-label" }, String(info.models.length)) : null,
     ),
     content,
   );
@@ -93,7 +93,7 @@ function routesCard(routes) {
   });
   return h("section", { class: "card" },
     h("div", { class: "section-heading" },
-      h("div", {}, h("p", { class: "eyebrow" }, "ADMINISTRACIÓN"), h("h2", {}, "Rutas del gateway"), h("span", { class: "hint" }, "Orden de uso: la primera es la principal; las siguientes, respaldo.")),
+      h("div", {}, h("h2", {}, "Rutas del gateway"), h("p", { class: "hint" }, "Se prueban en este orden: la primera es la principal.")),
     ),
     rows.length ? table("Rutas del gateway", ["Proveedor", "Modelo", "Ubicación", "Salud", "Instalado", "Cortacircuitos", "Fallos seguidos"], rows) : emptyState({ title: "Sin rutas", text: "El gateway no tiene rutas configuradas." }),
   );
@@ -101,7 +101,7 @@ function routesCard(routes) {
 
 export async function modelsView({ container, shell }) {
   shell.setTitle("Modelos");
-  const header = pageHeader({ eyebrow: "INFERENCIA", title: "Modelos", description: "Modelos disponibles en el proveedor configurado. Se consultan al abrir esta página; no se guardan." });
+  const header = pageHeader({ title: "Modelos", description: "Lo que hay instalado en el proveedor ahora mismo." });
   const body = h("div", { class: "page-body stack models-page" });
   container.append(body);
   const isAdmin = getUser()?.role === "admin";

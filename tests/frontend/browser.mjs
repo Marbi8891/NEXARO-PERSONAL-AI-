@@ -51,14 +51,14 @@ for (const [tag, scheme, viewport] of shots) {
     await page.waitForSelector("form.auth-card");
     assert.equal(await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check("14px Inter"); }), true, "Inter no cargó");
     const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    assert.equal(bg, scheme === "dark" ? "rgb(11, 16, 15)" : "rgb(246, 247, 242)");
+    assert.equal(bg, scheme === "dark" ? "rgb(24, 26, 24)" : "rgb(246, 246, 243)");
     await page.screenshot({ path: `${OUT}${tag}-login.png` });
 
     await login(page, "admin@x.io");
     const studioSheet = await page.evaluate(async () => { const response = await fetch("/css/studio.css"); return { status: response.status, text: await response.text() }; });
     assert.equal(studioSheet.status, 200, "la hoja NEXARO Studio debe servirse desde el frontend");
     assert.match(studioSheet.text, /NEXARO STUDIO/, "la hoja de estilos debe ser la del nuevo diseño");
-    assert.equal(await page.locator(".sidebar").evaluate((el) => getComputedStyle(el).backgroundColor), "rgb(13, 20, 17)");
+    assert.equal(await page.locator(".sidebar").evaluate((el) => getComputedStyle(el).backgroundColor), "rgb(19, 21, 19)");
     await page.fill("#message", "Hola, ¿qué puedes hacer?");
     await page.press("#message", "Enter");
     await page.waitForSelector(".message.assistant:not(:has-text('Pensando'))");
@@ -84,7 +84,7 @@ await scenario("menú de usuario, perfil y tema", { scheme: "light", viewport: {
   await page.waitForSelector("fieldset.choices");
   await page.getByLabel("Oscuro").check();
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark");
-  assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(11, 16, 15)");
+  assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), "rgb(24, 26, 24)");
   await page.reload();
   await page.waitForSelector(".app");
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "dark", "el tema no persistió");
@@ -304,6 +304,15 @@ await scenario("resoluciones: panel, chat, modelos y administración sin desbord
       const mobile = width <= 760;
       assert.equal(await page.locator(".menu-button").isVisible(), mobile, `${width}px: botón de menú ${mobile ? "visible" : "oculto"}`);
       if (!mobile) assert.equal(await page.locator("#sidebar").isVisible(), true, `${width}px: barra lateral visible`);
+      // Sin rasgos de plantilla: ni texto en mayúsculas por CSS ni metadatos unidos con «·».
+      const template = await page.evaluate(() => {
+        const visible = [...document.querySelectorAll("body *")].filter((el) => el.offsetParent && el.childElementCount === 0 && el.textContent.trim());
+        return {
+          uppercase: visible.filter((el) => getComputedStyle(el).textTransform === "uppercase").map((el) => el.textContent.trim()).slice(0, 5),
+          middots: visible.filter((el) => / · /.test(el.textContent)).map((el) => el.textContent.trim()).slice(0, 5),
+        };
+      });
+      assert.deepEqual(template, { uppercase: [], middots: [] }, `${width}px #/${route}: rasgos de plantilla`);
       const small = await page.locator(".composer .button, .page-intro .button").evaluateAll((els) => els.filter((el) => el.offsetParent && el.getBoundingClientRect().height < 40).length);
       assert.equal(small, 0, `${width}px #/${route}: botones principales demasiado pequeños`);
     }

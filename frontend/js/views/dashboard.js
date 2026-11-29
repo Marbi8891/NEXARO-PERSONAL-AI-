@@ -2,7 +2,7 @@
 import { api } from "../api.js";
 import { barChart } from "../components/chart.js";
 import { emptyState, errorState, loadingState } from "../components/states.js";
-import { clear, formatDate, h } from "../dom.js";
+import { clear, h, shortDate } from "../dom.js";
 import { getUser } from "../state.js";
 
 // `text`: valor textual (fechas) en un cuerpo menor, para que no se parta en varias líneas.
@@ -13,18 +13,15 @@ const stat = (label, value, hint, { text = false } = {}) =>
     hint ? h("small", {}, hint) : null,
   );
 
-function pageIntro() {
-  return h("section", { class: "page-intro" },
-    h("div", { class: "page-intro-copy" },
-      h("p", { class: "eyebrow" }, "PANEL"),
-      h("h2", {}, "Tu espacio de trabajo"),
-      h("p", {}, "Actividad reciente, estado del servicio de IA y accesos directos."),
-    ),
+// Cabecera de trabajo, no de portada: el periodo que se muestra y la acción principal.
+function pageIntro(days = 14) {
+  return h("section", { class: "page-intro page-intro-compact" },
+    h("p", { class: "page-intro-meta" }, `Datos de los últimos ${days} días`),
     h("a", { class: "button primary", href: "#/chat" }, "Nueva conversación"),
   );
 }
 
-// Estado del sistema con datos reales: /api/health (servicio de IA), /api/models (modelo
+// Estado del sistema con datos reales: /api/health (proveedor), /api/models (modelo
 // activo) y /api/agents. Cada fuente puede fallar sola; lo que no se sabe se dice, no se inventa.
 function systemSection({ health, models, agents }) {
   const row = (label, value) => h("div", { class: "status-row" }, h("dt", {}, label), h("dd", {}, value));
@@ -38,24 +35,16 @@ function systemSection({ health, models, agents }) {
   const installed = models?.selectable && models.available !== false ? String(models.models?.length ?? 0) : "Sin datos";
   return h("section", { class: "card system-card", "aria-labelledby": "system-title" },
     h("div", { class: "section-heading" },
-      h("div", {}, h("p", { class: "eyebrow" }, "SISTEMA"), h("h2", { id: "system-title" }, "Estado del servicio")),
+      h("h2", { id: "system-title" }, "Proveedor de modelos"),
       h("a", { class: "text-link", href: "#/models" }, "Ver modelos"),
     ),
     h("dl", { class: "status-list" },
-      row("Servicio de IA", service),
+      row("Estado", service),
       row("Proveedor", models?.provider ?? "Sin datos"),
-      row("Modelo activo", model),
+      row("Modelo predeterminado", model),
       row("Modelos instalados", installed),
-      row("Agentes disponibles", agents ? String(agents.length) : "Sin datos"),
+      row("Agentes", agents ? String(agents.length) : "Sin datos"),
     ),
-  );
-}
-
-function quickLinks() {
-  const links = [["#/chat", "Chat"], ["#/agents", "Agentes"], ["#/prompts", "Biblioteca de prompts"], ["#/documents", "Documentos"]];
-  return h("nav", { class: "card quick-links", "aria-label": "Accesos rápidos" },
-    h("p", { class: "eyebrow" }, "ACCESOS RÁPIDOS"),
-    h("ul", {}, links.map(([href, label]) => h("li", {}, h("a", { href }, label)))),
   );
 }
 
@@ -79,9 +68,9 @@ function personalSection(activity, days, system) {
         h("a", { href: `#/chat/${encodeURIComponent(conversation.id)}` },
           h("span", { class: "recent-copy" },
             h("strong", {}, conversation.title ?? "Conversación vacía"),
-            h("small", {}, `${conversation.message_count ?? 0} mensajes`),
+            h("small", {}, `${conversation.message_count ?? 0} ${conversation.message_count === 1 ? "mensaje" : "mensajes"}`),
           ),
-          h("time", {}, formatDate(conversation.last_activity ?? conversation.created_at)),
+          h("time", { datetime: conversation.last_activity ?? conversation.created_at }, shortDate(conversation.last_activity ?? conversation.created_at)),
         ),
       ),
     ))
@@ -93,20 +82,13 @@ function personalSection(activity, days, system) {
 
   return h("section", { class: "dashboard-grid" },
     h("div", { class: "dashboard-main-column" },
+      // Una sola tarjeta: las cifras y su evolución son la misma información.
       h("section", { class: "card activity-card" },
-        h("div", { class: "section-heading" },
-          h("div", {}, h("p", { class: "eyebrow" }, "RESUMEN"), h("h2", {}, "Tu actividad")),
-          h("span", { class: "period-label" }, `Últimos ${days} días`),
-        ),
+        h("h2", {}, "Tu actividad"),
         h("dl", { class: "stats" },
           stat("Conversaciones", activity.conversations),
           stat("Mensajes", activity.messages),
-          stat("Última actividad", activity.last_activity ? formatDate(activity.last_activity) : "—", null, { text: true }),
-        ),
-      ),
-      h("section", { class: "card chart-card" },
-        h("div", { class: "section-heading" },
-          h("div", {}, h("p", { class: "eyebrow" }, "TENDENCIA"), h("h2", {}, "Actividad de mensajes")),
+          stat("Última actividad", activity.last_activity ? shortDate(activity.last_activity) : "—", null, { text: true }),
         ),
         chart,
       ),
@@ -115,12 +97,11 @@ function personalSection(activity, days, system) {
       systemSection(system),
       h("section", { class: "card recent-card" },
         h("div", { class: "section-heading" },
-          h("div", {}, h("p", { class: "eyebrow" }, "HISTORIAL"), h("h2", {}, "Conversaciones recientes")),
+          h("h2", {}, "Conversaciones recientes"),
           h("a", { class: "text-link", href: "#/chat" }, "Abrir chat"),
         ),
         recent,
       ),
-      quickLinks(),
     ),
   );
 }
@@ -129,11 +110,11 @@ function adminSection(admin, days) {
   const { users, usage, security } = admin;
   return h("section", { class: "card admin-overview" },
     h("div", { class: "section-heading" },
-      h("div", {}, h("p", { class: "eyebrow" }, "ADMINISTRACIÓN"), h("h2", {}, "Estado de la plataforma"), h("span", { class: "hint" }, "solo administradores")),
+      h("div", {}, h("h2", {}, "Instalación"), h("p", { class: "hint" }, "Datos de todas las cuentas, solo administradores.")),
       h("a", { class: "text-link", href: "#/admin" }, "Abrir administración"),
     ),
     h("dl", { class: "stats admin-stats" },
-      stat("Cuentas", users.total, `Pendientes: ${users.pending} · Inactivas: ${users.inactive}`),
+      stat("Cuentas", users.total, `Pendientes: ${users.pending}, inactivas: ${users.inactive}`),
       stat(`Peticiones al modelo (${days} d)`, usage.requests_period),
       stat("Coste del mes (USD)", usage.month_cost_usd.toFixed(4)),
       stat("Accesos fallidos (24 h)", security.failed_logins_24h),
@@ -154,7 +135,7 @@ export async function dashboardView({ container, shell }) {
     clear(body).append(pageIntro(), loadingState("Cargando resumen..."));
     try {
       const [data, system] = await Promise.all([api.dashboard(), loadSystem()]);
-      clear(body).append(pageIntro(), personalSection(data.activity, data.days, system));
+      clear(body).append(pageIntro(data.days), personalSection(data.activity, data.days, system));
       if (data.admin && getUser().role === "admin") body.append(adminSection(data.admin, data.days));
     } catch {
       clear(body).append(pageIntro(), errorState("No se pudo cargar el resumen.", { onRetry: load }));

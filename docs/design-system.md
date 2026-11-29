@@ -30,14 +30,14 @@ defines colours, in two layers:
 
 | Token | Light | Dark | Purpose |
 |---|---|---|---|
-| `--bg` | `#f6f7f2` | `#0b100f` | Workspace |
-| `--panel` | `#ffffff` | `#111917` | Cards and primary surfaces |
-| `--panel-2` | `#edf1e9` | `#17221e` | Secondary surfaces |
-| `--text` | `#1a241d` | `#f0f5ed` | Primary text |
-| `--muted` | `#5f6c61` | `#8e9d93` | Secondary text |
-| `--primary` | `#c8fa68` | `#c8fa68` | Primary action (lime, dark text on top) |
-| `--accent` | `#557b2c` | `#c8fa68` | Links, eyebrows, emphasis (AA on `--bg`/`--panel`) |
-| `--sidebar` | `#0d1411` | `#0d1411` | Navigation shell (charcoal in both themes) |
+| `--bg` | `#f6f6f3` | `#181a18` | Workspace |
+| `--panel` | `#ffffff` | `#1f221f` | Cards and primary surfaces |
+| `--panel-2` | `#efefeb` | `#272a26` | Secondary surfaces |
+| `--text` | `#1d1f1c` | `#ededea` | Primary text |
+| `--muted` | `#5c615a` | `#a2a8a0` | Secondary text |
+| `--primary` | `#c4e46c` | `#c4e46c` | Primary action (lime, dark text on top) |
+| `--accent` | `#4d6f25` | `#c4e46c` | Links, eyebrows, emphasis (AA on `--bg`/`--panel`) |
+| `--sidebar` | `#131513` | `#131513` | Navigation shell (charcoal in both themes) |
 
 `tests/unit/test_design_tokens.py` resolves `var()` and `light-dark()` and enforces WCAG 2.1 AA for
 every text/background pair in both themes, and fails if any other stylesheet hardcodes a colour.

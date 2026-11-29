@@ -12,9 +12,8 @@ const TOOL_LABELS = { documents: "Consultar documentos" };
 function intro() {
   return h("section", { class: "page-intro" },
     h("div", { class: "page-intro-copy" },
-      h("p", { class: "eyebrow" }, "CONFIGURACIÓN DE ASISTENTES"),
       h("h2", {}, "Agentes"),
-      h("p", {}, "Elige un agente en el chat o crea uno con instrucciones y herramientas propias."),
+      h("p", {}, "Los integrados y los que crees tú, con sus propias instrucciones."),
     ),
     h("a", { class: "button primary", href: "#/chat" }, "Abrir chat"),
   );
@@ -23,7 +22,7 @@ function intro() {
 function builtInCatalogue(builtins) {
   return h("section", { class: "card agent-catalogue" },
     h("div", { class: "section-heading" },
-      h("div", {}, h("p", { class: "eyebrow" }, "DISPONIBLES"), h("h2", {}, "Agentes integrados")),
+      h("div", {}, h("h2", {}, "Agentes integrados")),
       h("span", { class: "period-label" }, `${builtins.length} agentes`),
     ),
     h("div", { class: "agent-grid" }, builtins.map((agent) =>
@@ -64,7 +63,7 @@ export async function agentsView({ container, shell }) {
   const formCard = h("section", { class: "card agent-form-card" });
   const listArea = h("section", { class: "card custom-agents-panel" },
     h("div", { class: "section-heading" },
-      h("div", {}, h("p", { class: "eyebrow" }, "PERSONALIZADOS"), h("h2", {}, "Tus agentes")),
+      h("div", {}, h("h2", {}, "Tus agentes")),
       h("span", { class: "period-label" }, "Acciones y permisos"),
     ),
   );
@@ -187,7 +186,7 @@ export async function agentsView({ container, shell }) {
     );
     clear(formCard).append(
       h("div", { class: "section-heading" },
-        h("div", {}, h("p", { class: "eyebrow" }, editing ? "PERSONALIZACIÓN" : "CREAR"), h("h2", {}, editing ? `Editar «${agent.name}»` : "Crear un agente personal")),
+        h("div", {}, h("h2", {}, editing ? `Editar «${agent.name}»` : "Crear un agente personal")),
       ),
       form,
     );
