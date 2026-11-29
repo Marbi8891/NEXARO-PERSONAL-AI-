@@ -68,6 +68,17 @@ function table(lines) {
   );
 }
 
+// Apertura de bloque: «```», «```python» o «```python title=x». Sin expresiones regulares con
+// repeticiones solapadas: una línea larga y malformada no debe costar tiempo cuadrático.
+function fenceOpening(line) {
+  const trimmed = line.trimStart();
+  if (!trimmed.startsWith("```")) return null;
+  const info = trimmed.slice(3);
+  if (info.includes("`")) return null; // «```a``` suelto» no es una apertura
+  const language = info.trim().split(/\s+/, 1)[0] ?? "";
+  return [line, /^[\w+#.-]*$/.test(language) ? language : ""];
+}
+
 // Un bloque de código sin cerrar (streaming en curso) se muestra ya como código.
 export function renderMarkdown(source) {
   const blocks = [];
@@ -75,8 +86,7 @@ export function renderMarkdown(source) {
   let index = 0;
   while (index < lines.length) {
     const line = lines[index];
-    // Apertura con lenguaje y, opcionalmente, más información («```python title=x»).
-    const fence = line.match(/^\s*```\s*([\w+#.-]*)[^`]*$/);
+    const fence = fenceOpening(line);
     if (fence) {
       const body = [];
       index += 1;

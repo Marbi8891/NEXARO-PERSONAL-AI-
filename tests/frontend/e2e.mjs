@@ -790,6 +790,9 @@ await check("markdown: líneas de cierre raras o con información extra no cuelg
   assert.ok(withInfo.some((b) => b.querySelector?.("code") || b.tagName === "PRE" || b.classList?.contains("code")), "bloque de código");
   const inline = renderMarkdown("```a``` suelto\nfin");
   assert.match(text(inline), /suelto/, "la línea rara se muestra como texto");
+  const started = performance.now();
+  renderMarkdown(`\`\`\`${"a".repeat(50_000)}\``);
+  assert.ok(performance.now() - started < 500, "una línea larga malformada se procesa en tiempo lineal");
 });
 await check("redacción natural: propuesta con aviso de datos, cambios marcados, aplicar y deshacer", async () => {
   location.hash = "#/writing";
