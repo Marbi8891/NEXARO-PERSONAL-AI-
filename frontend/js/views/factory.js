@@ -318,7 +318,9 @@ export async function factoryView({ container, params, shell }) {
     return sheet;
   }
 
+  const startGeneration = paneGeneration;
   await loadList();
+  if (paneGeneration !== startGeneration) return; // ya se abrió «Nuevo encargo» mientras cargaba
   if (engagementId) await openEngagement();
   else pane.append(emptyState({ title: "Fábrica de software", text: "Un encargo lleva el trabajo de un cliente desde el brief hasta la propuesta, con requisitos, desglose y presupuesto.", action: h("button", { class: "button primary", type: "button", onclick: showNewForm }, "Nuevo encargo") }));
 }
