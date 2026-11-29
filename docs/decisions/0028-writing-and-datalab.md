@@ -1,6 +1,6 @@
 # ADR-0028: Writing y Data Lab
 
-- **Estado:** Aceptada
+- **Estado:** Aceptada; la persistencia de Data Lab la **revisa ADR-0030**
 - **Fecha:** 2026-11-29
 
 ## Contexto
@@ -35,6 +35,10 @@ por el modelo es no confiable y no se destruyen datos del usuario.
   del chat.
 
 ### Data Lab
+
+> **Revisión (ADR-0030, 2026-11-29):** el procesamiento sigue en el navegador, pero el usuario puede
+> «Guardar en Archivos» (almacenamiento común) y «Abrir desde Archivos». Lo que sigue describe el
+> diseño original; donde dice que no se guarda, rige ADR-0030.
 
 - El archivo (CSV, TSV o JSON; ≤ 10 MB, ≤ 100 000 filas, ≤ 200 columnas) se procesa **en el navegador**
   (`frontend/js/dataset.js`): no se sube ni se guarda, y se pierde al recargar. Parser CSV RFC 4180 con

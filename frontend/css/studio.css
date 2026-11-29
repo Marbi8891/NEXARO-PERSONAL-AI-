@@ -542,6 +542,18 @@ tbody tr:hover { background: var(--accent-soft); }
 .datalab-payload { max-height: 320px; margin: 0; padding: var(--space-3); overflow: auto; border-radius: var(--radius-sm); background: var(--code-bg); color: var(--text); font-family: var(--font-mono); font-size: var(--fs-xs); line-height: 1.5; }
 .datalab-answer { max-width: 720px; margin-top: var(--space-3); }
 
+/* ---------- Archivos (ADR-0030) ---------- */
+.files-table th[scope="row"] { min-width: 12rem; background: none; color: var(--text); font-weight: 400; text-align: left; }
+.file-name { display: block; overflow-wrap: anywhere; font-weight: 600; }
+.file-meta { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-xs); }
+.files-table select { min-height: 32px; max-width: 14rem; padding: 0 var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); color: var(--text); font: inherit; font-size: var(--fs-xs); }
+.file-actions { display: flex; flex-wrap: wrap; gap: var(--space-1); justify-content: flex-end; }
+.files-page .datalab-filter .hint { margin: 0; }
+.datalab-or { display: flex; justify-content: center; margin-top: var(--space-3); }
+.stored-files-menu { min-width: 260px; max-height: 50vh; overflow-y: auto; }
+.project-file { display: flex; align-items: center; gap: var(--space-2); }
+.project-file > a { flex: 1; min-width: 0; }
+
 /* ---------- Acceso ---------- */
 .auth { min-height: 100vh; background: var(--bg); }
 .auth-card { max-width: 400px; padding: var(--space-6); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--panel); box-shadow: none; }
@@ -597,6 +609,7 @@ tbody tr:hover { background: var(--accent-soft); }
   .writing-list { max-height: 30dvh; border-right: 0; border-bottom: 1px solid var(--border); }
   .writing-sheet { padding: var(--space-4) var(--space-3); }
   .writing-text { min-height: 40dvh; }
+  .files-table select { min-height: var(--touch-target); font-size: 1rem; }
   .writing-meta select, .assist-row input, .assist-row select, .datalab-filter input, .datalab-filter select, .datalab-ask textarea { min-height: var(--touch-target); font-size: 1rem; }
   .launcher-actions .icon-button { width: var(--touch-target); height: var(--touch-target); }
   .auth-card { padding: var(--space-5); }

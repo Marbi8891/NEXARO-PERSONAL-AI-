@@ -122,6 +122,27 @@ async function uploadPdf(orgId, file, title) {
   return data;
 }
 
+// Almacenamiento común (ADR-0030): el archivo viaja crudo con su tipo; el servidor comprueba el
+// contenido. `content` es un File o un Blob; `name` el nombre con extensión.
+async function raw(path, { method = "GET", body, type } = {}) {
+  let response;
+  try {
+    response = await fetch(path, { method, credentials: "same-origin", headers: type ? { "Content-Type": type } : undefined, body });
+  } catch {
+    throw new ApiError(0, "No se ha podido conectar con el servidor.");
+  }
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    if (response.status === 401) unauthorizedHandler();
+    throw new ApiError(response.status, messageFrom(data, response.status));
+  }
+  return response;
+}
+function fileQuery(params) {
+  const query = new URLSearchParams(Object.entries(params).filter(([, value]) => value !== null && value !== undefined && value !== ""));
+  return query.size ? `?${query}` : "";
+}
+
 export const api = {
   me: () => request("/api/auth/me", { session: false }),
   login: (email, password) => request("/api/auth/login", { method: "POST", body: { email, password }, session: false }),
@@ -160,6 +181,15 @@ export const api = {
   restoreWriting: (documentId, version) => request(`/api/writing/${id(documentId)}/versions/${Number(version)}/restore`, { method: "POST" }),
   assistWriting: (documentId, body) => request(`/api/writing/${id(documentId)}/assist`, { method: "POST", body }),
   analyzeData: (summary, question, projectId = null) => request("/api/datalab/analyze", { method: "POST", body: { summary, question, project_id: projectId } }),
+  files: ({ projectId = null, kind = null } = {}) => request(`/api/files${fileQuery({ project_id: projectId, kind })}`),
+  uploadFile: async (content, name, { projectId = null, source = "files" } = {}) =>
+    (await raw(`/api/files${fileQuery({ name, project_id: projectId, source })}`, { method: "POST", body: content, type: content.type || "application/octet-stream" })).json(),
+  file: (fileId) => request(`/api/files/${id(fileId)}`),
+  fileText: async (fileId) => (await raw(`/api/files/${id(fileId)}/content`)).text(),
+  fileUrl: (fileId) => `/api/files/${id(fileId)}/content`,
+  updateFile: (fileId, body) => request(`/api/files/${id(fileId)}`, { method: "PATCH", body }),
+  deleteFile: (fileId) => request(`/api/files/${id(fileId)}`, { method: "DELETE" }),
+  fileToKnowledge: (orgId, fileId) => request(`/api/organizations/${id(orgId)}/documents/from-file/${id(fileId)}`, { method: "POST" }),
   chat: (message, conversationId) => request("/api/chat", { method: "POST", body: { message, conversation_id: conversationId } }),
 
   adminUsers: () => request("/api/admin/users"),

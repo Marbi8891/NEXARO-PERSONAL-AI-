@@ -254,3 +254,10 @@ class DataAnalyzeRequest(BaseModel):
     summary: DataSummary
     project_id: str | None = Field(default=None, max_length=64)
     model: str | None = MODEL_FIELD
+
+
+class FileUpdateRequest(BaseModel):
+    """Renombrar o mover a un proyecto (ADR-0030). `project_id: null` lo saca del proyecto."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    project_id: str | None = Field(default=None, max_length=64)

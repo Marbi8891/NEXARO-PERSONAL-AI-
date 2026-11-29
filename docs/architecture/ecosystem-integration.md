@@ -65,6 +65,10 @@ erDiagram
     users ||--o{ writing_documents : posee
     projects |o--o{ conversations : agrupa
     projects |o--o{ writing_documents : agrupa
+    users ||--o{ files : posee
+    projects |o--o{ files : agrupa
+    file_blobs ||--o{ files : contenido
+    files |o--o{ documents : "copia en Conocimiento"
     writing_documents ||--o{ writing_versions : versiona
     organizations ||--o{ memberships : tiene
     users ||--o{ memberships : pertenece
@@ -97,10 +101,13 @@ experiencia (`productivity`, `data`).
 **Herramientas.** Hoy solo `documents`: el usuario la activa, el backend comprueba que el agente
 la tiene y que el usuario tiene `documents:read`, y audita `agent.tool`.
 
-**Archivos.** No hay almacenamiento de archivos: un adjunto del chat o de Conocimiento se convierte
-en documento de texto de una organización; Data Lab no sube nada.
+**Archivos (ADR-0030).** Un único almacenamiento: `nexaro_core/files` y `/api/files`. Cada archivo
+es de un usuario (con proyecto opcional); el contenido se guarda una vez por SHA-256 en la base.
+Data Lab guarda y abre desde él (procesa en el navegador), Writing exporta a él, la página del
+proyecto lo lista y Conocimiento copia su texto con `documents:write`. El chat todavía convierte
+los adjuntos directamente en documentos de una organización.
 
-**Proyecto.** Agrupa conversaciones y documentos de Writing; aporta instrucciones, organización de
+**Proyecto.** Agrupa conversaciones, documentos de Writing y archivos; aporta instrucciones, organización de
 documentos, agente y modelo a chat, Writing y Data Lab. La página del proyecto lista ambos.
 
 ## 6. Fronteras de seguridad
@@ -119,14 +126,17 @@ documentos, agente y modelo a chat, Writing y Data Lab. La página del proyecto 
 
 | Integración | Qué falta | Bloqueo |
 |---|---|---|
-| Almacenamiento de archivos común | Diseño de dónde y cómo se guardan (volumen, cuotas, retención, borrado, antivirus) | **NEEDS_HUMAN**: decisión de arquitectura y de datos personales |
-| Data Lab → archivos | Depende de lo anterior; hoy es deliberadamente local (ADR-0028) | Lo anterior + DECISION REVIEW de ADR-0028 |
+| Chat → archivos | Guardar los adjuntos en el almacenamiento común además de (o en vez de) convertirlos en documento | Bajo; decidir el flujo de adjuntar |
+| Research, agentes, Workspace → archivos | Consumidores del almacenamiento común | Esas experiencias aún no existen |
 | Conocimiento de usuario o de proyecto | Documentos sin organización | Ampliar `documents` con propietario usuario/proyecto (migración) |
 | Obsidian en Conocimiento | Interfaz y uso como fuente de recuperación | Ninguno técnico; decidir si se indexa o se consulta en vivo |
 | Clasificación de tarea → modelo | Modelo por tipo de tarea (código, investigación) | Varios modelos instalados y benchmark local |
 | Política de privacidad por petición | «Sensible → solo local» con nube activada | Nube no configurada hoy |
 | Registro de herramientas | Esquema, permisos y ejecución genéricos | Necesario antes de Automations y Security Lab |
-| Historial de ejecuciones de agentes | Usar o retirar `agent_runs` | Depende del registro de herramientas |
+| Historial de ejecuciones de agentes | Usar `agent_runs` (reservada) para agentes de organización | Registro de herramientas; agentes integrados/personales exigen decisión de esquema ([reserved-tables.md](reserved-tables.md)) |
+| RAG vectorial | Usar `embeddings` (reservada) | Embeddings en el gateway y modelo de embeddings |
+| Tasks | Usar `tasks` (reservada) | Interfaz y API de tareas |
+| Catálogo de modelos por organización | Usar `model_providers` (reservada) como filtro del gateway | Necesidad de restringir modelos por organización |
 | Memoria | Hechos persistentes por usuario/proyecto, editables | Diseño de privacidad (qué se guarda y cómo se borra) |
 | Agentes personales en Writing/Data Lab | Instrucciones del agente personal del proyecto | Bajo; siguiente iteración |
 | Repositorios externos (ERP, OWASP auditor) | Adaptadores como herramientas de agente | Registro de herramientas |
@@ -139,12 +149,11 @@ documentos, agente y modelo a chat, Writing y Data Lab. La página del proyecto 
 2. Agentes personales y de organización en Writing y Data Lab (mismo `AgentProfile`).
 3. Registro de herramientas común (esquema, permiso, auditoría) migrando `documents`.
 4. Conocimiento por proyecto/usuario y Obsidian como fuente.
-5. Almacenamiento de archivos, tras la decisión NEEDS_HUMAN.
+5. ~~Almacenamiento de archivos~~: hecho (ADR-0030). Siguiente: adjuntos del chat.
 6. Model Arena y Prompt Studio sobre el gateway y la biblioteca existentes.
 7. Automations, Security Lab y Research encima de 3–5.
 
-## Decisiones pendientes
+## Decisiones tomadas (2026-11-29)
 
-- **Tablas sin uso de la migración 2** (`embeddings`, `agent_runs`, `tasks`, `model_providers`): no se
-  borran (no se destruyen datos ni esquema sin migración aprobada). Propuesta: usarlas cuando
-  lleguen los puntos 3–7 o retirarlas con una migración explícita. NEEDS_HUMAN.
+- Almacenamiento común de archivos: ADR-0030.
+- Tablas reservadas de la migración 2: se conservan y se preparan ([reserved-tables.md](reserved-tables.md)).

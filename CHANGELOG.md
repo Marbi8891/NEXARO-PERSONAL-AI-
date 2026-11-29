@@ -1,5 +1,17 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/nexaro-file-storage` (apilada sobre el PR #34)
+
+### Añadido
+- **Almacenamiento común de archivos** (ADR-0030): migración 17 (SQLite y PostgreSQL) con `files`, `file_blobs` (contenido una vez por SHA-256) y `documents.file_id`; servicio `nexaro_core/files`; API `/api/files` (subir, listar, metadatos, descargar como adjunto, renombrar, mover a proyecto, borrar) con tipos comprobados por contenido, cuota y auditoría; `FILE_MAX_BYTES` y `FILE_QUOTA_BYTES`.
+- Vista **Archivos** (`#/files`) y en Experiencias.
+- Data Lab: «Guardar en Archivos» y «Abrir desde Archivos» (el procesamiento sigue en el navegador). Writing: exportar «A Archivos (.md)». Proyectos: sección Archivos. Conocimiento: `POST /documents/from-file/{file_id}`.
+- Auditoría de las tablas reservadas (`docs/architecture/reserved-tables.md`) y contrato en `tests/unit/test_reserved_tables.py`.
+
+### Cambiado
+- ADR-0028 revisada por ADR-0030 (persistencia de Data Lab).
+- Writing avisa si falla el guardado automático al salir de la vista.
+
 ## [Sin publicar] — rama `feat/nexaro-ecosystem-integration` (apilada sobre el PR #33)
 
 ### Añadido

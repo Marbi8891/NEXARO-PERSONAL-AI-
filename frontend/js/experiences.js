@@ -8,6 +8,7 @@ export const EXPERIENCES = [
   { id: "projects", href: "#/projects", name: "Proyectos", icon: "projects", category: "Trabajo", description: "Conversaciones agrupadas con instrucciones, documentos y agente comunes." },
   { id: "writing", href: "#/writing", name: "Writing", icon: "writing", category: "Trabajo", description: "Correos, informes, artículos y currículums con versiones y propuestas del asistente." },
   { id: "datalab", href: "#/datalab", name: "Data Lab", icon: "datalab", category: "Trabajo", description: "CSV y JSON en el navegador: estadísticas, filtros, limpieza, gráficos y preguntas a la IA." },
+  { id: "files", href: "#/files", name: "Archivos", icon: "files", category: "Conocimiento", description: "Almacenamiento común: los usan Data Lab, Writing, los proyectos y Conocimiento." },
   { id: "agents", href: "#/agents", name: "Agentes", icon: "agents", category: "IA", description: "Agentes integrados y los tuyos, con instrucciones y herramientas." },
   { id: "prompts", href: "#/prompts", name: "Biblioteca de prompts", icon: "library", category: "IA", description: "Plantillas con variables, versiones y catálogo para llevar al chat." },
   { id: "models", href: "#/models", name: "Modelos", icon: "models", category: "IA", description: "Modelos instalados en el proveedor y su estado." },

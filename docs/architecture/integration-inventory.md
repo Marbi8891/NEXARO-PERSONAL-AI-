@@ -50,7 +50,7 @@ código que lo use), **Duplicado**.
 | Agentes personales | Sí | `/api/agents/custom` | Agentes | `user_agents` | Reutilizable |
 | Agentes de organización | Sí | `/api/organizations/{org}/agents` | Agentes | `agents` | Reutilizable |
 | Perfil de agente común (`AgentProfile`) | Sí | — | — | — | Reutilizable: los tres tipos de agente convergen aquí |
-| Historial de ejecuciones de agentes | No | — | — | `agent_runs` (tabla sin uso) | **Sin uso** / Falta |
+| Historial de ejecuciones de agentes | No | — | — | `agent_runs` (reservada) | **Reservada** para agentes de organización ([reserved-tables.md](reserved-tables.md)) |
 | Registro de herramientas | Mínimo: `TOOL_PERMISSIONS = {"documents": "documents:read"}` | — | interruptor de documentos | — | **Ampliar**: una sola herramienta; sin esquema ni ejecución genérica |
 | Auditoría de uso de herramientas | Sí: `agent.tool` | — | — | `audit_events` | Reutilizable |
 | Memoria del asistente | No (solo historial por conversación) | — | — | — | Falta |
@@ -61,14 +61,14 @@ código que lo use), **Duplicado**.
 |---|---|---|---|---|---|
 | Conocimiento (documentos por organización, fragmentos, búsqueda léxica con raíces, respuestas con fuentes) | Sí: `personal_ai/documents.py` | `/api/organizations/{org}/documents*` | Conocimiento, chat (opt-in), adjuntar | `documents`, `document_chunks` | Reutilizable. Interfaz de recuperación común: `docs.search` |
 | Documentos de usuario o de proyecto (sin organización) | No | — | — | — | Falta: hoy el conocimiento siempre pertenece a una organización |
-| Embeddings / RAG vectorial | No | — | — | `embeddings` (tabla sin uso) | **Sin uso** |
+| Embeddings / RAG vectorial | No | — | — | `embeddings` (reservada, contrato verificado) | **Reservada** para Conocimiento/RAG ([reserved-tables.md](reserved-tables.md)) |
 | PDF a texto | Sí: `personal_ai/pdf.py` | `/documents/pdf` | Conocimiento, adjuntar | — | Reutilizable |
 | Obsidian Vault (solo lectura, lista de correos permitidos) | Sí: `nexaro_core/obsidian` | `/api/obsidian/*` | **No** | — | **Integrar**: backend sin interfaz ni conexión con Conocimiento |
-| Almacenamiento de archivos común | **No**. Los adjuntos se convierten en documentos de texto; Data Lab procesa en el navegador | — | — | — | Falta (decisión de arquitectura pendiente, NEEDS_HUMAN) |
+| Almacenamiento de archivos común | Sí (ADR-0030): `nexaro_core/files`, contenido por SHA-256 en la base | `/api/files*`, `/documents/from-file/{id}` | Archivos, Data Lab, Writing, Proyectos | `files`, `file_blobs`, `documents.file_id` | **Nuevo**. Pendiente: chat, Research, agentes, Workspace |
 | Proyectos | Sí | `/api/projects*` | Proyectos | `projects`, `conversations.project_id`, `writing_documents.project_id` | **Ampliado**: ahora agrupan también documentos de Writing |
 | Biblioteca de prompts | Sí | `/api/organizations/{org}/prompts*`, `/api/prompt-catalogue` | Biblioteca | `prompts`, `prompt_versions` | Reutilizable |
-| Tareas | No | — | — | `tasks` (tabla sin uso; permisos `tasks:*` sembrados) | **Sin uso** |
-| Proveedores de modelo en BD | No (se configuran por entorno) | — | — | `model_providers` (tabla sin uso) | **Sin uso** |
+| Tareas | No | — | — | `tasks` (reservada; permisos `tasks:*` sembrados) | **Reservada** para Tasks ([reserved-tables.md](reserved-tables.md)) |
+| Proveedores de modelo en BD | No (se configuran por entorno) | — | — | `model_providers` (reservada) | **Reservada** como catálogo por organización del AI Router ([reserved-tables.md](reserved-tables.md)) |
 | Suscripciones | Solo alta al crear organización | — | — | `subscriptions` | Sin uso funcional (preparación de monetización) |
 
 ## Experiencias
@@ -77,7 +77,8 @@ código que lo use), **Duplicado**.
 |---|---|---|---|---|---|---|
 | Chat | Sí | Sí | conversaciones y mensajes | Sí (`chat`, `api` con clave) | Sí | Integrada |
 | Writing | Sí | Sí | documentos y versiones | Sí (`writing`) | Sí: instrucciones, agente y modelo del proyecto | **Integrada** (ADR-0029) |
-| Data Lab | Sí (solo análisis) | Sí | ninguna, a propósito (ADR-0028) | Sí (`datalab`) | Sí, opcional | **Integrada**; sin almacenamiento de archivos |
+| Data Lab | Sí (análisis) | Sí | archivos comunes, si el usuario guarda (ADR-0030) | Sí (`datalab`) | Sí, opcional | **Integrada**: guarda y abre desde Archivos; procesa en el navegador |
+| Archivos | Sí | Sí | `files`, `file_blobs` | — | Sí | **Nueva** (ADR-0030) |
 | Conocimiento | Sí | Sí | sí | Sí (preguntas) | Por organización | Integrada; Writing ya escribe en ella |
 | Finanzas (gastos) | Sí | Sí | `expenses` | No usa IA | No | Módulo de negocio independiente |
 | Agentes, Biblioteca, Modelos, Desarrollador, Organizaciones, Panel, Seguridad, Administración | Sí | Sí | sí | — | — | Integrados en la navegación común |
@@ -87,8 +88,9 @@ código que lo use), **Duplicado**.
 
 Ninguno en el código: un solo gateway, una sola autenticación, un solo historial, un solo registro
 de agentes (tres orígenes que convergen en `AgentProfile`) y una sola configuración. Las únicas
-redundancias son **esquemas sin uso** de la migración 2 (`embeddings`, `agent_runs`, `tasks`,
-`model_providers`). No se borran: ver ecosystem-integration.md, «Decisiones pendientes».
+redundancias aparentes son las **tablas reservadas** de la migración 2 (`embeddings`, `agent_runs`,
+`tasks`, `model_providers`): se conservan por decisión del propietario y están auditadas en
+[reserved-tables.md](reserved-tables.md).
 
 ## Repositorios del ecosistema
 
