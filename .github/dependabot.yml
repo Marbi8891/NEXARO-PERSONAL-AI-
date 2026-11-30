@@ -25,6 +25,20 @@ updates:
     schedule:
       interval: weekly
 
+  # Sandbox de código (ADR-0041): imagen base y pytest/ruff fijados.
+  - package-ecosystem: pip
+    directory: /infrastructure/sandbox
+    schedule:
+      interval: weekly
+    groups:
+      sandbox:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: /infrastructure/sandbox
+    schedule:
+      interval: weekly
+
   - package-ecosystem: npm
     directory: /tests/frontend
     schedule:

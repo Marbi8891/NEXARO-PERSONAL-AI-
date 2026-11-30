@@ -1,0 +1,117 @@
+# Sandbox de ejecución de código (ADR-0041). OPCIONAL: sin este archivo NEXARO valida el código
+# sin ejecutarlo y lo dice (NOT_EXECUTED). Uso:
+#   1. Imagen del sandbox (una vez y al cambiar versiones):
+#        docker build -t nexaro-sandbox-python:1 infrastructure/sandbox
+#   2. En .env: NEXARO_RUNNER_TOKEN=<32+ caracteres aleatorios>
+#        PowerShell: -join ((48..57)+(97..122) | Get-Random -Count 48 | % {[char]$_})
+#        bash:       openssl rand -hex 32
+#   3. docker compose -f compose.yaml -f compose.sandbox.yaml up -d --build
+#
+# Solo `docker-proxy` ve el socket de Docker. El runner habla con él por una red interna y el
+# backend habla con el runner por otra; ninguno publica puertos. Cada ejecución es un contenedor
+# nuevo sin red, raíz de solo lectura, uid 65534, sin capacidades y con memoria/CPU/procesos
+# limitados, que se borra al terminar (apps/runner/nexaro_runner/docker_api.py).
+#
+# Límite conocido: quien controle el runner puede pedir a Docker un contenedor privilegiado (el
+# proxy filtra rutas de la API, no el contenido). Por eso el runner no expone nada, exige token,
+# corre sin privilegios y solo construye contenedores con opciones fijas en código.
+services:
+  backend:
+    environment:
+      NEXARO_CODE_RUNNER_URL: "http://runner:8100"
+      NEXARO_RUNNER_TOKEN: "${NEXARO_RUNNER_TOKEN:?Define NEXARO_RUNNER_TOKEN (32+ caracteres) en .env}"
+    networks:
+      - runner_net
+
+  runner:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nexaro-runner
+    restart: unless-stopped
+    command: ["uvicorn", "nexaro_runner.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8100"]
+    environment:
+      NEXARO_RUNNER_TOKEN: "${NEXARO_RUNNER_TOKEN:?Define NEXARO_RUNNER_TOKEN (32+ caracteres) en .env}"
+      NEXARO_RUNNER_DOCKER_HOST: "tcp://docker-proxy:2375"
+      NEXARO_CODE_SANDBOX_IMAGE: "${NEXARO_CODE_SANDBOX_IMAGE:-nexaro-sandbox-python:1}"
+      NEXARO_CODE_SANDBOX_MEMORY_LIMIT: "${NEXARO_CODE_SANDBOX_MEMORY_LIMIT:-512m}"
+      NEXARO_CODE_SANDBOX_CPU_LIMIT: "${NEXARO_CODE_SANDBOX_CPU_LIMIT:-1}"
+      NEXARO_CODE_SANDBOX_NETWORK_DISABLED: "${NEXARO_CODE_SANDBOX_NETWORK_DISABLED:-true}"
+      LOG_LEVEL: "${LOG_LEVEL:-INFO}"
+    networks:
+      - runner_net
+      - docker_api
+    depends_on:
+      - docker-proxy
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 256m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8100/health', timeout=2).status == 200 else 1)"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  docker-proxy:
+    # ASSUMPTION: fija una versión o digest tras la primera descarga (DOCKER_PROXY_IMAGE en .env).
+    image: "${DOCKER_PROXY_IMAGE:-tecnativa/docker-socket-proxy:latest}"
+    container_name: nexaro-docker-proxy
+    restart: unless-stopped
+    environment:
+      # Solo la API de contenedores (crear, arrancar, esperar, logs, matar, borrar).
+      CONTAINERS: "1"
+      POST: "1"
+      # Todo lo demás cerrado de forma explícita: sin imágenes (no hay pull), exec, redes,
+      # volúmenes, build, swarm ni información del sistema.
+      IMAGES: "0"
+      EXEC: "0"
+      NETWORKS: "0"
+      VOLUMES: "0"
+      BUILD: "0"
+      COMMIT: "0"
+      SERVICES: "0"
+      SWARM: "0"
+      NODES: "0"
+      TASKS: "0"
+      SECRETS: "0"
+      CONFIGS: "0"
+      PLUGINS: "0"
+      SYSTEM: "0"
+      AUTH: "0"
+      DISTRIBUTION: "0"
+      INFO: "0"
+      EVENTS: "0"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - docker_api
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 64m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  # internal: sin salida a Internet ni al anfitrión.
+  runner_net:
+    internal: true
+  docker_api:
+    internal: true

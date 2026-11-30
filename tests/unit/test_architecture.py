@@ -53,3 +53,16 @@ def test_domain_modules_do_not_import_fastapi() -> None:
         (ROOT / "products").rglob("*.py")
     )
     assert violations(files, {"fastapi", "starlette"}) == []
+
+
+def test_runner_is_isolated_from_the_backend() -> None:
+    """ADR-0041: el runner es el único componente que habla con Docker. No importa el backend,
+    el dominio ni la base de datos (superficie mínima), y nadie importa el runner."""
+    runner = list((ROOT / "apps" / "runner").rglob("*.py"))
+    assert runner
+    forbidden = {"nexaro_api", "nexaro_core", "products", "ai_gateway", "code_validation"}
+    assert violations(runner, forbidden) == []
+    others = [
+        f for base in ("packages", "products", "apps/api") for f in (ROOT / base).rglob("*.py")
+    ]
+    assert violations(others, {"nexaro_runner"}) == []

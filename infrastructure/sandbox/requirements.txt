@@ -1,0 +1,4 @@
+# Herramientas del sandbox de código (ADR-0041). Versiones fijadas: el código del modelo solo ve esto
+# y la biblioteca estándar (code_validation.engine.SANDBOX_MODULES debe coincidir).
+pytest==9.2.0
+ruff==0.17.6

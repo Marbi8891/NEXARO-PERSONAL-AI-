@@ -7,7 +7,7 @@ WORKDIR /app
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PYTHONPATH=/app:/app/packages:/app/apps/api
+    PYTHONPATH=/app:/app/packages:/app/apps/api:/app/apps/runner
 
 # Parches de seguridad de Debian publicados después de la imagen base (p. ej. zlib1g,
 # CVE-2026-85091, mientras el digest de arriba no los incluya).
@@ -27,6 +27,8 @@ RUN pip install --no-cache-dir -r requirements/base.txt \
 COPY packages ./packages
 COPY products ./products
 COPY apps/api ./apps/api
+# Mismo código e imagen para el runner del sandbox (compose.sandbox.yaml, ADR-0041).
+COPY apps/runner ./apps/runner
 # La imagen es autosuficiente: en desarrollo, compose.yaml la sustituye por un bind mount de solo lectura.
 COPY frontend ./frontend
 
