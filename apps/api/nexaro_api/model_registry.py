@@ -24,7 +24,10 @@ async def collect(ctx: AppContext, days: int) -> dict[str, Any]:
     for route in routes:
         for model in route.get("installed_models") or []:
             installed.setdefault(_canonical_model(str(model["name"])), model)
-    configured = {_canonical_model(r["model"]): r for r in routes}
+    # Un mismo modelo puede estar en varias rutas (proveedores distintos): se guardan todas.
+    configured: dict[str, list[dict[str, Any]]] = {}
+    for route in routes:
+        configured.setdefault(_canonical_model(route["model"]), []).append(route)
 
     details_of = getattr(provider, "model_details", None)
     details = await details_of(list(installed)) if details_of and installed else None
@@ -50,10 +53,9 @@ async def collect(ctx: AppContext, days: int) -> dict[str, Any]:
         meta = installed.get(name, {})
         found = details.get(name) if details else None
         declared: dict[str, Any] = found if isinstance(found, dict) else {}
-        config = configured.get(name)
+        configs = configured.get(name, [])
         providers = {r["provider"] for r in usage_by_model.get(name, [])}
-        if config is not None:
-            providers.add(config["provider"])
+        providers |= {c["provider"] for c in configs}
         if name in installed:
             is_installed: bool | None = True
         elif providers and providers <= listed:
@@ -65,8 +67,8 @@ async def collect(ctx: AppContext, days: int) -> dict[str, Any]:
                 # El nombre tal como lo lista el proveedor (sirve para desinstalarlo).
                 "name": str(meta.get("name", name)),
                 "installed": is_installed,
-                "configured": config is not None,
-                "cloud": bool(config and config.get("cloud")),
+                "configured": bool(configs),
+                "cloud": any(c.get("cloud") for c in configs),
                 "loaded": None if loaded is None else name in loaded,
                 "parameter_size": meta.get("parameter_size"),
                 "quantization": meta.get("quantization"),

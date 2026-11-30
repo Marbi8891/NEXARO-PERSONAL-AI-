@@ -115,7 +115,13 @@ def test_installed_and_loaded_unknown_are_not_false(settings: Settings) -> None:
 
     gateway = Gateway(
         {"fake": BrokenPs(), "respaldo": FakeProvider()},
-        [Route("fake", "qwen2.5:3b"), Route("respaldo", "otro:7b"), Route("fake", "falta:1b")],
+        [
+            Route("fake", "qwen2.5:3b"),
+            Route("respaldo", "otro:7b"),
+            Route("fake", "falta:1b"),
+            Route("respaldo", "comun:3b"),
+            Route("fake", "comun:3b"),
+        ],
         GatewayPolicy(),
     )
     with TestClient(create_app(settings, chat_provider=gateway)) as client:
@@ -129,4 +135,5 @@ def test_installed_and_loaded_unknown_are_not_false(settings: Settings) -> None:
     assert models["otro:7b"]["installed"] is None, "su proveedor no lista: no se sabe"
     assert models["falta:1b"]["installed"] is False, "su proveedor listó y no está"
     assert models["falta:1b"]["configured"] is True
+    assert models["comun:3b"]["installed"] is None, "otra ruta con un proveedor que no lista"
     assert all(m["loaded"] is None for m in models.values())
