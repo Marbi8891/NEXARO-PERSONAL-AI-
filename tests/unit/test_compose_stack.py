@@ -152,3 +152,17 @@ def test_compose_config_bundled_mode_adds_ollama_on_its_own_network() -> None:
     assert "host_ip: 127.0.0.1" in result.stdout
     services = _compose("config", "--services", COMPOSE_PROFILES="ollama").stdout.split()
     assert sorted(services) == ["backend", "ollama"]
+
+
+def test_ai_tuning_variables_from_env_reach_the_backend() -> None:
+    """Compose no copia el .env al contenedor: sin esta lista, AI_TIMEOUT_SECONDS y compañía
+    del .env se ignoraban y el backend usaba siempre los valores por defecto."""
+    for name in (
+        "AI_TIMEOUT_SECONDS",
+        "AI_MAX_RETRIES",
+        "OLLAMA_NUM_CTX",
+        "OLLAMA_KEEP_ALIVE",
+        "CAREER_URL_FETCH_ENABLED",
+        "CAREER_FETCH_TIMEOUT_SECONDS",
+    ):
+        assert re.search(rf'^\s+{name}: "\$\{{{name}:-[^}}]+\}}"$', BACKEND, re.MULTILINE), name

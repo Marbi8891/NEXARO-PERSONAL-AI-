@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from ai_gateway.errors import PolicyError, ProviderError
 from ai_gateway.schemas import ChatMessage, CompletionRequest
+from nexaro_api.assist import ai_http_error
 from nexaro_api.deps import (
     Ctx,
     OrgAccess,
@@ -266,7 +267,7 @@ async def ask(
     except PolicyError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ProviderError as exc:
-        raise HTTPException(status_code=502, detail="Error al consultar el servicio de IA") from exc
+        raise ai_http_error(exc) from exc
     finally:
         lease.release()
     return {"answer": result.content, "sources": [_hit(h) for h in hits]}

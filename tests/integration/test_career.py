@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from ai_gateway.errors import ProviderTimeoutError
 from ai_gateway.schemas import CompletionRequest, CompletionResult
 from nexaro_core.database import Database
 from tests.conftest import HEADERS, FakeProvider, audit_actions
@@ -480,7 +481,7 @@ def test_offer_from_url(
     failed = ana.post(
         f"{API}/applications/from-url", json={"url": "https://e.example.com/rota"}, headers=HEADERS
     )
-    assert failed.status_code == 422 and "pega el texto" in failed.json()["detail"]
+    assert failed.status_code == 422 and "pega el texto" in failed.json()["detail"]["message"]
 
     # Otra persona puede guardar el mismo enlace: los duplicados son por usuario.
     bea = logged_in("bea@example.com")
@@ -497,6 +498,23 @@ def test_offer_from_url_can_be_disabled(app: Any, logged_in: Factory) -> None:
         f"{API}/applications/from-url", json={"url": "https://e.example.com/o"}, headers=HEADERS
     )
     assert response.status_code == 403
+
+
+def test_extract_reports_the_real_ai_failure(
+    logged_in: Factory, provider: ScriptedProvider
+) -> None:
+    """El caso del informe: «Extraer con IA» con un modelo grande que no responde a tiempo."""
+    ana = logged_in("ana@example.com")
+    path = f"{API}/applications/{new_application(ana)['id']}"
+
+    async def slow(request: CompletionRequest) -> CompletionResult:
+        raise ProviderTimeoutError("http://ollama:11434 timeout")
+
+    provider.complete = slow  # type: ignore[method-assign]
+    response = ana.post(f"{path}/extract", json={}, headers=HEADERS)
+    assert response.status_code == 504
+    assert response.json()["detail"]["code"] == "model_timeout"
+    assert "11434" not in response.text
 
 
 def test_match_is_rejected_when_requirements_were_replaced(logged_in: Factory) -> None:

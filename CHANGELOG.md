@@ -1,5 +1,17 @@
 # Changelog
 
+## [Sin publicar] — rama `fix/ai-error-diagnostics`
+
+### Corregido
+- **«Error al consultar el servicio de IA» ocultaba la causa real** (ADR-0039). Modelo no descargado, falta de memoria, tiempo agotado, Ollama caído y error HTTP salían con el mismo mensaje y no se registraba nada. Ahora cada causa tiene su código y mensaje (`detail: {code, message}`, evento SSE `error` con `code`) y el gateway registra cada intento (proveedor, modelo, causa, estado HTTP de Ollama, latencia; nunca el prompt).
+- El proveedor Ollama distingue 404 (modelo no descargado → 422 con mensaje claro), errores de memoria (`model_out_of_memory`, 503) y otros estados HTTP; antes todo era «respuesta no válida».
+- **`AI_TIMEOUT_SECONDS`, `AI_MAX_RETRIES`, `OLLAMA_NUM_CTX`, `OLLAMA_KEEP_ALIVE` y `CAREER_*` del `.env` no llegaban al contenedor**: Compose solo pasa las variables listadas en `environment`. Ahora sí (con los mismos valores por defecto).
+- Los modelos de razonamiento (deepseek-r1, qwq) devolvían su bloque `<think>` dentro de la respuesta y rompían la lectura de los formatos por líneas (Empleo, Fábrica): se elimina en las respuestas no en streaming.
+
+### Añadido
+- Empleo: estado de espera con fase y segundos, errores diferenciados con «Reintentar» y, si la web no se deja leer, «Pegar el texto» conservando el enlace. Detección de páginas CAPTCHA/antibots (`url_captcha`) y códigos estables para cada fallo de lectura.
+- Chat: el asistente sabe que no abre enlaces (no inventa su contenido) y, si el mensaje lleva uno, se ofrece «Analizar el enlace en Empleo» con el enlace ya puesto.
+
 ## [Sin publicar] — rama `feat/career-assistant`
 
 ### Añadido

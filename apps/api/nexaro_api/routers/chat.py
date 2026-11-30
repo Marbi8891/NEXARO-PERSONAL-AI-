@@ -8,6 +8,7 @@ from fastapi.responses import StreamingResponse
 
 from ai_gateway.errors import PolicyError, ProviderError
 from ai_gateway.router import ROUTER_TASKS
+from nexaro_api.assist import ai_http_error
 from nexaro_api.deps import (
     Ctx,
     CurrentUser,
@@ -127,8 +128,7 @@ async def chat(request: Request, body: ChatRequest, user: CurrentUser, ctx: Ctx)
     except PolicyError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ProviderError as exc:
-        # El detalle del proveedor (URLs internas, etc.) no se devuelve al cliente.
-        raise HTTPException(status_code=502, detail="Error al consultar el servicio de IA") from exc
+        raise ai_http_error(exc) from exc
     finally:
         lease.release()
 

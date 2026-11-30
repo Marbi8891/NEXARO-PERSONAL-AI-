@@ -253,6 +253,80 @@ def test_names_resolving_to_internal_addresses_are_rejected(
     asyncio.run(fetch._resolve_public("empleo.example.com", 443))  # pública: no lanza
 
 
+# ---------------------------------------------------------------- causas para la interfaz
+
+
+def _code(url: str, handler: Callable[[httpx.Request], httpx.Response], **kw: Any) -> str:
+    with pytest.raises(OfferFetchError) as caught:
+        run(url, handler, **kw)
+    return caught.value.code
+
+
+def test_each_failure_has_a_stable_code() -> None:
+    url = "https://e.example.com/o"
+    assert _code(url, lambda r: page("no", status=403)) == "url_blocked"
+    assert _code(url, lambda r: page("no", status=429)) == "url_blocked"
+    assert _code(url, lambda r: page("no", status=404)) == "url_not_found"
+    assert _code(url, lambda r: page("no", status=500)) == "url_unreachable"
+    assert _code(url, lambda r: page("<p>x</p>" * 3000), max_bytes=1000) == "url_too_large"
+    assert _code(url, lambda r: page(f"<p>{BODY}</p>", peer=("10.0.0.1", 443))) == "url_forbidden"
+
+    def timeout(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("t")
+
+    def refused(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("c")
+
+    assert _code(url, timeout) == "url_timeout"
+    assert _code(url, refused) == "url_unreachable"
+    with pytest.raises(OfferFetchError) as caught:
+        check_url("http://169.254.169.254/")
+    assert caught.value.code == "url_forbidden"
+    with pytest.raises(OfferFetchError) as caught:
+        check_url("ftp://e.example.com/")
+    assert caught.value.code == "url_invalid"
+
+
+@pytest.mark.parametrize(
+    "markup",
+    [
+        "<html><head><title>Just a moment...</title></head><body>Checking</body></html>",
+        '<script src="https://geo.captcha-delivery.com/captcha/?initialCid=x"></script>',
+        '<div class="g-recaptcha" data-sitekey="k"></div><p>Verifica que eres humano</p>',
+        '<iframe src="https://challenges.cloudflare.com/turnstile"></iframe>',
+        '<script src="https://hcaptcha.com/1/api.js"></script>',
+    ],
+)
+def test_captcha_pages_are_reported_as_such(markup: str) -> None:
+    padded = markup + f"<p>{BODY}</p>"  # aunque haya texto de sobra, no es la oferta
+    with pytest.raises(OfferFetchError, match="CAPTCHA") as caught:
+        extract_offer("https://e.example.com/o", padded, 60_000)
+    assert caught.value.code == "url_captcha"
+
+
+def test_jobposting_wins_over_a_captcha_widget_on_the_same_page() -> None:
+    posting = {
+        "@type": "JobPosting",
+        "title": "Administrativo",
+        "description": BODY,
+        "hiringOrganization": {"name": "ACME"},
+    }
+    markup = (
+        f'<script type="application/ld+json">{json.dumps(posting)}</script>'
+        '<div class="g-recaptcha"></div>'
+    )
+    offer = extract_offer("https://e.example.com/o", markup, 60_000)
+    assert offer.method == "jobposting" and offer.fields["title"] == "Administrativo"
+
+
+def test_empty_page_text_is_reported() -> None:
+    with pytest.raises(OfferFetchError) as caught:
+        extract_offer(
+            "https://e.example.com/o", "<html><body><script>x</script></body></html>", 1000
+        )
+    assert caught.value.code == "url_empty"
+
+
 # ------------------------------------------------- revisión de seguridad (CodeRabbit, PR #47)
 
 

@@ -11,7 +11,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from ai_gateway.errors import PolicyError, ProviderError
+from ai_gateway.errors import PolicyError, ProviderError, describe_error
 from ai_gateway.router import ROUTER_MODEL, Task, select_model
 from ai_gateway.schemas import ChatMessage, CompletionRequest
 from nexaro_api.context import AppContext
@@ -22,6 +22,15 @@ from products.personal_ai.custom_agents import AgentNotFoundError, AgentProfile
 from products.personal_ai.guard import REFUSAL, restricted_topic
 from products.personal_ai.projects import get_project
 from products.personal_ai.prompts import build_system_prompt
+
+
+def ai_http_error(exc: Exception, *, structured: bool = True) -> HTTPException:
+    """Respuesta HTTP para un fallo de IA, con la causa (modelo no descargado, timeout, memoria,
+    Ollama caído...) y sin detalles internos. `structured`: detail = {code, message}; si no, solo
+    el mensaje (API pública /api/v1, cuyo contrato es un texto)."""
+    info = describe_error(exc)
+    detail: Any = {"code": info.code, "message": info.message} if structured else info.message
+    return HTTPException(status_code=info.status, detail=detail)
 
 
 def project_context(
@@ -111,7 +120,7 @@ async def complete_once(
     except PolicyError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ProviderError as exc:
-        raise HTTPException(status_code=502, detail="Error al consultar el servicio de IA") from exc
+        raise ai_http_error(exc) from exc
     finally:
         lease.release()
     truncated = bool(result.metrics and result.metrics.done_reason == "length")

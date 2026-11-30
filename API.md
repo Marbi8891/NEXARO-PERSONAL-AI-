@@ -48,7 +48,7 @@ Configuración Docker: `OBSIDIAN_VAULT_HOST_PATH` define el Vault del host; el c
 | GET | `/models` | sesión | modelos que se pueden elegir, descubiertos en el proveedor principal (Ollama `/api/tags`; nada fijo en código): `{provider, cloud, default_model, selectable, available, default_installed, fallback, models[{name, size_bytes, parameter_size, quantization}]}` (`cloud`: si el proveedor principal es de nube; `null` sin gateway). `available: false` si el proveedor no responde (lista vacía, no inventada); `selectable: false` si el proveedor no sabe listar modelos |
 | POST | `/chat` | sesión | Campo opcional `model`: nombre de un modelo instalado o `auto`. Con nombre, ese modelo se usa en el proveedor principal **sin respaldo**: si no está instalado responde 422 con un mensaje claro (en streaming, evento `error`) y no se guarda el turno. `auto` vuelve al modelo configurado con sus rutas de respaldo. Sin `model` se usa el de la conversación. La elección se guarda en la conversación (`conversation.model`, `null` = automático) solo cuando el turno produce respuesta. |
 | POST | `/chat` | sesión | `{message, conversation_id?, document_organization_id?, agent?, mode?}` → `{conversation_id, answer, agent, sources?}`. `agent`: `general` (por defecto), `developer`, `security`, `research`, `productivity`, `data` o `tutor`; 422 si no existe. `mode` (`general`/`tutor`, ADR-0020) se mantiene por compatibilidad y solo cuenta si no hay `agent`. Lo mismo en `/chat/stream` y `/api/v1/chat`. Con `document_organization_id` se consultan los documentos de esa organización: el agente debe tener la herramienta `documents` (403 «Este agente no puede consultar documentos» si no, p. ej. el tutor) y el usuario el permiso `documents:read` (404 si no es miembro, 403 sin permiso). `sources` lista los fragmentos usados. Cada uso o denegación de la herramienta queda en la auditoría como `agent.tool` (agente, herramienta, organización; nunca el contenido) |
-| POST | `/chat/stream` | sesión | mismo cuerpo; respuesta `text/event-stream` con eventos JSON `start` (`conversation_id`, `agent` y `context`: `project` {id, name, instructions} o `null`, `documents_organization_id`, `agent`, `model`; ADR-0027), `sources` (solo con documentos; `sources`), `token` (`content`), `done` (`truncated`, `metrics`) o `error` (`message`). 404 antes de emitir si la conversación es ajena. Cerrar la conexión cancela la generación y se guarda lo generado |
+| POST | `/chat/stream` | sesión | mismo cuerpo; respuesta `text/event-stream` con eventos JSON `start` (`conversation_id`, `agent` y `context`: `project` {id, name, instructions} o `null`, `documents_organization_id`, `agent`, `model`; ADR-0027), `sources` (solo con documentos; `sources`), `token` (`content`), `done` (`truncated`, `metrics`) o `error` (`code`, `message`; códigos en «Errores de IA»). 404 antes de emitir si la conversación es ajena. Cerrar la conexión cancela la generación y se guarda lo generado |
 | GET | `/conversations` | sesión | solo las del usuario |
 | GET/POST | `/projects` | sesión | proyectos propios (ADR-0027): lista con `conversation_count`, `last_activity` y `has_instructions`; crear con `{name, description?, instructions?, document_organization_id?, agent?, model?}` (201; 422 nombre repetido o datos no válidos; 404 si la organización no es tuya o 403 sin `documents:read`) |
 | GET/PATCH/DELETE | `/projects/{id}` | sesión | detalle con `conversations`; PATCH parcial; DELETE (204) conserva las conversaciones sin proyecto. Un proyecto ajeno es 404 |
@@ -222,5 +222,27 @@ Bajo `/organizations/{id}/prompts`. `prompts:read` (todos los roles) y `prompts:
 400 operación no permitida (p. ej. sobre uno mismo o el último admin), 401 sin sesión o clave no válida
 (mismo mensaje para clave inexistente, revocada o caducada), 403 origen/rol/permiso/registro cerrado,
 404 recurso ajeno, 409 conflicto (correo o identificador duplicado, límite de claves), 422 validación
-(también cuando la política del gateway rechaza la entrada), 429 limitación de intentos, 502 fallo del
-proveedor de IA (sin detalles).
+(también cuando la política del gateway rechaza la entrada), 429 limitación de intentos, 500/502/503/504
+fallos de IA (ver abajo).
+
+### Errores de IA (ADR-0039)
+
+Las rutas internas responden `detail: {code, message}`; el evento SSE `error` lleva los mismos campos;
+`/api/v1` mantiene `detail` como texto (el `message`). Nunca incluyen URLs internas ni el texto del
+proveedor: eso queda en el log del gateway (`ai error provider=… model=…` con `error_kind`, `detail`,
+`provider_status`, `latency_ms`).
+
+| HTTP | `code` | Causa |
+|---|---|---|
+| 422 | — (`detail` texto) | modelo no descargado (Ollama 404) o rechazo de la política |
+| 504 | `model_timeout` | el modelo no respondió en `AI_TIMEOUT_SECONDS` (no se reintenta) |
+| 503 | `model_out_of_memory` | Ollama no tiene memoria para cargar el modelo |
+| 503 | `provider_unavailable` | no se puede conectar con Ollama (se reintenta `AI_MAX_RETRIES`) |
+| 502 | `provider_error` | Ollama respondió con otro error o una respuesta no válida |
+| 500 | `internal_error` | fallo inesperado |
+| SSE | `incomplete_response` | el flujo terminó sin `done` |
+
+Lectura de ofertas por enlace (`/career/applications/from-url`): 422 con `detail: {code, message}`,
+`code` ∈ `url_invalid`, `url_forbidden` (dirección interna, SSRF), `url_blocked` (401/403/429),
+`url_captcha` (verificación antibots), `url_not_found`, `url_unreachable`, `url_timeout`,
+`url_too_large`, `url_empty`, `url_unreadable`.

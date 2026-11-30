@@ -1,4 +1,5 @@
 import json
+import re
 import time
 from collections.abc import AsyncIterator
 from typing import Any
@@ -8,6 +9,8 @@ import httpx
 from ai_gateway.errors import (
     ModelNotAvailableError,
     ProviderError,
+    ProviderHTTPError,
+    ProviderResourceError,
     ProviderTimeoutError,
     ProviderUnavailableError,
 )
@@ -34,6 +37,47 @@ def _pull_error(status: int, body: bytes) -> Exception:
             "Ese modelo no existe en la biblioteca de Ollama. Revisa el nombre y la etiqueta."
         )
     return ProviderError(f"Ollama rechazó la descarga ({status})")
+
+
+_ERROR_DETAIL_MAX_CHARS = 300
+_RESOURCE_MARKERS = ("memory", "killed", "insufficient", "resource")
+# Modelos de razonamiento (deepseek-r1, qwq...) escriben su razonamiento entre <think> y </think>.
+_THINK_RE = re.compile(r"<think>.*?(?:</think>|\Z)", re.DOTALL | re.IGNORECASE)
+
+
+def _error_text(body: bytes) -> str:
+    """Texto de error de Ollama (`{"error": "..."}`), recortado. Solo para logs."""
+    raw = body.decode("utf-8", "replace")
+    try:
+        parsed = json.loads(raw)
+        if isinstance(parsed, dict) and isinstance(parsed.get("error"), str):
+            raw = parsed["error"]
+    except ValueError:
+        pass
+    return raw.strip()[:_ERROR_DETAIL_MAX_CHARS]
+
+
+def _status_error(status: int, body: bytes, model: str) -> Exception:
+    """Traduce una respuesta de error de `/api/chat` a la causa real.
+
+    Ollama responde 404 cuando el modelo no está descargado y 500 con un texto de memoria
+    («model requires more system memory», proceso «killed») cuando no cabe en la RAM.
+    """
+    detail = _error_text(body)
+    lowered = detail.lower()
+    if status == 404 or ("model" in lowered and "not found" in lowered):
+        return ModelNotAvailableError(
+            f"El modelo «{model}» no está descargado en Ollama. Descárgalo en Modelos o elige otro."
+        )
+    if any(marker in lowered for marker in _RESOURCE_MARKERS):
+        return ProviderResourceError(f"Ollama sin recursos para el modelo ({status}): {detail}")
+    return ProviderHTTPError(f"Ollama respondió {status}: {detail}", status=status, detail=detail)
+
+
+def strip_thinking(content: str) -> str:
+    """Quita el bloque de razonamiento de los modelos de tipo «thinking». Si la respuesta queda
+    vacía (el modelo solo razonó), se devuelve vacía: quien llama lo trata como respuesta vacía."""
+    return _THINK_RE.sub("", content).strip() if "<think>" in content.lower() else content
 
 
 class OllamaProvider:
@@ -114,14 +158,15 @@ class OllamaProvider:
                 json=self._payload(request, stream=False),
                 timeout=self._timeout(request),
             )
-            response.raise_for_status()
+            if response.status_code >= 400:
+                raise _status_error(response.status_code, response.content, request.model)
             body = response.json()
-            content = body["message"]["content"]
+            content = strip_thinking(body["message"]["content"])
         except httpx.TimeoutException as exc:
             raise ProviderTimeoutError("Ollama agotó el tiempo de espera") from exc
         except httpx.TransportError as exc:
             raise ProviderUnavailableError("Ollama no está disponible") from exc
-        except (httpx.HTTPStatusError, KeyError, TypeError, ValueError) as exc:
+        except (KeyError, TypeError, ValueError) as exc:
             raise ProviderError("Respuesta no válida de Ollama") from exc
 
         total_ms = (time.perf_counter() - started) * 1000
@@ -151,13 +196,14 @@ class OllamaProvider:
                 timeout=self._timeout(request),
             ) as response:
                 if response.status_code >= 400:
-                    raise ProviderError("Respuesta no válida de Ollama")
+                    body = await response.aread()
+                    raise _status_error(response.status_code, body, request.model)
                 async for line in response.aiter_lines():
                     if not line.strip():
                         continue
                     chunk = json.loads(line)
                     if "error" in chunk:
-                        raise ProviderError("Ollama devolvió un error durante la generación")
+                        raise _status_error(500, line.encode(), request.model)
                     content = chunk.get("message", {}).get("content") or ""
                     if content:
                         if ttft_ms is None:
