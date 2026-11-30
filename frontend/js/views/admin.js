@@ -302,16 +302,17 @@ function measured(usage) {
   const sum = (key) => usage.reduce((total, u) => total + (u[key] ?? 0), 0);
   const ok = sum("ok");
   const errors = sum("errors");
-  const weighted = (key) => {
-    const rows = usage.filter((u) => typeof u[key] === "number" && u.ok);
-    const n = rows.reduce((total, u) => total + u.ok, 0);
-    return n ? rows.reduce((total, u) => total + u[key] * u.ok, 0) / n : null;
+  // Cada media pesa por las muestras que la forman, no por todas las correctas.
+  const weighted = (key, samples) => {
+    const rows = usage.filter((u) => typeof u[key] === "number" && u[samples] > 0);
+    const n = rows.reduce((total, u) => total + u[samples], 0);
+    return n ? rows.reduce((total, u) => total + u[key] * u[samples], 0) / n : null;
   };
   return {
     requests: sum("requests"),
     errorRate: ok + errors ? (errors * 100) / (ok + errors) : null,
-    latency: weighted("avg_latency_ms"),
-    tokensPerSecond: weighted("avg_tokens_per_second"),
+    latency: weighted("avg_latency_ms", "latency_samples"),
+    tokensPerSecond: weighted("avg_tokens_per_second", "tps_samples"),
     lastUsed: usage.map((u) => u.last_used_at).filter(Boolean).sort().at(-1) ?? null,
   };
 }
@@ -349,7 +350,7 @@ async function modelsPanel(panel) {
     rows: routes,
   });
   const rows = registry.models
-    .filter((m) => m.installed !== false || m.usage.length)
+    .filter((m) => m.installed !== false || m.configured || m.usage.length)
     .map((m) => ({ ...m, measured: measured(m.usage) }));
   const ms = (value) => (typeof value === "number" ? `${(value / 1000).toFixed(1)} s` : "—");
   const installed = dataTable({
@@ -357,11 +358,11 @@ async function modelsPanel(panel) {
     empty: { title: "Sin datos", text: "Ollama no responde o no hay modelos instalados." },
     search: false,
     columns: [
-      { key: "name", label: "Modelo", render: (m) => h("div", {}, h("span", { class: "mono" }, m.name), m.loaded ? h("div", { class: "hint" }, "En memoria") : null, m.installed === false ? h("div", { class: "hint" }, "Ya no está instalado") : null) },
+      { key: "name", label: "Modelo", render: (m) => h("div", {}, h("span", { class: "mono" }, m.name), m.loaded ? h("div", { class: "hint" }, "En memoria") : null, m.installed === false ? h("div", { class: "hint" }, m.configured ? "Configurado, no instalado" : "Ya no está instalado") : null) },
       { key: "parameter_size", label: "Parámetros", value: (m) => [m.parameter_size, typeof m.size_bytes === "number" ? gb(m.size_bytes) : null].filter(Boolean).join(" · ") || "—" },
       { key: "context_length", label: "Contexto (tokens)", value: (m) => (typeof m.context_length === "number" ? m.context_length.toLocaleString("es-ES") : "—") },
       { key: "capabilities", label: "Capacidades", value: (m) => (m.capabilities ? m.capabilities.map((c) => CAPABILITY[c] ?? c).join(", ") : "—") },
-      { key: "requests", label: "Peticiones", value: (m) => m.measured?.requests ?? 0 },
+      { key: "requests", label: "Peticiones", value: (m) => m.measured?.requests ?? 0, render: (m) => h("div", {}, String(m.measured?.requests ?? 0), h("div", { class: "hint" }, m.measured?.lastUsed ? `Último uso: ${formatDate(m.measured.lastUsed)}` : "Sin uso")) },
       { key: "error_rate", label: "Fallos", value: (m) => (typeof m.measured?.errorRate === "number" ? `${m.measured.errorRate.toFixed(1)} %` : "—") },
       { key: "latency", label: "Respuesta media", value: (m) => ms(m.measured?.latency) },
       { key: "tps", label: "Tokens/s", value: (m) => (typeof m.measured?.tokensPerSecond === "number" ? m.measured.tokensPerSecond.toFixed(1) : "—") },

@@ -19,8 +19,8 @@ async def collect(ctx: AppContext, days: int) -> dict[str, Any]:
     routes: list[dict[str, Any]] = await describe() if describe is not None else []
 
     installed: dict[str, dict[str, Any]] = {}
-    # Solo se sabe qué está instalado si algún proveedor respondió con su lista.
-    listed = any(route.get("installed_models") is not None for route in routes)
+    # Por proveedor: solo se sabe que un modelo NO está instalado si su proveedor dio su lista.
+    listed = {r["provider"] for r in routes if r.get("installed_models") is not None}
     for route in routes:
         for model in route.get("installed_models") or []:
             installed.setdefault(_canonical_model(str(model["name"])), model)
@@ -29,13 +29,16 @@ async def collect(ctx: AppContext, days: int) -> dict[str, Any]:
     details_of = getattr(provider, "model_details", None)
     details = await details_of(list(installed)) if details_of and installed else None
 
-    loaded: set[str] = set()
+    # None: no se sabe (el proveedor no informa o no respondió), no «no está cargado».
+    loaded: set[str] | None = None
     lister = getattr(provider, "loaded_models", None)
     if lister is not None:
         try:
-            loaded = {_canonical_model(m["name"]) for m in (await lister() or [])}
+            found_loaded = await lister()
         except ProviderError:
-            loaded = set()
+            found_loaded = None
+        if found_loaded is not None:
+            loaded = {_canonical_model(m["name"]) for m in found_loaded}
 
     usage_by_model: dict[str, list[dict[str, Any]]] = {}
     for row in UsageStore(ctx.database).per_model(days):
@@ -48,14 +51,23 @@ async def collect(ctx: AppContext, days: int) -> dict[str, Any]:
         found = details.get(name) if details else None
         declared: dict[str, Any] = found if isinstance(found, dict) else {}
         config = configured.get(name)
+        providers = {r["provider"] for r in usage_by_model.get(name, [])}
+        if config is not None:
+            providers.add(config["provider"])
+        if name in installed:
+            is_installed: bool | None = True
+        elif providers and providers <= listed:
+            is_installed = False
+        else:
+            is_installed = None
         models.append(
             {
                 # El nombre tal como lo lista el proveedor (sirve para desinstalarlo).
                 "name": str(meta.get("name", name)),
-                "installed": (name in installed) if listed else None,
+                "installed": is_installed,
                 "configured": config is not None,
                 "cloud": bool(config and config.get("cloud")),
-                "loaded": name in loaded,
+                "loaded": None if loaded is None else name in loaded,
                 "parameter_size": meta.get("parameter_size"),
                 "quantization": meta.get("quantization"),
                 "size_bytes": meta.get("size_bytes"),

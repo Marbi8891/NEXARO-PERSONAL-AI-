@@ -69,6 +69,7 @@ def test_registry_merges_installed_declared_and_measured(
     [usage] = qwen["usage"]
     assert (usage["requests"], usage["ok"], usage["errors"], usage["denied"]) == (4, 2, 1, 1)
     assert usage["avg_latency_ms"] == 2000.0, "media de las correctas"
+    assert usage["latency_samples"] == 2 and usage["tps_samples"] == 0
     assert usage["error_rate"] == 33.3, "los rechazos por política no cuentan como fallo"
 
     llama = models["llama3.2:latest"]
@@ -99,4 +100,33 @@ def test_registry_without_provider_details(settings: Settings) -> None:
         assert login(client, "root@example.com").status_code == 200
         body = client.get(URL).json()
     assert body["details_available"] is False
-    assert all(m["context_length"] is None and not m["loaded"] for m in body["models"])
+    # Sin /api/ps no se sabe si está en memoria: None, no False.
+    assert all(m["context_length"] is None and m["loaded"] is None for m in body["models"])
+
+
+def test_installed_and_loaded_unknown_are_not_false(settings: Settings) -> None:
+    """Un proveedor de respaldo que no lista modelos no hace «no instalado» a su modelo, y un
+    fallo de /api/ps deja «en memoria» como desconocido."""
+    from tests.conftest import PASSWORD, FakeProvider, login
+
+    class BrokenPs(DescribingFake):
+        async def loaded_models(self) -> list[dict[str, Any]]:
+            raise ProviderUnavailableError("caído")
+
+    gateway = Gateway(
+        {"fake": BrokenPs(), "respaldo": FakeProvider()},
+        [Route("fake", "qwen2.5:3b"), Route("respaldo", "otro:7b"), Route("fake", "falta:1b")],
+        GatewayPolicy(),
+    )
+    with TestClient(create_app(settings, chat_provider=gateway)) as client:
+        from nexaro_core.identity import create_user
+
+        with Database(settings.database_path).connect() as db:
+            uid = create_user(db, "root@example.com", PASSWORD, approved=True)
+            db.execute("UPDATE users SET role = 'admin' WHERE id = ?", (uid,))
+        assert login(client, "root@example.com").status_code == 200
+        models = {m["name"]: m for m in client.get(URL).json()["models"]}
+    assert models["otro:7b"]["installed"] is None, "su proveedor no lista: no se sabe"
+    assert models["falta:1b"]["installed"] is False, "su proveedor listó y no está"
+    assert models["falta:1b"]["configured"] is True
+    assert all(m["loaded"] is None for m in models.values())

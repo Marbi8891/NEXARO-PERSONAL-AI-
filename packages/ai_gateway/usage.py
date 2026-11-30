@@ -194,6 +194,9 @@ class UsageStore:
                        AVG(CASE WHEN status = 'ok' AND generation_ms > 0
                            THEN output_tokens * 1000.0 / generation_ms END)
                            AS avg_tokens_per_second,
+                       COUNT(CASE WHEN status = 'ok' THEN latency_ms END) AS latency_samples,
+                       COUNT(CASE WHEN status = 'ok' AND generation_ms > 0
+                           THEN output_tokens * 1000.0 / generation_ms END) AS tps_samples,
                        MAX(created_at) AS last_used_at
                 FROM model_usage
                 WHERE created_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)
