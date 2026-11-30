@@ -51,6 +51,18 @@ class FakeProvider:
     def __init__(self) -> None:
         self.installed: list[tuple[str, str]] = [("qwen2.5:3b", "3B"), ("llama3.2:latest", "3B")]
 
+    async def loaded_models(self) -> list[dict[str, Any]]:
+        """Uno «cargado» en CPU, como lo informaría Ollama `/api/ps` (panel Operaciones)."""
+        return [
+            {
+                "name": "qwen2.5:3b",
+                "size_bytes": 2_400_000_000,
+                "vram_bytes": 0,
+                "expires_at": "2026-11-30T12:05:00Z",
+                "parameter_size": "3B",
+            }
+        ]
+
     async def list_models(self) -> list[dict[str, Any]]:
         """Modelos «instalados» del proveedor falso (para el selector de modelo)."""
         return [

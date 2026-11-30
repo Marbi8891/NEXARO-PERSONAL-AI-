@@ -111,3 +111,51 @@ def test_unhandled_errors_appear_in_recent_errors(
     app.state.ctx.metrics.record("GET", "/api/x", 500, 1.0, "abc12345")
     errors = admin.get("/api/admin/status").json()["requests"]["recent_errors"]
     assert errors[0]["request_id"] == "abc12345"
+
+
+def test_status_reports_generations_and_loaded_models(
+    logged_in: Callable[..., TestClient], provider: FakeProvider
+) -> None:
+    admin = logged_in("admin@example.com", role="admin")
+    body = admin.get("/api/admin/status").json()
+    assert body["generations"]["active"] == 0
+    assert body["generations"]["limit"] >= 1 and body["generations"]["per_user_limit"] >= 1
+    # El proveedor falso no sabe listar los modelos en memoria: se dice, no se inventa.
+    assert body["ollama"]["loaded"] == {"status": "unsupported", "models": []}
+
+
+async def _loaded() -> list[dict[str, Any]]:
+    return [{"name": "qwen2.5:3b", "size_bytes": 2, "vram_bytes": 0, "expires_at": None}]
+
+
+async def _down() -> list[dict[str, Any]]:
+    from ai_gateway.errors import ProviderUnavailableError
+
+    raise ProviderUnavailableError("caído")
+
+
+@pytest.mark.parametrize(
+    ("lister", "expected"),
+    [
+        (
+            _loaded,
+            {
+                "status": "ok",
+                "models": [
+                    {"name": "qwen2.5:3b", "size_bytes": 2, "vram_bytes": 0, "expires_at": None}
+                ],
+            },
+        ),
+        (_down, {"status": "unreachable", "models": []}),
+    ],
+)
+def test_status_loaded_models_from_provider(
+    logged_in: Callable[..., TestClient],
+    provider: FakeProvider,
+    monkeypatch: pytest.MonkeyPatch,
+    lister: Callable[[], Any],
+    expected: dict[str, Any],
+) -> None:
+    monkeypatch.setattr(provider, "loaded_models", lister, raising=False)
+    admin = logged_in("admin@example.com", role="admin")
+    assert admin.get("/api/admin/status").json()["ollama"]["loaded"] == expected

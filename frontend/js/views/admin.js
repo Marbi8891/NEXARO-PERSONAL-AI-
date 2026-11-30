@@ -380,8 +380,26 @@ async function opsPanel(panel) {
       opsStat("Disco de datos", disk.percent_used === null ? "—" : `${disk.percent_used} %`, `Libre: ${bytes(disk.free_bytes)}`),
       opsStat("Peticiones", String(s.requests.requests_total), `5xx: ${s.requests.requests_by_class["5xx"]}, 4xx: ${s.requests.requests_by_class["4xx"]}`),
       opsStat("Latencia API p50 / p95", lat.p50 === null ? "—" : `${lat.p50} / ${lat.p95} ms`, `${lat.samples} muestras`),
+      s.generations ? opsStat("Generaciones en curso", `${s.generations.active} de ${s.generations.limit}`, `Por encima, el modelo responde «ocupado». Máximo por usuario: ${s.generations.per_user_limit}`) : null,
     ),
   );
+  const LOADED_EMPTY = {
+    ok: { title: "Ningún modelo cargado", text: "Ollama carga un modelo al usarlo y lo descarga tras un rato sin uso." },
+    unreachable: { title: "Ollama no responde", text: "No se puede saber qué modelos hay en memoria." },
+    unsupported: { title: "No disponible", text: "El proveedor configurado no informa de los modelos en memoria." },
+  };
+  const loaded = dataTable({
+    caption: "Modelos en memoria ahora",
+    empty: LOADED_EMPTY[s.ollama.loaded?.status] ?? LOADED_EMPTY.unsupported,
+    search: false,
+    columns: [
+      { key: "name", label: "Modelo", className: "mono" },
+      { key: "size_bytes", label: "Memoria", value: (m) => bytes(m.size_bytes) },
+      { key: "vram_bytes", label: "En GPU", value: (m) => (typeof m.vram_bytes !== "number" ? "—" : m.vram_bytes > 0 ? bytes(m.vram_bytes) : "No (CPU)") },
+      { key: "expires_at", label: "Se descarga", value: (m) => (m.expires_at ? formatDate(m.expires_at) : "—") },
+    ],
+    rows: s.ollama.loaded?.models ?? [],
+  });
   const generation = dataTable({
     caption: "Generación (últimas 24 h)",
     empty: { title: "Sin generaciones", text: "Aparecerán cuando se use el modelo." },
@@ -409,5 +427,5 @@ async function opsPanel(panel) {
     rows: s.requests.recent_errors,
   });
   const refresh = h("button", { class: "button secondary small", type: "button", onclick: () => opsPanel(panel).catch((e) => toast(e.message, { error: true })) }, "Actualizar");
-  clear(panel).append(h("div", { class: "stack" }, refresh, summary, resources, generation.element, errors.element));
+  clear(panel).append(h("div", { class: "stack" }, refresh, summary, resources, loaded.element, generation.element, errors.element));
 }

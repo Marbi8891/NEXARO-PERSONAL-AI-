@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from ai_gateway.errors import ProviderError
 from ai_gateway.usage import UsageStore
 from nexaro_api.context import AppContext
 from nexaro_core.observability.metrics import RequestMetrics
@@ -64,6 +65,27 @@ def _cpu() -> dict[str, Any]:
         "cpus_visible": os.cpu_count(),
         "cpu_quota": quota,
     }
+
+
+async def _loaded_models(provider: Any) -> dict[str, Any]:
+    """Modelos que el proveedor tiene cargados en memoria ahora (Ollama `/api/ps`)."""
+    lister = getattr(provider, "loaded_models", None)
+    if lister is None:
+        return {"status": "unsupported", "models": []}
+    try:
+        models = await lister()
+    except ProviderError:
+        return {"status": "unreachable", "models": []}
+    if models is None:
+        return {"status": "unsupported", "models": []}
+    return {"status": "ok", "models": models}
+
+
+def _generations(ctx: AppContext) -> dict[str, Any]:
+    """Generaciones en curso frente al límite (ConcurrencyGuard): lo que falta para que el
+    modelo rechace peticiones con 503."""
+    limit, per_user = ctx.chat_guard.limits
+    return {"active": ctx.chat_guard.active(), "limit": limit, "per_user_limit": per_user}
 
 
 def _disk(path: Path) -> dict[str, Any]:
@@ -161,6 +183,7 @@ async def collect(ctx: AppContext, metrics: RequestMetrics) -> dict[str, Any]:
             "status": "ok" if reachable else "unreachable",
             "model": ctx.personal_ai.model,
             "model_ready": model_ready,
+            "loaded": await _loaded_models(ctx.provider),
             "routes": [
                 {
                     k: r.get(k)
@@ -177,6 +200,7 @@ async def collect(ctx: AppContext, metrics: RequestMetrics) -> dict[str, Any]:
             "disk": _disk(ctx.settings.database_path.parent),
         },
         "requests": metrics.snapshot(),
+        "generations": _generations(ctx),
         "generation_last_24h": generation,
         "backups": _backups(ctx),
     }

@@ -201,6 +201,36 @@ class OllamaProvider:
         except (httpx.HTTPStatusError, KeyError, TypeError, ValueError) as exc:
             raise ProviderError("Respuesta no válida de Ollama") from exc
 
+    async def loaded_models(self) -> list[dict[str, Any]]:
+        """Modelos cargados ahora en memoria (`/api/ps`): tamaño en memoria, parte en GPU y hasta
+        cuándo seguirán cargados. Lo informa Ollama; aquí no se estima nada."""
+        try:
+            response = await self._http.get(
+                f"{self._base_url}/api/ps", timeout=HEALTH_TIMEOUT_SECONDS
+            )
+            response.raise_for_status()
+            items = response.json()["models"] or []
+            return [
+                {
+                    "name": str(item["name"]),
+                    "size_bytes": item.get("size"),
+                    "vram_bytes": item.get("size_vram"),
+                    "expires_at": item.get("expires_at"),
+                    "parameter_size": (
+                        item["details"].get("parameter_size")
+                        if isinstance(item.get("details"), dict)
+                        else None
+                    ),
+                }
+                for item in items
+            ]
+        except httpx.TimeoutException as exc:
+            raise ProviderTimeoutError("Ollama agotó el tiempo de espera") from exc
+        except httpx.TransportError as exc:
+            raise ProviderUnavailableError("Ollama no está disponible") from exc
+        except (httpx.HTTPStatusError, AttributeError, KeyError, TypeError, ValueError) as exc:
+            raise ProviderError("Respuesta no válida de Ollama") from exc
+
     async def pull_model(self, model: str) -> AsyncIterator[dict[str, Any]]:
         """Descarga un modelo (`/api/pull`) y emite su progreso: `status` y, al descargar,
         `total`/`completed` en bytes. Si el consumidor deja de iterar, se cierra la conexión.

@@ -88,8 +88,14 @@ backend no arranque, sin modificarla.
 
 **Administración → Operaciones** (`GET /api/admin/status`, solo administradores): estado del backend,
 Ollama y el modelo, integridad y versión de la base, agentes, CPU/memoria del contenedor, disco del
-volumen, peticiones y latencia p50/p95, generación de las últimas 24 h, últimos errores 5xx (con su
-`request_id`) y estado de la última copia (escrito por `backup_nexaro.ps1`).
+volumen, peticiones y latencia p50/p95, generaciones en curso frente al límite
+(`CHAT_MAX_CONCURRENT`; por encima, el modelo responde «ocupado»), modelos que Ollama tiene cargados
+en memoria ahora (`/api/ps`: tamaño, si usa GPU y cuándo se descarga), generación de las últimas
+24 h, últimos errores 5xx (con su `request_id`) y estado de la última copia (escrito por
+`backup_nexaro.ps1`).
+
+En Docker Desktop para Windows, la CPU y la memoria que se ven son las de la máquina virtual de
+Docker (WSL2), no las de Windows: sirven para comparar en el tiempo, no como cifra del equipo.
 
 Logs: una línea JSON por evento en la salida del contenedor, con `request_id` (también en la cabecera
 `X-Request-ID` de cada respuesta), sin cuerpos, consultas ni secretos. Rotación por Docker
