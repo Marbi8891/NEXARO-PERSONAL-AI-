@@ -216,7 +216,11 @@ class OllamaProvider:
                     "size_bytes": item.get("size"),
                     "vram_bytes": item.get("size_vram"),
                     "expires_at": item.get("expires_at"),
-                    "parameter_size": (item.get("details") or {}).get("parameter_size"),
+                    "parameter_size": (
+                        item["details"].get("parameter_size")
+                        if isinstance(item.get("details"), dict)
+                        else None
+                    ),
                 }
                 for item in items
             ]
@@ -224,7 +228,7 @@ class OllamaProvider:
             raise ProviderTimeoutError("Ollama agotó el tiempo de espera") from exc
         except httpx.TransportError as exc:
             raise ProviderUnavailableError("Ollama no está disponible") from exc
-        except (httpx.HTTPStatusError, KeyError, TypeError, ValueError) as exc:
+        except (httpx.HTTPStatusError, AttributeError, KeyError, TypeError, ValueError) as exc:
             raise ProviderError("Respuesta no válida de Ollama") from exc
 
     async def pull_model(self, model: str) -> AsyncIterator[dict[str, Any]]:

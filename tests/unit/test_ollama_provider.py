@@ -212,3 +212,17 @@ def test_loaded_models_errors_are_provider_errors() -> None:
         )
     with pytest.raises(ProviderError):
         asyncio.run(provider_with(lambda r: httpx.Response(500)).loaded_models())
+
+
+def test_loaded_models_tolerates_odd_details_and_keeps_unknown_vram() -> None:
+    body = {"models": [{"name": "x", "details": 1}, {"name": "y", "details": None}]}
+    models = asyncio.run(provider_with(lambda r: httpx.Response(200, json=body)).loaded_models())
+    assert [(m["name"], m["parameter_size"], m["vram_bytes"]) for m in models] == [
+        ("x", None, None),
+        ("y", None, None),
+    ]
+    # Un elemento que no es un objeto es una respuesta no válida, no un fallo del panel.
+    with pytest.raises(ProviderError):
+        asyncio.run(
+            provider_with(lambda r: httpx.Response(200, json={"models": ["x"]})).loaded_models()
+        )
