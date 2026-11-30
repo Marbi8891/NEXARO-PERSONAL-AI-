@@ -244,5 +244,5 @@ proveedor: eso queda en el log del gateway (`ai error provider=… model=…` co
 
 Lectura de ofertas por enlace (`/career/applications/from-url`): 422 con `detail: {code, message}`,
 `code` ∈ `url_invalid`, `url_forbidden` (dirección interna, SSRF), `url_blocked` (401/403/429),
-`url_captcha` (verificación antibots), `url_not_found`, `url_unreachable`, `url_timeout`,
+`url_captcha` (verificación antibots), `url_js_required` (la web exige JavaScript/cookies o comprueba si eres un robot, p. ej. InfoJobs), `url_not_found`, `url_unreachable`, `url_timeout`,
 `url_too_large`, `url_empty`, `url_unreadable`.

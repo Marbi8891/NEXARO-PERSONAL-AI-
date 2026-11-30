@@ -448,3 +448,54 @@ def test_one_deadline_covers_a_slow_trickle() -> None:
             )
         )
     assert time.perf_counter() - started < 2
+
+
+# Página real que InfoJobs devuelve a una lectura sin navegador (30-11-2026): 200, sin CAPTCHA
+# reconocible y con texto suficiente; antes se guardaba como si fuera la oferta.
+INFOJOBS_WALL = """<html><head><title>InfoJobs</title></head><body><main>
+<h1>Algo no ha ido bien</h1>
+<ul>
+<li>Comprueba que JavaScript esté habilitado en tu navegador.</li>
+<li>Verifica que no tengas ningún plugin que pueda impedir la carga de JavaScript.</li>
+<li>Asegúrate de que no redirijas tu tráfico a través de un proxy.</li>
+<li>Habilita las cookies y JavaScript antes de recargar la página.</li>
+</ul>
+<p>Si el problema persiste, ponte en contacto con nuestro servicio de atención al cliente.</p>
+</main></body></html>"""
+
+
+@pytest.mark.parametrize(
+    "markup",
+    [
+        INFOJOBS_WALL,
+        "<main><p>Please enable JavaScript and cookies to continue. "
+        + "We need to make sure you are not a robot. " * 6
+        + "</p></main>",
+        "<main><p>Checking your browser before accessing the site. " * 8 + "</p></main>",
+        "<main><p>Hemos detectado tráfico inusual desde tu red. " * 8 + "</p></main>",
+    ],
+)
+def test_javascript_or_robot_walls_are_not_taken_as_offers(markup: str) -> None:
+    with pytest.raises(OfferFetchError, match="pega el texto") as caught:
+        extract_offer("https://www.infojobs.net/madrid/x/of-i1", markup, 60_000)
+    assert caught.value.code == "url_js_required"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Desarrollador/a web. Requisitos: JavaScript, React y Node. Habilidades de comunicación. ",
+        "Técnico/a de soporte: activar cuentas, revisar cookies de sesión y navegadores. ",
+        "Auxiliar administrativo. Valorable experiencia con JavaScript para automatizar hojas. ",
+    ],
+)
+def test_offers_that_mention_javascript_are_still_read(body: str) -> None:
+    offer = extract_offer("https://e.example.com/o", f"<main><p>{body * 8}</p></main>", 60_000)
+    assert offer.method == "page_text" and body.split(".")[0] in offer.text
+
+
+def test_a_long_real_offer_with_a_cookie_banner_is_still_read() -> None:
+    markup = (
+        f"<main><p>{BODY * 6}</p><p>Habilita las cookies para una mejor experiencia.</p></main>"
+    )
+    assert "facturación" in extract_offer("https://e.example.com/o", markup, 60_000).text

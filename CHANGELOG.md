@@ -1,5 +1,10 @@
 # Changelog
 
+## [Sin publicar] — rama `fix/career-js-wall`
+
+### Corregido
+- **Empleo tomaba la página de bloqueo de InfoJobs por la oferta.** InfoJobs responde a una lectura sin navegador con «Comprueba que JavaScript esté habilitado… Habilita las cookies…» (200, sin CAPTCHA reconocible) y la IA proponía esas frases como requisitos. Ahora se detectan los muros de JavaScript, cookies y «no eres un robot» (sin JobPosting y con poco texto) y se pide pegar el texto (`url_js_required`). Las ofertas que mencionan JavaScript como requisito se siguen leyendo.
+
 ## [Sin publicar] — rama `security/hardening`
 
 ### Seguridad (ADR-0040, informe en `docs/security/HARDENING_2026-11-30.md`)
