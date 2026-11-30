@@ -554,9 +554,12 @@ def _line(item: dict[str, Any]) -> str:
     if item["description"]:
         text += f". {item['description']}"
     for name, value in item["details"].items():
-        shown = ", ".join(value) if isinstance(value, list) else value
-        if shown:
-            text += f"\n  - {name.replace('_', ' ').capitalize()}: {shown}"
+        label = name.replace("_", " ").capitalize()
+        if isinstance(value, list):
+            if value:  # una viñeta por entrada: las entradas pueden llevar comas dentro
+                text += f"\n  - {label}:" + "".join(f"\n    - {entry}" for entry in value)
+        elif value:
+            text += f"\n  - {label}: {value}"
     return text
 
 

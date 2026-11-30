@@ -296,6 +296,7 @@ PROFILE_FILE: dict[str, Any] = {
             "organization": "OSSA",
             "start_month": "2025-01",
             "end_month": "2025-03",
+            "details": {"funciones": ["Conciliar albaranes, facturas y pedidos", "Compras"]},
         },
         {"kind": "skill", "title": "Conciliación de facturas", "related": "ossa"},
         {"kind": "language", "title": "Inglés", "level": "C1", "related": "ossa"},
@@ -397,6 +398,7 @@ def test_context_document_in_writing(logged_in: Factory, database: Database) -> 
     assert doc["kind"] == "document" and doc["title"] == "Contexto profesional — Ana"
     content = doc["content"]
     assert "## Reglas de uso" in content and "**Auxiliar administrativa** — OSSA" in content
+    assert "  - Funciones:\n    - Conciliar albaranes, facturas y pedidos\n    - Compras" in content
     main, pending = content.split("## Pendiente de verificar")
     assert "SANDO" not in main and "SANDO" in pending
     assert (
