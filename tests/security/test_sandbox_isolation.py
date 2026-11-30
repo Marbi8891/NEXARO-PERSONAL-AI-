@@ -25,6 +25,9 @@ pytestmark = pytest.mark.security
 
 IMAGE = os.environ.get("NEXARO_TEST_SANDBOX_IMAGE", "nexaro-sandbox-python:1")
 SOCKET = os.environ.get("NEXARO_TEST_DOCKER_SOCKET", "/var/run/docker.sock")
+# Por dónde habla el runner con Docker: el socket (por defecto) o un docker-socket-proxy
+# (p. ej. tcp://127.0.0.1:2375) para probar la cadena de compose.sandbox.yaml.
+RUNNER_DOCKER_HOST = os.environ.get("NEXARO_TEST_RUNNER_DOCKER_HOST", f"unix://{SOCKET}")
 TOKEN = "s" * 40
 
 
@@ -46,7 +49,7 @@ pytestmark = [pytest.mark.security, pytest.mark.skipif(PROBLEM is not None, reas
 
 
 def settings(**overrides: Any) -> RunnerSettings:
-    values = {"NEXARO_RUNNER_TOKEN": TOKEN, "NEXARO_RUNNER_DOCKER_HOST": f"unix://{SOCKET}",
+    values = {"NEXARO_RUNNER_TOKEN": TOKEN, "NEXARO_RUNNER_DOCKER_HOST": RUNNER_DOCKER_HOST,
               "NEXARO_CODE_SANDBOX_IMAGE": IMAGE, **overrides}  # fmt: skip
     return RunnerSettings(**values)
 

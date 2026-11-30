@@ -38,31 +38,51 @@ ni socket (lo comprueba `tests/unit/test_compose_sandbox.py`).
 
 ## Verificación realizada (2026-11-30)
 
-Con Docker 29.9 real y una imagen de pruebas equivalente (Python 3.13, pytest 9.1.1, ruff 0.16.9:
-Docker Hub no era accesible desde el entorno de desarrollo, así que la imagen del Dockerfile
-**no se ha construido todavía**; VERIFY en el ThinkPad):
+Entorno: Docker 29.9 real. Docker Hub, GHCR y Quay no eran accesibles, así que las imágenes se
+construyeron con bases locales; lo que cambia respecto a tu máquina se dice en cada fila.
 
-| Caso | Resultado |
-|---|---|
-| Tests reales (3 pasan, 1 falla) | Conteo exacto desde el JUnit de pytest; ~1,1 s por ejecución |
-| Red / DNS / interfaces | Sin conexión ni DNS; solo `lo` |
-| Socket de Docker, montajes del host, secretos en el entorno | Ausentes |
-| Escritura en `/etc`, `/opt`, `/usr`, `/` | Denegada (raíz de solo lectura) |
-| Usuario | uid/euid 65534 |
-| Ejecutable en `/tmp` | Denegado (`noexec`) |
-| Bucle infinito (timeout 5 s) | Cortado a los 5 s |
-| Memoria sin límite | OOM killer, `oom_killed: true` |
-| Fork bomb | Frenada por `pids_limit` |
-| 200 MB a disco / a stdout | Cortado por `ulimit fsize` |
-| Contenedores al terminar | 0 en todos los casos (también tras timeout y fallo al arrancar) |
+| Qué | Cómo | Resultado |
+|---|---|---|
+| Dockerfile del sandbox | `infrastructure/sandbox/Dockerfile` tal cual, solo con `FROM` cambiado a una base local con Python 3.12 y `apt-get` vacío | Se construye: pytest **9.2.0** y ruff **0.17.6** instalados, pip desinstalado, `run.py` 0444, uid 65534, `CMD` correcto |
+| Aislamiento y límites | `tests/security/test_sandbox_isolation.py` con esa imagen | 9/9: sin red ni DNS (solo `lo`), sin socket ni montajes, sin secretos, raíz de solo lectura, uid 65534, `/tmp` noexec; timeout, OOM, fork bomb y disco limitados; punta a punta y bucle de autocorrección `VERIFIED` |
+| Formato JSON de ruff 0.17.6 | Ejecución real con F401, B006 y F821 | Código, mensaje, archivo relativo y línea correctos |
+| Proxy (reglas) | `haproxy.cfg.template` **oficial** de Tecnativa (commit `1d29662`) con HAProxy 2.8 y las variables de este archivo | Permitido: listar, crear, start, wait, kill, json, logs, delete. Bloqueado (403): imágenes y pull, `exec/*/start`, info, eventos, volúmenes, build, redes, system; también con prefijo de versión y ruta codificada (`%69mages`) |
+| Proxy sin capacidades | HAProxy como root con `CapEff` 0 y `no-new-privs` | Abre el socket (es su propietario) y filtra igual: `cap_drop: ALL` es válido |
+| Cadena runner → proxy → Docker | Tests de seguridad con `NEXARO_TEST_RUNNER_DOCKER_HOST=tcp://…` | 9/9; el proxy registró 60 peticiones y 0 denegadas; con el proxy parado, `ConnectError` |
+| `docker compose up` del stack | `compose.yaml` + `compose.sandbox.yaml` **sin modificar** + un override que solo fija imágenes locales (backend y runner desde el `Dockerfile` del repo con `FROM` local; proxy con los archivos de Tecnativa sobre HAProxy de Ubuntu) | Los tres arrancan; backend y runner *healthy*. Backend → runner sí, backend → proxy no (ni resuelve). Runner → proxy sí, runner → Internet no. Solo el proxy tiene el socket. `POST /api/code/validate` con sesión → `VERIFIED`, 4/4 tests reales en ~1 s, logs disponibles, 0 contenedores huérfanos. Al reiniciar el runner, borra un huérfano a través del proxy |
+| Migración 23 en PostgreSQL | `pgserver` (Python 3.12, como CI) | Aplica; paridad de esquema SQLite ↔ PostgreSQL; CHECK de estado; cascada al borrar la conversación |
+| CI completo | Python 3.12, `requirements/dev.txt`, `NEXARO_REQUIRE_POSTGRES=1`, cobertura | ruff, mypy (configuración de CI), 1271 tests, cobertura 93,6 % (umbral 80 %) |
 
-Mutaciones: con raíz escribible, usuario root o red `bridge`, los tests de
-`tests/security/test_sandbox_isolation.py` fallan. Para ejecutarlos:
-`NEXARO_TEST_SANDBOX_IMAGE=nexaro-sandbox-python:1 pytest tests/security/test_sandbox_isolation.py`
-(se omiten sin Docker o sin la imagen).
+**Fallo encontrado y corregido:** el proxy escucha por defecto en `[::]:2375`; sin IPv6 en el
+contenedor HAProxy no arranca y entra en bucle de reinicio. `DISABLE_IPV6: "1"` lo evita (las
+redes internas son IPv4).
+
+### Sin verificar (y por qué)
+
+- **Base Debian por digest y su `apt-get upgrade`**: necesitan Docker Hub. Primera prueba en tu
+  máquina: `docker build -t nexaro-sandbox-python:1 infrastructure/sandbox`.
+- **Imagen real de `tecnativa/docker-socket-proxy`**: se probaron su configuración y su script de
+  arranque oficiales, no su binario de HAProxy (rama LTS en Alpine). Fíjala por digest tras
+  descargarla.
+- **Docker Desktop en Windows**: la documentación de Docker usa `-v /var/run/docker.sock:…` como
+  patrón soportado en Desktop (Hyper-V y WSL 2). Dentro del contenedor el socket aparece como
+  `root:root`, que no afecta porque el proxy corre como root. Si tienes **Enhanced Container
+  Isolation** (planes Business) activado, bloquea montar el socket salvo imágenes permitidas.
+  Comprobación: `docker compose -f compose.yaml -f compose.sandbox.yaml ps` → proxy `Up` sin
+  reinicios.
+- **Ollama real** (`qwen2.5-coder:3b`): latencia, tasa de corrección y si el presupuesto de
+  contexto basta. Los pesos del modelo no eran descargables y una medición aquí no
+  representaría al ThinkPad.
 
 ## Límites conocidos (riesgos aceptados)
 
+- **Con `CONTAINERS=1` pasa todo `/containers/*`**: también crear un *exec* (`POST
+  /containers/{id}/exec`), aunque arrancarlo (`/exec/{id}/start`) está bloqueado. `ALLOW_START` y
+  `ALLOW_STOP` no restringen nada con `CONTAINERS=1`.
+- **El runner y el backend comparten `runner_net`**: el runner puede abrir una conexión al
+  backend; sin sesión ni clave no puede hacer nada con ella.
+- **Limpieza inicial**: si el runner arranca antes que el proxy, la limpieza de huérfanos de ese
+  arranque falla (queda en el log) y se hace en el siguiente; las ejecuciones no se ven afectadas.
 - **El proxy filtra rutas, no el contenido.** Quien controle el runner podría pedir un contenedor
   privilegiado. Mitigación: runner sin puertos, en redes internas, con token, sin privilegios y
   con la especificación del contenedor fija en código (`test_request_cannot_change_isolation`).
@@ -75,6 +95,3 @@ Mutaciones: con raíz escribible, usuario root o red `bridge`, los tests de
 - **Tamaño:** ≤ 120 KB codificados por ejecución (límite de una variable de entorno en Linux).
 - `scripts/quality_eval.py` mantiene su sandbox por CLI: es una herramienta del anfitrión con otro
   uso (evaluar modelos); unificarlo no aporta nada hoy.
-- Imagen del proxy sin fijar por digest (ASSUMPTION): fíjala tras la primera descarga.
-- Docker Desktop en Windows: la ruta `/var/run/docker.sock` dentro de contenedores Linux es la
-  documentada, pero **VERIFY** en el ThinkPad.
