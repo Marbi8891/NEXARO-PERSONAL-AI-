@@ -516,3 +516,19 @@ class CareerMatchRequest(BaseModel):
     model: str | None = Field(default=None, max_length=200)
     # `offer.requirements_revision` de los requisitos revisados (los veredictos son de esos).
     requirements_revision: str = Field(min_length=1, max_length=64)
+
+
+class CodeValidationRequest(BaseModel):
+    """ADR-0041. `answer`: respuesta del modelo con el código (Markdown o {"files": [...]}).
+    `request`: lo que pidió el usuario (de ahí salen los requisitos). `model`: el que generó el
+    código, para corregir con el mismo; «router»/«auto» o nada: NEXARO Router con tarea código."""
+
+    answer: str = Field(min_length=1, max_length=32_000)
+    request: str = Field(default="", max_length=8_000)
+    conversation_id: str | None = Field(default=None, max_length=64)
+    agent: str | None = Field(default=None, min_length=1, max_length=64, pattern=r"^[a-z0-9-]+$")
+    model: str | None = Field(
+        default=None, min_length=1, max_length=200, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$"
+    )
+    self_correct: bool = True
+    truncated: bool = False  # la respuesta se cortó por longitud (evento `done.truncated`)

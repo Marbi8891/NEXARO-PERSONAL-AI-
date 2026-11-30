@@ -200,6 +200,11 @@ async def collect(ctx: AppContext, metrics: RequestMetrics) -> dict[str, Any]:
             "disk": _disk(ctx.settings.database_path.parent),
         },
         "requests": metrics.snapshot(),
+        "code_validation": {
+            "enabled": ctx.settings.code_validation_enabled,
+            "sandbox_configured": ctx.sandbox is not None,
+            **ctx.code_metrics.snapshot(),
+        },
         "generations": _generations(ctx),
         "generation_last_24h": generation,
         "backups": _backups(ctx),

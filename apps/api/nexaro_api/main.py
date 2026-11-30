@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from ai_gateway.providers.base import ChatProvider
 from nexaro_api.bootstrap import migrate
+from nexaro_api.code_validation import recover_interrupted, sandbox_client
 from nexaro_api.context import AppContext
 from nexaro_api.gateway import build_gateway
 from nexaro_api.limits import BodyLimitMiddleware
@@ -20,6 +21,7 @@ from nexaro_api.routers import (
     auth,
     career,
     chat,
+    code_validation,
     dashboard,
     datalab,
     documents,
@@ -137,6 +139,7 @@ def create_app(
             },
         ),
         metrics=RequestMetrics(),
+        sandbox=sandbox_client(settings),
     )
 
     @asynccontextmanager
@@ -149,7 +152,11 @@ def create_app(
             # No se arranca con un esquema a medias ni se silencia el fallo.
             logger.exception("Fallo en la migración; se aborta el arranque")
             raise
+        interrupted = recover_interrupted(database)
+        if interrupted:
+            logger.warning("Validaciones de código interrumpidas por el reinicio: %d", interrupted)
         yield
+        await ctx.code_jobs.shutdown()
         close = getattr(provider, "aclose", None)
         if close is not None:  # cierra el cliente HTTP único hacia Ollama
             await close()
@@ -253,6 +260,7 @@ def create_app(
         reasoning,
         factory,
         career,
+        code_validation,
     ):
         app.include_router(module.router)
     app.include_router(prompts.catalogue_router)
