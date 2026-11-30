@@ -41,6 +41,19 @@ async function login(page, email) {
   await page.waitForSelector(".app");
 }
 
+// Un menú desplegable debe verse entero: Playwright hace clic aunque el elemento esté dentro de
+// un panel de 10 px con barra de desplazamiento, así que se comprueba la geometría real.
+async function assertMenuVisible(page, selector, label) {
+  const panel = page.locator(`${selector}:not([hidden])`);
+  await panel.waitFor();
+  const { height, scroll, client } = await panel.evaluate((el) => ({ height: el.getBoundingClientRect().height, scroll: el.scrollHeight, client: el.clientHeight }));
+  assert.ok(height >= 40 && scroll <= client + 1, `${label}: el menú se ve entero (alto ${height}px, contenido ${scroll}px)`);
+  const item = panel.getByRole("button", { name: label });
+  const box = await item.boundingBox();
+  const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.textContent ?? "", [box.x + box.width / 2, box.y + box.height / 2]);
+  assert.ok(hit.includes(label), `${label}: el botón es el que recibe el clic (encontrado «${hit}»)`);
+}
+
 const shots = [
   ["d-light", "light", { width: 1280, height: 800 }],
   ["d-dark", "dark", { width: 1280, height: 800 }],
@@ -493,6 +506,20 @@ await scenario("proyectos: crear, conversar dentro con su contexto visible y mov
   await page.waitForFunction(() => document.querySelectorAll(".project-page .recent-list li").length === 2);
 });
 
+for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }, { width: 390, height: 844 }]) {
+  await scenario(`cuenta: el menú muestra «Cerrar sesión» y cierra la sesión (${viewport.width}px)`, { scheme: "light", viewport }, async (page) => {
+    await login(page, "admin@x.io");
+    if (viewport.width < 900) await page.getByRole("button", { name: "Abrir navegación" }).click();
+    await page.locator(".user-trigger").click();
+    await assertMenuVisible(page, ".account-menu", "Cerrar sesión");
+    if (viewport.width === 1366) await page.screenshot({ path: `${OUT}d-light-account-menu.png`, clip: { x: 0, y: 380, width: 420, height: 388 } });
+    await page.getByRole("button", { name: "Cerrar sesión" }).click();
+    await page.waitForSelector("form.auth-card");
+    await page.reload();
+    await page.waitForSelector("form.auth-card"); // la sesión no vuelve al recargar
+  });
+}
+
 await scenario("experiencias: buscar, fijar en la barra lateral y ocultar", { scheme: "dark", viewport: { width: 1440, height: 900 } }, async (page) => {
   await login(page, "admin@x.io");
   await page.getByRole("link", { name: "Experiencias" }).click();
@@ -534,6 +561,7 @@ await scenario("writing: documento con propuesta del asistente, versiones y expo
   await page.waitForSelector(".writing-preview .md-heading");
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Exportar" }).click();
+  await assertMenuVisible(page, ".popover.menu", "Markdown (.md)");
   await page.getByRole("button", { name: "Markdown (.md)" }).click();
   assert.equal((await download).suggestedFilename(), "Propuesta para Talleres Ruiz.md");
   await page.getByRole("button", { name: "Versiones" }).click();
