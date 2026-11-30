@@ -226,3 +226,35 @@ def test_loaded_models_tolerates_odd_details_and_keeps_unknown_vram() -> None:
         asyncio.run(
             provider_with(lambda r: httpx.Response(200, json={"models": ["x"]})).loaded_models()
         )
+
+
+def test_show_model_reads_context_and_capabilities() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/api/show"
+        assert json.loads(request.content) == {"model": "qwen2.5:3b"}
+        return httpx.Response(
+            200,
+            json={
+                "details": {"family": "qwen2"},
+                "model_info": {"general.architecture": "qwen2", "qwen2.context_length": 32768},
+                "capabilities": ["completion", "tools"],
+            },
+        )
+
+    assert asyncio.run(provider_with(handler).show_model("qwen2.5:3b")) == {
+        "context_length": 32768,
+        "capabilities": ["completion", "tools"],
+        "family": "qwen2",
+    }
+
+
+def test_show_model_without_optional_fields_says_unknown() -> None:
+    # Versiones antiguas de Ollama no devuelven «capabilities».
+    body = {"model_info": {"general.architecture": "llama"}}
+    assert asyncio.run(provider_with(lambda r: httpx.Response(200, json=body)).show_model("x")) == {
+        "context_length": None,
+        "capabilities": None,
+        "family": None,
+    }
+    with pytest.raises(ProviderError):
+        asyncio.run(provider_with(lambda r: httpx.Response(404)).show_model("x"))

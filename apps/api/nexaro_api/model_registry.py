@@ -1,0 +1,82 @@
+"""Registro de modelos (APEX A3): lo que hay instalado, lo que el proveedor declara de cada uno y
+lo que se ha medido al usarlo. Se calcula en cada consulta a partir de datos reales; no se guarda
+ni se estima nada. Lo que no se sabe va como None.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from ai_gateway.errors import ProviderError
+from ai_gateway.gateway import _canonical_model
+from ai_gateway.usage import UsageStore
+from nexaro_api.context import AppContext
+
+
+async def collect(ctx: AppContext, days: int) -> dict[str, Any]:
+    provider = ctx.provider
+    describe = getattr(provider, "describe", None)
+    routes: list[dict[str, Any]] = await describe() if describe is not None else []
+
+    installed: dict[str, dict[str, Any]] = {}
+    # Por proveedor: solo se sabe que un modelo NO está instalado si su proveedor dio su lista.
+    listed = {r["provider"] for r in routes if r.get("installed_models") is not None}
+    for route in routes:
+        for model in route.get("installed_models") or []:
+            installed.setdefault(_canonical_model(str(model["name"])), model)
+    # Un mismo modelo puede estar en varias rutas (proveedores distintos): se guardan todas.
+    configured: dict[str, list[dict[str, Any]]] = {}
+    for route in routes:
+        configured.setdefault(_canonical_model(route["model"]), []).append(route)
+
+    details_of = getattr(provider, "model_details", None)
+    details = await details_of(list(installed)) if details_of and installed else None
+
+    # None: no se sabe (el proveedor no informa o no respondió), no «no está cargado».
+    loaded: set[str] | None = None
+    lister = getattr(provider, "loaded_models", None)
+    if lister is not None:
+        try:
+            found_loaded = await lister()
+        except ProviderError:
+            found_loaded = None
+        if found_loaded is not None:
+            loaded = {_canonical_model(m["name"]) for m in found_loaded}
+
+    usage_by_model: dict[str, list[dict[str, Any]]] = {}
+    for row in UsageStore(ctx.database).per_model(days):
+        usage_by_model.setdefault(_canonical_model(row["model"]), []).append(row)
+
+    names = sorted(set(installed) | set(configured) | set(usage_by_model))
+    models = []
+    for name in names:
+        meta = installed.get(name, {})
+        found = details.get(name) if details else None
+        declared: dict[str, Any] = found if isinstance(found, dict) else {}
+        configs = configured.get(name, [])
+        providers = {r["provider"] for r in usage_by_model.get(name, [])}
+        providers |= {c["provider"] for c in configs}
+        if name in installed:
+            is_installed: bool | None = True
+        elif providers and providers <= listed:
+            is_installed = False
+        else:
+            is_installed = None
+        models.append(
+            {
+                # El nombre tal como lo lista el proveedor (sirve para desinstalarlo).
+                "name": str(meta.get("name", name)),
+                "installed": is_installed,
+                "configured": bool(configs),
+                "cloud": any(c.get("cloud") for c in configs),
+                "loaded": None if loaded is None else name in loaded,
+                "parameter_size": meta.get("parameter_size"),
+                "quantization": meta.get("quantization"),
+                "size_bytes": meta.get("size_bytes"),
+                "context_length": declared.get("context_length"),
+                "capabilities": declared.get("capabilities"),
+                "family": declared.get("family"),
+                "usage": usage_by_model.get(name, []),
+            }
+        )
+    return {"days": days, "details_available": details is not None, "models": models}

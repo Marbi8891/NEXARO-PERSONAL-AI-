@@ -178,6 +178,42 @@ class UsageStore:
             for row in rows
         ]
 
+    def per_model(self, days: int) -> list[dict[str, Any]]:
+        """Uso observado por modelo (registro de modelos, APEX A3): peticiones, errores por tipo
+        de fallo del proveedor, latencia media de las correctas y última vez usado. Solo lo que
+        se ha medido; un modelo sin uso no aparece."""
+        with self._database.connect() as db:
+            rows = db.execute(
+                """
+                SELECT provider, model, COUNT(*) AS requests,
+                       SUM(CASE WHEN status = 'ok' THEN 1 ELSE 0 END) AS ok,
+                       SUM(CASE WHEN status = 'error' THEN 1 ELSE 0 END) AS errors,
+                       SUM(CASE WHEN status = 'denied' THEN 1 ELSE 0 END) AS denied,
+                       AVG(CASE WHEN status = 'ok' THEN latency_ms END) AS avg_latency_ms,
+                       AVG(CASE WHEN status = 'ok' THEN ttft_ms END) AS avg_ttft_ms,
+                       AVG(CASE WHEN status = 'ok' AND generation_ms > 0
+                           THEN output_tokens * 1000.0 / generation_ms END)
+                           AS avg_tokens_per_second,
+                       COUNT(CASE WHEN status = 'ok' THEN latency_ms END) AS latency_samples,
+                       COUNT(CASE WHEN status = 'ok' AND generation_ms > 0
+                           THEN output_tokens * 1000.0 / generation_ms END) AS tps_samples,
+                       MAX(created_at) AS last_used_at
+                FROM model_usage
+                WHERE created_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)
+                GROUP BY provider, model
+                ORDER BY provider, model
+                """,
+                (f"-{int(days)} days",),
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = {k: (round(v, 1) if isinstance(v, float) else v) for k, v in dict(row).items()}
+            attempts = (item["ok"] or 0) + (item["errors"] or 0)
+            # Los «denied» (política o presupuesto) no son fallos del modelo.
+            item["error_rate"] = round(item["errors"] * 100 / attempts, 1) if attempts else None
+            result.append(item)
+        return result
+
     def daily(self, days: int) -> list[dict[str, Any]]:
         """Peticiones y errores por día en los últimos `days` días (sin rellenar huecos)."""
         with self._database.connect() as db:

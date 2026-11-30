@@ -122,6 +122,12 @@ await scenario("administración: instalar un modelo con progreso", { scheme: "li
   await page.getByRole("button", { name: "Desinstalar gemma3:1b" }).click();
   await page.locator("dialog[open]").getByRole("button", { name: "Desinstalar" }).click();
   await page.getByRole("button", { name: "Desinstalar gemma3:1b" }).waitFor({ state: "detached" });
+  // Registro de modelos (APEX A3): legible y sin desbordar la página.
+  const registry = page.locator("table", { has: page.locator("caption", { hasText: "Registro de modelos" }) });
+  await registry.scrollIntoViewIfNeeded();
+  await registry.screenshot({ path: `${OUT}d-light-admin-registry.png` });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(overflow <= 1, `el registro no desborda la página (${overflow}px)`);
 });
 
 await scenario("writing: redacción natural con cambios marcados", { scheme: "light", viewport: { width: 1440, height: 900 } }, async (page) => {

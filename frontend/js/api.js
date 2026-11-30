@@ -257,6 +257,7 @@ export const api = {
   adminSecurity: (days = 14) => request(`/api/admin/security?days=${days}`),
   adminUsage: () => request("/api/admin/usage"),
   adminModels: () => request("/api/admin/models"),
+  adminModelRegistry: (days = 7) => request(`/api/admin/models/registry?days=${encodeURIComponent(days)}`),
   adminDeleteModel: (name) => request(`/api/admin/models?name=${id(name)}`, { method: "DELETE" }),
   adminStatus: () => request("/api/admin/status"),
   changePassword: (current_password, new_password) => request("/api/auth/password", { method: "POST", body: { current_password, new_password } }),

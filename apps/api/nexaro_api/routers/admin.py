@@ -9,7 +9,7 @@ from fastapi.responses import StreamingResponse
 
 from ai_gateway.errors import ModelNotAvailableError, PolicyError, ProviderError
 from ai_gateway.usage import UsageStore
-from nexaro_api import system_status
+from nexaro_api import model_registry, system_status
 from nexaro_api.deps import AdminUser, Ctx, client_ip, validate_origin
 from nexaro_api.schemas import (
     MODEL_NAME,
@@ -208,6 +208,13 @@ async def admin_models(admin: AdminUser, ctx: Ctx) -> dict[str, Any]:
     """Rutas del gateway: modelo configurado, si está instalado, salud y cortacircuitos."""
     describe = getattr(ctx.provider, "describe", None)
     return {"routes": await describe() if describe is not None else []}
+
+
+@router.get("/models/registry")
+async def admin_model_registry(admin: AdminUser, ctx: Ctx, days: int = 7) -> dict[str, Any]:
+    """Registro de modelos (APEX A3): instalados, configurados y usados, con lo que el proveedor
+    declara (contexto, capacidades) y lo medido en `days` días (peticiones, errores, latencia)."""
+    return await model_registry.collect(ctx, min(max(days, 1), 90))
 
 
 def _sse(payload: dict[str, Any]) -> str:
