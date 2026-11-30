@@ -1,0 +1,34 @@
+# Actualizaciones de dependencias (ADR-0040). Semanal y agrupado para no llenar de PR: cada PR
+# pasa la misma CI (tests, Bandit, pip-audit, Trivy) antes de que la persona decida fusionarlo.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: pip
+    directory: /requirements
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      python:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: npm
+    directory: /tests/frontend
+    schedule:
+      interval: monthly
+    groups:
+      test-tools:
+        patterns: ["*"]

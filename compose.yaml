@@ -26,6 +26,24 @@ services:
       AI_MAX_RETRIES: "${AI_MAX_RETRIES:-1}"
       CAREER_URL_FETCH_ENABLED: "${CAREER_URL_FETCH_ENABLED:-true}"
       CAREER_FETCH_TIMEOUT_SECONDS: "${CAREER_FETCH_TIMEOUT_SECONDS:-10}"
+      CAREER_FETCH_MAX_BYTES: "${CAREER_FETCH_MAX_BYTES:-3000000}"
+      # Modo y límites de seguridad (ADR-0040). Valores por defecto = los de Settings (lo
+      # comprueba tests/unit/test_compose_stack.py). Con NEXARO_ENV=production la aplicación se
+      # niega a arrancar sin COOKIE_SECURE=true y orígenes https.
+      NEXARO_ENV: "${NEXARO_ENV:-development}"
+      LOG_LEVEL: "${LOG_LEVEL:-INFO}"
+      LOG_FORMAT: "${LOG_FORMAT:-json}"
+      CHAT_REQUESTS_PER_MINUTE: "${CHAT_REQUESTS_PER_MINUTE:-30}"
+      CHAT_MAX_CONCURRENT: "${CHAT_MAX_CONCURRENT:-2}"
+      CHAT_MAX_CONCURRENT_PER_USER: "${CHAT_MAX_CONCURRENT_PER_USER:-2}"
+      MAX_BODY_BYTES: "${MAX_BODY_BYTES:-2097152}"
+      FILE_MAX_BYTES: "${FILE_MAX_BYTES:-10485760}"
+      FILE_QUOTA_BYTES: "${FILE_QUOTA_BYTES:-524288000}"
+      AI_MAX_INPUT_CHARS: "${AI_MAX_INPUT_CHARS:-32000}"
+      AI_MAX_OUTPUT_TOKENS: "${AI_MAX_OUTPUT_TOKENS:-2048}"
+      OBSIDIAN_REQUESTS_PER_MINUTE: "${OBSIDIAN_REQUESTS_PER_MINUTE:-60}"
+      # La nube (AI_ALLOW_CLOUD, BEDROCK_*, SAGEMAKER_*) NO se pasa a propósito: este despliegue
+      # es solo local y así un .env copiado de otro entorno no puede activarla.
       # Acceso remoto privado (REMOTE_ACCESS.md): añade aquí la URL https de Tailscale Serve y
       # activa COOKIE_SECURE=true en .env. El puerto sigue publicado solo en 127.0.0.1.
       ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-http://127.0.0.1:8001,http://localhost:8001}"

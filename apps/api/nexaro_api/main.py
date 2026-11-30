@@ -65,6 +65,12 @@ CONTENT_SECURITY_POLICY = (
 )
 # Swagger UI necesita recursos externos y scripts en línea: solo fuera de producción.
 CSP_EXEMPT_PATHS = ("/docs", "/redoc", "/openapi.json")
+# CSRF (ADR-0040): toda petición que cambia estado en /api/ con la cookie de sesión debe traer un
+# Origin permitido. Las rutas también lo comprueban (`validate_origin`); este filtro global es la
+# segunda capa, para que una ruta nueva que lo olvide no quede expuesta. /api/v1 se autentica con
+# clave de API (Bearer, sin cookies): no es atacable por CSRF y no lleva Origin.
+UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+ORIGIN_EXEMPT_PREFIXES = ("/api/v1/",)
 
 
 def create_app(
@@ -163,6 +169,21 @@ def create_app(
         openapi_url="/openapi.json" if docs_enabled else None,
     )
     app.state.ctx = ctx
+
+    # Definido antes que `security_headers`: queda por dentro, así su 403 también lleva cabeceras.
+    @app.middleware("http")
+    async def require_allowed_origin(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        path = request.url.path
+        if (
+            request.method in UNSAFE_METHODS
+            and path.startswith("/api/")
+            and not path.startswith(ORIGIN_EXEMPT_PREFIXES)
+            and request.headers.get("origin") not in settings.allowed_origins
+        ):
+            return JSONResponse({"detail": "Origen no permitido"}, status_code=403)
+        return await call_next(request)
 
     @app.middleware("http")
     async def security_headers(

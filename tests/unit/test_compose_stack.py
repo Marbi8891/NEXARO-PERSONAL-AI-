@@ -166,3 +166,54 @@ def test_ai_tuning_variables_from_env_reach_the_backend() -> None:
         "CAREER_FETCH_TIMEOUT_SECONDS",
     ):
         assert re.search(rf'^\s+{name}: "\$\{{{name}:-[^}}]+\}}"$', BACKEND, re.MULTILINE), name
+
+
+# Variables de seguridad y límites que el .env debe poder fijar en el contenedor (ADR-0040).
+SECURITY_VARIABLES = (
+    "NEXARO_ENV",
+    "COOKIE_SECURE",
+    "ALLOWED_ORIGINS",
+    "LOG_LEVEL",
+    "LOG_FORMAT",
+    "CHAT_REQUESTS_PER_MINUTE",
+    "CHAT_MAX_CONCURRENT",
+    "CHAT_MAX_CONCURRENT_PER_USER",
+    "MAX_BODY_BYTES",
+    "FILE_MAX_BYTES",
+    "FILE_QUOTA_BYTES",
+    "AI_MAX_INPUT_CHARS",
+    "AI_MAX_OUTPUT_TOKENS",
+    "AI_TIMEOUT_SECONDS",
+    "AI_MAX_RETRIES",
+    "OBSIDIAN_REQUESTS_PER_MINUTE",
+    "CAREER_URL_FETCH_ENABLED",
+    "CAREER_FETCH_TIMEOUT_SECONDS",
+    "CAREER_FETCH_MAX_BYTES",
+)
+CLOUD_VARIABLES = ("AI_ALLOW_CLOUD", "AI_PROVIDER_ORDER", "BEDROCK_MODEL_ID", "SAGEMAKER_ENDPOINT")
+
+
+def _compose_default(name: str) -> str:
+    match = re.search(rf'^\s+{name}: "\$\{{{name}:-([^}}]*)\}}"$', BACKEND, re.MULTILINE)
+    assert match, f"{name} no llega del .env al backend"
+    return match.group(1)
+
+
+def test_security_settings_from_env_reach_the_backend_with_the_same_defaults() -> None:
+    """Antes el .env no podía activar el modo producción ni ajustar los límites en Docker.
+    El valor por defecto de compose debe ser el mismo que el de Settings: si no, quien no toque
+    el .env tendría en Docker otra configuración que en local sin avisar."""
+    from nexaro_core.config import Settings
+
+    fields = {field.alias: field for field in Settings.model_fields.values() if field.alias}
+    for name in SECURITY_VARIABLES:
+        compose_value = _compose_default(name)
+        if name == "ALLOWED_ORIGINS":
+            continue  # el de compose usa el puerto publicado (8001), es intencionado
+        parsed = Settings(**{name: compose_value}).model_dump(by_alias=True)[name]
+        assert parsed == fields[name].default, (name, compose_value, fields[name].default)
+
+
+def test_cloud_settings_never_reach_the_local_container() -> None:
+    for name in CLOUD_VARIABLES:
+        assert f"{name}:" not in BACKEND, name
