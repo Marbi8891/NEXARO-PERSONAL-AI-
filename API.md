@@ -106,6 +106,16 @@ Todo es del usuario de la sesión: lo ajeno responde 404. La IA solo propone; la
 | POST | `/career/applications/{id}/match/suggest` | sesión + `Origin` | `{positions (1-8)}` → veredictos propuestos con evidencias de los elementos enviados. Solo elementos verificados. No guarda |
 | POST | `/career/applications/{id}/match` | sesión + `Origin` | `{verdicts: [{position, verdict, evidence, note?}], model?, requirements_revision}` (`offer.requirements_revision` de los requisitos revisados; 422 si han cambiado). «cumple/parcial» exigen evidencias verificadas del propio perfil. Puntuación calculada por el servidor. Auditoría `career.match` |
 
+## Validación de código (ADR-0041)
+
+Todo es del usuario de la sesión: lo ajeno responde 404. La validación corre en segundo plano (en CPU puede tardar minutos): POST responde 202 y el estado se consulta con GET. Sin sandbox (`compose.sandbox.yaml`) el código se valida sin ejecutarlo y el estado máximo es `NOT_EXECUTED`.
+
+| Método | Ruta | Acceso | Notas |
+|---|---|---|---|
+| POST | `/code/validate` | sesión + `Origin` | `{answer (≤32.000), request? (≤8.000), conversation_id?, agent?, model?, self_correct? (true), truncated?}` → 202 `{id, status: queued, self_correction, sandbox}`. `model`: el que generó el código (las correcciones usan el mismo); sin él o con `router`, NEXARO Router con tarea «coding». Sin autocorrección para el Tutor (también si la conversación es del Tutor), con temas restringidos o con `NEXARO_CODE_SELF_CORRECTION_ENABLED=false`. 429 si va demasiado rápido o ya tiene una en curso; 404 conversación ajena; 503 desactivada. Auditoría `code.validation.create` |
+| GET | `/code/validation/{id}` | sesión | `{status (queued, running, VERIFIED, PARTIALLY_VERIFIED, NOT_EXECUTED, FAILED, error), done, attempts, stop_reason, models {generation, correction, routing}, report {status, checks, test_cases, requirements, issues, execution, text}, history [{attempt, model, status, errors, requirements_failed, tests_passed, tests_failed, changed_files, generation_seconds, validation_seconds}], files [{path, content}] (mejor intento), error, duration_ms}` |
+| GET | `/code/validation/{id}/logs` | sesión | `{status, logs}`: salida real de pytest del intento entregado (≤20.000 caracteres) |
+
 ## Archivos: almacenamiento común (ADR-0030)
 
 | Método | Ruta | Acceso | Notas |
