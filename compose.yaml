@@ -42,6 +42,12 @@ services:
       AI_MAX_INPUT_CHARS: "${AI_MAX_INPUT_CHARS:-32000}"
       AI_MAX_OUTPUT_TOKENS: "${AI_MAX_OUTPUT_TOKENS:-2048}"
       OBSIDIAN_REQUESTS_PER_MINUTE: "${OBSIDIAN_REQUESTS_PER_MINUTE:-60}"
+      # Code Validation Engine (ADR-0041). El sandbox (runner + URL + token) solo existe con
+      # compose.sandbox.yaml; sin él, el código se valida sin ejecutarlo (NOT_EXECUTED).
+      NEXARO_CODE_VALIDATION_ENABLED: "${NEXARO_CODE_VALIDATION_ENABLED:-true}"
+      NEXARO_CODE_SELF_CORRECTION_ENABLED: "${NEXARO_CODE_SELF_CORRECTION_ENABLED:-true}"
+      NEXARO_CODE_MAX_RETRIES: "${NEXARO_CODE_MAX_RETRIES:-2}"
+      NEXARO_CODE_EXECUTION_TIMEOUT: "${NEXARO_CODE_EXECUTION_TIMEOUT:-30}"
       # La nube (AI_ALLOW_CLOUD, BEDROCK_*, SAGEMAKER_*) NO se pasa a propósito: este despliegue
       # es solo local y así un .env copiado de otro entorno no puede activarla.
       # Acceso remoto privado (REMOTE_ACCESS.md): añade aquí la URL https de Tailscale Serve y

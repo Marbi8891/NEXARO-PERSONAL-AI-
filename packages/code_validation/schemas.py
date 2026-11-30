@@ -63,21 +63,31 @@ class Requirement:
 
 @dataclass(frozen=True)
 class ExecutionResult:
-    """Resultado REAL del sandbox (Fase 3). Sin este objeto, nada se da por ejecutado."""
+    """Resultado REAL del sandbox. Sin este objeto, nada se da por ejecutado."""
 
     exit_code: int
     tests_passed: int = 0
     tests_failed: int = 0
+    tests_errors: int = 0  # errores de pytest al preparar o recoger un test
     duration_seconds: float = 0.0
     timed_out: bool = False
+    oom_killed: bool = False
+    lint_ran: bool = False  # Ruff se ejecutó en el sandbox (sus hallazgos van como Issue «lint»)
     logs: str = ""
 
     @property
+    def tests_run(self) -> int:
+        return self.tests_passed + self.tests_failed + self.tests_errors
+
+    @property
     def succeeded(self) -> bool:
+        """Ejecutado sin errores Y con tests superados: lo único que permite VERIFIED."""
         return (
             self.exit_code == 0
             and not self.timed_out
+            and not self.oom_killed
             and self.tests_failed == 0
+            and self.tests_errors == 0
             and self.tests_passed > 0
         )
 

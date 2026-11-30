@@ -40,6 +40,38 @@ _COMPLETENESS_ISSUES = frozenset(
     }
 )
 _TEST_ISSUES = frozenset({"test_framework_mismatch", "test_implementation_mismatch", "no_tests"})
+_EXECUTION_ISSUES = frozenset({"timeout", "memory_limit", "test_failure", "runtime_error"})
+
+
+def _last_line(text: str) -> str:
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    return lines[-1][:200] if lines else "sin salida"
+
+
+def _execution_issues(execution: ExecutionResult) -> list[Issue]:
+    if execution.timed_out:
+        return [Issue("timeout", "La ejecución superó el tiempo límite del sandbox")]
+    if execution.oom_killed:
+        return [Issue("memory_limit", "La ejecución superó el límite de memoria del sandbox")]
+    if execution.tests_run:
+        failed = execution.tests_failed + execution.tests_errors
+        if failed or execution.exit_code != 0:
+            return [
+                Issue(
+                    "test_failure",
+                    f"{failed} de {execution.tests_run} tests fallidos en el sandbox "
+                    f"(código de salida {execution.exit_code}): {_last_line(execution.logs)}",
+                )
+            ]
+        return []
+    if execution.exit_code != 0:
+        return [
+            Issue(
+                "runtime_error",
+                f"El código falla al cargarse en el sandbox: {_last_line(execution.logs)}",
+            )
+        ]
+    return []
 
 
 def validate(
@@ -50,7 +82,10 @@ def validate(
     files_expected: list[str] | None = None,
     execution: ExecutionResult | None = None,
     available: frozenset[str] = SANDBOX_MODULES,
+    extra_issues: list[Issue] | None = None,
 ) -> ValidationReport:
+    """`extra_issues`: hallazgos de fuera del análisis estático (Ruff en el sandbox, sandbox no
+    disponible)."""
     parsed = parse_answer(answer)
     expected = list(dict.fromkeys([*(files_expected or []), *expected_files(request)]))
     issues: list[Issue] = check_completeness(
@@ -73,13 +108,9 @@ def validate(
     summary = check_tests(tests, implementation, requested_framework(request))
     issues.extend(summary.issues)
     issues.extend(check_claims(parsed.prose, execution))
-    if execution is not None and not execution.succeeded:
-        detail = (
-            "tiempo límite superado"
-            if execution.timed_out
-            else f"{execution.tests_failed} tests fallidos (código de salida {execution.exit_code})"
-        )
-        issues.append(Issue("test_failure", f"Ejecución en sandbox: {detail}"))
+    issues.extend(extra_issues or [])
+    if execution is not None:
+        issues.extend(_execution_issues(execution))
 
     requirements = build_requirements(
         request, Evidence(parsed, implementation, tests, summary, execution)
@@ -93,6 +124,10 @@ def validate(
     if tests:
         checks["Estructura de los tests"] = not kinds & _TEST_ISSUES
     checks["Respuesta completa"] = not kinds & _COMPLETENESS_ISSUES
+    if execution is not None and execution.lint_ran:
+        checks["Ruff sin errores"] = "lint" not in kinds
+    if execution is not None:
+        checks["Ejecución en sandbox sin errores"] = not kinds & _EXECUTION_ISSUES
 
     report = ValidationReport(
         status=ValidationStatus.NOT_EXECUTED,
