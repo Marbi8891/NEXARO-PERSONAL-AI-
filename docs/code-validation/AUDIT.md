@@ -53,7 +53,7 @@ si después lo van a usar la Fábrica (fase 3) o Learning. Va en `packages/code_
 | Métricas | Sí, **en memoria** (sin Prometheus), panel Operaciones | `nexaro_core/observability/metrics.py` | Contadores nuevos ahí; no introducir Prometheus |
 | `request_id` | Sí | `nexaro_api/request_context.py` | Trazar cada validación |
 | Auditoría | Sí: `audit_events` | `nexaro_core/audit` | `code.validation.run`, `code.sandbox.run` |
-| Evaluación con casos reales | Sí: 42 casos, 5 de Python con `python_tests` | `scripts/eval/cases.json` | Medir la ganancia real de la autocorrección (antes/después) |
+| Evaluación con casos reales | Sí: 42 casos, 4 con `python_tests` ejecutables | `scripts/eval/cases.json` | Medir la ganancia real de la autocorrección (antes/después) |
 | Configuración centralizada | Sí: `Settings` + `compose.yaml` + `test_compose_stack.py` verifica que los defaults coinciden | `nexaro_core/config/settings.py` | Añadir los flags con el mismo contrato |
 
 **No existe** ninguna ejecución de código en el backend (`grep subprocess|docker` en
