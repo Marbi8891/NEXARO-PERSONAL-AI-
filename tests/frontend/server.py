@@ -5,6 +5,7 @@ Requiere PYTHONPATH con packages/ y apps/api (lo fija run.sh).
 
 import asyncio
 import os
+import re
 import tempfile
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -35,6 +36,22 @@ class FakeProvider:
         if "Extrae los requisitos" in asked:  # Fábrica (ADR-0036): formato de líneas
             reply = (
                 "Requisitos:\nF: Reservar cita online\nNF: Accesible <b>WCAG</b>\nP: ¿Pagos online?"
+            )
+            return CompletionResult(content=reply, model=request.model, provider="fake")
+        if "Extrae los datos de la oferta" in asked:  # Career Assistant (ADR-0037)
+            reply = (
+                "EMPRESA: Acme <b>Logística</b>\nPUESTO: Auxiliar administrativo\n"
+                "MODALIDAD: presencial\nSALARIO: 18.000-21.000\n"
+                "O | experiencia | 1 año en administración\nV | herramienta | Excel\nbasura"
+            )
+            return CompletionResult(content=reply, model=request.model, provider="fake")
+        if "Para cada requisito, indica" in asked:
+            first = re.search(r"^P(\d+) ", asked, re.M)
+            reply = "\n".join(
+                f"R{n} | cumple | P{first.group(1)} | <i>visto</i>"
+                if first
+                else f"R{n} | sin_datos | - |"
+                for n in re.findall(r"^R(\d+) \(", asked, re.M)
             )
             return CompletionResult(content=reply, model=request.model, provider="fake")
         if "Desglosa el trabajo" in asked:

@@ -9,6 +9,7 @@ export const EXPERIENCES = [
   { id: "writing", href: "#/writing", name: "Writing", icon: "writing", category: "Trabajo", description: "Correos, informes, artículos y currículums con versiones y propuestas del asistente." },
   { id: "datalab", href: "#/datalab", name: "Data Lab", icon: "datalab", category: "Trabajo", description: "CSV y JSON en el navegador: estadísticas, filtros, limpieza, gráficos y preguntas a la IA." },
   { id: "factory", href: "#/factory", name: "Fábrica", icon: "factory", category: "Trabajo", description: "Encargos de clientes: brief, requisitos, desglose con horas, presupuesto y propuesta." },
+  { id: "career", href: "#/career", name: "Empleo", icon: "career", category: "Trabajo", description: "Ofertas de empleo frente a tu perfil real: requisitos, encaje estimado y seguimiento." },
   { id: "files", href: "#/files", name: "Archivos", icon: "files", category: "Conocimiento", description: "Almacenamiento común: los usan Data Lab, Writing, los proyectos y Conocimiento." },
   { id: "learning", href: "#/learning", name: "Learning Hub", icon: "learning", category: "Aprendizaje", description: "Cursos propios con lecciones, ejercicios, tu progreso y notas; el tutor te da pistas." },
   { id: "agents", href: "#/agents", name: "Agentes", icon: "agents", category: "IA", description: "Agentes integrados y los tuyos, con instrucciones y herramientas." },

@@ -99,6 +99,7 @@ def platform_migrations() -> list[Migration]:
             19, "learning_progress", MIGRATIONS_DIR / "sqlite" / "0019_learning_progress.sql"
         ),
         sql_migration(20, "factory", MIGRATIONS_DIR / "sqlite" / "0020_factory.sql"),
+        sql_migration(21, "career", MIGRATIONS_DIR / "sqlite" / "0021_career.sql"),
     ]
 
 

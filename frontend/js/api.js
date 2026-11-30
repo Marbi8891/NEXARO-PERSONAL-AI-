@@ -1,8 +1,9 @@
 // Cliente HTTP. Las cookies de sesión viajan solas (same-origin); el navegador añade el Origin.
 export class ApiError extends Error {
-  constructor(status, message) {
+  constructor(status, message, detail = null) {
     super(message);
     this.status = status;
+    this.detail = detail; // cuerpo de error estructurado, si lo hay (p. ej. 409 con el id existente)
   }
 }
 
@@ -14,6 +15,7 @@ export function onUnauthorized(handler) {
 function messageFrom(data, status) {
   const detail = data?.detail;
   if (typeof detail === "string") return detail;
+  if (typeof detail?.message === "string") return detail.message;
   if (Array.isArray(detail)) return detail.map((item) => item.msg).filter(Boolean).join("; ");
   if (status >= 500) return "Error del servidor. Inténtalo de nuevo.";
   return "No se ha podido completar la operación.";
@@ -36,7 +38,7 @@ export async function request(path, { method = "GET", body, session = true } = {
   if (!response.ok) {
     // 401 en una ruta con sesión = sesión caducada. En login/me es una respuesta normal.
     if (response.status === 401 && session) unauthorizedHandler();
-    throw new ApiError(response.status, messageFrom(data, response.status));
+    throw new ApiError(response.status, messageFrom(data, response.status), data?.detail ?? null);
   }
   return data;
 }
@@ -91,7 +93,7 @@ async function postStream(path, body, { signal, onEvent }) {
   if (!response.ok) {
     const data = await response.json().catch(() => null);
     if (response.status === 401) unauthorizedHandler();
-    throw new ApiError(response.status, messageFrom(data, response.status));
+    throw new ApiError(response.status, messageFrom(data, response.status), data?.detail ?? null);
   }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -129,7 +131,7 @@ async function uploadPdf(orgId, file, title) {
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     if (response.status === 401) unauthorizedHandler();
-    throw new ApiError(response.status, messageFrom(data, response.status));
+    throw new ApiError(response.status, messageFrom(data, response.status), data?.detail ?? null);
   }
   return data;
 }
@@ -146,7 +148,7 @@ async function raw(path, { method = "GET", body, type } = {}) {
   if (!response.ok) {
     const data = await response.json().catch(() => null);
     if (response.status === 401) unauthorizedHandler();
-    throw new ApiError(response.status, messageFrom(data, response.status));
+    throw new ApiError(response.status, messageFrom(data, response.status), data?.detail ?? null);
   }
   return response;
 }
@@ -230,6 +232,23 @@ export const api = {
   saveWorkItems: (engagementId, items) => request(`/api/factory/engagements/${id(engagementId)}/work-items`, { method: "PUT", body: { items } }),
   suggestRequirements: (engagementId, body = {}) => request(`/api/factory/engagements/${id(engagementId)}/requirements/suggest`, { method: "POST", body }),
   suggestWorkItems: (engagementId, body = {}) => request(`/api/factory/engagements/${id(engagementId)}/work-items/suggest`, { method: "POST", body }),
+  // Career Assistant (ADR-0037)
+  careerProfile: () => request("/api/career/profile"),
+  saveCareerProfile: (body) => request("/api/career/profile", { method: "PUT", body }),
+  createCareerItem: (body) => request("/api/career/profile/items", { method: "POST", body }),
+  updateCareerItem: (itemId, body) => request(`/api/career/profile/items/${id(itemId)}`, { method: "PATCH", body }),
+  deleteCareerItem: (itemId) => request(`/api/career/profile/items/${id(itemId)}`, { method: "DELETE" }),
+  careerExport: () => request("/api/career/export"),
+  deleteCareerData: () => request("/api/career/profile", { method: "DELETE" }),
+  careerApplications: () => request("/api/career/applications"),
+  careerApplication: (appId) => request(`/api/career/applications/${id(appId)}`),
+  createCareerApplication: (body) => request("/api/career/applications", { method: "POST", body }),
+  updateCareerApplication: (appId, body) => request(`/api/career/applications/${id(appId)}`, { method: "PATCH", body }),
+  deleteCareerApplication: (appId) => request(`/api/career/applications/${id(appId)}`, { method: "DELETE" }),
+  saveCareerRequirements: (appId, body) => request(`/api/career/applications/${id(appId)}/requirements`, { method: "PUT", body }),
+  extractCareerOffer: (appId, body = {}) => request(`/api/career/applications/${id(appId)}/extract`, { method: "POST", body }),
+  suggestCareerMatch: (appId, body) => request(`/api/career/applications/${id(appId)}/match/suggest`, { method: "POST", body }),
+  saveCareerMatch: (appId, body) => request(`/api/career/applications/${id(appId)}/match`, { method: "POST", body }),
   engagementProposal: (engagementId) => request(`/api/factory/engagements/${id(engagementId)}/proposal`, { method: "POST" }),
   analyzeData: (summary, question, projectId = null) => request("/api/datalab/analyze", { method: "POST", body: { summary, question, project_id: projectId } }),
   files: ({ projectId = null, kind = null } = {}) => request(`/api/files${fileQuery({ project_id: projectId, kind })}`),

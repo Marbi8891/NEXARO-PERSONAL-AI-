@@ -122,8 +122,9 @@ lateral; se entra desde el lanzador de experiencias.
 
 ## 6. Esquema propuesto
 
-DDL completo en [`schema-proposal.sql`](schema-proposal.sql). Está **fuera** de la carpeta de
-migraciones a propósito: no se aplica hasta que se valide. Resumen:
+Aprobado e implementado como migración 21
+([`sqlite/0021_career.sql`](../../packages/nexaro_core/database/migrations/sqlite/0021_career.sql) y su par
+PostgreSQL). Resumen:
 
 | Tabla | Para qué |
 |---|---|
@@ -160,7 +161,7 @@ gateway simulado (como `tests/integration` hace hoy), aislamiento entre usuarios
 
 ---
 
-## 8. Necesita tu validación antes de la Fase 1
+## 8. Decisiones validadas (2026-11-30)
 
 1. **ADR-0037** (relación con JobRadar y alcance) — estado *Propuesta*.
 2. **D2:** el CV y la carta se editan en Writing.

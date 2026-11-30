@@ -1,5 +1,11 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/career-assistant`
+
+### Añadido
+- **Career Assistant, fase 1** (ADR-0037), experiencia «Empleo» (`#/career`): perfil profesional persistente (datos, preferencias y elementos citables: experiencia, formación, certificaciones, competencias, idiomas y proyectos), ofertas pegadas como texto, datos y requisitos que la IA propone y la persona revisa, veredicto por requisito con evidencias del perfil pedido por lotes, y puntuación de encaje **calculada por código** (algoritmo v1 con topes por obligatorios sin acreditar y condiciones duras) con fortalezas, transferibles, carencias, riesgos y recomendación. Seguimiento con 12 estados e historial. Exportar (JSON) y borrar todos los datos. API `/api/career` (16 rutas, solo del propietario). Migración 21 (`career_*`) en SQLite y PostgreSQL.
+- Si hay proveedores en la nube habilitados, cada llamada del asistente de empleo exige confirmación (`allow_cloud`): el perfil y las ofertas son datos personales.
+
 ## [Sin publicar] — rama `fix/account-menu`
 
 ### Corregido

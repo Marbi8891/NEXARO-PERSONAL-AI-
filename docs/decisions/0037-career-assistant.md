@@ -1,6 +1,6 @@
 # ADR-0037: Career Assistant — alcance y relación con JobRadar
 
-- **Estado:** Propuesta
+- **Estado:** Aceptada (fase 1 implementada)
 - **Fecha:** 2026-11-30
 - **Auditoría:** [docs/career-assistant/AUDIT.md](../career-assistant/AUDIT.md)
 
@@ -19,9 +19,9 @@ seguimiento. Tener ambos completos crea dos fuentes de verdad para el perfil y l
   de importación con clave de API y scope `career:import` (ADR-0011).
 - **C.** JobRadar lo hace todo y NEXARO solo lo muestra.
 
-## Decisión (propuesta)
+## Decisión
 
-B, con estas reglas:
+B, con estas reglas (validadas el 2026-11-30 junto con D2-D6 de la auditoría):
 
 1. **La IA propone, la persona decide** (mismo patrón que ADR-0036): requisitos extraídos y
    veredictos por requisito se muestran como sugerencias; se guardan al confirmar.

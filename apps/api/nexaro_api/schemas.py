@@ -359,3 +359,143 @@ class WorkItemsRequest(BaseModel):
 class FactorySuggestRequest(BaseModel):
     model: str | None = MODEL_FIELD
     temperature: float | None = Field(default=None, ge=0.0, le=2.0)
+
+
+# ---------------------------------------------------------------- Career Assistant (ADR-0037)
+# Formas y límites gruesos aquí; normalización, reglas por tipo y propietario en products/career.
+
+CareerStatus = Literal[
+    "detectada",
+    "pendiente_analisis",
+    "analizada",
+    "cv_preparado",
+    "candidatura_preparada",
+    "aplicada",
+    "entrevista",
+    "segunda_entrevista",
+    "oferta_recibida",
+    "rechazada",
+    "descartada",
+    "cerrada",
+]
+CareerCategory = Literal[
+    "formacion", "experiencia", "tecnica", "herramienta", "idioma", "personal", "condicion", "otro"
+]
+Modality = Literal["remote", "hybrid", "onsite"]
+
+
+class CareerProfileRequest(BaseModel):
+    full_name: str | None = Field(default=None, max_length=120)
+    headline: str | None = Field(default=None, max_length=160)
+    summary: str | None = Field(default=None, max_length=3000)
+    location: str | None = Field(default=None, max_length=120)
+    phone: str | None = Field(default=None, max_length=40)
+    email: str | None = Field(default=None, max_length=254)
+    links: list[str] | None = Field(default=None, max_length=30)
+    desired_roles: list[str] | None = Field(default=None, max_length=30)
+    sectors: list[str] | None = Field(default=None, max_length=30)
+    contract_types: list[str] | None = Field(default=None, max_length=30)
+    accepts_remote: bool | None = None
+    accepts_hybrid: bool | None = None
+    accepts_onsite: bool | None = None
+    has_driving_licence: bool | None = None
+    has_vehicle: bool | None = None
+    max_distance_km: int | None = Field(default=None, ge=0, le=20_000)
+    min_salary_cents: int | None = Field(default=None, ge=0, le=100_000_000)
+    workday: str | None = Field(default=None, max_length=80)
+    availability: str | None = Field(default=None, max_length=120)
+
+
+class CareerItemRequest(BaseModel):
+    kind: Literal["experience", "education", "certification", "skill", "language", "project"]
+    title: str = Field(min_length=1, max_length=200)
+    organization: str = Field(default="", max_length=200)
+    start_month: str | None = Field(default=None, max_length=7)
+    end_month: str | None = Field(default=None, max_length=7)
+    status: str | None = Field(default=None, max_length=20)
+    level: str | None = Field(default=None, max_length=20)
+    category: str = Field(default="", max_length=60)
+    description: str = Field(default="", max_length=4000)
+    details: dict[str, str | list[str]] = Field(default_factory=dict, max_length=20)
+    related_item_id: int | None = Field(default=None, ge=1)
+    position: int = Field(default=0, ge=0, le=10_000)
+
+
+class CareerItemUpdateRequest(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    organization: str | None = Field(default=None, max_length=200)
+    start_month: str | None = Field(default=None, max_length=7)
+    end_month: str | None = Field(default=None, max_length=7)
+    status: str | None = Field(default=None, max_length=20)
+    level: str | None = Field(default=None, max_length=20)
+    category: str | None = Field(default=None, max_length=60)
+    description: str | None = Field(default=None, max_length=4000)
+    details: dict[str, str | list[str]] | None = Field(default=None, max_length=20)
+    related_item_id: int | None = Field(default=None, ge=1)
+    position: int | None = Field(default=None, ge=0, le=10_000)
+
+
+class CareerOfferFields(BaseModel):
+    company: str | None = Field(default=None, max_length=200)
+    title: str | None = Field(default=None, max_length=200)
+    location: str | None = Field(default=None, max_length=200)
+    sector: str | None = Field(default=None, max_length=120)
+    modality: Modality | None = None
+    contract_type: str | None = Field(default=None, max_length=80)
+    workday: str | None = Field(default=None, max_length=80)
+    salary_min_cents: int | None = Field(default=None, ge=0, le=100_000_000)
+    salary_max_cents: int | None = Field(default=None, ge=0, le=100_000_000)
+    requires_vehicle: bool | None = None
+
+
+class CareerApplicationCreateRequest(CareerOfferFields):
+    raw_text: str = Field(min_length=1, max_length=60_000)
+    source: Literal["paste", "manual"] = "paste"
+    url: str | None = Field(default=None, max_length=2000)
+
+
+class CareerApplicationUpdateRequest(BaseModel):
+    status: CareerStatus | None = None
+    applied_on: str | None = Field(default=None, max_length=10)
+    follow_up_on: str | None = Field(default=None, max_length=10)
+    expected_salary_cents: int | None = Field(default=None, ge=0, le=100_000_000)
+    next_step: str | None = Field(default=None, max_length=300)
+    notes: str | None = Field(default=None, max_length=10_000)
+    offer: CareerOfferFields | None = None
+
+
+class CareerRequirement(BaseModel):
+    importance: Literal["obligatorio", "valorable"]
+    category: CareerCategory
+    text: str = Field(min_length=1, max_length=500)
+    origin: Literal["ia", "usuario"] = "usuario"
+
+
+class CareerRequirementsRequest(BaseModel):
+    items: list[CareerRequirement] = Field(default_factory=list, max_length=60)
+    extracted_model: str | None = Field(default=None, max_length=200)
+
+
+class CareerAssistRequest(BaseModel):
+    """Llamada al modelo. `allow_cloud`: confirma que el texto puede salir a un proveedor en la
+    nube cuando la plataforma lo tiene habilitado (por defecto, solo local)."""
+
+    model: str | None = MODEL_FIELD
+    temperature: float | None = Field(default=None, ge=0.0, le=2.0)
+    allow_cloud: bool = False
+
+
+class CareerMatchSuggestRequest(CareerAssistRequest):
+    positions: list[int] = Field(min_length=1, max_length=8)
+
+
+class CareerVerdict(BaseModel):
+    position: int = Field(ge=1, le=200)
+    verdict: Literal["cumple", "parcial", "no_cumple", "sin_datos"]
+    evidence: list[int] = Field(default_factory=list, max_length=20)
+    note: str = Field(default="", max_length=300)
+
+
+class CareerMatchRequest(BaseModel):
+    verdicts: list[CareerVerdict] = Field(default_factory=list, max_length=60)
+    model: str | None = Field(default=None, max_length=200)

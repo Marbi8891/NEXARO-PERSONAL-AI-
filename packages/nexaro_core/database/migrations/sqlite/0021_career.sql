@@ -1,7 +1,5 @@
--- Career Assistant — PROPUESTA de migración 0021 (dialecto SQLite). NO se aplica: está fuera de
--- packages/nexaro_core/database/migrations a propósito hasta que se valide (AUDIT.md §8).
--- Al aprobarse se copia a sqlite/0021_career.sql y se escribe su par en postgresql/.
---
+-- Career Assistant, fase 1 (ADR-0037): perfil profesional, ofertas, requisitos, candidaturas y
+-- análisis de encaje. Ver postgresql/0021_career.sql y docs/career-assistant/AUDIT.md.
 -- Todo es del usuario que lo crea (owner_user_id); lo ajeno no existe para la API (404).
 -- Importes en céntimos (enteros). Fechas de experiencia en 'AAAA-MM' (texto) porque un CV no
 -- tiene día y una fecha inventada (día 01) sería un dato falso.

@@ -41,4 +41,4 @@ Una decisión aceptada no se cambia en silencio: se propone un *DECISION REVIEW*
 | [0034](0034-natural-writing-engine.md) | NEXARO Natural Writing Engine | Aceptada |
 | [0035](0035-admin-personal-space.md) | Espacio «Personal» del administrador | Aceptada |
 | [0036](0036-software-factory.md) | Fábrica de software, fase 1: encargos de clientes | Aceptada |
-| [0037](0037-career-assistant.md) | Career Assistant: alcance y relación con JobRadar | Propuesta |
+| [0037](0037-career-assistant.md) | Career Assistant: alcance y relación con JobRadar | Aceptada |
