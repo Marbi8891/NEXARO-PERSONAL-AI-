@@ -61,6 +61,20 @@ def test_router_picks_an_installed_model_and_reports_it(
     assert provider.requests[-1].model == "qwen2.5:3b"
 
 
+def test_router_keeps_the_coder_model_for_a_correction(
+    logged_in: Factory, provider: ListingFake
+) -> None:
+    """Un seguimiento sin palabras de código («los tests fallan») no cambia de modelo a mitad
+    del ciclo generar → corregir."""
+    alice = logged_in("alice@example.com")
+    first = chat(alice, "Crea una función en Python con tests pytest", model="router").json()
+    follow = chat(
+        alice, "Los tests fallan, arréglalo", conversation_id=first["conversation_id"]
+    ).json()
+    assert follow["routing"]["task"] == "coding"
+    assert provider.requests[-1].model == "qwen2.5-coder:3b"
+
+
 def test_router_without_a_preferred_model_uses_the_configured_chain(
     logged_in: Factory, provider: ListingFake
 ) -> None:

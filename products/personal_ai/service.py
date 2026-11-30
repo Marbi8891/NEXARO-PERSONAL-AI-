@@ -11,7 +11,7 @@ from typing import Any
 
 from ai_gateway.errors import PolicyError, ProviderError, describe_error
 from ai_gateway.providers.base import ChatProvider
-from ai_gateway.router import ROUTER_MODEL, select_model
+from ai_gateway.router import ROUTER_MODEL, previous_task, select_model
 from ai_gateway.schemas import ChatMessage, CompletionRequest
 from ai_gateway.streaming import stream_completion
 from nexaro_core.database import Database, begin_write
@@ -222,7 +222,7 @@ class PersonalAIService:
             attachments,
         )
         override, routing = await self._resolve_model(
-            _effective_model(model, turn.model, profile.model), message
+            _effective_model(model, turn.model, profile.model), message, turn.history
         )
         request = request.model_copy(
             update={"model_override": override, "temperature": temperature}
@@ -284,7 +284,7 @@ class PersonalAIService:
             attachments,
         )
         override, routing = await self._resolve_model(
-            _effective_model(model, turn.model, profile.model), message
+            _effective_model(model, turn.model, profile.model), message, turn.history
         )
         request = request.model_copy(
             update={"model_override": override, "temperature": temperature}
@@ -297,7 +297,7 @@ class PersonalAIService:
         )
 
     async def _resolve_model(
-        self, choice: str | None, message: str
+        self, choice: str | None, message: str, history: list[ChatMessage] | None = None
     ) -> tuple[str | None, dict[str, Any] | None]:
         """Modelo fijado para el turno y, con «router», qué eligió NEXARO Router y por qué.
         El router solo elige entre los modelos instalados; si no encuentra uno preferido (o el
@@ -307,7 +307,10 @@ class PersonalAIService:
         lister = getattr(self._provider, "available_models", None)
         info: dict[str, Any] = await lister() if lister is not None else {}
         installed = info.get("models", []) if info.get("available") else []
-        routing = select_model(message, installed, self._router_overrides)
+        asked = [m.content for m in history or [] if m.role == "user"]
+        routing = select_model(
+            message, installed, self._router_overrides, previous=previous_task(asked)
+        )
         return routing.model, routing.to_dict(self._model)
 
     def _build_request(

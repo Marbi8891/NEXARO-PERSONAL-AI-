@@ -2,7 +2,7 @@
 
 import pytest
 
-from ai_gateway.router import classify_task, select_model
+from ai_gateway.router import classify_task, previous_task, select_model
 
 INSTALLED = [
     {"name": "qwen2.5:3b"},
@@ -50,3 +50,43 @@ def test_override_is_used_only_if_installed() -> None:
 
 def test_no_installed_models_means_configured_model() -> None:
     assert select_model("Analiza esto", []).model is None
+
+
+@pytest.mark.parametrize(
+    "follow_up",
+    [
+        "No funciona, me da NameError: name re is not defined. Corrígelo",
+        "Los tests fallan, arréglalo",
+        "Ahora añade 3 casos más",
+    ],
+)
+def test_follow_up_keeps_the_conversation_task(follow_up: str) -> None:
+    previous = previous_task(["Crea una función validar_email en Python con tests pytest"])
+    routing = select_model(follow_up, INSTALLED, previous=previous)
+    assert routing.task == "coding"
+    assert routing.model == "qwen2.5-coder:3b"
+    assert "Continúa la tarea" in routing.reason
+
+
+def test_small_talk_after_code_is_still_general() -> None:
+    routing = select_model("¿Qué tal estás?", INSTALLED, previous="coding")
+    assert routing.task == "general"
+    assert "Continúa" not in routing.reason
+
+
+def test_a_clear_new_task_wins_over_the_previous_one() -> None:
+    routing = select_model("Redacta un correo para el cliente", INSTALLED, previous="coding")
+    assert routing.task == "writing"
+
+
+def test_explicit_task_is_never_overridden_by_continuity() -> None:
+    routing = select_model("arréglalo", INSTALLED, task="writing", previous="coding")
+    assert routing.task == "writing"
+
+
+def test_previous_task_uses_the_most_recent_clear_signal() -> None:
+    assert previous_task([]) is None
+    assert previous_task(["hola", "gracias"]) is None
+    assert previous_task(["Redacta un correo", "Depura este script", "gracias"]) == "coding"
+    # Solo los últimos mensajes cuentan: una tarea muy antigua no se arrastra.
+    assert previous_task(["Depura este script", "hola", "vale", "gracias"]) is None
