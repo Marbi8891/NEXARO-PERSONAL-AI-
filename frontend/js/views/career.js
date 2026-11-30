@@ -363,7 +363,10 @@ function applicationSheet(app, allItems, reloadList) {
     matchBox.replaceChildren(app.match ? matchResult(app.match, itemTitle) : h("p", { class: "hint" }, "Sin análisis guardado."));
   }
   async function analyse(button) {
+    // Los veredictos son de ESTOS requisitos: si se guardan otros mientras tanto, el servidor
+    // rechaza el análisis por la huella (`requirements_revision`).
     const saved = app.offer.requirements;
+    const revision = app.offer.requirements_revision;
     if (!saved.length) return toast("Guarda primero los requisitos de la oferta.", { error: true });
     button.disabled = true;
     const verdicts = new Map();
@@ -386,9 +389,9 @@ function applicationSheet(app, allItems, reloadList) {
     }
     button.disabled = false;
     progress.textContent = `Propuesta del asistente${model ? ` (${model})` : ""}${ignored ? `, ${ignored} líneas descartadas` : ""}. Revisa cada veredicto y guarda.`;
-    matchBox.replaceChildren(verdictEditor(saved, verdicts, model));
+    matchBox.replaceChildren(verdictEditor(saved, revision, verdicts, model));
   }
-  function verdictEditor(saved, verdicts, model) {
+  function verdictEditor(saved, revision, verdicts, model) {
     const rows = saved.map((r) => {
       const v = verdicts.get(r.position) ?? { verdict: "sin_datos", evidence: [], note: "" };
       const verdict = select({ "aria-label": `Veredicto de R${r.position}` }, VERDICTS, v.verdict);
@@ -400,7 +403,7 @@ function applicationSheet(app, allItems, reloadList) {
     async function save() {
       const body = rows.map(({ r, verdict, evidence, note }) => ({ position: r.position, verdict: verdict.value, evidence: [...evidence.selectedOptions].map((o) => Number(o.value)), note: note.value }));
       try {
-        app = await api.saveCareerMatch(app.id, { verdicts: body, model });
+        app = await api.saveCareerMatch(app.id, { verdicts: body, model, requirements_revision: revision });
         toast("Análisis guardado.");
         status.value = app.status;
         renderMatchIntro();

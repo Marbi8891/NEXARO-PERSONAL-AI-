@@ -3,7 +3,10 @@ determinista (JobPosting de schema.org o texto visible). Sin red: transporte sim
 declara la IP del servidor «conectado»."""
 
 import asyncio
+import gzip
 import json
+import time
+import zlib
 from collections.abc import Callable
 from typing import Any
 
@@ -13,6 +16,7 @@ import pytest
 from products.career.fetch import (
     OfferFetchError,
     check_url,
+    download,
     extract_offer,
     fetch_offer,
     html_to_text,
@@ -34,12 +38,28 @@ def transport(handler: Callable[[httpx.Request], httpx.Response]) -> httpx.MockT
     return httpx.MockTransport(handler)
 
 
+class Wire(httpx.AsyncByteStream):
+    """Cuerpo que llega por la red en fragmentos (como un servidor real: sin leer de antemano)."""
+
+    def __init__(self, body: bytes, chunk: int = 4096) -> None:
+        self.body, self.chunk = body, chunk
+
+    async def __aiter__(self):  # type: ignore[override]
+        for start in range(0, len(self.body), self.chunk):
+            yield self.body[start : start + self.chunk]
+
+
 def page(
-    markup: str, *, peer: tuple[str, int] = PUBLIC, status: int = 200, **headers: str
+    markup: str | bytes,
+    *,
+    peer: tuple[str, int] = PUBLIC,
+    status: int = 200,
+    **headers: str,
 ) -> httpx.Response:
+    body = markup.encode() if isinstance(markup, str) else markup
     return httpx.Response(
         status,
-        content=markup.encode(),
+        stream=Wire(body),
         headers={"content-type": "text/html; charset=utf-8", **headers},
         extensions={"network_stream": Peer(peer)},
     )
@@ -305,3 +325,126 @@ def test_empty_page_text_is_reported() -> None:
             "https://e.example.com/o", "<html><body><script>x</script></body></html>", 1000
         )
     assert caught.value.code == "url_empty"
+
+
+# ------------------------------------------------- revisión de seguridad (CodeRabbit, PR #47)
+
+
+def test_connection_goes_to_the_checked_ip_with_tls_name_kept(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """DNS rebinding: httpx no vuelve a resolver el nombre; se conecta a la IP ya comprobada,
+    con Host y SNI del nombre (el certificado se valida contra él)."""
+    import socket
+
+    def fake_getaddrinfo(host: str, port: int, *args: Any, **kwargs: Any) -> list[Any]:
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.url.path == "/corto":
+            return page("", status=302, location="https://otra.example.com:443/oferta")
+        return page(f"<main><p>{BODY}</p></main>")
+
+    final_url, _ = asyncio.run(
+        download(
+            "https://empleo.example.com/corto",
+            timeout=5,
+            max_bytes=1_000_000,
+            transport=transport(handler),
+        )
+    )
+    assert final_url == "https://otra.example.com:443/oferta"
+    assert [r.url.host for r in seen] == ["93.184.216.34", "93.184.216.34"]
+    assert [r.headers["host"] for r in seen] == ["empleo.example.com", "otra.example.com:443"]
+    assert [r.extensions["sni_hostname"] for r in seen] == [
+        "empleo.example.com",
+        "otra.example.com",
+    ]
+
+
+def test_rebinding_to_an_internal_ip_sends_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    import socket
+
+    def fake_getaddrinfo(host: str, port: int, *args: Any, **kwargs: Any) -> list[Any]:
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", port))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
+    sent: list[httpx.Request] = []
+    with pytest.raises(OfferFetchError, match="interna"):
+        asyncio.run(
+            download(
+                "https://empleo.example.com/o",
+                timeout=5,
+                max_bytes=1_000_000,
+                transport=transport(lambda r: sent.append(r) or page("x")),
+            )
+        )
+    assert sent == []  # ni un byte al servicio interno
+
+
+def test_compressed_body_is_limited_after_decompression() -> None:
+    bomb = gzip.compress(b"a" * 5_000_000)  # ~5 KB en la red, 5 MB descomprimido
+    assert len(bomb) < 10_000
+    with pytest.raises(OfferFetchError, match="grande"):
+        run("https://e.example.com/", lambda r: page(bomb, **{"content-encoding": "gzip"}))
+
+    fine = gzip.compress(f"<main><p>{BODY}</p></main>".encode())
+    offer = run("https://e.example.com/", lambda r: page(fine, **{"content-encoding": "gzip"}))
+    assert "facturación" in offer.text
+    deflated = zlib.compress(f"<main><p>{BODY}</p></main>".encode())
+    offer = run(
+        "https://e.example.com/", lambda r: page(deflated, **{"content-encoding": "deflate"})
+    )
+    assert "facturación" in offer.text
+
+    with pytest.raises(OfferFetchError, match=r"^La web usa una compresión no admitida$"):
+        run("https://e.example.com/", lambda r: page(b"x", **{"content-encoding": "br"}))
+    with pytest.raises(OfferFetchError, match="dañada"):
+        run("https://e.example.com/", lambda r: page(b"no-gzip", **{"content-encoding": "gzip"}))
+
+
+def test_only_bounded_encodings_are_requested() -> None:
+    seen: dict[str, str] = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.update(request.headers)
+        return page(f"<p>{BODY}</p>")
+
+    run("https://e.example.com/", handler)
+    assert seen["accept-encoding"] == "gzip, deflate"
+
+
+def test_one_deadline_covers_a_slow_trickle() -> None:
+    """Cada fragmento llega antes del tiempo de httpx, pero el total lo supera."""
+
+    class Trickle(httpx.AsyncByteStream):
+        async def __aiter__(self):  # type: ignore[override]
+            for _ in range(100):
+                await asyncio.sleep(0.05)
+                yield b"<p>poco a poco</p>"
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            stream=Trickle(),
+            headers={"content-type": "text/html"},
+            extensions={"network_stream": Peer(PUBLIC)},
+        )
+
+    started = time.perf_counter()
+    with pytest.raises(OfferFetchError, match="tarda demasiado"):
+        asyncio.run(
+            fetch_offer(
+                "https://e.example.com/",
+                timeout=0.3,
+                max_bytes=1_000_000,
+                max_text=60_000,
+                transport=transport(handler),
+                resolve=False,
+            )
+        )
+    assert time.perf_counter() - started < 2

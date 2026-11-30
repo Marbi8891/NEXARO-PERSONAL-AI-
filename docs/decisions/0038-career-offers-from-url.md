@@ -23,10 +23,13 @@ de Docker, el router) y el incumplimiento de las condiciones de uso de portales 
   sesión: no rastrea, no inicia sesión y no ejecuta JavaScript. Si la página no muestra la oferta
   (401/403/429, muro de login, contenido por JS), se pide pegar el texto.
 - **SSRF:** solo http/https y puertos 80/443, sin credenciales en la URL; el nombre se resuelve y
-  todas sus IP deben ser públicas; tras conectar se valida la **IP real del servidor** antes de leer
-  (contra DNS rebinding); redirecciones a mano (máx. 5) validando cada salto; sin proxies del
-  entorno; tiempo y tamaño máximos (`CAREER_FETCH_TIMEOUT_SECONDS`, `CAREER_FETCH_MAX_BYTES`);
-  solo HTML o texto. Desactivable con `CAREER_URL_FETCH_ENABLED=false`. Límite de frecuencia por
+  todas sus IP deben ser públicas y la conexión se hace **a esa IP** (httpx no vuelve a resolver;
+  Host y SNI llevan el nombre y el certificado se valida contra él), así que con DNS rebinding no
+  llega ni un byte a una IP interna; tras conectar se valida además la **IP real del servidor**;
+  redirecciones a mano (máx. 5) validando cada salto, sin reutilizar conexiones; sin proxies del
+  entorno; **plazo total** para DNS, saltos y cuerpo (`CAREER_FETCH_TIMEOUT_SECONDS`); tamaño
+  máximo (`CAREER_FETCH_MAX_BYTES`) medido en la red y al descomprimir (solo gzip/deflate, con
+  tope de salida: contra bombas de compresión); solo HTML o texto. Desactivable con `CAREER_URL_FETCH_ENABLED=false`. Límite de frecuencia por
   usuario (el del chat, con clave propia).
 - **Extracción sin IA:** primero el `JobPosting` de schema.org (JSON-LD): título, empresa,
   ubicación, teletrabajo, jornada/contrato y salario **solo si es EUR anual**. Si no hay, el texto

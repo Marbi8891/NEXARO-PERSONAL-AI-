@@ -269,9 +269,14 @@ def get_application(db: sqlite3.Connection, user_id: str, application_id: str) -
         )
     ]
     del application["owner_user_id"]
+    requirements = requirements_of(db, offer["id"])
     return {
         **application,
-        "offer": {**offer, "requirements": requirements_of(db, offer["id"])},
+        "offer": {
+            **offer,
+            "requirements": requirements,
+            "requirements_revision": requirements_revision(requirements),
+        },
         "match": match,
         "events": events,
     }
@@ -377,19 +382,35 @@ def set_extracted_model(
     )
 
 
+def requirements_revision(requirements: list[dict[str, Any]]) -> str:
+    """Huella de los requisitos tal como se puntúan (posición, importancia, categoría y texto).
+    Cambia si se sustituye un requisito aunque el número y las posiciones sigan iguales."""
+    canonical = json.dumps(
+        [[r["position"], r["importance"], r["category"], r["text"]] for r in requirements],
+        ensure_ascii=False,
+    )
+    return hashlib.sha256(canonical.encode()).hexdigest()[:16]
+
+
 def save_match(
     db: sqlite3.Connection,
     user_id: str,
     application_id: str,
     verdicts: list[dict[str, Any]],
     model: str | None,
+    revision: str,
 ) -> dict[str, Any]:
     """Valida los veredictos (requisitos de esta oferta, evidencias del perfil del usuario),
-    calcula la puntuación en código y guarda un análisis nuevo."""
+    calcula la puntuación en código y guarda un análisis nuevo. `revision`: la de los requisitos
+    que la persona revisó; si ya no coincide, los veredictos serían de otros requisitos."""
     application = get_application(db, user_id, application_id)
     requirements = application["offer"]["requirements"]
     if not requirements:
         raise CareerValidationError("Guarda primero los requisitos de la oferta")
+    if revision != application["offer"]["requirements_revision"]:
+        raise CareerValidationError(
+            "Los requisitos han cambiado desde que se hizo el análisis: vuelve a analizarlo"
+        )
     positions = {r["position"] for r in requirements}
     by_position: dict[int, dict[str, Any]] = {}
     evidence_ids: set[int] = set()

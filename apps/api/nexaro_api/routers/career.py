@@ -516,7 +516,12 @@ def save_match(
         with ctx.database.connect() as db:
             begin_write(db)
             result = apps.save_match(
-                db, user["id"], application_id, [v.model_dump() for v in body.verdicts], body.model
+                db,
+                user["id"],
+                application_id,
+                [v.model_dump() for v in body.verdicts],
+                body.model,
+                body.requirements_revision,
             )
     except CareerNotFoundError:
         raise NOT_FOUND from None

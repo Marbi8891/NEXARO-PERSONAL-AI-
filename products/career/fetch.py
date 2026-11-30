@@ -6,10 +6,13 @@ contenido cargado por JS, bloqueo anti-bots), se dice y se pide pegar el texto.
 
 Defensa SSRF (el backend no debe servir para leer la red interna: Ollama, Docker, el router):
 - Solo http/https, puertos 80/443, sin credenciales en la URL.
-- El nombre se resuelve y TODAS sus IP deben ser públicas (`is_global`).
-- Tras conectar se comprueba la IP REAL del servidor (contra DNS rebinding) antes de leer nada.
+- El nombre se resuelve y TODAS sus IP deben ser públicas (`is_global`), y la conexión se hace a
+  una de ESAS IP (no se vuelve a resolver: contra DNS rebinding no llega ni un byte a otra IP). El
+  certificado TLS se sigue validando contra el nombre (SNI). Tras conectar se comprueba además la
+  IP real del servidor antes de leer nada.
 - Redirecciones seguidas a mano (máx. 5), validando cada salto igual que el primero.
-- Sin proxies del entorno, tiempo máximo y tamaño máximo; solo HTML o texto.
+- Sin proxies del entorno; un plazo total para todo (DNS, saltos y cuerpo); tamaño máximo medido en
+  la red y también al descomprimir (contra bombas de compresión); solo HTML o texto.
 
 Extracción determinista (sin IA): primero el JobPosting de schema.org (JSON-LD) que publican
 muchas webs de empleo; si no hay, el texto visible de la página.
@@ -21,6 +24,9 @@ import ipaddress
 import json
 import re
 import socket
+import zlib
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 from typing import Any
@@ -109,15 +115,29 @@ def check_url(url: str) -> tuple[str, int]:
     return host, port
 
 
-async def _resolve_public(host: str, port: int) -> None:
+async def _resolve_public(host: str, port: int) -> str:
+    """Una IP pública del nombre (todas deben serlo). La conexión se hará a ESA IP."""
     loop = asyncio.get_running_loop()
     try:
         infos = await loop.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except socket.gaierror:
         raise OfferFetchError("No se encuentra ese dominio", "url_unreachable") from None
-    addresses = {str(info[4][0]) for info in infos}
+    addresses = [str(info[4][0]) for info in infos]
     if not addresses or not all(_public(a) for a in addresses):
         raise OfferFetchError(INTERNAL_MESSAGE, "url_forbidden")
+    return addresses[0]
+
+
+def _pinned(url: str, host: str, port: int, address: str) -> tuple[str, dict[str, Any], str]:
+    """(URL con la IP, extensiones, cabecera Host) para conectar a la IP ya comprobada sin que
+    httpx vuelva a resolver el nombre. TLS: SNI y validación del certificado con el nombre."""
+    parts = urlsplit(url)
+    literal = f"[{address}]" if ":" in address else address
+    netloc = literal if port in (80, 443) and parts.port is None else f"{literal}:{port}"
+    pinned = parts._replace(netloc=netloc).geturl()
+    host_header = host if parts.port is None else f"{host}:{parts.port}"
+    extensions: dict[str, Any] = {"sni_hostname": host} if parts.scheme == "https" else {}
+    return pinned, extensions, host_header
 
 
 def _check_peer(response: httpx.Response) -> None:
@@ -128,17 +148,68 @@ def _check_peer(response: httpx.Response) -> None:
         raise OfferFetchError(INTERNAL_MESSAGE, "url_forbidden")
 
 
+TOO_LARGE = "La página es demasiado grande"
+
+
 async def _read_limited(response: httpx.Response, limit: int) -> bytes:
+    """Cuerpo con `limit` aplicado a los bytes de la red Y a los descomprimidos.
+
+    `aiter_bytes()` descomprime cada fragmento sin límite (una bomba gzip de pocos KB ocuparía
+    cientos de MB antes de comprobar nada): se leen los bytes crudos y se descomprime aquí con un
+    tope de salida. Solo se piden y aceptan gzip/deflate (ver `ACCEPT_ENCODING`)."""
     declared = response.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > limit:
-        raise OfferFetchError("La página es demasiado grande", "url_too_large")
-    chunks, size = [], 0
-    async for chunk in response.aiter_bytes():
-        size += len(chunk)
-        if size > limit:
-            raise OfferFetchError("La página es demasiado grande", "url_too_large")
-        chunks.append(chunk)
+        raise OfferFetchError(TOO_LARGE, "url_too_large")
+    encoding = response.headers.get("content-encoding", "identity").strip().lower()
+    if encoding in ("", "identity"):
+        decoder = None
+    elif encoding in ("gzip", "x-gzip"):
+        decoder = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    elif encoding == "deflate":
+        decoder = zlib.decompressobj()
+    else:
+        raise OfferFetchError("La web usa una compresión no admitida", "url_unreadable")
+    chunks: list[bytes] = []
+    wire = size = 0
+    try:
+        async for raw in response.aiter_raw():
+            wire += len(raw)
+            if wire > limit:
+                raise OfferFetchError(TOO_LARGE, "url_too_large")
+            if decoder is None:
+                chunk = raw
+            else:
+                # max_length: nunca más de lo que aún cabe (+1 para detectar el exceso).
+                chunk = decoder.decompress(raw, limit - size + 1)
+                if decoder.unconsumed_tail:
+                    raise OfferFetchError(TOO_LARGE, "url_too_large")
+            size += len(chunk)
+            if size > limit:
+                raise OfferFetchError(TOO_LARGE, "url_too_large")
+            chunks.append(chunk)
+        if decoder is not None:
+            tail = decoder.flush(limit - size + 1)
+            size += len(tail)
+            if size > limit:
+                raise OfferFetchError(TOO_LARGE, "url_too_large")
+            chunks.append(tail)
+    except zlib.error:
+        raise OfferFetchError(
+            "La página llega dañada (compresión no válida)", "url_unreadable"
+        ) from None
     return b"".join(chunks)
+
+
+@asynccontextmanager
+async def _sent(client: httpx.AsyncClient, request: httpx.Request) -> AsyncIterator[httpx.Response]:
+    response = await client.send(request, stream=True)
+    try:
+        yield response
+    finally:
+        await response.aclose()
+
+
+ACCEPT_ENCODING = "gzip, deflate"  # las que `_read_limited` sabe descomprimir con tope
 
 
 async def download(
@@ -149,21 +220,51 @@ async def download(
     transport: httpx.AsyncBaseTransport | None = None,
     resolve: bool = True,
 ) -> tuple[str, str]:
-    """(url final, HTML/texto). `transport`/`resolve`: solo para tests (sin red)."""
+    """(url final, HTML/texto). `timeout`: plazo TOTAL (DNS, redirecciones y cuerpo); el de httpx
+    solo limita cada espera. `transport`/`resolve`: solo para tests (sin red)."""
+    try:
+        return await asyncio.wait_for(
+            _download(url, timeout, max_bytes, transport, resolve), timeout=timeout
+        )
+    except asyncio.TimeoutError:
+        raise OfferFetchError("La web tarda demasiado en responder", "url_timeout") from None
+
+
+async def _download(
+    url: str,
+    timeout: float,
+    max_bytes: int,
+    transport: httpx.AsyncBaseTransport | None,
+    resolve: bool,
+) -> tuple[str, str]:
     current = url.strip()
     async with httpx.AsyncClient(
         timeout=timeout,
         follow_redirects=False,
         trust_env=False,  # sin proxies del entorno: la IP comprobada es la del servidor
+        # Sin reutilizar conexiones: cada salto abre la suya con su IP comprobada y su nombre TLS
+        # (una conexión a la misma IP validada para otro nombre no se aprovecha).
+        limits=httpx.Limits(max_keepalive_connections=0),
         transport=transport,
-        headers={"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml,text/plain"},
+        headers={
+            "User-Agent": USER_AGENT,
+            "Accept": "text/html,application/xhtml+xml,text/plain",
+            "Accept-Encoding": ACCEPT_ENCODING,
+        },
     ) as client:
         for _ in range(MAX_REDIRECTS + 1):
             host, port = check_url(current)
+            target = current
+            extensions: dict[str, Any] = {}
+            headers: dict[str, str] = {}
             if resolve:
-                await _resolve_public(host, port)
+                address = await _resolve_public(host, port)
+                target, extensions, host_header = _pinned(current, host, port, address)
+                headers = {"Host": host_header}
             try:
-                async with client.stream("GET", current) as response:
+                request = client.build_request("GET", target, headers=headers)
+                request.extensions.update(extensions)
+                async with _sent(client, request) as response:
                     _check_peer(response)
                     if response.is_redirect:
                         location = response.headers.get("location")
