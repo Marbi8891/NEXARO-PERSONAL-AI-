@@ -1,5 +1,10 @@
 # Changelog
 
+## [Sin publicar] — rama `fix/account-menu`
+
+### Corregido
+- **El menú de la cuenta salía aplastado (10 px) y no dejaba ver «Cerrar sesión».** `.menu` fijaba `top`/`right` y la colocación hacia arriba del menú añadía `bottom`/`left`: el panel quedaba entre ambos. Cada colocación fija ahora sus cuatro lados y el menú de cuenta usa casi toda la altura de la pantalla. Prueba en navegador real (1440, 1366 y 390 px) que mide el menú y comprueba que el botón recibe el clic; también para el menú Exportar de Writing.
+
 ## [Sin publicar] — rama `feat/model-registry`
 
 ### Añadido

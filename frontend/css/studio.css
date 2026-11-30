@@ -167,11 +167,15 @@ body { background: var(--bg); color: var(--text); }
   background: var(--panel); color: var(--text); box-shadow: var(--shadow-overlay);
 }
 .popover[hidden] { display: none; }
-.popover[data-placement="down-start"] { top: calc(100% + 6px); left: 0; }
-.popover[data-placement="down-end"] { top: calc(100% + 6px); right: 0; }
-.popover[data-placement="up-start"] { bottom: calc(100% + 6px); left: 0; }
-.popover[data-placement="up-end"] { bottom: calc(100% + 6px); right: 0; }
-.account-menu { width: 100%; min-width: 240px; }
+/* Cada colocación fija sus cuatro lados: `.menu` (components.css) trae `top` y `right`, y si se
+   suman a `bottom`/`left` el panel queda aplastado entre ambos (menú de cuenta de 10 px). */
+.popover[data-placement="down-start"] { inset: calc(100% + 6px) auto auto 0; }
+.popover[data-placement="down-end"] { inset: calc(100% + 6px) 0 auto auto; }
+.popover[data-placement="up-start"] { inset: auto auto calc(100% + 6px) 0; }
+.popover[data-placement="up-end"] { inset: auto 0 calc(100% + 6px) auto; }
+/* El menú de cuenta sale hacia arriba desde el pie de la barra: puede usar casi toda la altura
+   para que «Cerrar sesión», al final, se vea sin desplazarse (móvil incluido). */
+.account-menu { width: 100%; min-width: 240px; max-height: calc(100vh - 96px); max-height: calc(100dvh - 96px); }
 .menu { padding: var(--space-1); }
 .menu-who { display: flex; flex-direction: column; gap: var(--space-1); align-items: flex-start; padding: var(--space-2) var(--space-3); margin: 0; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; font-size: var(--fs-sm); }
 .menu-group { display: flex; flex-direction: column; gap: 1px; padding: var(--space-1) 0; }
