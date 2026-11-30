@@ -5,6 +5,7 @@ Requiere PYTHONPATH con packages/ y apps/api (lo fija run.sh).
 
 import asyncio
 import os
+import re
 import tempfile
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -35,6 +36,22 @@ class FakeProvider:
         if "Extrae los requisitos" in asked:  # Fábrica (ADR-0036): formato de líneas
             reply = (
                 "Requisitos:\nF: Reservar cita online\nNF: Accesible <b>WCAG</b>\nP: ¿Pagos online?"
+            )
+            return CompletionResult(content=reply, model=request.model, provider="fake")
+        if "Extrae los datos de la oferta" in asked:  # Career Assistant (ADR-0037)
+            reply = (
+                "EMPRESA: Acme <b>Logística</b>\nPUESTO: Auxiliar administrativo\n"
+                "MODALIDAD: presencial\nSALARIO: 18.000-21.000\n"
+                "O | experiencia | 1 año en administración\nV | herramienta | Excel\nbasura"
+            )
+            return CompletionResult(content=reply, model=request.model, provider="fake")
+        if "Para cada requisito, indica" in asked:
+            first = re.search(r"^P(\d+) ", asked, re.M)
+            reply = "\n".join(
+                f"R{n} | cumple | P{first.group(1)} | <i>visto</i>"
+                if first
+                else f"R{n} | sin_datos | - |"
+                for n in re.findall(r"^R(\d+) \(", asked, re.M)
             )
             return CompletionResult(content=reply, model=request.model, provider="fake")
         if "Desglosa el trabajo" in asked:
@@ -113,6 +130,21 @@ class FakeProvider:
         yield StreamChunk(done=True, metrics=InferenceMetrics(ttft_ms=1.0, tokens=3))
 
 
+async def fake_fetch_offer(url: str, **_: Any) -> Any:
+    """Empleo (ADR-0038): sin red en las pruebas; una página con JobPosting simulada."""
+    from products.career.fetch import FetchedOffer, OfferFetchError
+
+    if "bloqueada" in url:
+        raise OfferFetchError("La web no deja leer la oferta sin iniciar sesión: pega el texto")
+    text = "Auxiliar administrativo\nEmpresa: Acme\n\n" + "Atención al cliente y facturación. " * 12
+    return FetchedOffer(
+        url=url,
+        text=text,
+        fields={"title": "Auxiliar administrativo", "company": "Acme"},
+        method="jobposting",
+    )
+
+
 def main() -> None:
     repo = Path(os.environ["REPO"])
     settings = Settings(
@@ -133,6 +165,9 @@ def main() -> None:
             db.execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
     # Detrás de un Gateway real: el selector de modelo y su comprobación son los de producción.
     gateway = Gateway({"fake": FakeProvider()}, [Route("fake", "qwen2.5:3b")], GatewayPolicy())
+    from products.career import fetch
+
+    fetch.fetch_offer = fake_fetch_offer
     app: Any = create_app(settings, chat_provider=gateway)
     uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
 

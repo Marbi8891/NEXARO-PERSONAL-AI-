@@ -115,6 +115,19 @@ export function takeDatalabFile() {
   return fileId;
 }
 
+// Oferta recién leída por enlace (Empleo, ADR-0038): al abrirla se lanza sola la propuesta de la
+// IA. Solo en memoria y para esa candidatura: se consume una vez.
+let careerAutoExtract = null;
+export function setCareerAutoExtract(value) {
+  careerAutoExtract = value;
+}
+export function takeCareerAutoExtract(applicationId) {
+  if (careerAutoExtract?.id !== applicationId) return null;
+  const value = careerAutoExtract;
+  careerAutoExtract = null;
+  return value;
+}
+
 // Borrador para el chat (biblioteca de prompts → chat). Solo en memoria: se consume una vez.
 let chatDraft = "";
 export function setChatDraft(text) {
