@@ -74,6 +74,13 @@ def prompt_budget(settings: Settings) -> int:
     return max(4_000, (settings.ollama_num_ctx - settings.output_tokens_code) * 3)
 
 
+def correction_budget(settings: Settings) -> int:
+    """Lo que puede ocupar el prompt del bucle: el presupuesto menos el prompt de sistema de la
+    plataforma, que `_generator` antepone a las reglas de corrección (sin descontarlo, un prompt
+    «dentro del presupuesto» se pasaba de num_ctx y Ollama lo recortaba en silencio)."""
+    return prompt_budget(settings) - len(build_system_prompt("developer")) - len("\n\n")
+
+
 def job_timeout(settings: Settings) -> float:
     attempts = 1 + (settings.code_max_retries if settings.code_self_correction_enabled else 0)
     return attempts * (settings.ai_timeout_seconds + settings.code_execution_timeout + 60)
@@ -250,7 +257,7 @@ async def run(
                 client=ctx.sandbox,
                 truncated=truncated,
                 max_retries=settings.code_max_retries if self_correction else 0,
-                max_prompt_chars=prompt_budget(settings),
+                max_prompt_chars=correction_budget(settings),
             ),
             timeout=job_timeout(settings),
         )

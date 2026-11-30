@@ -286,3 +286,23 @@ def test_anonymous_requests_are_rejected(app: Any) -> None:
     with TestClient(app) as client:
         assert submit(client).status_code == 401
         assert client.get(f"/api/code/validation/{uuid.uuid4()}").status_code == 401
+
+
+def test_the_prompt_sent_to_the_model_fits_the_context_budget(
+    session: Callable[..., TestClient], provider: CoderFake, settings: Settings
+) -> None:
+    """El presupuesto incluye el prompt de sistema que el backend antepone (~3.000 caracteres):
+    sin descontarlo, un prompt de corrección «dentro del presupuesto» se pasaba de num_ctx y
+    Ollama lo recortaba sin avisar. Encontrado con scripts/code_validation_eval.py."""
+    from nexaro_api.code_validation import prompt_budget
+
+    alice = session("alice@example.com")
+    provider.replies = [FIXED]
+    padding = '    """' + "Documentación larga. " * 120 + '"""\n'
+    big = BROKEN.replace("def validar_email(email: object) -> bool:\n",
+                         "def validar_email(email: object) -> bool:\n" + padding)  # fmt: skip
+    data = wait(alice, submit(alice, answer=answer(implementation=big)).json()["id"])
+    budget = prompt_budget(settings)
+    sent = [sum(len(m.content) for m in r.messages) for r in provider.requests]
+    assert all(size <= budget for size in sent), (sent, budget)
+    assert data["stop_reason"] == "context_budget"  # no cabe: se para y lo dice
