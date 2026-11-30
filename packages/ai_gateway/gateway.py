@@ -291,7 +291,12 @@ class Gateway:
                     if isinstance(exc, ProviderUnavailableError):
                         breaker.failure()
                     await self._record(
-                        request, route, "error", latency_ms=latency, error_kind=type(exc).__name__
+                        request,
+                        route,
+                        "error",
+                        latency_ms=latency,
+                        error_kind=type(exc).__name__,
+                        error=exc,
                     )
                     if emitted:
                         raise
@@ -304,6 +309,16 @@ class Gateway:
                         await self._sleep(self._policy.retry_backoff_seconds * 2**attempt)
                         continue
                     break
+                except ModelNotAvailableError as exc:
+                    await self._record(
+                        request,
+                        route,
+                        "error",
+                        latency_ms=(time.perf_counter() - started) * 1000,
+                        error_kind=type(exc).__name__,
+                        error=exc,
+                    )
+                    raise
                 except (asyncio.CancelledError, GeneratorExit):
                     # El cliente se fue o pulsó Detener: la generación parcial también costó tiempo.
                     await asyncio.shield(
@@ -394,6 +409,17 @@ class Gateway:
                 if attempt < policy.max_retries and breaker.state != "open":
                     await self._sleep(policy.retry_backoff_seconds * 2**attempt)
                     continue
+            except ModelNotAvailableError as exc:
+                # El proveedor responde (el modelo no está descargado): no cuenta como fallo.
+                await self._record(
+                    request,
+                    route,
+                    "error",
+                    latency_ms=(time.perf_counter() - started) * 1000,
+                    error_kind=type(exc).__name__,
+                    error=exc,
+                )
+                raise
             except ProviderError as exc:
                 error = exc
             else:
@@ -405,9 +431,53 @@ class Gateway:
         assert error is not None
         latency = (time.perf_counter() - started) * 1000
         await self._record(
-            request, route, "error", latency_ms=latency, error_kind=type(error).__name__
+            request,
+            route,
+            "error",
+            latency_ms=latency,
+            error_kind=type(error).__name__,
+            error=error,
         )
         raise error
+
+    @staticmethod
+    def _log(
+        request: CompletionRequest,
+        route: Route,
+        status: Status,
+        result: CompletionResult | None,
+        latency_ms: float | None,
+        error_kind: str | None,
+        error: Exception | None,
+    ) -> None:
+        """Una línea por intento: proveedor, modelo, resultado y latencia. Nunca el prompt."""
+        fields: dict[str, Any] = {
+            "provider": route.provider,
+            "model": route.model,
+            "status": status,
+            "experience": request.experience,
+            "latency_ms": round(result.latency_ms if result else latency_ms or 0, 1),
+        }
+        if error_kind:
+            fields["error_kind"] = error_kind
+        if error is not None:
+            fields["detail"] = str(error)[:300]
+            http_status = getattr(error, "status", None)
+            if isinstance(http_status, int):
+                fields["provider_status"] = http_status
+        if result is not None and result.metrics is not None:
+            fields["load_ms"] = result.metrics.load_ms
+            fields["output_tokens"] = result.output_tokens
+        level = logging.WARNING if status == "error" else logging.INFO
+        logger.log(
+            level,
+            "ai %s provider=%s model=%s %s",
+            status,
+            route.provider,
+            route.model,
+            error_kind or "",
+            extra={"fields": fields},
+        )
 
     def _cost(self, route: Route, result: CompletionResult | None) -> float | None:
         if route.provider not in self._cloud:
@@ -426,7 +496,9 @@ class Gateway:
         result: CompletionResult | None = None,
         latency_ms: float | None = None,
         error_kind: str | None = None,
+        error: Exception | None = None,
     ) -> None:
+        self._log(request, route, status, result, latency_ms, error_kind, error)
         if self._usage is None:
             return
         try:

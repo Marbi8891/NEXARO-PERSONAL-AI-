@@ -122,7 +122,11 @@ def test_stream_provider_error_mid_stream_is_generic_and_discards_the_turn(
     response = client.post("/api/chat/stream", json={"message": "hola"}, headers=HEADERS)
 
     events = events_of(response)
-    assert events[-1] == {"event": "error", "message": "Error al consultar el servicio de IA"}
+    assert events[-1] == {
+        "event": "error",
+        "code": "provider_error",
+        "message": "Respuesta no válida del servicio de modelos.",
+    }
     assert "ollama" not in response.text and "11434" not in response.text
     # Un parcial de un proveedor fallido no queda como respuesta normal del asistente.
     assert stored(database, events[0]["conversation_id"]) == []

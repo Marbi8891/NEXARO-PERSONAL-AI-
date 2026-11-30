@@ -30,9 +30,15 @@ PASSWORD = "correct-horse-battery"
 
 class FakeProvider:
     name = "fake"
+    timeouts_left = 1  # «TIMEOUT-UNA-VEZ»: el primer intento agota el tiempo, el segundo responde
 
     async def complete(self, request: CompletionRequest) -> CompletionResult:
         asked = request.messages[-1].content
+        if "TIMEOUT-UNA-VEZ" in asked and FakeProvider.timeouts_left:
+            from ai_gateway.errors import ProviderTimeoutError
+
+            FakeProvider.timeouts_left -= 1
+            raise ProviderTimeoutError("http://ollama:11434 agotó el tiempo")
         if "Extrae los requisitos" in asked:  # Fábrica (ADR-0036): formato de líneas
             reply = (
                 "Requisitos:\nF: Reservar cita online\nNF: Accesible <b>WCAG</b>\nP: ¿Pagos online?"
@@ -113,6 +119,10 @@ class FakeProvider:
         """Streaming de pruebas: «lento» genera durante varios segundos (para probar «Detener»)
         y «codigo» devuelve Markdown con un bloque de código y HTML que debe verse como texto."""
         asked = request.messages[-1].content
+        if "sinmemoria" in asked:
+            from ai_gateway.errors import ProviderResourceError
+
+            raise ProviderResourceError("http://ollama:11434 model requires more system memory")
         if "lento" in asked:
             for _ in range(200):
                 yield StreamChunk(content="parte ")
@@ -135,7 +145,9 @@ async def fake_fetch_offer(url: str, **_: Any) -> Any:
     from products.career.fetch import FetchedOffer, OfferFetchError
 
     if "bloqueada" in url:
-        raise OfferFetchError("La web no deja leer la oferta sin iniciar sesión: pega el texto")
+        raise OfferFetchError(
+            "La web no deja leer la oferta sin iniciar sesión: pega el texto", "url_blocked"
+        )
     text = "Auxiliar administrativo\nEmpresa: Acme\n\n" + "Atención al cliente y facturación. " * 12
     return FetchedOffer(
         url=url,

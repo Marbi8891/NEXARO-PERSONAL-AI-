@@ -9,7 +9,7 @@ from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from ai_gateway.errors import PolicyError, ProviderError
+from ai_gateway.errors import PolicyError, ProviderError, describe_error
 from ai_gateway.providers.base import ChatProvider
 from ai_gateway.router import ROUTER_MODEL, select_model
 from ai_gateway.schemas import ChatMessage, CompletionRequest
@@ -509,15 +509,18 @@ class PersonalAIService:
                         )
             if not completed:
                 # El flujo se cortó sin `done`: no es una respuesta completa.
-                yield {"event": "error", "message": "Error al consultar el servicio de IA"}
+                yield {
+                    "event": "error",
+                    "code": "incomplete_response",
+                    "message": "El modelo cortó la respuesta antes de terminar. Reinténtalo.",
+                }
         except (asyncio.CancelledError, GeneratorExit):
             cancelled = True
             raise  # la cancelación se propaga siempre
-        except PolicyError as exc:
-            yield {"event": "error", "message": str(exc)}
-        except ProviderError:
-            # El detalle del proveedor (URLs internas, etc.) no se devuelve al cliente.
-            yield {"event": "error", "message": "Error al consultar el servicio de IA"}
+        except (PolicyError, ProviderError) as exc:
+            # Causa sin detalles internos (URLs, texto del proveedor): eso queda en los logs.
+            info = describe_error(exc)
+            yield {"event": "error", "code": info.code, "message": info.message}
         finally:
             # Escritura SÍNCRONA a propósito: durante una cancelación, el ámbito cancelado de
             # anyio vuelve a interrumpir cada `await`, y `asyncio.to_thread` dejaría el hilo

@@ -2,13 +2,14 @@
 // ancho de lectura; composer con herramientas (adjuntar, documentos), agente y enviar/detener.
 // Sin conversación activa, saludo y composer centrados con sugerencias que usan agentes reales.
 import { api, uploadWithProgress } from "../api.js";
+import { aiErrorText } from "../components/ai-status.js";
 import { icon } from "../components/icons.js";
 import { popover } from "../components/popover.js";
 import { toast } from "../components/toast.js";
 import { clear, h } from "../dom.js";
 import { renderMarkdown } from "../markdown.js";
 import { navigate } from "../router.js";
-import { rememberAgent, rememberConversation, rememberModel, rememberTemperature, rememberedAgent, rememberedConversation, rememberedModel, rememberedTemperature, takeChatDraft, takeChatProject } from "../state.js";
+import { rememberAgent, rememberConversation, rememberModel, rememberTemperature, rememberedAgent, rememberedConversation, rememberedModel, rememberedTemperature, setCareerPrefillUrl, takeChatDraft, takeChatProject } from "../state.js";
 import { formatBytes } from "./models.js";
 import { ACCEPT as ATTACH_ACCEPT, formatBytes as fileSize } from "./files.js";
 
@@ -22,6 +23,12 @@ const titleFrom = (text) => {
   const clean = String(text ?? "").replace(/\s+/g, " ").trim();
   return clean.length > 60 ? `${clean.slice(0, 57)}...` : clean || "Nueva conversación";
 };
+
+// Primer enlace http(s) de un mensaje, sin la puntuación final que suele acompañarlo.
+export function firstUrl(text) {
+  const match = /https?:\/\/[^\s<>"']+/i.exec(text);
+  return match ? match[0].replace(/[).,;:!?»]+$/, "") : null;
+}
 
 export async function chatView({ container, params, shell }) {
   let conversationId = params[0] || null;
@@ -517,6 +524,12 @@ export async function chatView({ container, params, shell }) {
     parent.append(h("div", { class: `message-note ${kind}` }, text));
   }
 
+  // El chat no abre enlaces (el modelo solo ve el texto). Para una oferta, Empleo sí la lee.
+  function addLinkNotice(parent, url) {
+    const open = h("a", { href: "#/career/new", onclick: () => setCareerPrefillUrl(url) }, "Analizar el enlace en Empleo");
+    parent.append(h("div", { class: "message-note" }, "El chat no abre enlaces: el asistente solo ve el texto que escribes. Si es una oferta de empleo, ", open, "."));
+  }
+
   function addSources(parent, sources) {
     if (!sources.length) return addNote(parent, "No hay fragmentos relevantes en tus documentos para este mensaje.");
     parent.append(
@@ -657,12 +670,12 @@ export async function chatView({ container, params, shell }) {
             }
             live.push(item.content);
           } else if (item.event === "done") truncated = Boolean(item.truncated);
-          else if (item.event === "error") failure = item.message;
+          else if (item.event === "error") failure = aiErrorText(item);
         },
       });
     } catch (error) {
       if (error?.name === "AbortError") aborted = true;
-      else failure = error.message;
+      else failure = aiErrorText(error);
     } finally {
       live.flush();
       pending.classList.remove("generating");
@@ -684,6 +697,8 @@ export async function chatView({ container, params, shell }) {
       addNote(pending, routing.fallback ? `Según la tarea (${task}): sin modelo preferido instalado, respondió ${routing.model}.` : `Según la tarea (${task}): respondió ${routing.model}.`);
     }
     if (live.text) addCopy(pending, () => live.text);
+    const link = firstUrl(text);
+    if (link && !aborted) addLinkNotice(pending, link);
     setSending(false);
     input.focus();
     await shell.history.refresh();

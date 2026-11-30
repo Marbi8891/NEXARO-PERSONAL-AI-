@@ -159,3 +159,15 @@ export function rememberedSidebar() {
   if (saved === "collapsed" || saved === "expanded") return saved === "collapsed";
   return Boolean(globalThis.matchMedia?.("(min-width: 761px) and (max-width: 1050px)").matches);
 }
+
+// Enlace que la persona pegó en el chat (que no abre enlaces): «Analizar en Empleo» abre el
+// formulario de nueva oferta con él ya puesto. Solo en memoria; se consume una vez.
+let careerPrefillUrl = null;
+export function setCareerPrefillUrl(url) {
+  careerPrefillUrl = url;
+}
+export function takeCareerPrefillUrl() {
+  const url = careerPrefillUrl;
+  careerPrefillUrl = null;
+  return url;
+}

@@ -5,11 +5,12 @@
 import { api } from "../api.js";
 import { confirmDialog } from "../components/dialog.js";
 import { icon } from "../components/icons.js";
+import { aiErrorState, aiErrorText, aiProgress } from "../components/ai-status.js";
 import { emptyState, errorState, loadingState } from "../components/states.js";
 import { toast } from "../components/toast.js";
 import { clear, h } from "../dom.js";
 import { navigate } from "../router.js";
-import { setCareerAutoExtract, takeCareerAutoExtract } from "../state.js";
+import { setCareerAutoExtract, takeCareerAutoExtract, takeCareerPrefillUrl } from "../state.js";
 
 export const STATUS = [
   ["detectada", "Oferta detectada"],
@@ -137,7 +138,7 @@ export async function careerView({ container, params, shell }) {
       submit.disabled = true;
       try {
         if (modeLink.checked) {
-          status.textContent = "Leyendo la página...";
+          status.replaceChildren("Extrayendo contenido de la URL...");
           const { application, fetch: info } = await api.createCareerApplicationFromUrl(url.value.trim());
           setCareerAutoExtract({ id: application.id, method: info.method, truncated: info.truncated });
           return navigate(`/career/${encodeURIComponent(application.id)}`);
@@ -145,13 +146,23 @@ export async function careerView({ container, params, shell }) {
         const created = await api.createCareerApplication({ raw_text: text.value, url: url.value.trim() || null });
         navigate(`/career/${encodeURIComponent(created.id)}`);
       } catch (error) {
-        status.textContent = "";
+        status.replaceChildren();
+        submit.disabled = false;
         if (error.status === 409 && error.detail?.application_id) {
           toast("Ya tenías esta oferta: se abre la existente.");
           return navigate(`/career/${encodeURIComponent(error.detail.application_id)}`);
         }
-        toast(error.message, { error: true });
-        submit.disabled = false;
+        if (modeLink.checked && String(error.detail?.code ?? "").startsWith("url_")) {
+          // La web no se deja leer: se ofrece pegar el texto conservando el enlace como referencia.
+          const paste = h("button", { class: "button secondary small", type: "button", onclick: () => {
+            modeText.checked = true;
+            applyMode();
+            status.replaceChildren();
+            text.focus();
+          } }, "Pegar el texto");
+          return status.replaceChildren(h("span", { role: "alert" }, aiErrorText(error)), " ", paste);
+        }
+        toast(aiErrorText(error), { error: true });
       }
     }
     clear(pane).append(h("form", { class: "writing-sheet factory-form career-new stack", onsubmit: onSubmit },
@@ -165,7 +176,11 @@ export async function careerView({ container, params, shell }) {
       h("div", { class: "factory-actions" }, submit),
       status));
     applyMode();
-    url.focus();
+    const prefill = takeCareerPrefillUrl();
+    if (prefill) {
+      url.value = prefill;
+      submit.focus();
+    } else url.focus();
   }
 
   async function open(load, render) {
@@ -182,7 +197,8 @@ export async function careerView({ container, params, shell }) {
   const startGeneration = paneGeneration;
   await loadList();
   if (paneGeneration !== startGeneration) return;
-  if (target === "profile") await open(() => api.careerProfile(), (data) => profileSheet(data, loadList));
+  if (target === "new") showNewForm();
+  else if (target === "profile") await open(() => api.careerProfile(), (data) => profileSheet(data, loadList));
   else if (target) await open(async () => [await api.careerApplication(target), await api.careerProfile()], ([app, profile]) => applicationSheet(app, profile.items, loadList));
   else pane.append(emptyState({ title: "Asistente de empleo", text: "Pega una oferta, revisa los requisitos que propone el asistente y compáralos con tu perfil real. Empieza por completar tu perfil profesional.", action: h("button", { class: "button primary", type: "button", onclick: showNewForm }, "Nueva oferta") }));
 }
@@ -296,12 +312,15 @@ function applicationSheet(app, allItems, reloadList) {
   }
   async function extract() {
     suggestions.hidden = false;
-    suggestions.replaceChildren(loadingState("El asistente está leyendo la oferta..."));
+    const waiting = aiProgress("Analizando oferta...");
+    suggestions.replaceChildren(waiting.element);
     let result;
     try {
       result = await withCloudConsent((allow) => api.extractCareerOffer(app.id, { allow_cloud: allow }));
     } catch (error) {
-      return suggestions.replaceChildren(errorState(error.message));
+      return suggestions.replaceChildren(aiErrorState(error, { onRetry: extract }));
+    } finally {
+      waiting.stop();
     }
     if (result.refused) return suggestions.replaceChildren(h("p", { class: "message-note" }, "El asistente no ha respondido a esta petición."));
     const fieldNames = { company: "Empresa", title: "Puesto", location: "Ubicación", sector: "Sector", modality: "Modalidad", contract_type: "Contrato", workday: "Jornada", salary_min_cents: "Salario mínimo", salary_max_cents: "Salario máximo", requires_vehicle: "Pide vehículo" };
@@ -363,7 +382,7 @@ function applicationSheet(app, allItems, reloadList) {
     } catch (error) {
       progress.textContent = "";
       button.disabled = false;
-      return toast(error.message, { error: true });
+      return matchBox.replaceChildren(aiErrorState(error, { onRetry: () => analyse(button) }));
     }
     button.disabled = false;
     progress.textContent = `Propuesta del asistente${model ? ` (${model})` : ""}${ignored ? `, ${ignored} líneas descartadas` : ""}. Revisa cada veredicto y guarda.`;

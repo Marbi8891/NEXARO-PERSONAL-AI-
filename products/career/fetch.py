@@ -32,10 +32,33 @@ MAX_REDIRECTS = 5
 MIN_TEXT = 300  # por debajo, la página no contiene la oferta (login, JS, bloqueo)
 USER_AGENT = "Mozilla/5.0 (compatible; NEXARO-Empleo/1.0; lectura puntual iniciada por el usuario)"
 _ALLOWED_TYPES = ("text/html", "application/xhtml+xml", "text/plain")
+INTERNAL_MESSAGE = "Ese enlace apunta a una dirección interna: no se puede leer"
+BLOCKED_MESSAGE = (
+    "La web no deja leer la oferta sin iniciar sesión o bloquea lecturas automáticas: "
+    "pega el texto de la oferta"
+)
+# Páginas de verificación antibots (CAPTCHA, «comprobando tu navegador»). Se buscan en el HTML
+# en minúsculas; solo cuentan si la página NO trae la oferta como JobPosting.
+_CHALLENGE_MARKERS = (
+    "captcha-delivery.com",
+    "challenges.cloudflare.com",
+    "cf-chl-",
+    "g-recaptcha",
+    "hcaptcha.com",
+    "geo.captcha",
+    "px-captcha",
+    "distil_r_captcha",
+    "<title>just a moment",
+    "attention required! | cloudflare",
+)
 
 
 class OfferFetchError(Exception):
-    """Mensaje apto para el usuario."""
+    """Mensaje apto para el usuario. `code`: causa estable para la interfaz."""
+
+    def __init__(self, message: str, code: str = "url_unreadable") -> None:
+        super().__init__(message)
+        self.code = code
 
 
 @dataclass
@@ -61,26 +84,28 @@ def check_url(url: str) -> tuple[str, int]:
     """(host, puerto) de una URL admisible; si no, OfferFetchError."""
     parts = urlsplit(url.strip())
     if parts.scheme not in ("http", "https"):
-        raise OfferFetchError("El enlace debe empezar por http:// o https://")
+        raise OfferFetchError("El enlace debe empezar por http:// o https://", "url_invalid")
     if parts.username or parts.password:
-        raise OfferFetchError("El enlace no puede llevar usuario ni contraseña")
+        raise OfferFetchError("El enlace no puede llevar usuario ni contraseña", "url_invalid")
     host = (parts.hostname or "").rstrip(".")
     if not host:
-        raise OfferFetchError("El enlace no tiene dominio")
+        raise OfferFetchError("El enlace no tiene dominio", "url_invalid")
     try:
         port = parts.port or (443 if parts.scheme == "https" else 80)
     except ValueError:
-        raise OfferFetchError("Puerto no válido") from None
+        raise OfferFetchError("Puerto no válido", "url_invalid") from None
     if port not in (80, 443):
-        raise OfferFetchError("Solo se admiten enlaces web normales (puertos 80 y 443)")
+        raise OfferFetchError(
+            "Solo se admiten enlaces web normales (puertos 80 y 443)", "url_invalid"
+        )
     try:
         literal = ipaddress.ip_address(host.strip("[]"))
     except ValueError:
         literal = None
     if literal is not None and not _public(str(literal)):
-        raise OfferFetchError("Ese enlace apunta a una dirección interna: no se puede leer")
+        raise OfferFetchError(INTERNAL_MESSAGE, "url_forbidden")
     if host.lower() == "localhost" or host.lower().endswith((".local", ".internal", ".localhost")):
-        raise OfferFetchError("Ese enlace apunta a una dirección interna: no se puede leer")
+        raise OfferFetchError(INTERNAL_MESSAGE, "url_forbidden")
     return host, port
 
 
@@ -89,10 +114,10 @@ async def _resolve_public(host: str, port: int) -> None:
     try:
         infos = await loop.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except socket.gaierror:
-        raise OfferFetchError("No se encuentra ese dominio") from None
+        raise OfferFetchError("No se encuentra ese dominio", "url_unreachable") from None
     addresses = {str(info[4][0]) for info in infos}
     if not addresses or not all(_public(a) for a in addresses):
-        raise OfferFetchError("Ese enlace apunta a una dirección interna: no se puede leer")
+        raise OfferFetchError(INTERNAL_MESSAGE, "url_forbidden")
 
 
 def _check_peer(response: httpx.Response) -> None:
@@ -100,18 +125,18 @@ def _check_peer(response: httpx.Response) -> None:
     stream = response.extensions.get("network_stream")
     peer = stream.get_extra_info("server_addr") if stream is not None else None
     if not peer or not _public(str(peer[0])):
-        raise OfferFetchError("Ese enlace apunta a una dirección interna: no se puede leer")
+        raise OfferFetchError(INTERNAL_MESSAGE, "url_forbidden")
 
 
 async def _read_limited(response: httpx.Response, limit: int) -> bytes:
     declared = response.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > limit:
-        raise OfferFetchError("La página es demasiado grande")
+        raise OfferFetchError("La página es demasiado grande", "url_too_large")
     chunks, size = [], 0
     async for chunk in response.aiter_bytes():
         size += len(chunk)
         if size > limit:
-            raise OfferFetchError("La página es demasiado grande")
+            raise OfferFetchError("La página es demasiado grande", "url_too_large")
         chunks.append(chunk)
     return b"".join(chunks)
 
@@ -143,23 +168,25 @@ async def download(
                     if response.is_redirect:
                         location = response.headers.get("location")
                         if not location:
-                            raise OfferFetchError("La página redirige sin destino")
+                            raise OfferFetchError(
+                                "La página redirige sin destino", "url_unreadable"
+                            )
                         current = urljoin(current, location)
                         continue
                     if response.status_code in (401, 403, 429):
-                        raise OfferFetchError(
-                            "La web no deja leer la oferta sin iniciar sesión o bloquea lecturas "
-                            "automáticas: pega el texto de la oferta"
-                        )
+                        raise OfferFetchError(BLOCKED_MESSAGE, "url_blocked")
                     if response.status_code == 404:
-                        raise OfferFetchError("La página no existe (404)")
+                        raise OfferFetchError("La página no existe (404)", "url_not_found")
                     if response.status_code >= 400:
                         raise OfferFetchError(
-                            f"La web respondió con un error ({response.status_code})"
+                            f"La web respondió con un error ({response.status_code})",
+                            "url_unreachable",
                         )
                     kind = response.headers.get("content-type", "").split(";")[0].strip().lower()
                     if kind not in _ALLOWED_TYPES:
-                        raise OfferFetchError("El enlace no es una página web (HTML o texto)")
+                        raise OfferFetchError(
+                            "El enlace no es una página web (HTML o texto)", "url_unreadable"
+                        )
                     raw = await _read_limited(response, max_bytes)
                     encoding = response.charset_encoding or "utf-8"
                     try:
@@ -168,10 +195,14 @@ async def download(
                         body = raw.decode("utf-8", errors="replace")
                     return current, body
             except httpx.TimeoutException:
-                raise OfferFetchError("La web tarda demasiado en responder") from None
+                raise OfferFetchError(
+                    "La web tarda demasiado en responder", "url_timeout"
+                ) from None
             except httpx.HTTPError:
-                raise OfferFetchError("No se ha podido conectar con esa web") from None
-    raise OfferFetchError("Demasiadas redirecciones")
+                raise OfferFetchError(
+                    "No se ha podido conectar con esa web", "url_unreachable"
+                ) from None
+    raise OfferFetchError("Demasiadas redirecciones", "url_unreadable")
 
 
 # ---------------------------------------------------------------------------- extracción
@@ -378,6 +409,11 @@ def _from_posting(posting: dict[str, Any]) -> tuple[dict[str, Any], str]:
     return fields, f"{header}\n\n{body}".strip()
 
 
+def is_challenge_page(markup: str) -> bool:
+    lowered = markup.lower()
+    return any(marker in lowered for marker in _CHALLENGE_MARKERS)
+
+
 def extract_offer(url: str, markup: str, max_text: int) -> FetchedOffer:
     page = _Page()
     page.feed(markup)
@@ -387,11 +423,22 @@ def extract_offer(url: str, markup: str, max_text: int) -> FetchedOffer:
         fields, text = _from_posting(postings[0])
         method = "jobposting"
     else:
+        if is_challenge_page(markup):
+            raise OfferFetchError(
+                "La web muestra una verificación antibots (CAPTCHA) en lugar de la oferta: "
+                "pega el texto de la oferta",
+                "url_captcha",
+            )
         fields, text, method = {}, _clean_text("".join(page.parts)), "page_text"
+    if not text.strip():
+        raise OfferFetchError(
+            "La página no contiene texto legible: pega el texto de la oferta", "url_empty"
+        )
     if len(text) < MIN_TEXT:
         raise OfferFetchError(
             "La página no muestra la oferta sin iniciar sesión o la carga con JavaScript: "
-            "pega el texto de la oferta"
+            "pega el texto de la oferta",
+            "url_empty",
         )
     truncated = len(text) > max_text
     return FetchedOffer(

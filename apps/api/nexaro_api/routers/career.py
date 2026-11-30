@@ -8,6 +8,7 @@ Privacidad: la auditoría registra acciones e ids, nunca el contenido del perfil
 Si la plataforma permite proveedores en la nube, cada llamada al modelo exige `allow_cloud`.
 """
 
+import logging
 from datetime import date
 from typing import Any
 
@@ -41,6 +42,8 @@ from products.writing import documents as writing
 from products.writing.documents import WritingNotFoundError, WritingValidationError
 
 router = APIRouter(prefix="/api/career", tags=["career"])
+
+logger = logging.getLogger(__name__)
 
 NOT_FOUND = HTTPException(status_code=404, detail="Candidatura no encontrada")
 ITEM_NOT_FOUND = HTTPException(status_code=404, detail="Elemento no encontrado")
@@ -280,7 +283,12 @@ async def create_from_url(
             max_text=apps.MAX_OFFER_TEXT,
         )
     except fetch.OfferFetchError as error:
-        raise HTTPException(status_code=422, detail=str(error)) from None
+        logger.info(
+            "career fetch failed code=%s", error.code, extra={"fields": {"code": error.code}}
+        )
+        raise HTTPException(
+            status_code=422, detail={"code": error.code, "message": str(error)}
+        ) from None
     try:
         with ctx.database.connect() as db:
             begin_write(db)

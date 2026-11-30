@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from ai_gateway.errors import PolicyError, ProviderError
 from ai_gateway.usage import UsageStore
+from nexaro_api.assist import ai_http_error
 from nexaro_api.deps import (
     ChatKey,
     Ctx,
@@ -132,7 +133,7 @@ async def public_chat(body: ChatRequest, key: ChatKey, ctx: Ctx) -> dict[str, An
     except PolicyError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except ProviderError as exc:
-        raise HTTPException(status_code=502, detail="Error al consultar el servicio de IA") from exc
+        raise ai_http_error(exc, structured=False) from exc
     finally:
         lease.release()
     return {

@@ -120,6 +120,7 @@ def test_stream_without_done_is_not_a_completed_answer(database: Database, user_
 
     events = asyncio.run(scenario())
 
-    assert events[-1] == {"event": "error", "message": "Error al consultar el servicio de IA"}
+    assert events[-1]["event"] == "error"
+    assert events[-1]["code"] == "incomplete_response"
     assert all(e["event"] != "done" for e in events)
     assert stored(database) == []

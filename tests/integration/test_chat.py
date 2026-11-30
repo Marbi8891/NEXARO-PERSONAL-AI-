@@ -1,8 +1,16 @@
 from collections.abc import Callable
 
+import pytest
 from fastapi.testclient import TestClient
 
-from ai_gateway.errors import ProviderTimeoutError
+from ai_gateway.errors import (
+    ModelNotAvailableError,
+    ProviderError,
+    ProviderHTTPError,
+    ProviderResourceError,
+    ProviderTimeoutError,
+    ProviderUnavailableError,
+)
 from tests.conftest import HEADERS, FakeProvider
 
 
@@ -60,15 +68,16 @@ def test_conversation_id_length_is_bounded(
     assert post_chat(alice, "hola", "x" * 65).status_code == 422
 
 
-def test_provider_failure_returns_generic_502(
+def test_provider_timeout_returns_504_with_cause_and_no_internals(
     client: TestClient, logged_in: Callable[..., TestClient], provider: FakeProvider
 ) -> None:
     alice = logged_in("alice@example.com")
     provider.error = ProviderTimeoutError("detalle interno http://ollama:11434")
     response = post_chat(alice)
 
-    assert response.status_code == 502
-    assert "ollama" not in response.text.lower()
+    assert response.status_code == 504
+    assert response.json()["detail"]["code"] == "model_timeout"
+    assert "11434" not in response.text and "http://" not in response.text
 
 
 def test_health_reports_provider_state_without_details(
@@ -101,3 +110,33 @@ def test_policy_violation_returns_422_without_details(
     provider.error = PolicyError("La entrada supera el límite permitido")
     alice = logged_in("alice@example.com")
     assert post_chat(alice, "hola").status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("error", "status", "code"),
+    [
+        (ProviderTimeoutError("http://ollama:11434"), 504, "model_timeout"),
+        (ProviderResourceError("http://ollama:11434 memory"), 503, "model_out_of_memory"),
+        (ProviderUnavailableError("http://ollama:11434"), 503, "provider_unavailable"),
+        (ProviderHTTPError("http://ollama:11434", status=500, detail="x"), 502, "provider_error"),
+        (ProviderError("http://ollama:11434"), 502, "provider_error"),
+    ],
+)
+def test_each_ai_failure_reaches_the_client_with_its_cause(
+    logged_in: Callable[..., TestClient], provider: FakeProvider, error, status, code
+) -> None:
+    alice = logged_in("alice@example.com")
+    provider.error = error
+    response = post_chat(alice)
+    assert response.status_code == status
+    assert response.json()["detail"]["code"] == code
+    assert "11434" not in response.text
+
+
+def test_missing_model_is_a_422_with_a_readable_message(
+    logged_in: Callable[..., TestClient], provider: FakeProvider
+) -> None:
+    alice = logged_in("alice@example.com")
+    provider.error = ModelNotAvailableError("El modelo «deepseek-r1:14b» no está descargado")
+    response = post_chat(alice)
+    assert response.status_code == 422 and "deepseek-r1:14b" in response.json()["detail"]
