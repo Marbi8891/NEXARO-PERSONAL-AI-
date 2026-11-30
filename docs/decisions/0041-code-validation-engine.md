@@ -71,3 +71,20 @@ el backend era cero y el sandbox (APEX A9) estaba bloqueado a la espera de una d
   en fiable un código hostil (el caso cubierto es un modelo que se equivoca).
 - La continuidad del router puede mantener el modelo coder en un seguimiento que no era de
   código si usa esas palabras («añade una frase»): se acepta; el coder responde igual de bien.
+
+## DECISION REVIEW (2026-11-30): contexto para la autocorrección
+
+**Observación.** Con `OLLAMA_NUM_CTX=4096` (la configuración del ThinkPad) y la salida de código
+reservada (2.048 tokens), el prompt de corrección dispone de ~3.065 caracteres una vez descontado
+el prompt de sistema de la plataforma. Ni el caso más pequeño cabe: la autocorrección se para con
+`context_budget` (sin recortar en silencio, que era el fallo corregido). Evidencia en
+`docs/code-validation/EVALUATION.md`.
+
+| Opción | Beneficio | Coste / riesgo |
+|---|---|---|
+| A. `OLLAMA_NUM_CTX=8192` | Corrige casos reales sin tocar código; reversible en `.env` | Más RAM para la caché KV (para un 3B, del orden de cientos de MB: VERIFY con `ollama ps`) y prompts largos más lentos en CPU. Afecta a todo el chat |
+| B. Prompt de sistema compacto solo para correcciones | Recupera ~2.500 caracteres sin más memoria | Las correcciones no llevan todas las reglas de la plataforma (identidad, confidencialidad); la petición ya pasó la guardia. Sigue siendo justo para varios archivos |
+| C. A + B | Máximo margen | Suma de ambos costes |
+
+**Recomendación:** A, y medir con `scripts/code_validation_eval.py` antes de considerar B. Estado:
+pendiente de decisión del propietario.

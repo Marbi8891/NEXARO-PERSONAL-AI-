@@ -1,0 +1,38 @@
+[
+  {
+    "id": "email",
+    "module": "email_validator",
+    "prompt": "Escribe en Python la función validar_email(email) en el archivo email_validator.py: recibe un valor y devuelve True si es un string con un email válido (una sola @, parte local no vacía, dominio con al menos un punto y extensión de 2 o más letras) y False en cualquier otro caso, también si no es un string. Sin librerías externas. Crea tests con pytest en test_email_validator.py con al menos 8 casos. Separa el código en archivos y explica cómo ejecutar los tests.",
+    "hidden_tests": "assert validar_email('ana@example.com') is True\nassert validar_email('a.b+c@sub.dominio.es') is True\nassert validar_email('') is False\nassert validar_email('sin-arroba.com') is False\nassert validar_email('a@@b.com') is False\nassert validar_email('@b.com') is False\nassert validar_email('a@b') is False\nassert validar_email('a@b.c') is False\nassert validar_email(None) is False\nassert validar_email(42) is False\n"
+  },
+  {
+    "id": "palindromo",
+    "module": "palindromo",
+    "prompt": "Escribe en Python la función es_palindromo(texto) en el archivo palindromo.py: devuelve True si el texto es un palíndromo ignorando mayúsculas, espacios, signos de puntuación y tildes (á, é, í, ó, ú, ü), y False si no. Si texto no es un string lanza TypeError. Sin librerías externas. Crea tests con pytest en test_palindromo.py con al menos 6 casos y explica cómo ejecutarlos.",
+    "hidden_tests": "import pytest\nassert es_palindromo('Anita lava la tina') is True\nassert es_palindromo('¿Acaso hubo búhos acá?') is True\nassert es_palindromo('Dábale arroz a la zorra el abad') is True\nassert es_palindromo('hola') is False\nassert es_palindromo('a') is True\nwith pytest.raises(TypeError):\n    es_palindromo(121)\n"
+  },
+  {
+    "id": "fizzbuzz",
+    "module": "fizzbuzz",
+    "prompt": "Escribe en Python la función fizzbuzz(n) en el archivo fizzbuzz.py: devuelve una lista de strings del 1 al n donde los múltiplos de 3 son 'Fizz', los de 5 'Buzz', los de ambos 'FizzBuzz' y el resto el número como string. Si n es menor que 0 lanza ValueError; si n es 0 devuelve una lista vacía. Crea tests con pytest en test_fizzbuzz.py con al menos 6 casos y explica cómo ejecutarlos.",
+    "hidden_tests": "import pytest\nassert fizzbuzz(0) == []\nassert fizzbuzz(1) == ['1']\nassert fizzbuzz(5) == ['1', '2', 'Fizz', '4', 'Buzz']\nassert fizzbuzz(15)[-1] == 'FizzBuzz'\nassert len(fizzbuzz(30)) == 30\nassert fizzbuzz(30).count('FizzBuzz') == 2\nwith pytest.raises(ValueError):\n    fizzbuzz(-1)\n"
+  },
+  {
+    "id": "duracion",
+    "module": "duracion",
+    "prompt": "Escribe en Python la función parse_duracion(texto) en el archivo duracion.py: convierte duraciones como '1h30m', '45m', '2h' o '1h05m' en minutos (int). Acepta espacios alrededor y mayúsculas ('1H 30M' es válido). Si el formato no es válido (cadena vacía, 'abc', '30', '1h70m', '-1h') lanza ValueError. Sin librerías externas. Crea tests con pytest en test_duracion.py con al menos 8 casos, usando expresiones regulares si lo necesitas, y explica cómo ejecutarlos.",
+    "hidden_tests": "import pytest\nassert parse_duracion('1h30m') == 90\nassert parse_duracion('45m') == 45\nassert parse_duracion('2h') == 120\nassert parse_duracion('1h05m') == 65\nassert parse_duracion(' 1H 30M ') == 90\nfor malo in ['', 'abc', '30', '1h70m', '-1h', 'h', 'm']:\n    with pytest.raises(ValueError):\n        parse_duracion(malo)\n"
+  },
+  {
+    "id": "telefono",
+    "module": "telefono",
+    "prompt": "Escribe en Python la función normalizar_telefono(texto) en el archivo telefono.py: recibe un teléfono español con o sin prefijo +34 o 0034 y con espacios, guiones o puntos, y devuelve los 9 dígitos sin separadores. El número debe empezar por 6, 7, 8 o 9; si no es válido devuelve None. Sin librerías externas. Crea tests con pytest en test_telefono.py con al menos 8 casos y explica cómo ejecutarlos.",
+    "hidden_tests": "assert normalizar_telefono('+34 600 11 22 33') == '600112233'\nassert normalizar_telefono('0034-912.345.678') == '912345678'\nassert normalizar_telefono('711 22 33 44') == '711223344'\nassert normalizar_telefono('600112233') == '600112233'\nassert normalizar_telefono('500112233') is None\nassert normalizar_telefono('60011223') is None\nassert normalizar_telefono('6001122334') is None\nassert normalizar_telefono('') is None\nassert normalizar_telefono('+44 600 11 22 33') is None\n"
+  },
+  {
+    "id": "palabras",
+    "module": "palabras",
+    "prompt": "Escribe en Python la función contar_palabras(texto) en el archivo palabras.py: devuelve un diccionario {palabra: veces} con las palabras en minúsculas, ignorando signos de puntuación (.,;:!?¿¡\"'()) y espacios repetidos; conserva las tildes y la ñ. Un texto vacío devuelve {}. Sin librerías externas. Crea tests con pytest en test_palabras.py con al menos 6 casos y explica cómo ejecutarlos.",
+    "hidden_tests": "assert contar_palabras('') == {}\nassert contar_palabras('Hola hola') == {'hola': 2}\nassert contar_palabras('¡Hola, mundo! ¿Hola?') == {'hola': 2, 'mundo': 1}\nassert contar_palabras('  año   Año  ') == {'año': 2}\nassert contar_palabras('Él dijo: \"sí\".') == {'él': 1, 'dijo': 1, 'sí': 1}\n"
+  }
+]

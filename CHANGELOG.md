@@ -1,5 +1,14 @@
 # Changelog
 
+## [Sin publicar] — rama `feature/code-validation-eval` (apilada sobre #63)
+
+### Añadido
+- `scripts/code_validation_eval.py` + `scripts/eval/code_cases.json` (6 casos): mide la validación y autocorrección con el modelo real por el camino del producto (chat → `/api/code/validate` → sandbox) y con **tests ocultos** que el modelo no ve, para separar «pasa sus tests» de «es correcto». Informe en Markdown. Ver `docs/code-validation/EVALUATION.md`.
+
+### Corregido
+- **El presupuesto de contexto de la autocorrección no contaba el prompt de sistema** (~3.000 caracteres): el prompt llegaba al modelo por encima de `num_ctx` y Ollama lo recortaba sin avisar. Ahora se descuenta y, si no cabe, se para con `context_budget`. Con `OLLAMA_NUM_CTX=4096` eso ocurre casi siempre: DECISION REVIEW en ADR-0041.
+- `quality_eval.py`: si Docker no puede ejecutar el comando en la imagen (códigos 126/127), el caso queda «no ejecutado» con el error real, no suspendido con la ayuda de `docker run`.
+
 ## [Sin publicar] — rama `feature/code-validation-api` (apilada sobre #62)
 
 ### Añadido
