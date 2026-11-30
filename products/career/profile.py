@@ -154,7 +154,7 @@ def save_profile(db: sqlite3.Connection, user_id: str, data: dict[str, Any]) -> 
         VALUES (?, {", ".join("?" for _ in columns)})
         ON CONFLICT (owner_user_id) DO UPDATE SET
             {", ".join(f"{c} = excluded.{c}" for c in columns)}, updated_at = CURRENT_TIMESTAMP
-        """,  # noqa: S608 - nombres de columna de una lista fija, no de la petición
+        """,  # noqa: S608  # nosec B608 - columnas fijas
         (user_id, *values),
     )
     return get_profile(db, user_id)
@@ -172,7 +172,7 @@ def _item(row: sqlite3.Row) -> dict[str, Any]:
 
 def list_items(db: sqlite3.Connection, user_id: str) -> list[dict[str, Any]]:
     rows = db.execute(
-        f"SELECT {ITEM_COLUMNS} FROM career_items WHERE owner_user_id = ?"  # noqa: S608
+        f"SELECT {ITEM_COLUMNS} FROM career_items WHERE owner_user_id = ?"  # noqa: S608  # nosec B608 - columnas fijas
         " ORDER BY kind, position, COALESCE(end_month, '9999-12') DESC, id",
         (user_id,),
     ).fetchall()
@@ -181,7 +181,7 @@ def list_items(db: sqlite3.Connection, user_id: str) -> list[dict[str, Any]]:
 
 def get_item(db: sqlite3.Connection, user_id: str, item_id: int) -> dict[str, Any]:
     row = db.execute(
-        f"SELECT {ITEM_COLUMNS} FROM career_items WHERE id = ? AND owner_user_id = ?",  # noqa: S608
+        f"SELECT {ITEM_COLUMNS} FROM career_items WHERE id = ? AND owner_user_id = ?",  # noqa: S608  # nosec B608 - columnas fijas
         (item_id, user_id),
     ).fetchone()
     if row is None:
@@ -340,7 +340,7 @@ def evidence_item_ids(db: sqlite3.Connection, user_id: str, ids: set[int]) -> se
         return set()
     placeholders = ", ".join("?" for _ in ids)
     rows = db.execute(
-        "SELECT id FROM career_items WHERE owner_user_id = ? AND needs_verification = 0"  # noqa: S608
+        "SELECT id FROM career_items WHERE owner_user_id = ? AND needs_verification = 0"  # noqa: S608  # nosec B608 - columnas fijas
         f" AND id IN ({placeholders})",
         (user_id, *sorted(ids)),
     ).fetchall()

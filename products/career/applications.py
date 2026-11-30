@@ -163,7 +163,7 @@ def create_application(
     offer_id, application_id = str(uuid.uuid4()), str(uuid.uuid4())
     columns = ["id", "owner_user_id", "source", "url", "raw_text", "sha256", *fields]
     db.execute(
-        f"INSERT INTO career_offers ({', '.join(columns)})"  # noqa: S608
+        f"INSERT INTO career_offers ({', '.join(columns)})"  # noqa: S608  # nosec B608 - columnas fijas
         f" VALUES ({', '.join('?' for _ in columns)})",
         (offer_id, user_id, source, url, text, digest, *fields.values()),
     )
@@ -183,7 +183,7 @@ def application_for_url(db: sqlite3.Connection, user_id: str, *urls: str) -> str
         return None
     placeholders = ", ".join("?" for _ in wanted)
     row = db.execute(
-        "SELECT a.id FROM career_offers o JOIN career_applications a ON a.offer_id = o.id"  # noqa: S608
+        "SELECT a.id FROM career_offers o JOIN career_applications a ON a.offer_id = o.id"  # noqa: S608  # nosec B608 - columnas fijas
         f" WHERE o.owner_user_id = ? AND o.url IN ({placeholders})",
         (user_id, *wanted),
     ).fetchone()
@@ -297,12 +297,12 @@ def update_application(
         if low is not None and high is not None and high < low:
             raise CareerValidationError("El salario máximo es menor que el mínimo")
         db.execute(
-            f"UPDATE career_offers SET {', '.join(f'{k} = ?' for k in offer_fields)} WHERE id = ?",  # noqa: S608
+            f"UPDATE career_offers SET {', '.join(f'{k} = ?' for k in offer_fields)} WHERE id = ?",  # noqa: S608  # nosec B608 - columnas fijas
             (*offer_fields.values(), current["offer_id"]),
         )
     if app_fields:
         db.execute(
-            f"UPDATE career_applications SET {', '.join(f'{k} = ?' for k in app_fields)},"  # noqa: S608
+            f"UPDATE career_applications SET {', '.join(f'{k} = ?' for k in app_fields)},"  # noqa: S608  # nosec B608 - columnas fijas
             " updated_at = CURRENT_TIMESTAMP WHERE id = ? AND owner_user_id = ?",
             (*app_fields.values(), application_id, user_id),
         )
