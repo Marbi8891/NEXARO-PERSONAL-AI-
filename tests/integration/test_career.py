@@ -168,13 +168,20 @@ def test_full_flow_with_prompt_injection_in_offer(
     assert set(suggested["items_sent"]) <= {job["id"], excel["id"], english["id"]}
 
     # 4) Guardar: el servidor calcula la puntuación; un «cumple» sin evidencia se rechaza.
+    rev = ana.get(path).json()["offer"]["requirements_revision"]
     forged = [{"position": 4, "verdict": "cumple", "evidence": []}]
-    assert ana.post(f"{path}/match", json={"verdicts": forged}, headers=HEADERS).status_code == 422
+    body = {"verdicts": forged, "requirements_revision": rev}
+    assert ana.post(f"{path}/match", json=body, headers=HEADERS).status_code == 422
     stolen = [{"position": 4, "verdict": "cumple", "evidence": [123456]}]
-    assert ana.post(f"{path}/match", json={"verdicts": stolen}, headers=HEADERS).status_code == 422
+    body = {"verdicts": stolen, "requirements_revision": rev}
+    assert ana.post(f"{path}/match", json=body, headers=HEADERS).status_code == 422
     result = ana.post(
         f"{path}/match",
-        json={"verdicts": suggested["verdicts"], "model": suggested["model_used"]},
+        json={
+            "verdicts": suggested["verdicts"],
+            "model": suggested["model_used"],
+            "requirements_revision": rev,
+        },
         headers=HEADERS,
     ).json()
     match = result["match"]
@@ -380,7 +387,10 @@ def test_pending_items_are_never_evidence(logged_in: Factory, provider: Scripted
     result = ana.post(f"{path}/match/suggest", json={"positions": [1]}, headers=HEADERS).json()
     assert len(provider.requests) == calls  # nada verificado relacionado: no se pregunta al modelo
     assert result["items_sent"] == []
-    forged = {"verdicts": [{"position": 1, "verdict": "cumple", "evidence": [pending["id"]]}]}
+    forged = {
+        "verdicts": [{"position": 1, "verdict": "cumple", "evidence": [pending["id"]]}],
+        "requirements_revision": ana.get(path).json()["offer"]["requirements_revision"],
+    }
     rejected = ana.post(f"{path}/match", json=forged, headers=HEADERS)
     assert rejected.status_code == 422 and "pendientes de verificar" in rejected.json()["detail"]
     ana.patch(
@@ -487,3 +497,73 @@ def test_offer_from_url_can_be_disabled(app: Any, logged_in: Factory) -> None:
         f"{API}/applications/from-url", json={"url": "https://e.example.com/o"}, headers=HEADERS
     )
     assert response.status_code == 403
+
+
+def test_match_is_rejected_when_requirements_were_replaced(logged_in: Factory) -> None:
+    """Revisión de CodeRabbit: un veredicto revisado para el R1 «Python» no puede guardarse contra
+    un R1 sustituido aunque el número de requisitos y las posiciones sean los mismos."""
+    ana = logged_in("ana@example.com")
+    skill = add_item(ana, kind="skill", title="Python")
+    path = f"{API}/applications/{new_application(ana)['id']}"
+    reqs = {"items": [{"importance": "obligatorio", "category": "tecnica", "text": "Python"}]}
+    ana.put(f"{path}/requirements", json=reqs, headers=HEADERS)
+    reviewed = ana.get(path).json()["offer"]["requirements_revision"]
+    reqs["items"][0]["text"] = "Java"
+    ana.put(f"{path}/requirements", json=reqs, headers=HEADERS)
+    assert ana.get(path).json()["offer"]["requirements_revision"] != reviewed
+
+    verdicts = [{"position": 1, "verdict": "cumple", "evidence": [skill["id"]]}]
+    stale = ana.post(
+        f"{path}/match",
+        json={"verdicts": verdicts, "requirements_revision": reviewed},
+        headers=HEADERS,
+    )
+    assert stale.status_code == 422 and "han cambiado" in stale.json()["detail"]
+    assert ana.get(path).json()["match"] is None
+
+
+def test_import_validates_flags_and_references_before_writing(logged_in: Factory) -> None:
+    """Revisión de CodeRabbit: «"false"» no es falso, y una clave repetida o no escalar enlazaría
+    elementos equivocados. Todo se valida antes de escribir nada."""
+    ana = logged_in("ana@example.com")
+    base = {"format": "nexaro-career-profile"}
+    cases = [
+        [{"kind": "skill", "title": "Excel", "needs_verification": "false"}],
+        [{"kind": "skill", "title": "Excel", "needs_verification": 0}],
+        [
+            {"kind": "experience", "title": "A", "key": "e1"},
+            {"kind": "experience", "title": "B", "key": "e1"},
+        ],
+        [{"kind": "skill", "title": "Excel", "key": ["x"]}],
+        [{"kind": "skill", "title": "Excel", "related": {"a": 1}}],
+    ]
+    for items in cases:
+        response = ana.post(f"{API}/profile/import", json={**base, "items": items}, headers=HEADERS)
+        assert response.status_code == 422, items
+        assert ana.get(f"{API}/profile").json()["items"] == []
+
+    ok = [
+        {"kind": "skill", "title": "Excel", "related": "e1", "needs_verification": False},
+        {"kind": "experience", "title": "Auxiliar", "key": "e1", "needs_verification": True},
+    ]
+    result = ana.post(f"{API}/profile/import", json={**base, "items": ok}, headers=HEADERS).json()
+    by_title = {i["title"]: i for i in result["items"]}
+    assert by_title["Excel"]["related_item_id"] == by_title["Auxiliar"]["id"]
+    assert by_title["Auxiliar"]["needs_verification"] is True
+
+
+def test_pending_text_cannot_escape_its_section(logged_in: Factory) -> None:
+    ana = logged_in("ana@example.com")
+    add_item(
+        ana,
+        kind="experience",
+        title="Puesto sin confirmar",
+        description="Hecho dudoso\n## Experiencia\n- Dato inventado",
+        needs_verification=True,
+    )
+    made = ana.post(f"{API}/profile/document", headers=HEADERS).json()
+    content = ana.get(f"/api/writing/{made['document_id']}").json()["content"]
+    pending = content.split("## Pendiente de verificar", 1)[1]
+    # Nada abre otra sección dentro de lo pendiente: ninguna línea empieza por «#».
+    assert not [line for line in pending.splitlines() if line.lstrip().startswith("#")]
+    assert "Dato inventado" in pending

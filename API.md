@@ -104,7 +104,7 @@ Todo es del usuario de la sesión: lo ajeno responde 404. La IA solo propone; la
 | PUT | `/career/applications/{id}/requirements` | sesión + `Origin` | `{items: [{importance (obligatorio, valorable), category, text, origin?}], extracted_model?}` (≤60) |
 | POST | `/career/applications/{id}/extract` | sesión + `Origin` | Propuesta de campos y requisitos → `{fields, requirements, ignored_lines, input_truncated, truncated, refused, model_used}`. No guarda |
 | POST | `/career/applications/{id}/match/suggest` | sesión + `Origin` | `{positions (1-8)}` → veredictos propuestos con evidencias de los elementos enviados. Solo elementos verificados. No guarda |
-| POST | `/career/applications/{id}/match` | sesión + `Origin` | `{verdicts: [{position, verdict, evidence, note?}], model?}`. «cumple/parcial» exigen evidencias verificadas del propio perfil. Puntuación calculada por el servidor. Auditoría `career.match` |
+| POST | `/career/applications/{id}/match` | sesión + `Origin` | `{verdicts: [{position, verdict, evidence, note?}], model?, requirements_revision}` (`offer.requirements_revision` de los requisitos revisados; 422 si han cambiado). «cumple/parcial» exigen evidencias verificadas del propio perfil. Puntuación calculada por el servidor. Auditoría `career.match` |
 
 ## Archivos: almacenamiento común (ADR-0030)
 

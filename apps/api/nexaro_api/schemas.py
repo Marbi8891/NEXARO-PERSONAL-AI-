@@ -514,3 +514,5 @@ class CareerVerdict(BaseModel):
 class CareerMatchRequest(BaseModel):
     verdicts: list[CareerVerdict] = Field(default_factory=list, max_length=60)
     model: str | None = Field(default=None, max_length=200)
+    # `offer.requirements_revision` de los requisitos revisados (los veredictos son de esos).
+    requirements_revision: str = Field(min_length=1, max_length=64)

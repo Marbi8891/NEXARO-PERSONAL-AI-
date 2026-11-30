@@ -29,7 +29,7 @@ def test_foreign_application_is_404_everywhere(logged_in: Factory) -> None:
         ("PUT", f"{path}/requirements", {"items": []}),
         ("POST", f"{path}/extract", {}),
         ("POST", f"{path}/match/suggest", {"positions": [1]}),
-        ("POST", f"{path}/match", {"verdicts": []}),
+        ("POST", f"{path}/match", {"verdicts": [], "requirements_revision": "x"}),
     ]
     for method, url, body in calls:
         response = bea.request(method, url, json=body, headers=HEADERS)
@@ -65,7 +65,10 @@ def test_foreign_profile_items(logged_in: Factory) -> None:
         json={"items": [{"importance": "obligatorio", "category": "herramienta", "text": "Excel"}]},
         headers=HEADERS,
     )
-    forged = {"verdicts": [{"position": 1, "verdict": "cumple", "evidence": [item["id"]]}]}
+    forged = {
+        "verdicts": [{"position": 1, "verdict": "cumple", "evidence": [item["id"]]}],
+        "requirements_revision": bea.get(path).json()["offer"]["requirements_revision"],
+    }
     assert bea.post(f"{path}/match", json=forged, headers=HEADERS).status_code == 422
 
     # Borrar todo lo de Bea no toca a Ana.

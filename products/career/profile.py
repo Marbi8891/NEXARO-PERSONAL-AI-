@@ -245,8 +245,25 @@ def _clean_item(data: dict[str, Any]) -> dict[str, Any]:
         "details": _details(data.get("details")),
         "related_item_id": None if related in (None, "") else int(related),
         "position": int(data.get("position") or 0),
-        "needs_verification": bool(data.get("needs_verification")),
+        "needs_verification": _flag(data.get("needs_verification")),
     }
+
+
+def _flag(value: Any) -> bool:
+    """Booleano estricto: «"false"» o 0 no se interpretan (un texto no vacío sería verdadero)."""
+    if value is None:
+        return False
+    if not isinstance(value, bool):
+        raise CareerValidationError("«needs_verification» debe ser true o false")
+    return value
+
+
+def _reference(value: Any, what: str) -> str | int | None:
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool) or not isinstance(value, (str, int)):
+        raise CareerValidationError(f"«{what}» debe ser un texto o un número")
+    return value
 
 
 def _check_related(db: sqlite3.Connection, user_id: str, item: dict[str, Any]) -> None:
@@ -448,17 +465,24 @@ def import_profile(db: sqlite3.Connection, user_id: str, data: dict[str, Any]) -
         raise CareerValidationError(f"«items» debe ser una lista de hasta {MAX_ITEMS} elementos")
 
     cleaned: list[tuple[dict[str, Any], Any, Any]] = []
+    refs: dict[str | int, int] = {}  # clave -> nº de elemento (validado antes de escribir nada)
     for index, raw in enumerate(raw_items, start=1):
         if not isinstance(raw, dict):
             raise CareerValidationError(f"Elemento {index}: no es un objeto")
         try:
             item = _clean_item({**raw, "related_item_id": None})
+            ref = _reference(raw.get("key", raw.get("id")), "key")
+            related = _reference(raw.get("related", raw.get("related_item_id")), "related")
         except (CareerValidationError, ValueError, TypeError) as error:
             raise CareerValidationError(
                 f"Elemento {index} («{raw.get('title', '')}»): {error}"
             ) from None
-        ref = raw.get("key", raw.get("id"))
-        related = raw.get("related", raw.get("related_item_id"))
+        if ref is not None:
+            if ref in refs:
+                raise CareerValidationError(
+                    f"Elemento {index}: la clave «{ref}» ya la usa el elemento {refs[ref]}"
+                )
+            refs[ref] = index
         cleaned.append((item, ref, related))
 
     if isinstance(data.get("profile"), dict):
@@ -537,10 +561,16 @@ def _period(item: dict[str, Any]) -> str:
     return f"{start or '?'} a {end or 'actualidad'}"
 
 
+def _inline(text: Any) -> str:
+    """Texto del usuario en una sola línea: un salto seguido de «## …» cerraría la sección (p. ej.
+    sacaría datos pendientes de «Pendiente de verificar»)."""
+    return " ".join(str(text).split())
+
+
 def _line(item: dict[str, Any]) -> str:
-    head = f"**{item['title']}**"
+    head = f"**{_inline(item['title'])}**"
     if item["organization"]:
-        head += f" — {item['organization']}"
+        head += f" — {_inline(item['organization'])}"
     extra = [
         p
         for p in (
@@ -550,16 +580,16 @@ def _line(item: dict[str, Any]) -> str:
         )
         if p
     ]
-    text = f"- {head}" + (f" ({', '.join(extra)})" if extra else "")
+    text = f"- {head}" + (f" ({_inline(', '.join(extra))})" if extra else "")
     if item["description"]:
-        text += f". {item['description']}"
+        text += f". {_inline(item['description'])}"
     for name, value in item["details"].items():
-        label = name.replace("_", " ").capitalize()
+        label = _inline(name.replace("_", " ").capitalize())
         if isinstance(value, list):
             if value:  # una viñeta por entrada: las entradas pueden llevar comas dentro
-                text += f"\n  - {label}:" + "".join(f"\n    - {entry}" for entry in value)
+                text += f"\n  - {label}:" + "".join(f"\n    - {_inline(e)}" for e in value)
         elif value:
-            text += f"\n  - {label}: {value}"
+            text += f"\n  - {label}: {_inline(value)}"
     return text
 
 

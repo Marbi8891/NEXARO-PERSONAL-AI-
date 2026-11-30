@@ -8,6 +8,7 @@
 - **Importar perfil (JSON)** desde la interfaz: formato propio o el de «Exportar», sin duplicar elementos y todo o nada (`POST /api/career/profile/import`).
 - **Pendiente de verificar** en cada elemento del perfil: se guarda, pero nunca llega al modelo ni sirve como evidencia hasta confirmarlo.
 - **Ofertas desde su enlace** (ADR-0038): NEXARO lee la página una vez (sin sesión ni JavaScript), con defensa SSRF (solo IP públicas, puertos 80/443, IP real comprobada tras conectar y en cada redirección), extrae el JobPosting de schema.org sin IA y lanza la propuesta de la IA, que solo rellena campos vacíos. `POST /api/career/applications/from-url`. Variables `CAREER_URL_FETCH_ENABLED`, `CAREER_FETCH_TIMEOUT_SECONDS`, `CAREER_FETCH_MAX_BYTES`.
+- Revisión de seguridad e integridad (CodeRabbit): la lectura por enlace conecta a la IP ya comprobada (contra DNS rebinding no se envía nada a una IP interna), aplica un plazo total y limita el tamaño también al descomprimir (bombas gzip); el análisis guardado exige la huella de los requisitos revisados (`requirements_revision`) y se rechaza si se sustituyeron; la importación valida `needs_verification` (booleano estricto) y las claves (`key`/`related`, sin duplicados) antes de escribir; el texto pendiente no puede abrir otra sección en el contexto profesional.
 - **Contexto profesional en Writing** generado con el perfil, sin IA, con reglas de uso y lo pendiente aparte; se actualiza con versiones (`POST /api/career/profile/document`). Migración 22.
 
 ## [Sin publicar] — rama `fix/account-menu`
