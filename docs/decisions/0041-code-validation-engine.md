@@ -1,6 +1,6 @@
 # ADR-0041: Code Validation & Self-Correction Engine
 
-- **Estado:** Aceptada (fases 1.5, 2 y 3 implementadas; 4-8 pendientes)
+- **Estado:** Aceptada (fases 1.5, 2, 3 y 4 implementadas; 5-8 pendientes)
 - **Fecha:** 2026-11-30
 - **Auditoría:** `docs/code-validation/AUDIT.md` · **Sandbox:** `docs/code-validation/SANDBOX.md`
 
@@ -38,6 +38,15 @@ el backend era cero y el sandbox (APEX A9) estaba bloqueado a la espera de una d
    - Sin red en v1: `NEXARO_CODE_SANDBOX_NETWORK_DISABLED=false` hace que el runner no arranque.
 6. **Intentos:** 1 generación + `NEXARO_CODE_MAX_RETRIES` correcciones (2 por defecto = 3
    intentos). ASSUMPTION documentada: el encargo decía «máximo 3 intentos» y `MAX_RETRIES=2`.
+7. **Bucle de autocorrección (Fase 4, `code_validation/loop.py`).** El modelo se inyecta; la
+   corrección pide el mismo modelo que generó. Al modelo le llega el JSON del §8 (errores con
+   archivo y línea, requisitos fallidos y la salida real de pytest recortada) y las 9 reglas. Por
+   código, no por prompt: un test existente no puede desaparecer ni bajar el número de casos
+   (salvo si el intento anterior tenía los tests mal estructurados), se para si no hay progreso
+   (código igual a un intento anterior), si no vuelve código o si el prompt no cabe en el
+   presupuesto de contexto, y se entrega el mejor intento, no el último. El modelo devuelve solo
+   los archivos que cambia; el resto se conserva (menos tokens de salida en CPU).
+   El historial persistente y las métricas van con la API (Fase 5): el esquema depende de ella.
 
 ## Consecuencias
 

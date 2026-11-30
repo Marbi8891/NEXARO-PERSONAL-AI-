@@ -1,5 +1,10 @@
 # Changelog
 
+## [Sin publicar] — rama `feature/code-validation-self-correction-loop` (apilada sobre #61)
+
+### Añadido
+- **Bucle de autocorrección** (ADR-0041 fase 4, `code_validation.loop.correct`): genera → valida/ejecuta → errores estructurados (JSON con archivo, línea, requisitos fallidos y salida real de pytest) → corrige con el mismo modelo → revalida, con 1 + `NEXARO_CODE_MAX_RETRIES` intentos. Comprobado por código: no se pueden borrar tests ni bajar casos para que pasen, parada sin progreso, sin código o sin presupuesto de contexto, y entrega del mejor intento. Historial por intento (modelo, estado, errores, archivos cambiados, tiempos) sin guardar el código. Aún sin conectar al chat ni a la API.
+
 ## [Sin publicar] — rama `feature/code-validation-sandbox` (apilada sobre #60)
 
 ### Añadido
