@@ -59,4 +59,4 @@ skip_covered = true
 exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "raise NotImplementedError"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["nexaro_core", "nexaro_api", "ai_gateway", "products"]
+known-first-party = ["nexaro_core", "nexaro_api", "ai_gateway", "code_validation", "products"]
