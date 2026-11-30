@@ -6,7 +6,8 @@ export function loadingState(text = "Cargando...") {
 }
 
 export function emptyState({ title, text, action }) {
-  return h("div", { class: "state empty-state" }, h("h3", {}, title), text ? h("p", {}, text) : null, action ?? null);
+  // h2: el estado vacío cuelga del h1 de la vista; un h3 saltaba un nivel (WCAG 1.3.1).
+  return h("div", { class: "state empty-state" }, h("h2", {}, title), text ? h("p", {}, text) : null, action ?? null);
 }
 
 export function errorState(message, { onRetry } = {}) {

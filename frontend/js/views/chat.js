@@ -58,7 +58,8 @@ export async function chatView({ container, params, shell }) {
   const agentHint = h("span", { class: "visually-hidden", id: "chat-agent-hint" });
   const agentLabel = h("span", { class: "chip-label" });
   const agentPicker = popover({
-    trigger: { class: "chip agent-trigger", "aria-label": "Agente", "aria-describedby": "chat-agent-hint", content: [icon("agents", { size: 16 }), agentLabel, icon("chevron", { size: 14 })] },
+    // Nombre accesible = «Agente:» + el texto visible (WCAG 2.5.3: quien usa control por voz dice lo que ve).
+    trigger: { class: "chip agent-trigger", "aria-describedby": "chat-agent-hint", content: [icon("agents", { size: 16 }), h("span", { class: "visually-hidden" }, "Agente: "), agentLabel, icon("chevron", { size: 14 })] },
     panelClass: "picker agent-picker",
     panelLabel: "Elegir agente",
     placement: "up-start",
@@ -126,7 +127,7 @@ export async function chatView({ container, params, shell }) {
   const modelHint = h("p", { class: "picker-status", id: "chat-model-hint" });
   const modelLabel = h("span", { class: "chip-label" });
   const modelPicker = popover({
-    trigger: { class: "chip model-trigger", "aria-label": "Modelo", "aria-describedby": "chat-model-hint", content: [modelLabel, icon("chevron", { size: 14 })] },
+    trigger: { class: "chip model-trigger", "aria-describedby": "chat-model-hint", content: [h("span", { class: "visually-hidden" }, "Modelo: "), modelLabel, icon("chevron", { size: 14 })] },
     panelClass: "picker model-picker",
     panelLabel: "Elegir modelo",
     placement: "down-end",
@@ -222,7 +223,7 @@ export async function chatView({ container, params, shell }) {
   const useDocuments = h("input", { id: "use-documents", type: "checkbox", onchange: () => renderContextChips() });
   const documentsOrg = h("select", { id: "documents-org", "aria-label": "Organización de los documentos", onchange: () => renderContextChips() });
   const documentsBar = h("label", { class: "docs-toggle", hidden: true }, useDocuments, h("span", {}, "Consultar documentos de"), documentsOrg);
-  const attachInput = h("input", { id: "chat-attach", type: "file", accept: ATTACH_ACCEPT, multiple: true, class: "visually-hidden", tabindex: "-1", onchange: () => { addFiles([...attachInput.files]); attachInput.value = ""; } });
+  const attachInput = h("input", { id: "chat-attach", type: "file", accept: ATTACH_ACCEPT, multiple: true, class: "visually-hidden", tabindex: "-1", "aria-label": "Adjuntar archivos", onchange: () => { addFiles([...attachInput.files]); attachInput.value = ""; } });
   const attachButton = h("button", { class: "menu-item", type: "button", onclick: () => { toolsPicker.close(); attachInput.click(); } }, icon("attach", { size: 16 }), "Adjuntar archivos");
   const pickButton = h("button", { class: "menu-item", type: "button", onclick: () => { toolsPicker.close(); filePicker.open(); } }, icon("files", { size: 16 }), "Elegir de Archivos");
   const toolsPicker = popover({

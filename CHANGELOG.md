@@ -1,5 +1,18 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/a11y-axe`
+
+### Añadido
+- **Accesibilidad verificada en Chromium real con axe-core** (`tests/frontend/a11y.mjs`): 46 vistas (acceso, las 19 de usuario en tema claro y oscuro, administración y móvil) contra WCAG 2.2 A/AA. La CI falla con cualquier incidencia grave o crítica. Con `BEST_PRACTICE=1` revisa además las buenas prácticas.
+
+### Corregido (accesibilidad)
+- Botones de cuenta, avisos, agente y modelo: su nombre accesible ahora incluye el texto visible (WCAG 2.5.3). Quien usa control por voz puede decir lo que ve.
+- El campo oculto de adjuntar archivos tenía que tener etiqueta (WCAG 4.1.2).
+- «Sin herramientas adicionales» no llegaba al contraste mínimo (3,4:1, y 4,3:1 en oscuro). Ahora se distingue con un borde discontinuo, sin bajar la opacidad.
+- Los estados vacíos usaban `h3` directamente bajo el `h1` (salto de nivel). Ahora usan `h2`.
+- «Saltar al contenido» no tenía destino en las pantallas de acceso y registro.
+- El cuadro del chat muestra un anillo de foco visible al escribir (WCAG 2.4.7).
+
 ## [Sin publicar] — rama `security/hardening`
 
 ### Seguridad (ADR-0040, informe en `docs/security/HARDENING_2026-11-30.md`)

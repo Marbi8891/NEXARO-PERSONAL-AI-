@@ -17,8 +17,8 @@ export function userMenu({ user, onLogout }) {
   const menu = popover({
     trigger: {
       class: "user-trigger",
-      "aria-label": `Menú de usuario (${user.email})`,
-      content: [h("span", { class: "avatar", "aria-hidden": "true" }, initials), h("span", { class: "user-email" }, user.email)],
+      // Sin aria-label: el nombre accesible incluye el correo visible (WCAG 2.5.3).
+      content: [h("span", { class: "avatar", "aria-hidden": "true" }, initials), h("span", { class: "user-email" }, user.email), h("span", { class: "visually-hidden" }, ", menú de la cuenta")],
     },
     panelClass: "menu account-menu",
     panelLabel: "Cuenta",

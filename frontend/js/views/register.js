@@ -31,6 +31,6 @@ export function registerView({ container }) {
 
   card.addEventListener("submit", onSubmit);
   card.append(brand(), h("h1", {}, "Solicitar acceso"), email.element, password.element, error, submit, h("p", { class: "auth-alt" }, h("a", { href: "#/login" }, "Ya tengo cuenta")));
-  container.append(h("main", { class: "auth" }, card));
+  container.append(h("main", { class: "auth", id: "view", tabindex: "-1" }, card)); // destino del enlace «Saltar al contenido»
   email.input.focus();
 }
