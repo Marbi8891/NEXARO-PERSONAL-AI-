@@ -53,6 +53,7 @@ def test_only_the_proxy_mounts_the_socket_and_read_only() -> None:
 def test_proxy_exposes_only_the_containers_api() -> None:
     proxy = SANDBOX.split("\n  docker-proxy:\n", 1)[1].split("\nnetworks:\n", 1)[0]
     assert 'CONTAINERS: "1"' in proxy and 'POST: "1"' in proxy
+    assert 'DISABLE_IPV6: "1"' in proxy  # sin IPv6 en el contenedor, [::]:2375 no arranca
     for closed in ("IMAGES", "EXEC", "NETWORKS", "VOLUMES", "BUILD", "SWARM", "SYSTEM", "AUTH"):
         assert f'{closed}: "0"' in proxy, closed
 
