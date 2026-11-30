@@ -1,5 +1,12 @@
 # Changelog
 
+## [Sin publicar] — rama `security/hardening`
+
+### Seguridad (ADR-0040, informe en `docs/security/HARDENING_2026-11-30.md`)
+- **CSRF en dos capas:** además de la comprobación de cada ruta, un filtro global rechaza con 403 todo POST/PUT/PATCH/DELETE en `/api/` sin un `Origin` permitido (`/api/v1`, con clave de API, queda fuera). Test que recorre todas las rutas.
+- **Docker respeta el `.env` en modo y límites de seguridad:** `NEXARO_ENV`, ritmo y concurrencia del chat, tamaños de cuerpo y archivos, entrada/salida del modelo, nivel de log y Obsidian, con los mismos valores por defecto que `Settings`. La nube nunca se pasa al contenedor local. **Con `NEXARO_ENV=production` el contenedor exige `COOKIE_SECURE=true` y orígenes https.**
+- **CI:** acciones de GitHub fijadas por SHA y Dependabot semanal (acciones, pip, imagen base, herramientas de test).
+
 ## [Sin publicar] — rama `fix/ai-error-diagnostics`
 
 ### Corregido

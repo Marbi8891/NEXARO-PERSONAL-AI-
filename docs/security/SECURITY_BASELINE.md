@@ -13,7 +13,7 @@ Lista de comprobación. Lo marcado **VERIFY** no se puede asegurar desde el repo
 | 5 | Swagger cerrado | `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8001/openapi.json` | `404` |
 | 6 | Registro público cerrado | Administración → ajustes | desactivado |
 | 7 | Un solo administrador creado a mano | `bootstrap_admin` | sin admins automáticos |
-| 8 | Migraciones al día | `docker exec nexaro-backend python -c "import sqlite3;print(sqlite3.connect('file:/data/nexaro.db?mode=ro',uri=True).execute('select max(version) from schema_migrations').fetchone())"` | `(6,)` |
+| 8 | Migraciones al día | `docker exec nexaro-backend python -c "import sqlite3;print(sqlite3.connect('file:/data/nexaro.db?mode=ro',uri=True).execute('select max(version) from schema_migrations').fetchone())"` | `(22,)` (la última migración) |
 
 ## Datos
 

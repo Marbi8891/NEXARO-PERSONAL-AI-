@@ -44,3 +44,4 @@ Una decisión aceptada no se cambia en silencio: se propone un *DECISION REVIEW*
 | [0037](0037-career-assistant.md) | Career Assistant: alcance y relación con JobRadar | Aceptada |
 | [0038](0038-career-offers-from-url.md) | Empleo: ofertas desde su enlace (con defensa SSRF) | Aceptada |
 | [0039](0039-ai-error-diagnostics.md) | Diagnóstico de los fallos de IA (causa por código, log por intento) | Aceptada |
+| [0040](0040-security-hardening-2026-11.md) | Hardening de seguridad: CSRF en dos capas, configuración de Docker, cadena de suministro | Aceptada |
