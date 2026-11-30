@@ -1,5 +1,11 @@
 # APEX — cambios de arquitectura
 
+## 2026-11-30 — A3
+- Registro de modelos calculado en cada consulta (sin tabla nueva): lista del proveedor + lo que
+  declara Ollama `/api/show` (contexto, capacidades) + uso medido en `model_usage` (peticiones,
+  fallos, latencia, tokens/s). La tabla reservada `model_providers` sigue sin uso: el registro no
+  la necesita. Es la base del router con políticas (A4).
+
 ## 2026-11-30 — A1
 - El panel Operaciones muestra los modelos cargados en Ollama (`/api/ps`) y las generaciones en
   curso frente al límite. `ConcurrencyGuard.active()` ya no cuenta concesiones caducadas.

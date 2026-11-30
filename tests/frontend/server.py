@@ -51,6 +51,10 @@ class FakeProvider:
     def __init__(self) -> None:
         self.installed: list[tuple[str, str]] = [("qwen2.5:3b", "3B"), ("llama3.2:latest", "3B")]
 
+    async def show_model(self, model: str) -> dict[str, Any]:
+        """Como Ollama `/api/show` (registro de modelos, APEX A3)."""
+        return {"context_length": 32768, "capabilities": ["completion", "tools"], "family": "qwen2"}
+
     async def loaded_models(self) -> list[dict[str, Any]]:
         """Uno «cargado» en CPU, como lo informaría Ollama `/api/ps` (panel Operaciones)."""
         return [

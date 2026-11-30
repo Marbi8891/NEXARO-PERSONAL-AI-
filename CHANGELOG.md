@@ -1,5 +1,10 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/model-registry`
+
+### Añadido
+- **Registro de modelos** (APEX A3) en Administración → Modelos: por cada modelo instalado o usado, ventana de contexto y capacidades que declara Ollama, si está en memoria, y lo medido en NEXARO en los últimos 7 días (peticiones, porcentaje de fallos, tiempo medio de respuesta, tokens/s). `GET /api/admin/models/registry`.
+
 ## [Sin publicar] — rama `docs/apex-audit`
 
 ### Añadido

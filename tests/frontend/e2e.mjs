@@ -317,9 +317,13 @@ await check("modelos: instalar con progreso, errores claros y desinstalar (no el
   };
   tab().click();
   await until(() => $("#model-pull-name"), "formulario de instalación");
-  const installedTable = () => [...document.querySelectorAll("#admin-panel table")].find((t) => t.querySelector("caption")?.textContent.includes("instalados"));
+  const installedTable = () => [...document.querySelectorAll("#admin-panel table")].find((t) => t.querySelector("caption")?.textContent.includes("Registro de modelos"));
   const row = (name) => [...(installedTable()?.querySelectorAll("tbody tr") ?? [])].find((tr) => tr.textContent.includes(name));
   assert.match(row("qwen2.5:3b").textContent, /En uso por la configuración/, "el modelo configurado no se puede desinstalar");
+  // Registro (APEX A3): lo que declara el proveedor y lo medido al usarlo (el chat ya lo usó antes).
+  assert.match(row("qwen2.5:3b").textContent, /32\.768/, "contexto declarado");
+  assert.match(row("qwen2.5:3b").textContent, /Texto, Herramientas/, "capacidades declaradas");
+  assert.match(row("qwen2.5:3b").textContent, /En memoria/);
 
   fill("#model-pull-name", "rm -rf /");
   submit($(".model-install"));

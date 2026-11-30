@@ -201,6 +201,35 @@ class OllamaProvider:
         except (httpx.HTTPStatusError, KeyError, TypeError, ValueError) as exc:
             raise ProviderError("Respuesta no válida de Ollama") from exc
 
+    async def show_model(self, model: str) -> dict[str, Any]:
+        """Lo que Ollama declara de un modelo instalado (`/api/show`): ventana de contexto,
+        capacidades (`completion`, `tools`, `vision`, `embedding`...) y familia. None en lo que la
+        versión de Ollama no informe."""
+        try:
+            response = await self._http.post(
+                f"{self._base_url}/api/show", json={"model": model}, timeout=HEALTH_TIMEOUT_SECONDS
+            )
+            response.raise_for_status()
+            body = response.json()
+            info = body.get("model_info") if isinstance(body.get("model_info"), dict) else {}
+            details = body.get("details") if isinstance(body.get("details"), dict) else {}
+            architecture = info.get("general.architecture")
+            context = info.get(f"{architecture}.context_length") if architecture else None
+            capabilities = body.get("capabilities")
+            return {
+                "context_length": context if isinstance(context, int) else None,
+                "capabilities": (
+                    [str(c) for c in capabilities] if isinstance(capabilities, list) else None
+                ),
+                "family": details.get("family"),
+            }
+        except httpx.TimeoutException as exc:
+            raise ProviderTimeoutError("Ollama agotó el tiempo de espera") from exc
+        except httpx.TransportError as exc:
+            raise ProviderUnavailableError("Ollama no está disponible") from exc
+        except (httpx.HTTPStatusError, AttributeError, TypeError, ValueError) as exc:
+            raise ProviderError("Respuesta no válida de Ollama") from exc
+
     async def loaded_models(self) -> list[dict[str, Any]]:
         """Modelos cargados ahora en memoria (`/api/ps`): tamaño en memoria, parte en GPU y hasta
         cuándo seguirán cargados. Lo informa Ollama; aquí no se estima nada."""

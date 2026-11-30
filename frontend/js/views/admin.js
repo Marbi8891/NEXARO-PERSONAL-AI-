@@ -295,8 +295,31 @@ function installCard(onInstalled) {
   return h("form", { class: "card stack model-install", onsubmit: submit }, h("h2", {}, "Instalar un modelo"), element, h("div", { class: "actions" }, install, cancel), progress, status);
 }
 
+// Registro de modelos (APEX A3): uso medido sumado entre proveedores. La latencia es la media de
+// las peticiones correctas, ponderada por cuántas hubo en cada proveedor.
+function measured(usage) {
+  if (!usage.length) return null;
+  const sum = (key) => usage.reduce((total, u) => total + (u[key] ?? 0), 0);
+  const ok = sum("ok");
+  const errors = sum("errors");
+  const weighted = (key) => {
+    const rows = usage.filter((u) => typeof u[key] === "number" && u.ok);
+    const n = rows.reduce((total, u) => total + u.ok, 0);
+    return n ? rows.reduce((total, u) => total + u[key] * u.ok, 0) / n : null;
+  };
+  return {
+    requests: sum("requests"),
+    errorRate: ok + errors ? (errors * 100) / (ok + errors) : null,
+    latency: weighted("avg_latency_ms"),
+    tokensPerSecond: weighted("avg_tokens_per_second"),
+    lastUsed: usage.map((u) => u.last_used_at).filter(Boolean).sort().at(-1) ?? null,
+  };
+}
+const CAPABILITY = { completion: "Texto", tools: "Herramientas", vision: "Imágenes", embedding: "Embeddings", insert: "Completar código", thinking: "Razonamiento" };
+const REGISTRY_DAYS = 7;
+
 async function modelsPanel(panel) {
-  const { routes } = await api.adminModels();
+  const [{ routes }, registry] = await Promise.all([api.adminModels(), api.adminModelRegistry(REGISTRY_DAYS)]);
   const protectedModels = new Set(routes.map((r) => (r.model.includes(":") ? r.model : `${r.model}:latest`)));
   const remove = async (m) => {
     const ok = await confirmDialog({ title: `¿Desinstalar ${m.name}?`, message: "Se borra de Ollama y deja de estar disponible en el chat. Para usarlo de nuevo habrá que volver a descargarlo.", confirmLabel: "Desinstalar", danger: true });
@@ -325,21 +348,29 @@ async function modelsPanel(panel) {
     ],
     rows: routes,
   });
+  const rows = registry.models
+    .filter((m) => m.installed !== false || m.usage.length)
+    .map((m) => ({ ...m, measured: measured(m.usage) }));
+  const ms = (value) => (typeof value === "number" ? `${(value / 1000).toFixed(1)} s` : "—");
   const installed = dataTable({
-    caption: "Modelos instalados en Ollama",
+    caption: `Registro de modelos (uso de los últimos ${registry.days} días)`,
     empty: { title: "Sin datos", text: "Ollama no responde o no hay modelos instalados." },
     search: false,
     columns: [
-      { key: "name", label: "Modelo", className: "mono" },
-      { key: "parameter_size", label: "Parámetros", value: (m) => m.parameter_size ?? "—" },
-      { key: "quantization", label: "Cuantización", value: (m) => m.quantization ?? "—" },
-      { key: "size_bytes", label: "Tamaño", value: (m) => gb(m.size_bytes) },
-      { key: "actions", label: "Acciones", sortable: false, search: false, render: (m) => (protectedModels.has(m.name) ? h("span", { class: "hint" }, "En uso por la configuración") : h("button", { class: "button danger small", type: "button", "aria-label": `Desinstalar ${m.name}`, onclick: () => remove(m) }, "Desinstalar")) },
+      { key: "name", label: "Modelo", render: (m) => h("div", {}, h("span", { class: "mono" }, m.name), m.loaded ? h("div", { class: "hint" }, "En memoria") : null, m.installed === false ? h("div", { class: "hint" }, "Ya no está instalado") : null) },
+      { key: "parameter_size", label: "Parámetros", value: (m) => [m.parameter_size, typeof m.size_bytes === "number" ? gb(m.size_bytes) : null].filter(Boolean).join(" · ") || "—" },
+      { key: "context_length", label: "Contexto (tokens)", value: (m) => (typeof m.context_length === "number" ? m.context_length.toLocaleString("es-ES") : "—") },
+      { key: "capabilities", label: "Capacidades", value: (m) => (m.capabilities ? m.capabilities.map((c) => CAPABILITY[c] ?? c).join(", ") : "—") },
+      { key: "requests", label: "Peticiones", value: (m) => m.measured?.requests ?? 0 },
+      { key: "error_rate", label: "Fallos", value: (m) => (typeof m.measured?.errorRate === "number" ? `${m.measured.errorRate.toFixed(1)} %` : "—") },
+      { key: "latency", label: "Respuesta media", value: (m) => ms(m.measured?.latency) },
+      { key: "tps", label: "Tokens/s", value: (m) => (typeof m.measured?.tokensPerSecond === "number" ? m.measured.tokensPerSecond.toFixed(1) : "—") },
+      { key: "actions", label: "Acciones", sortable: false, search: false, render: (m) => (m.installed !== true ? h("span", { class: "hint" }, "—") : protectedModels.has(m.name) ? h("span", { class: "hint" }, "En uso por la configuración") : h("button", { class: "button danger small", type: "button", "aria-label": `Desinstalar ${m.name}`, onclick: () => remove(m) }, "Desinstalar")) },
     ],
-    // Un mismo Ollama puede aparecer en varias rutas: cada modelo, una vez.
-    rows: [...new Map(routes.flatMap((r) => r.installed_models ?? []).map((m) => [m.name, m])).values()],
+    rows,
   });
-  clear(panel).append(installCard(() => modelsPanel(panel)), status.element, installed.element);
+  const note = h("p", { class: "hint" }, "Contexto y capacidades los declara Ollama para cada modelo; peticiones, fallos y tiempos se miden al usarlo en NEXARO. «—» significa que no se sabe. Los rechazos por política o presupuesto no cuentan como fallos.");
+  clear(panel).append(installCard(() => modelsPanel(panel)), status.element, installed.element, note);
 }
 
 // Panel de operaciones (OPERATIONS.md): estado real de cada componente; "—" si un dato no existe.

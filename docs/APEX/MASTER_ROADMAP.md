@@ -19,7 +19,7 @@ una instalación personal; se puede reabrir con una DECISION REVIEW.
 | A0 | Auditoría, arquitectura y hoja de ruta | P0 | — | Implemented |
 | A1 | **Monitor de recursos**: el panel Operaciones ya mide CPU, memoria y disco; se añaden los modelos cargados en Ollama (`/api/ps`: tamaño, memoria de GPU, caducidad) y las generaciones en curso frente al límite | P0 | — | Implemented |
 | A2 | **Concurrencia**: ya existe (`ConcurrencyGuard`, rechazo inmediato). Solo se revisa si las mediciones de A1 muestran que hace falta una espera corta en vez de rechazar | P1 | A1 | Planned |
-| A3 | **Registro de modelos**: capacidades, contexto, local/nube y métricas observadas (latencia, errores) por modelo, de datos reales de uso | P0 | A1 | Planned |
+| A3 | **Registro de modelos**: capacidades, contexto, local/nube y métricas observadas (latencia, errores) por modelo, de datos reales de uso | P0 | A1 | Implemented |
 | A4 | **Router con políticas**: automático, solo local, rápido, calidad; decisión con candidatos y motivo | P1 | A2, A3 | Planned |
 | A5 | **Tareas**: API y vista sobre la tabla `tasks` (o su sustituta), estados de la especificación, con el planificador existente generando los pasos | P1 | — | Planned |
 | A6 | **Crítico opcional**: revisión estructurada (errores, requisitos que faltan, afirmaciones sin apoyo) de una respuesta a petición, con la comprobación de fidelidad del Natural Writing Engine | P1 | A4 | Planned |

@@ -163,6 +163,23 @@ class Gateway:
             raise ModelNotAvailableError("El proveedor configurado no permite gestionar modelos")
         return handler
 
+    async def model_details(self, names: list[str]) -> dict[str, dict[str, Any] | None] | None:
+        """Detalles declarados (contexto, capacidades) de modelos del proveedor principal, en
+        paralelo. None si el proveedor no sabe darlos; None por modelo si ese falla."""
+        handler = getattr(self._providers[self.name], "show_model", None)
+        if handler is None:
+            return None
+
+        async def one(name: str) -> dict[str, Any] | None:
+            try:
+                details: dict[str, Any] = await handler(name)
+            except ProviderError:
+                return None
+            return details
+
+        results = await asyncio.gather(*(one(n) for n in names))
+        return dict(zip(names, results, strict=True))
+
     async def loaded_models(self) -> list[dict[str, Any]] | None:
         """Modelos cargados en memoria en el proveedor principal. None si no sabe decirlo (p. ej.
         Bedrock); ProviderError si sabe pero no responde."""
