@@ -8,6 +8,7 @@ Privacidad: la auditoría registra acciones e ids, nunca el contenido del perfil
 Si la plataforma permite proveedores en la nube, cada llamada al modelo exige `allow_cloud`.
 """
 
+from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -19,6 +20,7 @@ from nexaro_api.schemas import (
     CareerApplicationCreateRequest,
     CareerApplicationUpdateRequest,
     CareerAssistRequest,
+    CareerImportRequest,
     CareerItemRequest,
     CareerItemUpdateRequest,
     CareerMatchRequest,
@@ -34,6 +36,8 @@ from products.career import assist
 from products.career import profile as prof
 from products.career.applications import DuplicateOfferError
 from products.career.profile import CareerNotFoundError, CareerValidationError
+from products.writing import documents as writing
+from products.writing.documents import WritingNotFoundError, WritingValidationError
 
 router = APIRouter(prefix="/api/career", tags=["career"])
 
@@ -138,6 +142,57 @@ def delete_item(item_id: int, request: Request, user: CurrentUser, ctx: Ctx) -> 
     except CareerNotFoundError:
         raise ITEM_NOT_FOUND from None
     return Response(status_code=204)
+
+
+@router.post("/profile/import")
+def import_profile(
+    body: CareerImportRequest, request: Request, user: CurrentUser, ctx: Ctx
+) -> dict[str, Any]:
+    """Carga un perfil (JSON) sin duplicar elementos. Todo o nada."""
+    validate_origin(request, ctx)
+    try:
+        with ctx.database.connect() as db:
+            begin_write(db)
+            result = prof.import_profile(db, user["id"], body.model_dump())
+    except CareerValidationError as error:
+        raise _invalid(error) from None
+    _audit(ctx, request, user, "career.import", "career_profile", user["id"])
+    return result
+
+
+@router.post("/profile/document")
+def context_document(request: Request, user: CurrentUser, ctx: Ctx) -> dict[str, Any]:
+    """Escribe en Writing el contexto profesional generado con el perfil (sin IA). Si ya existe,
+    lo actualiza: Writing guarda la versión anterior."""
+    validate_origin(request, ctx)
+    try:
+        with ctx.database.connect() as db:
+            begin_write(db)
+            data = prof.get_profile(db, user["id"])
+            profile = data["profile"]
+            content = prof.context_markdown(profile, data["items"], date.today().isoformat())
+            title = f"Contexto profesional — {profile['full_name'] or 'mi perfil'}"[:200]
+            document = None
+            if profile["context_document_id"]:
+                try:
+                    document = writing.update_document(
+                        db,
+                        user["id"],
+                        profile["context_document_id"],
+                        {"title": title, "content": content},
+                    )
+                except WritingNotFoundError:
+                    document = None
+            created = document is None
+            if document is None:
+                document = writing.create_document(
+                    db, user["id"], {"title": title, "kind": "document", "content": content}
+                )
+                prof.set_context_document(db, user["id"], document["id"])
+    except WritingValidationError as error:
+        raise _invalid(error) from None
+    _audit(ctx, request, user, "career.context_document", "career_profile", user["id"])
+    return {"document_id": document["id"], "created": created, "version": document["version"]}
 
 
 @router.get("/export")
@@ -332,7 +387,8 @@ async def suggest_match(
     try:
         with ctx.database.connect() as db:
             application = apps.get_application(db, user["id"], application_id)
-            items = prof.list_items(db, user["id"])
+            # Lo pendiente de verificar nunca llega al modelo ni puede ser evidencia.
+            items = [i for i in prof.list_items(db, user["id"]) if not i["needs_verification"]]
     except CareerNotFoundError:
         raise NOT_FOUND from None
     wanted = set(body.positions)

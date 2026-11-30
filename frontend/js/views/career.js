@@ -159,9 +159,11 @@ export async function careerView({ container, params, shell }) {
 
 // ---------------------------------------------------------------------------- candidatura
 
-function applicationSheet(app, items, reloadList) {
+function applicationSheet(app, allItems, reloadList) {
   const sheet = h("div", { class: "writing-sheet factory-sheet career-sheet" });
-  const itemTitle = Object.fromEntries(items.map((i) => [i.id, `${i.title}${i.organization ? ` (${i.organization})` : ""}`]));
+  const itemTitle = Object.fromEntries(allItems.map((i) => [i.id, `${i.title}${i.organization ? ` (${i.organization})` : ""}`]));
+  // Solo lo verificado puede ser evidencia (el servidor también lo impone).
+  const items = allItems.filter((i) => !i.needs_verification);
   let reqs = app.offer.requirements.map(({ importance, category, text, origin }) => ({ importance, category, text, origin }));
   let extractedModel = null;
 
@@ -303,7 +305,7 @@ function applicationSheet(app, items, reloadList) {
   const progress = h("p", { class: "hint", role: "status" });
   function renderMatchIntro() {
     if (!items.length) {
-      return matchBox.replaceChildren(h("p", { class: "hint" }, "Tu perfil está vacío: sin elementos no hay nada que demuestre los requisitos. ", h("a", { href: "#/career/profile" }, "Completa el perfil profesional"), "."));
+      return matchBox.replaceChildren(h("p", { class: "hint" }, "Tu perfil no tiene elementos verificados: sin ellos no hay nada que demuestre los requisitos. ", h("a", { href: "#/career/profile" }, "Completa el perfil profesional"), "."));
     }
     if (!app.offer.requirements.length) return matchBox.replaceChildren(h("p", { class: "hint" }, "Guarda primero los requisitos de la oferta."));
     matchBox.replaceChildren(app.match ? matchResult(app.match, itemTitle) : h("p", { class: "hint" }, "Sin análisis guardado."));
@@ -487,7 +489,7 @@ function profileSheet(data, reloadList) {
       return h("div", { class: "career-group" },
         h("h3", {}, `${label} (${own.length})`),
         own.length ? h("ul", { class: "factory-reqs" }, own.map((i) => h("li", {},
-          h("span", { class: "factory-req-text" }, h("strong", {}, i.title), describeItem(i)),
+          h("span", { class: "factory-req-text" }, i.needs_verification ? h("span", { class: "badge warn" }, "Pendiente de verificar") : null, i.needs_verification ? " " : null, h("strong", {}, i.title), describeItem(i)),
           h("button", { class: "button secondary small", type: "button", onclick: () => showEditor(kind, i) }, "Editar"),
           h("button", { class: "icon-button", type: "button", "aria-label": `Eliminar ${i.title}`, onclick: () => removeItem(i) }, icon("close", { size: 14 })))))
           : h("p", { class: "hint" }, "Nada todavía."),
@@ -519,12 +521,14 @@ function profileSheet(data, reloadList) {
     const detailKey = kind === "project" ? "tecnologias" : kind === "experience" ? "logros" : null;
     const detail = detailKey ? h("textarea", { id: "career-item-detail", rows: "3" }) : null;
     if (detail) detail.value = (v.details?.[detailKey] ?? []).join("\n");
+    const pending = h("input", { id: "career-item-pending", type: "checkbox", checked: Boolean(v.needs_verification) });
     const orgLabel = { experience: "Empresa", education: "Centro", certification: "Emisor", project: "Enlace o repositorio" }[kind];
     async function onSubmit(event) {
       event.preventDefault();
       const body = {
         title: title.value, organization: org.value, start_month: start.value || null, end_month: end.value || null,
         status: statusField?.value || null, level: levelField?.value || null, category: category.value, description: description.value,
+        needs_verification: pending.checked,
       };
       if (detail) body.details = { ...(v.details ?? {}), [detailKey]: lines(detail.value) };
       try {
@@ -550,6 +554,7 @@ function profileSheet(data, reloadList) {
         kind === "skill" ? field("Categoría", category) : null),
       field(kind === "skill" || kind === "language" ? "Evidencia (dónde lo has usado o cómo lo acreditas)" : "Descripción y responsabilidades", description),
       detail ? field(kind === "project" ? "Tecnologías (una por línea)" : "Logros con evidencia (uno por línea)", detail) : null,
+      h("label", { class: "factory-check" }, pending, h("span", {}, "Pendiente de verificar: se guarda, pero no se usa como evidencia ni en documentos hasta que lo confirmes")),
       h("div", { class: "factory-actions" },
         h("button", { class: "button primary small", type: "submit" }, "Guardar"),
         h("button", { class: "button secondary small", type: "button", onclick: () => editor.replaceChildren() }, "Cancelar"))));
@@ -569,6 +574,42 @@ function profileSheet(data, reloadList) {
       toast(error.message, { error: true });
     }
   }
+  // Campo nativo oculto (hidden: fuera del orden de foco); lo abre un botón real accesible.
+  const importInput = h("input", { id: "career-import", type: "file", accept: "application/json,.json", hidden: true, "aria-label": "Archivo de perfil (JSON)" });
+  importInput.addEventListener("change", async () => {
+    const file = importInput.files?.[0];
+    importInput.value = "";
+    if (!file) return;
+    if (file.size > 2_000_000) return toast("El archivo es demasiado grande (máximo 2 MB).", { error: true });
+    let body;
+    try {
+      body = JSON.parse(await file.text());
+    } catch {
+      return toast("El archivo no es un JSON válido.", { error: true });
+    }
+    try {
+      const result = await api.importCareerProfile(body);
+      ({ profile, items } = result);
+      toast(`Importado: ${result.created} nuevos, ${result.skipped} ya existían${result.pending ? `, ${result.pending} pendientes de verificar` : ""}.`);
+      sheet.replaceWith(profileSheet({ profile, items }, reloadList));
+    } catch (error) {
+      toast(error.message, { error: true });
+    }
+  });
+  const documentLine = h("p", { class: "hint", role: "status" });
+  const renderDocumentLine = () => documentLine.replaceChildren(profile.context_document_id
+    ? h("a", { href: `#/writing/${encodeURIComponent(profile.context_document_id)}` }, "Abrir el contexto profesional en Writing")
+    : "Todavía no has generado el documento de contexto.");
+  async function makeDocument() {
+    try {
+      const result = await api.careerContextDocument();
+      profile = { ...profile, context_document_id: result.document_id };
+      renderDocumentLine();
+      toast(result.created ? "Contexto profesional creado en Writing." : `Contexto profesional actualizado (versión ${result.version}).`);
+    } catch (error) {
+      toast(error.message, { error: true });
+    }
+  }
   async function deleteAll() {
     const ok = await confirmDialog({ title: "¿Eliminar todo el perfil y las candidaturas?", message: "Se borran el perfil, sus elementos, las ofertas, los requisitos y los análisis. No se puede deshacer. Exporta antes si quieres conservar una copia.", confirmLabel: "Eliminar todo", danger: true });
     if (!ok) return;
@@ -584,6 +625,8 @@ function profileSheet(data, reloadList) {
   }
 
   renderItems();
+  renderDocumentLine();
+  const pendingCount = items.filter((i) => i.needs_verification).length;
   sheet.append(
     h("section", { class: "factory-section" },
       h("h2", {}, "Perfil profesional"),
@@ -607,12 +650,21 @@ function profileSheet(data, reloadList) {
       h("div", { class: "factory-actions" }, h("button", { class: "button primary small", type: "button", onclick: saveProfile }, "Guardar perfil"))),
     h("section", { class: "factory-section" },
       h("h2", {}, "Experiencia, formación y competencias"),
-      h("p", { class: "hint" }, "Cada elemento puede citarse como evidencia. No subas niveles: «básico» no demuestra un requisito avanzado."),
+      h("p", { class: "hint" }, "Cada elemento verificado puede citarse como evidencia. No subas niveles: «básico» no demuestra un requisito avanzado."),
+      pendingCount ? h("p", { class: "hint" }, `${pendingCount} elemento(s) pendientes de verificar: no se usan hasta que los confirmes.`) : null,
       editor,
       groups),
     h("section", { class: "factory-section" },
+      h("h2", {}, "Contexto profesional"),
+      h("p", { class: "hint" }, "Documento en Writing generado con tu perfil, sin IA, con reglas de uso para asistentes y CV. Lo pendiente de verificar va aparte. Vuelve a generarlo cuando cambies el perfil: Writing guarda las versiones."),
+      documentLine,
+      h("div", { class: "factory-actions" }, h("button", { class: "button primary small", type: "button", onclick: makeDocument }, "Generar o actualizar en Writing"))),
+    h("section", { class: "factory-section" },
       h("h2", {}, "Tus datos"),
+      h("p", { class: "hint" }, "Importar acepta un perfil de NEXARO o una exportación (JSON). No duplica elementos ni cambia los que ya tienes. Las ofertas y candidaturas no se importan."),
+      importInput,
       h("div", { class: "factory-actions" },
+        h("button", { class: "button secondary small", type: "button", onclick: () => importInput.click() }, "Importar perfil (JSON)"),
         h("button", { class: "button secondary small", type: "button", onclick: exportAll }, "Exportar (JSON)"),
         h("button", { class: "button danger small", type: "button", onclick: deleteAll }, "Eliminar todo"))),
   );

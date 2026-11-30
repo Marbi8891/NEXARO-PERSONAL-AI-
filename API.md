@@ -85,6 +85,26 @@ Solo del propietario: lo ajeno responde 404. Importes en céntimos, IVA en punto
 | POST | `/factory/engagements/{id}/work-items/suggest` | sesión + `Origin` | igual; `items` con `phase`, `description`, `hours` (0,25–200) |
 | POST | `/factory/engagements/{id}/proposal` | sesión + `Origin` | Crea o actualiza (versión nueva) un documento de Writing `proposal` con lo guardado, en el proyecto del encargo → `{document_id, created, version}`. Auditoría `factory.proposal`, sin contenido |
 
+## Empleo: Career Assistant (ADR-0037)
+
+Todo es del usuario de la sesión: lo ajeno responde 404. La IA solo propone; la puntuación la calcula el servidor. Con proveedores en la nube habilitados, las rutas que llaman al modelo exigen `allow_cloud: true` (si no, 409).
+
+| Método | Ruta | Acceso | Notas |
+|---|---|---|---|
+| GET/PUT | `/career/profile` | sesión (+ `Origin` al guardar) | `{profile, items}`. PUT parcial: datos, preferencias (`accepts_*`, `min_salary_cents`, `has_vehicle`...) |
+| POST | `/career/profile/items` | sesión + `Origin` | `{kind (experience, education, certification, skill, language, project), title, organization?, start_month? (AAAA-MM), end_month?, status?, level?, category?, description?, details?, related_item_id?, needs_verification?}` → 201 |
+| PATCH/DELETE | `/career/profile/items/{id}` | sesión + `Origin` | El tipo no cambia. `needs_verification: true` = se guarda pero nunca es evidencia |
+| POST | `/career/profile/import` | sesión + `Origin` | `{format: nexaro-career-profile \| nexaro-career-export, profile?, items}` (≤500). Idempotente (tipo+título+organización), todo o nada. Enlaces por `key`/`related` o `id`/`related_item_id`. Auditoría `career.import` |
+| POST | `/career/profile/document` | sesión + `Origin` | Crea o actualiza en Writing el contexto profesional generado con el perfil (sin IA) → `{document_id, created, version}`. Auditoría `career.context_document` |
+| GET | `/career/export` | sesión | Perfil, ofertas, candidaturas, análisis e historial. Auditoría `career.export` |
+| DELETE | `/career/profile` | sesión + `Origin` | Borra todo lo de Empleo (los documentos de Writing se conservan). Auditoría `career.delete_all` |
+| GET/POST | `/career/applications` | sesión (+ `Origin` al crear) | Lista con la última puntuación. Crear: `{raw_text, url?, source? (paste, manual), campos de la oferta?}` → 201; duplicada → 409 con `detail.application_id` |
+| GET/PATCH/DELETE | `/career/applications/{id}` | sesión (+ `Origin`) | GET: oferta, requisitos, último análisis (con fortalezas, carencias, riesgos) e historial. PATCH: `status` (12 estados), fechas, notas, `offer {...}` |
+| PUT | `/career/applications/{id}/requirements` | sesión + `Origin` | `{items: [{importance (obligatorio, valorable), category, text, origin?}], extracted_model?}` (≤60) |
+| POST | `/career/applications/{id}/extract` | sesión + `Origin` | Propuesta de campos y requisitos → `{fields, requirements, ignored_lines, input_truncated, truncated, refused, model_used}`. No guarda |
+| POST | `/career/applications/{id}/match/suggest` | sesión + `Origin` | `{positions (1-8)}` → veredictos propuestos con evidencias de los elementos enviados. Solo elementos verificados. No guarda |
+| POST | `/career/applications/{id}/match` | sesión + `Origin` | `{verdicts: [{position, verdict, evidence, note?}], model?}`. «cumple/parcial» exigen evidencias verificadas del propio perfil. Puntuación calculada por el servidor. Auditoría `career.match` |
+
 ## Archivos: almacenamiento común (ADR-0030)
 
 | Método | Ruta | Acceso | Notas |

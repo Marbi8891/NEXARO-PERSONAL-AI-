@@ -89,3 +89,22 @@ def test_schema_rejects_cross_owner_links(logged_in: Factory, database: Database
                 "INSERT INTO career_applications (id, owner_user_id, offer_id) VALUES (?, ?, ?)",
                 (str(uuid.uuid4()), bea, offer),
             )
+
+
+def test_import_and_context_document_stay_with_their_owner(
+    logged_in: Factory, database: Database
+) -> None:
+    ana = logged_in("ana@example.com")
+    bea = logged_in("bea@example.com")
+    data = {"format": "nexaro-career-profile", "items": [{"kind": "skill", "title": "Excel"}]}
+    ana.post(f"{API}/profile/import", json=data, headers=HEADERS)
+    assert bea.get(f"{API}/profile").json()["items"] == []
+    doc = ana.post(f"{API}/profile/document", headers=HEADERS).json()
+    assert bea.get(f"/api/writing/{doc['document_id']}").status_code == 404
+    with database.connect() as db:
+        bea_id = db.execute("SELECT id FROM users WHERE email = 'bea@example.com'").fetchone()[0]
+        with pytest.raises(sqlite3.IntegrityError):
+            db.execute(
+                "INSERT INTO career_profiles (owner_user_id, context_document_id) VALUES (?, ?)",
+                (bea_id, doc["document_id"]),
+            )

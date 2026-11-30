@@ -6,6 +6,10 @@ Fase 1 implementada (ADR-0037). Auditoría y plan: [AUDIT.md](AUDIT.md).
 
 1. **Perfil profesional** (`#/career/profile`): datos, preferencias y elementos (experiencia,
    formación, certificaciones, competencias, idiomas, proyectos). Es la única fuente de hechos.
+   Se puede **importar** (JSON propio o una exportación) sin duplicar. Los elementos **pendientes
+   de verificar** se guardan pero nunca llegan al modelo ni sirven como evidencia. El botón
+   **Contexto profesional** genera en Writing un documento con el perfil (sin IA) para usarlo con
+   asistentes o para preparar un CV.
 2. **Nueva oferta**: se pega el texto. Se trata como datos no fiables; duplicados detectados por
    SHA-256 del texto normalizado.
 3. **Extraer con IA**: el modelo propone empresa, puesto, modalidad, salario y requisitos

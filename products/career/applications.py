@@ -18,7 +18,7 @@ from products.career.profile import (
     CareerValidationError,
     clean_text,
     empty_profile,
-    owned_item_ids,
+    evidence_item_ids,
     stored_profile,
 )
 
@@ -396,9 +396,11 @@ def save_match(
             "evidence": sorted(evidence),
             "note": clean_text(verdict.get("note"), "la nota", 300),
         }
-    unknown = evidence_ids - owned_item_ids(db, user_id, evidence_ids)
+    unknown = evidence_ids - evidence_item_ids(db, user_id, evidence_ids)
     if unknown:
-        raise CareerValidationError("Hay evidencias que no están en tu perfil")
+        raise CareerValidationError(
+            "Hay evidencias que no están en tu perfil o están pendientes de verificar"
+        )
     profile = stored_profile(db, user_id) or empty_profile()
     result = matching.score(requirements, by_position, application["offer"], profile)
     stored = {

@@ -919,6 +919,21 @@ await check("empleo: perfil, oferta pegada, extracción y veredictos propuestos 
   submit($(".career-item-form"));
   await until(() => text().includes("Elemento añadido"), "elemento añadido");
   assert.equal((await api.careerProfile()).profile.min_salary_cents, 1700000);
+  // Importación (perfil propio con un pendiente) y documento de contexto en Writing.
+  const imported = await api.importCareerProfile({ format: "nexaro-career-profile", items: [
+    { kind: "skill", title: "Excel", level: "intermediate" },
+    { kind: "experience", title: "[VERIFY: puesto]", organization: "SANDO", needs_verification: true },
+  ] });
+  assert.deepEqual([imported.created, imported.pending], [2, 1]);
+  location.hash = "#/files";
+  await until(() => $(".files-list"), "archivos");
+  location.hash = "#/career/profile";
+  await until(() => [...document.querySelectorAll(".career-profile .badge")].some((b) => b.textContent === "Pendiente de verificar"), "pendiente marcado");
+  [...document.querySelectorAll(".career-profile button")].find((b) => b.textContent === "Generar o actualizar en Writing").click();
+  await until(() => [...document.querySelectorAll(".career-profile a")].some((a) => a.textContent === "Abrir el contexto profesional en Writing"), "documento de contexto");
+  const contextDoc = await api.writing((await api.careerProfile()).profile.context_document_id);
+  assert.match(contextDoc.content, /## Pendiente de verificar[\s\S]*SANDO/);
+  assert.ok(!contextDoc.content.split("## Pendiente de verificar")[0].includes("SANDO"), "lo pendiente no entra en el cuerpo");
 
   [...document.querySelectorAll(".writing-new")].find((b) => b.textContent === "Nueva oferta").click();
   await until(() => $(".career-new"), "formulario de oferta");
@@ -949,6 +964,7 @@ await check("empleo: perfil, oferta pegada, extracción y veredictos propuestos 
   assert.equal($(".career-score .badge").textContent, `${saved.match.overall} %`);
   assert.match(text(), /estimación del sistema/);
   assert.equal((await fetch("/api/career/profile", { method: "DELETE" })).status, 204);
+  assert.equal((await fetch(`/api/writing/${encodeURIComponent(contextDoc.id)}`, { method: "DELETE" })).status, 204);
 });
 await check("router y temperatura: se envían, el chat dice qué modelo eligió y la temperatura se recuerda", async () => {
   const { api } = await import(pathToFileURL(`${REPO}/frontend/js/api.js`).href);

@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -419,6 +419,16 @@ class CareerItemRequest(BaseModel):
     details: dict[str, str | list[str]] = Field(default_factory=dict, max_length=20)
     related_item_id: int | None = Field(default=None, ge=1)
     position: int = Field(default=0, ge=0, le=10_000)
+    needs_verification: bool = False
+
+
+class CareerImportRequest(BaseModel):
+    """Perfil propio (`nexaro-career-profile`) o una exportación (`nexaro-career-export`). Solo
+    se importan datos, preferencias y elementos; la validación fina está en products/career."""
+
+    format: Literal["nexaro-career-profile", "nexaro-career-export"]
+    profile: dict[str, Any] | None = None
+    items: list[dict[str, Any]] = Field(default_factory=list, max_length=500)
 
 
 class CareerItemUpdateRequest(BaseModel):
@@ -433,6 +443,7 @@ class CareerItemUpdateRequest(BaseModel):
     details: dict[str, str | list[str]] | None = Field(default=None, max_length=20)
     related_item_id: int | None = Field(default=None, ge=1)
     position: int | None = Field(default=None, ge=0, le=10_000)
+    needs_verification: bool | None = None
 
 
 class CareerOfferFields(BaseModel):

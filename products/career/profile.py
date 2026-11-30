@@ -47,7 +47,7 @@ PROFILE_FLAGS = ("accepts_remote", "accepts_hybrid", "accepts_onsite")
 PROFILE_OPTIONAL_FLAGS = ("has_driving_licence", "has_vehicle")
 ITEM_COLUMNS = (
     "id, kind, title, organization, start_month, end_month, status, level, category,"
-    " description, details, related_item_id, position, updated_at"
+    " description, details, related_item_id, position, needs_verification, updated_at"
 )
 
 
@@ -87,7 +87,7 @@ def stored_profile(db: sqlite3.Connection, user_id: str) -> dict[str, Any] | Non
     if row is None:
         return None
     profile = dict(row)
-    del profile["owner_user_id"]
+    del profile["owner_user_id"]  # context_document_id se queda: la interfaz enlaza el documento
     for field in PROFILE_LISTS:
         profile[field] = json.loads(profile[field])
     for field in PROFILE_FLAGS:
@@ -105,6 +105,7 @@ def empty_profile() -> dict[str, Any]:
         **dict.fromkeys(PROFILE_OPTIONAL_FLAGS),
         "max_distance_km": None,
         "min_salary_cents": None,
+        "context_document_id": None,
         "updated_at": None,
     }
 
@@ -165,6 +166,7 @@ def save_profile(db: sqlite3.Connection, user_id: str, data: dict[str, Any]) -> 
 def _item(row: sqlite3.Row) -> dict[str, Any]:
     item = dict(row)
     item["details"] = json.loads(item["details"])
+    item["needs_verification"] = bool(item["needs_verification"])
     return item
 
 
@@ -243,6 +245,7 @@ def _clean_item(data: dict[str, Any]) -> dict[str, Any]:
         "details": _details(data.get("details")),
         "related_item_id": None if related in (None, "") else int(related),
         "position": int(data.get("position") or 0),
+        "needs_verification": bool(data.get("needs_verification")),
     }
 
 
@@ -265,8 +268,9 @@ def create_item(db: sqlite3.Connection, user_id: str, data: dict[str, Any]) -> d
     cursor = db.execute(
         """
         INSERT INTO career_items (owner_user_id, kind, title, organization, start_month,
-            end_month, status, level, category, description, details, related_item_id, position)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            end_month, status, level, category, description, details, related_item_id, position,
+            needs_verification)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             user_id,
@@ -282,6 +286,7 @@ def create_item(db: sqlite3.Connection, user_id: str, data: dict[str, Any]) -> d
             json.dumps(item["details"], ensure_ascii=False),
             item["related_item_id"],
             item["position"],
+            int(item["needs_verification"]),
         ),
     )
     return get_item(db, user_id, int(cursor.lastrowid or 0))
@@ -299,7 +304,8 @@ def update_item(
         """
         UPDATE career_items SET title = ?, organization = ?, start_month = ?, end_month = ?,
             status = ?, level = ?, category = ?, description = ?, details = ?,
-            related_item_id = ?, position = ?, updated_at = CURRENT_TIMESTAMP
+            related_item_id = ?, position = ?, needs_verification = ?,
+            updated_at = CURRENT_TIMESTAMP
         WHERE id = ? AND owner_user_id = ?
         """,
         (
@@ -314,6 +320,7 @@ def update_item(
             json.dumps(item["details"], ensure_ascii=False),
             item["related_item_id"],
             item["position"],
+            int(item["needs_verification"]),
             item_id,
             user_id,
         ),
@@ -326,13 +333,15 @@ def delete_item(db: sqlite3.Connection, user_id: str, item_id: int) -> None:
     db.execute("DELETE FROM career_items WHERE id = ? AND owner_user_id = ?", (item_id, user_id))
 
 
-def owned_item_ids(db: sqlite3.Connection, user_id: str, ids: set[int]) -> set[int]:
-    """Los ids de la lista que existen y son del usuario (una consulta)."""
+def evidence_item_ids(db: sqlite3.Connection, user_id: str, ids: set[int]) -> set[int]:
+    """Los ids de la lista que pueden ser evidencia: existen, son del usuario y no están
+    pendientes de verificar (una consulta)."""
     if not ids:
         return set()
     placeholders = ", ".join("?" for _ in ids)
     rows = db.execute(
-        f"SELECT id FROM career_items WHERE owner_user_id = ? AND id IN ({placeholders})",  # noqa: S608
+        "SELECT id FROM career_items WHERE owner_user_id = ? AND needs_verification = 0"  # noqa: S608
+        f" AND id IN ({placeholders})",
         (user_id, *sorted(ids)),
     ).fetchall()
     return {int(r["id"]) for r in rows}
@@ -398,3 +407,263 @@ def delete_all(db: sqlite3.Connection, user_id: str) -> None:
     db.execute("DELETE FROM career_offers WHERE owner_user_id = ?", (user_id,))
     db.execute("DELETE FROM career_items WHERE owner_user_id = ?", (user_id,))
     db.execute("DELETE FROM career_profiles WHERE owner_user_id = ?", (user_id,))
+
+
+# ---------------------------------------------------------------------------- importación
+
+IMPORT_FORMATS = ("nexaro-career-profile", "nexaro-career-export")
+_PROFILE_FIELDS = (
+    *PROFILE_TEXT,
+    *PROFILE_LISTS,
+    *PROFILE_FLAGS,
+    *PROFILE_OPTIONAL_FLAGS,
+    "max_distance_km",
+    "min_salary_cents",
+)
+
+
+def _identity(item: dict[str, Any]) -> tuple[str, str, str]:
+    return (
+        item["kind"],
+        " ".join(item["title"].split()).lower(),
+        " ".join(item["organization"].split()).lower(),
+    )
+
+
+def import_profile(db: sqlite3.Connection, user_id: str, data: dict[str, Any]) -> dict[str, Any]:
+    """Importa datos, preferencias y elementos del perfil (no ofertas ni candidaturas).
+
+    - Formatos: el propio (`nexaro-career-profile`, con `key`/`related` para enlazar elementos)
+      y el de «Exportar» (`nexaro-career-export`, con `id`/`related_item_id`).
+    - Idempotente: un elemento con el mismo tipo, título y organización no se duplica ni se
+      modifica (las ediciones hechas en la interfaz se respetan).
+    - Todo o nada: si un elemento no es válido, no se importa nada (quien llama hace rollback).
+    """
+    if data.get("format") not in IMPORT_FORMATS:
+        raise CareerValidationError(
+            "Formato no reconocido: usa un perfil o una exportación de NEXARO"
+        )
+    raw_items = data.get("items") or []
+    if not isinstance(raw_items, list) or len(raw_items) > MAX_ITEMS:
+        raise CareerValidationError(f"«items» debe ser una lista de hasta {MAX_ITEMS} elementos")
+
+    cleaned: list[tuple[dict[str, Any], Any, Any]] = []
+    for index, raw in enumerate(raw_items, start=1):
+        if not isinstance(raw, dict):
+            raise CareerValidationError(f"Elemento {index}: no es un objeto")
+        try:
+            item = _clean_item({**raw, "related_item_id": None})
+        except (CareerValidationError, ValueError, TypeError) as error:
+            raise CareerValidationError(
+                f"Elemento {index} («{raw.get('title', '')}»): {error}"
+            ) from None
+        ref = raw.get("key", raw.get("id"))
+        related = raw.get("related", raw.get("related_item_id"))
+        cleaned.append((item, ref, related))
+
+    if isinstance(data.get("profile"), dict):
+        save_profile(
+            db, user_id, {k: v for k, v in data["profile"].items() if k in _PROFILE_FIELDS}
+        )
+
+    existing = {_identity(i): i["id"] for i in list_items(db, user_id)}
+    if len(existing) + sum(1 for i, _, _ in cleaned if _identity(i) not in existing) > MAX_ITEMS:
+        raise CareerValidationError(f"El perfil superaría los {MAX_ITEMS} elementos")
+    ids: dict[Any, int] = {}
+    created: list[tuple[int, Any]] = []
+    seen: set[tuple[str, str, str]] = set()
+    skipped = 0
+    for item, ref, related in cleaned:
+        identity = _identity(item)
+        if identity in existing:
+            item_id = existing[identity]
+            if identity not in seen:
+                skipped += 1
+        else:
+            item_id = create_item(db, user_id, item)["id"]
+            existing[identity] = item_id
+            created.append((item_id, related))
+        seen.add(identity)
+        if ref is not None:
+            ids[ref] = item_id
+    linked = 0
+    for item_id, related in created:
+        target = ids.get(related) if related is not None else None
+        if target is not None and target != item_id:
+            db.execute(
+                "UPDATE career_items SET related_item_id = ? WHERE id = ? AND owner_user_id = ?",
+                (target, item_id, user_id),
+            )
+            linked += 1
+    return {
+        "created": len(created),
+        "skipped": skipped,
+        "linked": linked,
+        "pending": sum(1 for i, _, _ in cleaned if i["needs_verification"]),
+        **get_profile(db, user_id),
+    }
+
+
+# ---------------------------------------------------------------------------- contexto
+
+_LEVEL = {
+    "basic": "básico",
+    "intermediate": "intermedio",
+    "advanced": "avanzado",
+    "native": "nativo",
+}
+_STATUS = {
+    "completed": "finalizada",
+    "in_progress": "en curso",
+    "in_preparation": "en preparación",
+    "obtained": "obtenida",
+    "active": "activo",
+    "archived": "archivado",
+}
+CONTEXT_RULES = (
+    "- No inventes experiencia, empresas, fechas, titulaciones, certificaciones, herramientas "
+    "ni logros: usa solo lo que está en este documento.\n"
+    "- No subas niveles: un conocimiento básico no se presenta como avanzado.\n"
+    "- Las certificaciones no obtenidas se escriben siempre «en preparación».\n"
+    "- Si falta una métrica, escribe [MÉTRICA A CONFIRMAR]; no la estimes.\n"
+    "- Lo que está en «Pendiente de verificar» NO se usa hasta que lo confirme."
+)
+
+
+def _period(item: dict[str, Any]) -> str:
+    start, end = item.get("start_month"), item.get("end_month")
+    if not start and not end:
+        return ""
+    return f"{start or '?'} a {end or 'actualidad'}"
+
+
+def _line(item: dict[str, Any]) -> str:
+    head = f"**{item['title']}**"
+    if item["organization"]:
+        head += f" — {item['organization']}"
+    extra = [
+        p
+        for p in (
+            _period(item),
+            _LEVEL.get(item["level"] or "", item["level"] or ""),
+            _STATUS.get(item["status"] or "", ""),
+        )
+        if p
+    ]
+    text = f"- {head}" + (f" ({', '.join(extra)})" if extra else "")
+    if item["description"]:
+        text += f". {item['description']}"
+    for name, value in item["details"].items():
+        shown = ", ".join(value) if isinstance(value, list) else value
+        if shown:
+            text += f"\n  - {name.replace('_', ' ').capitalize()}: {shown}"
+    return text
+
+
+def context_markdown(profile: dict[str, Any], items: list[dict[str, Any]], today: str) -> str:
+    """Documento de contexto profesional generado SOLO con los datos guardados (sin IA). Sirve
+    para dárselo a un asistente o para preparar un CV. `today`: fecha AAAA-MM-DD."""
+    name = profile["full_name"] or "Perfil profesional"
+    out = [f"# Contexto profesional — {name}", "", f"> Generado por NEXARO > Empleo el {today}."]
+    out += ["", "## Reglas de uso", "", CONTEXT_RULES]
+    if profile["headline"] or profile["summary"]:
+        out += ["", "## Perfil", ""]
+        if profile["headline"]:
+            out.append(f"**{profile['headline']}**")
+        if profile["summary"]:
+            out += ["", profile["summary"]]
+    contact = [
+        f"- {label}: {value}"
+        for label, value in (
+            ("Ubicación", profile["location"]),
+            ("Teléfono", profile["phone"]),
+            ("Email", profile["email"]),
+        )
+        if value
+    ] + [f"- {link}" for link in profile["links"]]
+    if contact:
+        out += ["", "## Contacto", "", *contact]
+    modalities = [
+        label
+        for key, label in (
+            ("accepts_remote", "teletrabajo"),
+            ("accepts_hybrid", "híbrido"),
+            ("accepts_onsite", "presencial"),
+        )
+        if profile[key]
+    ]
+    prefs = [
+        ("Puestos deseados", ", ".join(profile["desired_roles"])),
+        ("Sectores", ", ".join(profile["sectors"])),
+        ("Contrato", ", ".join(profile["contract_types"])),
+        ("Modalidad", ", ".join(modalities)),
+        ("Jornada", profile["workday"]),
+        ("Disponibilidad", profile["availability"]),
+        (
+            "Salario mínimo",
+            f"{profile['min_salary_cents'] / 100:,.0f} € brutos/año".replace(",", ".")
+            if profile["min_salary_cents"] is not None
+            else "",
+        ),
+        (
+            "Carnet de conducir",
+            {True: "sí", False: "no"}.get(profile["has_driving_licence"], ""),
+        ),
+        ("Vehículo propio", {True: "sí", False: "no"}.get(profile["has_vehicle"], "")),
+    ]
+    prefs_lines = [f"- {label}: {value}" for label, value in prefs if value]
+    if prefs_lines:
+        out += ["", "## Preferencias", "", *prefs_lines]
+
+    confirmed = [i for i in items if not i["needs_verification"]]
+    pending = [i for i in items if i["needs_verification"]]
+    sections = (
+        ("experience", "Experiencia"),
+        ("education", "Formación"),
+        ("certification", "Certificaciones"),
+        ("language", "Idiomas"),
+        ("project", "Proyectos"),
+    )
+    for kind, title in sections:
+        own = [i for i in confirmed if i["kind"] == kind]
+        if kind == "experience":
+            own.sort(key=lambda i: (i["start_month"] or "", i["id"]), reverse=True)
+        if own:
+            out += ["", f"## {title}", "", *(_line(i) for i in own)]
+    skills = [i for i in confirmed if i["kind"] == "skill"]
+    if skills:
+        out += ["", "## Competencias"]
+        categories: dict[str, list[dict[str, Any]]] = {}
+        for skill in skills:
+            categories.setdefault(skill["category"] or "Otras", []).append(skill)
+        for category, group in categories.items():
+            out += ["", f"### {category}", "", *(_line(i) for i in group)]
+    if pending:
+        out += [
+            "",
+            "## Pendiente de verificar",
+            "",
+            "No usar en CV, cartas ni formularios hasta confirmarlo.",
+            "",
+            *(f"{_line(i)} [{_KIND_ES[i['kind']]}]" for i in pending),
+        ]
+    return "\n".join(out) + "\n"
+
+
+_KIND_ES = {
+    "experience": "experiencia",
+    "education": "formación",
+    "certification": "certificación",
+    "skill": "competencia",
+    "language": "idioma",
+    "project": "proyecto",
+}
+
+
+def set_context_document(db: sqlite3.Connection, user_id: str, document_id: str) -> None:
+    if stored_profile(db, user_id) is None:
+        save_profile(db, user_id, {})
+    db.execute(
+        "UPDATE career_profiles SET context_document_id = ? WHERE owner_user_id = ?",
+        (document_id, user_id),
+    )

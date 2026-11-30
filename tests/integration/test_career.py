@@ -283,3 +283,137 @@ def test_export_and_delete_everything(logged_in: Factory, database: Database) ->
         ):
             assert db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0  # noqa: S608
     assert {"career.export", "career.delete_all"} <= set(audit_actions(database))
+
+
+PROFILE_FILE: dict[str, Any] = {
+    "format": "nexaro-career-profile",
+    "profile": {"full_name": "Ana", "headline": "Administrativa", "has_vehicle": False},
+    "items": [
+        {
+            "key": "ossa",
+            "kind": "experience",
+            "title": "Auxiliar administrativa",
+            "organization": "OSSA",
+            "start_month": "2025-01",
+            "end_month": "2025-03",
+        },
+        {"kind": "skill", "title": "Conciliación de facturas", "related": "ossa"},
+        {"kind": "language", "title": "Inglés", "level": "C1", "related": "ossa"},
+        {
+            "kind": "experience",
+            "title": "[VERIFY: puesto]",
+            "organization": "SANDO",
+            "needs_verification": True,
+        },
+    ],
+}
+
+
+def test_import_profile_is_idempotent_and_links_items(
+    logged_in: Factory, database: Database
+) -> None:
+    ana = logged_in("ana@example.com")
+    first = ana.post(f"{API}/profile/import", json=PROFILE_FILE, headers=HEADERS).json()
+    assert (first["created"], first["skipped"], first["linked"], first["pending"]) == (4, 0, 2, 1)
+    by_title = {i["title"]: i for i in first["items"]}
+    ossa = by_title["Auxiliar administrativa"]["id"]
+    assert by_title["Conciliación de facturas"]["related_item_id"] == ossa
+    assert by_title["[VERIFY: puesto]"]["needs_verification"] is True
+    assert first["profile"]["full_name"] == "Ana"
+    again = ana.post(f"{API}/profile/import", json=PROFILE_FILE, headers=HEADERS).json()
+    assert (again["created"], again["skipped"]) == (0, 4)
+    assert len(again["items"]) == 4
+    assert "career.import" in audit_actions(database)
+
+
+def test_import_is_all_or_nothing(logged_in: Factory) -> None:
+    ana = logged_in("ana@example.com")
+    bad = {
+        **PROFILE_FILE,
+        "items": [*PROFILE_FILE["items"], {"kind": "skill", "title": "X", "level": "B2"}],
+    }
+    response = ana.post(f"{API}/profile/import", json=bad, headers=HEADERS)
+    assert response.status_code == 422 and "Elemento 5" in response.json()["detail"]
+    after = ana.get(f"{API}/profile").json()
+    assert after["items"] == [] and after["profile"]["full_name"] == ""
+    wrong = ana.post(f"{API}/profile/import", json={"format": "otro", "items": []}, headers=HEADERS)
+    assert wrong.status_code == 422
+
+
+def test_export_then_import_round_trip(logged_in: Factory) -> None:
+    ana = logged_in("ana@example.com")
+    ana.post(f"{API}/profile/import", json=PROFILE_FILE, headers=HEADERS)
+    exported = ana.get(f"{API}/export").json()
+    ana.delete(f"{API}/profile", headers=HEADERS)
+    restored = ana.post(f"{API}/profile/import", json=exported, headers=HEADERS).json()
+    assert restored["created"] == 4 and restored["linked"] == 2
+    by_title = {i["title"]: i for i in restored["items"]}
+    assert by_title["Inglés"]["related_item_id"] == by_title["Auxiliar administrativa"]["id"]
+    assert by_title["[VERIFY: puesto]"]["needs_verification"] is True
+
+
+def test_pending_items_are_never_evidence(logged_in: Factory, provider: ScriptedProvider) -> None:
+    ana = logged_in("ana@example.com")
+    pending = add_item(
+        ana,
+        kind="experience",
+        title="Administrativa SANDO",
+        description="facturas de obra",
+        needs_verification=True,
+    )
+    path = f"{API}/applications/{new_application(ana)['id']}"
+    ana.put(
+        f"{path}/requirements",
+        json={
+            "items": [
+                {
+                    "importance": "obligatorio",
+                    "category": "experiencia",
+                    "text": "Administrativa facturas",
+                }
+            ]
+        },
+        headers=HEADERS,
+    )
+    calls = len(provider.requests)
+    result = ana.post(f"{path}/match/suggest", json={"positions": [1]}, headers=HEADERS).json()
+    assert len(provider.requests) == calls  # nada verificado relacionado: no se pregunta al modelo
+    assert result["items_sent"] == []
+    forged = {"verdicts": [{"position": 1, "verdict": "cumple", "evidence": [pending["id"]]}]}
+    rejected = ana.post(f"{path}/match", json=forged, headers=HEADERS)
+    assert rejected.status_code == 422 and "pendientes de verificar" in rejected.json()["detail"]
+    ana.patch(
+        f"{API}/profile/items/{pending['id']}", json={"needs_verification": False}, headers=HEADERS
+    )
+    assert ana.post(f"{path}/match", json=forged, headers=HEADERS).status_code == 200
+
+
+def test_context_document_in_writing(logged_in: Factory, database: Database) -> None:
+    ana = logged_in("ana@example.com")
+    ana.post(f"{API}/profile/import", json=PROFILE_FILE, headers=HEADERS)
+    first = ana.post(f"{API}/profile/document", headers=HEADERS).json()
+    assert first["created"] is True
+    doc = ana.get(f"/api/writing/{first['document_id']}").json()
+    assert doc["kind"] == "document" and doc["title"] == "Contexto profesional — Ana"
+    content = doc["content"]
+    assert "## Reglas de uso" in content and "**Auxiliar administrativa** — OSSA" in content
+    main, pending = content.split("## Pendiente de verificar")
+    assert "SANDO" not in main and "SANDO" in pending
+    assert (
+        ana.get(f"{API}/profile").json()["profile"]["context_document_id"] == first["document_id"]
+    )
+    unchanged = ana.post(f"{API}/profile/document", headers=HEADERS).json()
+    assert unchanged["document_id"] == first["document_id"] and unchanged["created"] is False
+    assert unchanged["version"] == first["version"]  # sin cambios en el perfil, sin versión nueva
+    ana.put(f"{API}/profile", json={"headline": "Administrativa bilingüe"}, headers=HEADERS)
+    second = ana.post(f"{API}/profile/document", headers=HEADERS).json()
+    assert second["version"] == first["version"] + 1
+    assert (
+        "Administrativa bilingüe"
+        in ana.get(f"/api/writing/{first['document_id']}").json()["content"]
+    )
+    # Si se borra en Writing, se vuelve a crear.
+    ana.delete(f"/api/writing/{first['document_id']}", headers=HEADERS)
+    third = ana.post(f"{API}/profile/document", headers=HEADERS).json()
+    assert third["created"] is True and third["document_id"] != first["document_id"]
+    assert "career.context_document" in audit_actions(database)
