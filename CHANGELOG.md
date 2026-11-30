@@ -1,5 +1,13 @@
 # Changelog
 
+## [Sin publicar] — rama `feature/code-validation-self-correction`
+
+### Corregido
+- **NEXARO Router cambiaba de modelo a mitad de una corrección** (ADR-0041): «Los tests fallan, arréglalo» se clasificaba como `general` y respondía el modelo general en vez del coder. Un seguimiento sin señal propia mantiene ahora la tarea de la conversación.
+
+### Añadido
+- **Code Validation Engine, fase 2** (`packages/code_validation`, ADR-0041, auditoría en `docs/code-validation/AUDIT.md`): validación estática sin ejecutar código. Sintaxis (`compile`), imports faltantes, dependencias no disponibles, nombres sin definir, imports sin usar, regex que no compilan / aceptan vacío / riesgo de ReDoS, cuerpos vacíos y marcadores de omisión, respuesta truncada o bloque sin cerrar, archivos pedidos que faltan, framework de tests (pytest/unittest y mezclas inválidas), número de casos (`parametrize` incluido), tests que no corresponden a la implementación, checklist de requisitos determinista y afirmaciones del modelo sin ejecución. Estados `VERIFIED` / `PARTIALLY_VERIFIED` / `NOT_EXECUTED` / `FAILED`: sin ejecución real nunca pasa de `NOT_EXECUTED`. Aún no está conectado al chat ni a la API (fases 3-6).
+
 ## [Sin publicar] — rama `security/hardening`
 
 ### Seguridad (ADR-0040, informe en `docs/security/HARDENING_2026-11-30.md`)

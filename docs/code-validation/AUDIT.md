@@ -127,7 +127,10 @@ pasar los archivos por `docker cp`/stdin (tar), no por bind mount.
 | C7 | Fase 6 «Frontend» con 8 estados en vivo | Requiere eventos nuevos en el stream | Eventos aditivos `validation` en el SSE existente (mismo patrón que `routing`) |
 | C8 | Endpoints `/api/code/*` y «sin duplicar» | Correcto; no existe nada equivalente | Router nuevo `apps/api/nexaro_api/routers/code_validation.py` |
 
-## 5. Decisión bloqueante (NEEDS_HUMAN): quién lanza el sandbox
+## 5. Decisión: quién lanza el sandbox
+
+> **Decidido por el propietario (2026-11-30): opción B** (ADR-0041). Fases 1.5 y 2 aprobadas y
+> en marcha sin esperar a la Fase 3.
 
 Impacto alto (seguridad del anfitrión, irreversible en la práctica una vez desplegado).
 

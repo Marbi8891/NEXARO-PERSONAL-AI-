@@ -25,7 +25,7 @@ una instalación personal; se puede reabrir con una DECISION REVIEW.
 | A6 | **Crítico opcional**: revisión estructurada (errores, requisitos que faltan, afirmaciones sin apoyo) de una respuesta a petición, con la comprobación de fidelidad del Natural Writing Engine | P1 | A4 | Planned |
 | A7 | **Memoria explícita**: hechos que el usuario guarda, edita y borra; se envían solo si están activados | P1 | — | Planned |
 | A8 | **Embeddings locales** en la tabla `embeddings` y búsqueda híbrida BM25 + vector, si un modelo de embeddings cabe en el equipo (VERIFY) | P2 | A3 | Planned |
-| A9 | **Cadena de acción** (permiso, política, riesgo, aprobación, sandbox, auditoría) | P2 | — | **Blocked: NEEDS_HUMAN** |
+| A9 | **Cadena de acción** (permiso, política, riesgo, aprobación, sandbox, auditoría) | P2 | — | **In progress** (ADR-0041): sandbox de código aprobado como servicio `nexaro-runner`; el resto de la cadena sigue NEEDS_HUMAN |
 | A10 | Orquestador de agentes con ejecución real y herramientas | P2 | A5, A9 | Blocked |
 | A11 | Consenso multimodelo a petición | P2 | A4, A6 | Planned |
 | A12 | Feedback por respuesta y analítica | P2 | A3 | Planned |
