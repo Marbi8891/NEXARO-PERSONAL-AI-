@@ -70,9 +70,15 @@ services:
     container_name: nexaro-docker-proxy
     restart: unless-stopped
     environment:
-      # Solo la API de contenedores (crear, arrancar, esperar, logs, matar, borrar).
+      # Solo la API de contenedores (crear, arrancar, esperar, logs, matar, borrar). Con
+      # CONTAINERS=1 pasa todo /containers/*, incluidos start y kill (ALLOW_START/ALLOW_STOP solo
+      # sirven cuando CONTAINERS=0) y la CREACIÓN de un exec; arrancarlo (/exec/*/start) sigue
+      # bloqueado por EXEC=0. Verificado con el haproxy.cfg de Tecnativa (docs/code-validation).
       CONTAINERS: "1"
       POST: "1"
+      # Escucha solo IPv4: por defecto usa [::]:2375 y, si el kernel o la red del contenedor no
+      # tienen IPv6, HAProxy no arranca (reinicio en bucle). Las redes internas son IPv4.
+      DISABLE_IPV6: "1"
       # Todo lo demás cerrado de forma explícita: sin imágenes (no hay pull), exec, redes,
       # volúmenes, build, swarm ni información del sistema.
       IMAGES: "0"
