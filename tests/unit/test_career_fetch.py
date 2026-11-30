@@ -327,7 +327,7 @@ def test_compressed_body_is_limited_after_decompression() -> None:
     )
     assert "facturación" in offer.text
 
-    with pytest.raises(OfferFetchError, match="compresión"):
+    with pytest.raises(OfferFetchError, match=r"^La web usa una compresión no admitida$"):
         run("https://e.example.com/", lambda r: page(b"x", **{"content-encoding": "br"}))
     with pytest.raises(OfferFetchError, match="dañada"):
         run("https://e.example.com/", lambda r: page(b"no-gzip", **{"content-encoding": "gzip"}))

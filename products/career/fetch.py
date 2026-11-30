@@ -143,7 +143,7 @@ async def _read_limited(response: httpx.Response, limit: int) -> bytes:
     elif encoding == "deflate":
         decoder = zlib.decompressobj()
     else:
-        raise OfferFetchError("La web usa una compresión no admitida", "url_unreadable")
+        raise OfferFetchError("La web usa una compresión no admitida")
     chunks: list[bytes] = []
     wire = size = 0
     try:
