@@ -27,8 +27,8 @@ huérfanos con la etiqueta `nexaro.sandbox=1`.
 
 ```powershell
 docker build -t nexaro-sandbox-python:1 infrastructure/sandbox
-# En .env: NEXARO_RUNNER_TOKEN=<48 caracteres aleatorios>
--join ((48..57)+(97..122) | Get-Random -Count 48 | ForEach-Object {[char]$_})
+# En .env: NEXARO_RUNNER_TOKEN=<48 caracteres hex aleatorios>
+[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24))
 docker compose -f compose.yaml -f compose.sandbox.yaml up -d --build
 docker compose -f compose.yaml -f compose.sandbox.yaml ps      # runner «healthy»
 ```
