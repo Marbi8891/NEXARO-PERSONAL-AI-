@@ -20,6 +20,7 @@ from nexaro_api.schemas import (
     CareerApplicationCreateRequest,
     CareerApplicationUpdateRequest,
     CareerAssistRequest,
+    CareerFromUrlRequest,
     CareerImportRequest,
     CareerItemRequest,
     CareerItemUpdateRequest,
@@ -32,7 +33,7 @@ from nexaro_core.audit import record_event
 from nexaro_core.config import CLOUD_PROVIDERS
 from nexaro_core.database import begin_write
 from products.career import applications as apps
-from products.career import assist
+from products.career import assist, fetch
 from products.career import profile as prof
 from products.career.applications import DuplicateOfferError
 from products.career.profile import CareerNotFoundError, CareerValidationError
@@ -243,6 +244,68 @@ def create_application(
         raise _invalid(error) from None
     _audit(ctx, request, user, "career.create", "career_application", application["id"])
     return application
+
+
+@router.post("/applications/from-url", status_code=201)
+async def create_from_url(
+    body: CareerFromUrlRequest, request: Request, user: CurrentUser, ctx: Ctx
+) -> dict[str, Any]:
+    """Lee la oferta desde su enlace (ADR-0038) y crea la candidatura. Sin IA: los datos que la
+    página publica como JobPosting se rellenan solos; el resto lo propone «Extraer con IA»."""
+    validate_origin(request, ctx)
+    settings = ctx.settings
+    if not settings.career_url_fetch_enabled:
+        raise HTTPException(status_code=403, detail="La lectura de enlaces está desactivada")
+    url = body.url.strip()
+    with ctx.database.connect() as db:
+        existing = apps.application_for_url(db, user["id"], url)
+    if existing:
+        raise HTTPException(
+            status_code=409,
+            detail={"message": "Ya tienes esta oferta", "application_id": existing},
+        )
+    key = f"career-fetch:{user['id']}"
+    if ctx.chat_limiter.is_limited(key):
+        raise HTTPException(
+            status_code=429,
+            detail="Demasiadas lecturas de enlaces seguidas. Espera un momento.",
+            headers={"Retry-After": "30"},
+        )
+    ctx.chat_limiter.record(key)
+    try:
+        offer = await fetch.fetch_offer(
+            url,
+            timeout=settings.career_fetch_timeout_seconds,
+            max_bytes=settings.career_fetch_max_bytes,
+            max_text=apps.MAX_OFFER_TEXT,
+        )
+    except fetch.OfferFetchError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    try:
+        with ctx.database.connect() as db:
+            begin_write(db)
+            existing = apps.application_for_url(db, user["id"], url)  # carrera entre dos clics
+            if existing:
+                raise DuplicateOfferError(existing)
+            # Se guarda el enlace que pegó el usuario (el que reconoce y con el que se deduplica
+            # sin descargar). Si pega luego el final, el duplicado se detecta por el texto.
+            application = apps.create_application(
+                db,
+                user["id"],
+                {"raw_text": offer.text, "source": "url", "url": url, **offer.fields},
+            )
+    except DuplicateOfferError as error:
+        raise HTTPException(
+            status_code=409,
+            detail={"message": "Ya tienes esta oferta", "application_id": error.application_id},
+        ) from None
+    except CareerValidationError as error:
+        raise _invalid(error) from None
+    _audit(ctx, request, user, "career.create_url", "career_application", application["id"])
+    return {
+        "application": application,
+        "fetch": {"method": offer.method, "truncated": offer.truncated, "url": offer.url},
+    }
 
 
 @router.get("/applications/{application_id}")

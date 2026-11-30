@@ -176,6 +176,20 @@ def create_application(
     return get_application(db, user_id, application_id)
 
 
+def application_for_url(db: sqlite3.Connection, user_id: str, *urls: str) -> str | None:
+    """Candidatura del usuario cuya oferta tiene alguno de esos enlaces (para no duplicar)."""
+    wanted = [u for u in urls if u]
+    if not wanted:
+        return None
+    placeholders = ", ".join("?" for _ in wanted)
+    row = db.execute(
+        "SELECT a.id FROM career_offers o JOIN career_applications a ON a.offer_id = o.id"  # noqa: S608
+        f" WHERE o.owner_user_id = ? AND o.url IN ({placeholders})",
+        (user_id, *wanted),
+    ).fetchone()
+    return None if row is None else str(row["id"])
+
+
 def list_applications(db: sqlite3.Connection, user_id: str) -> list[dict[str, Any]]:
     """Lista con la última puntuación: una consulta (sin N+1)."""
     rows = db.execute(

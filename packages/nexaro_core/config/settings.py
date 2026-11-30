@@ -50,6 +50,15 @@ class Settings(BaseSettings):
     factory_contingency_percent: int = Field(
         default=10, ge=0, le=100, alias="FACTORY_CONTINGENCY_PERCENT"
     )
+    # Empleo (ADR-0038): lectura de ofertas desde su enlace. Una petición por acción del usuario,
+    # con defensa SSRF (solo IP públicas, puertos 80/443) en products/career/fetch.py.
+    career_url_fetch_enabled: bool = Field(default=True, alias="CAREER_URL_FETCH_ENABLED")
+    career_fetch_timeout_seconds: float = Field(
+        default=10.0, gt=0, le=60, alias="CAREER_FETCH_TIMEOUT_SECONDS"
+    )
+    career_fetch_max_bytes: int = Field(
+        default=3_000_000, ge=100_000, le=20_000_000, alias="CAREER_FETCH_MAX_BYTES"
+    )
 
     # AI Gateway. Nube desactivada por defecto; activarla exige región, presupuesto y precios.
     ai_provider_order: Annotated[tuple[str, ...], NoDecode] = Field(

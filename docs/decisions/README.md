@@ -42,3 +42,4 @@ Una decisión aceptada no se cambia en silencio: se propone un *DECISION REVIEW*
 | [0035](0035-admin-personal-space.md) | Espacio «Personal» del administrador | Aceptada |
 | [0036](0036-software-factory.md) | Fábrica de software, fase 1: encargos de clientes | Aceptada |
 | [0037](0037-career-assistant.md) | Career Assistant: alcance y relación con JobRadar | Aceptada |
+| [0038](0038-career-offers-from-url.md) | Empleo: ofertas desde su enlace (con defensa SSRF) | Aceptada |

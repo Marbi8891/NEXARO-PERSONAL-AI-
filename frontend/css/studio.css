@@ -763,3 +763,4 @@ tbody tr:hover { background: var(--accent-soft); }
   .career-verdict-table tr { display: grid; grid-template-columns: 1fr; gap: var(--space-1); margin-bottom: var(--space-3); }
 }
 .career-verdict-table select[multiple] { min-width: 13rem; }
+.career-new [hidden] { display: none; }

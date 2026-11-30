@@ -465,6 +465,10 @@ class CareerApplicationCreateRequest(CareerOfferFields):
     url: str | None = Field(default=None, max_length=2000)
 
 
+class CareerFromUrlRequest(BaseModel):
+    url: str = Field(min_length=8, max_length=2000)
+
+
 class CareerApplicationUpdateRequest(BaseModel):
     status: CareerStatus | None = None
     applied_on: str | None = Field(default=None, max_length=10)

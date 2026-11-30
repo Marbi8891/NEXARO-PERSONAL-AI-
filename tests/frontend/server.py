@@ -130,6 +130,21 @@ class FakeProvider:
         yield StreamChunk(done=True, metrics=InferenceMetrics(ttft_ms=1.0, tokens=3))
 
 
+async def fake_fetch_offer(url: str, **_: Any) -> Any:
+    """Empleo (ADR-0038): sin red en las pruebas; una página con JobPosting simulada."""
+    from products.career.fetch import FetchedOffer, OfferFetchError
+
+    if "bloqueada" in url:
+        raise OfferFetchError("La web no deja leer la oferta sin iniciar sesión: pega el texto")
+    text = "Auxiliar administrativo\nEmpresa: Acme\n\n" + "Atención al cliente y facturación. " * 12
+    return FetchedOffer(
+        url=url,
+        text=text,
+        fields={"title": "Auxiliar administrativo", "company": "Acme"},
+        method="jobposting",
+    )
+
+
 def main() -> None:
     repo = Path(os.environ["REPO"])
     settings = Settings(
@@ -150,6 +165,9 @@ def main() -> None:
             db.execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
     # Detrás de un Gateway real: el selector de modelo y su comprobación son los de producción.
     gateway = Gateway({"fake": FakeProvider()}, [Route("fake", "qwen2.5:3b")], GatewayPolicy())
+    from products.career import fetch
+
+    fetch.fetch_offer = fake_fetch_offer
     app: Any = create_app(settings, chat_provider=gateway)
     uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
 

@@ -244,6 +244,7 @@ export const api = {
   deleteCareerData: () => request("/api/career/profile", { method: "DELETE" }),
   careerApplications: () => request("/api/career/applications"),
   careerApplication: (appId) => request(`/api/career/applications/${id(appId)}`),
+  createCareerApplicationFromUrl: (url) => request("/api/career/applications/from-url", { method: "POST", body: { url } }),
   createCareerApplication: (body) => request("/api/career/applications", { method: "POST", body }),
   updateCareerApplication: (appId, body) => request(`/api/career/applications/${id(appId)}`, { method: "PATCH", body }),
   deleteCareerApplication: (appId) => request(`/api/career/applications/${id(appId)}`, { method: "DELETE" }),

@@ -99,6 +99,7 @@ Todo es del usuario de la sesión: lo ajeno responde 404. La IA solo propone; la
 | GET | `/career/export` | sesión | Perfil, ofertas, candidaturas, análisis e historial. Auditoría `career.export` |
 | DELETE | `/career/profile` | sesión + `Origin` | Borra todo lo de Empleo (los documentos de Writing se conservan). Auditoría `career.delete_all` |
 | GET/POST | `/career/applications` | sesión (+ `Origin` al crear) | Lista con la última puntuación. Crear: `{raw_text, url?, source? (paste, manual), campos de la oferta?}` → 201; duplicada → 409 con `detail.application_id` |
+| POST | `/career/applications/from-url` | sesión + `Origin` | `{url}` → 201 `{application, fetch: {method (jobposting, page_text), truncated, url}}`. Lee la página una vez con defensa SSRF (ADR-0038). 409 si ya existe (`detail.application_id`), 422 si no se puede leer, 403 si `CAREER_URL_FETCH_ENABLED=false`. Auditoría `career.create_url` |
 | GET/PATCH/DELETE | `/career/applications/{id}` | sesión (+ `Origin`) | GET: oferta, requisitos, último análisis (con fortalezas, carencias, riesgos) e historial. PATCH: `status` (12 estados), fechas, notas, `offer {...}` |
 | PUT | `/career/applications/{id}/requirements` | sesión + `Origin` | `{items: [{importance (obligatorio, valorable), category, text, origin?}], extracted_model?}` (≤60) |
 | POST | `/career/applications/{id}/extract` | sesión + `Origin` | Propuesta de campos y requisitos → `{fields, requirements, ignored_lines, input_truncated, truncated, refused, model_used}`. No guarda |

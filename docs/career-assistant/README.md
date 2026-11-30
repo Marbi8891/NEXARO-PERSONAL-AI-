@@ -10,7 +10,8 @@ Fase 1 implementada (ADR-0037). Auditoría y plan: [AUDIT.md](AUDIT.md).
    de verificar** se guardan pero nunca llegan al modelo ni sirven como evidencia. El botón
    **Contexto profesional** genera en Writing un documento con el perfil (sin IA) para usarlo con
    asistentes o para preparar un CV.
-2. **Nueva oferta**: se pega el texto. Se trata como datos no fiables; duplicados detectados por
+2. **Nueva oferta**: desde su **enlace** (ADR-0038; se lee la página una vez con defensa SSRF y la
+   propuesta de la IA se lanza sola) o pegando el texto. Se trata como datos no fiables; duplicados detectados por
    SHA-256 del texto normalizado.
 3. **Extraer con IA**: el modelo propone empresa, puesto, modalidad, salario y requisitos
    (obligatorio/valorable + categoría). La persona elige y guarda.

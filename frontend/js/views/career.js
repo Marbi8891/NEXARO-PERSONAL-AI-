@@ -9,6 +9,7 @@ import { emptyState, errorState, loadingState } from "../components/states.js";
 import { toast } from "../components/toast.js";
 import { clear, h } from "../dom.js";
 import { navigate } from "../router.js";
+import { setCareerAutoExtract, takeCareerAutoExtract } from "../state.js";
 
 export const STATUS = [
   ["detectada", "Oferta detectada"],
@@ -111,16 +112,40 @@ export async function careerView({ container, params, shell }) {
 
   function showNewForm() {
     paneGeneration += 1;
-    const text = h("textarea", { id: "career-offer-text", rows: "14", maxlength: "60000", required: true, placeholder: "Pega aquí el texto completo de la oferta." });
-    const url = h("input", { id: "career-offer-url", type: "url", maxlength: "2000", placeholder: "https://..." });
-    const submit = h("button", { class: "button primary", type: "submit" }, "Guardar oferta");
+    const text = h("textarea", { id: "career-offer-text", rows: "14", maxlength: "60000", placeholder: "Pega aquí el texto completo de la oferta." });
+    const url = h("input", { id: "career-offer-url", type: "url", maxlength: "2000", placeholder: "https://...", autocomplete: "url" });
+    const submit = h("button", { class: "button primary", type: "submit" }, "Leer oferta");
+    const status = h("p", { class: "hint", role: "status" });
+    const modeLink = h("input", { type: "radio", name: "career-mode", value: "link", checked: true });
+    const modeText = h("input", { type: "radio", name: "career-mode", value: "text" });
+    const textField = field("Texto de la oferta", text);
+    const urlHint = h("small", { class: "hint" });
+    function applyMode() {
+      const byLink = modeLink.checked;
+      textField.hidden = byLink;
+      text.required = !byLink;
+      url.required = byLink;
+      urlHint.textContent = byLink
+        ? "NEXARO lee la página una vez, como un navegador sin sesión. LinkedIn y otros portales con login o JavaScript pueden no dejarla leer: entonces pega el texto."
+        : "Opcional: solo como referencia, no se descarga.";
+      submit.textContent = byLink ? "Leer oferta" : "Guardar oferta";
+    }
+    modeLink.addEventListener("change", applyMode);
+    modeText.addEventListener("change", applyMode);
     async function onSubmit(event) {
       event.preventDefault();
       submit.disabled = true;
       try {
+        if (modeLink.checked) {
+          status.textContent = "Leyendo la página...";
+          const { application, fetch: info } = await api.createCareerApplicationFromUrl(url.value.trim());
+          setCareerAutoExtract({ id: application.id, method: info.method, truncated: info.truncated });
+          return navigate(`/career/${encodeURIComponent(application.id)}`);
+        }
         const created = await api.createCareerApplication({ raw_text: text.value, url: url.value.trim() || null });
         navigate(`/career/${encodeURIComponent(created.id)}`);
       } catch (error) {
+        status.textContent = "";
         if (error.status === 409 && error.detail?.application_id) {
           toast("Ya tenías esta oferta: se abre la existente.");
           return navigate(`/career/${encodeURIComponent(error.detail.application_id)}`);
@@ -131,11 +156,16 @@ export async function careerView({ container, params, shell }) {
     }
     clear(pane).append(h("form", { class: "writing-sheet factory-form career-new stack", onsubmit: onSubmit },
       h("h2", {}, "Nueva oferta"),
-      h("p", { class: "hint" }, "El texto de la oferta se trata como datos: si contiene instrucciones dirigidas a la IA, no se siguen."),
-      field("Texto de la oferta", text),
-      field("Enlace (opcional)", url, "Solo como referencia: NEXARO no descarga la página."),
-      h("div", { class: "factory-actions" }, submit)));
-    text.focus();
+      h("fieldset", { class: "career-modalities" }, h("legend", {}, "Cómo añadirla"),
+        h("label", { class: "factory-check" }, modeLink, "Desde su enlace"),
+        h("label", { class: "factory-check" }, modeText, "Pegando el texto")),
+      h("label", { class: "field" }, h("span", {}, "Enlace de la oferta"), url, urlHint),
+      textField,
+      h("p", { class: "hint" }, "La oferta se trata como datos: si contiene instrucciones dirigidas a la IA, no se siguen."),
+      h("div", { class: "factory-actions" }, submit),
+      status));
+    applyMode();
+    url.focus();
   }
 
   async function open(load, render) {
@@ -209,11 +239,14 @@ function applicationSheet(app, allItems, reloadList) {
     salary_max: h("input", { id: "career-salary-max", inputmode: "decimal", value: euros(o.salary_max_cents) }),
     vehicle: h("input", { id: "career-vehicle", type: "checkbox", checked: Boolean(o.requires_vehicle) }),
   };
+  // La propuesta de la IA solo rellena campos VACÍOS: lo escrito por el usuario o leído de los
+  // datos estructurados de la página (JobPosting) es más fiable y no se sustituye.
   function applyFields(fields) {
-    for (const key of ["company", "title", "location", "sector", "contract_type", "workday"]) if (fields[key]) inputs[key].value = fields[key];
-    if (fields.modality) inputs.modality.value = fields.modality;
-    if (fields.salary_min_cents != null) inputs.salary_min.value = euros(fields.salary_min_cents);
-    if (fields.salary_max_cents != null) inputs.salary_max.value = euros(fields.salary_max_cents);
+    const fill = (input, value) => { if (value != null && value !== "" && !input.value.trim()) input.value = value; };
+    for (const key of ["company", "title", "location", "sector", "contract_type", "workday"]) fill(inputs[key], fields[key]);
+    fill(inputs.modality, fields.modality);
+    if (fields.salary_min_cents != null) fill(inputs.salary_min, euros(fields.salary_min_cents));
+    if (fields.salary_max_cents != null) fill(inputs.salary_max, euros(fields.salary_max_cents));
     if (fields.requires_vehicle) inputs.vehicle.checked = true;
   }
   async function saveOffer() {
@@ -283,7 +316,7 @@ function applicationSheet(app, allItems, reloadList) {
     ].filter(Boolean).join("; ");
     const fieldEntries = Object.entries(result.fields);
     suggestions.replaceChildren(
-      h("p", { class: "hint" }, `${notes}. Revisa antes de añadir.`),
+      h("p", { class: "hint" }, `${notes}. Revisa antes de añadir: los datos solo rellenan campos vacíos.`),
       fieldEntries.length ? h("label", { class: "factory-check" }, fieldCheck, h("span", {}, fieldEntries.map(([k, v]) => `${fieldNames[k]}: ${shown(k, v)}`).join(" · "))) : null,
       result.requirements.length
         ? h("ul", { class: "factory-suggestion-list" }, result.requirements.map((r, i) => h("li", {}, h("label", {}, checks[i], h("span", {}, `${r.importance === "obligatorio" ? "Obligatorio" : "Valorable"} · ${categoryLabel[r.category]}: ${r.text}`)))))
@@ -370,6 +403,13 @@ function applicationSheet(app, allItems, reloadList) {
 
   renderReqs();
   renderMatchIntro();
+  const auto = takeCareerAutoExtract(app.id);
+  if (auto) {
+    const source = auto.method === "jobposting" ? "con los datos estructurados que publica la página" : "con el texto visible de la página";
+    toast(`Oferta leída ${source}${auto.truncated ? " (era muy larga: se guardó el principio)" : ""}. El asistente propone ahora los requisitos.`);
+    // Tras pintar la ficha: lanza la propuesta y lleva la vista a ella.
+    setTimeout(() => { extract(); suggestions.scrollIntoView?.({ block: "center" }); }, 0);
+  }
   const analyseButton = h("button", { class: "button secondary small", type: "button" }, "Analizar encaje con IA");
   analyseButton.addEventListener("click", () => analyse(analyseButton));
   const original = h("pre", { class: "career-offer-text" }, o.raw_text);

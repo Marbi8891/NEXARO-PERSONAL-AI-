@@ -417,3 +417,71 @@ def test_context_document_in_writing(logged_in: Factory, database: Database) -> 
     third = ana.post(f"{API}/profile/document", headers=HEADERS).json()
     assert third["created"] is True and third["document_id"] != first["document_id"]
     assert "career.context_document" in audit_actions(database)
+
+
+def test_offer_from_url(
+    logged_in: Factory, database: Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from products.career import fetch
+
+    calls: list[str] = []
+
+    async def fake_fetch(url: str, **kwargs: Any) -> fetch.FetchedOffer:
+        calls.append(url)
+        if "rota" in url:
+            raise fetch.OfferFetchError("La web no deja leer la oferta: pega el texto de la oferta")
+        return fetch.FetchedOffer(
+            url=url + "?ref=final",
+            text=OFFER,
+            fields={
+                "title": "Auxiliar administrativo/a",
+                "company": "Acme",
+                "salary_max_cents": 2_100_000,
+            },
+            method="jobposting",
+        )
+
+    monkeypatch.setattr(fetch, "fetch_offer", fake_fetch)
+    ana = logged_in("ana@example.com")
+    url = "https://empleo.example.com/oferta/1"
+    created = ana.post(f"{API}/applications/from-url", json={"url": url}, headers=HEADERS)
+    assert created.status_code == 201, created.text
+    body = created.json()
+    app = body["application"]
+    assert body["fetch"]["method"] == "jobposting"
+    assert app["offer"]["source"] == "url" and app["offer"]["url"] == url
+    assert body["fetch"]["url"] == url + "?ref=final"
+    assert (app["offer"]["company"], app["offer"]["salary_max_cents"]) == ("Acme", 2_100_000)
+    assert app["status"] == "pendiente_analisis"
+    assert "career.create_url" in audit_actions(database)
+
+    # El mismo enlace no se vuelve a descargar.
+    dup = ana.post(f"{API}/applications/from-url", json={"url": url}, headers=HEADERS)
+    assert dup.status_code == 409 and dup.json()["detail"]["application_id"] == app["id"]
+    assert calls == [url]
+    # El enlace final es otro: se descarga, pero el texto es el mismo y se detecta el duplicado.
+    final = ana.post(
+        f"{API}/applications/from-url", json={"url": url + "?ref=final"}, headers=HEADERS
+    )
+    assert final.status_code == 409 and final.json()["detail"]["application_id"] == app["id"]
+
+    failed = ana.post(
+        f"{API}/applications/from-url", json={"url": "https://e.example.com/rota"}, headers=HEADERS
+    )
+    assert failed.status_code == 422 and "pega el texto" in failed.json()["detail"]
+
+    # Otra persona puede guardar el mismo enlace: los duplicados son por usuario.
+    bea = logged_in("bea@example.com")
+    assert (
+        bea.post(f"{API}/applications/from-url", json={"url": url}, headers=HEADERS).status_code
+        == 201
+    )
+
+
+def test_offer_from_url_can_be_disabled(app: Any, logged_in: Factory) -> None:
+    ana = logged_in("ana@example.com")
+    object.__setattr__(app.state.ctx.settings, "career_url_fetch_enabled", False)
+    response = ana.post(
+        f"{API}/applications/from-url", json={"url": "https://e.example.com/o"}, headers=HEADERS
+    )
+    assert response.status_code == 403

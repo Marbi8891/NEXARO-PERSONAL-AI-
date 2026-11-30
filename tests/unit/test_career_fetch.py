@@ -1,0 +1,233 @@
+"""Lectura de ofertas por enlace (ADR-0038): defensa SSRF, redirecciones, límites y extracción
+determinista (JobPosting de schema.org o texto visible). Sin red: transporte simulado que
+declara la IP del servidor «conectado»."""
+
+import asyncio
+import json
+from collections.abc import Callable
+from typing import Any
+
+import httpx
+import pytest
+
+from products.career.fetch import (
+    OfferFetchError,
+    check_url,
+    extract_offer,
+    fetch_offer,
+    html_to_text,
+)
+
+PUBLIC = ("93.184.216.34", 443)
+BODY = "Funciones: atención al cliente, facturación de proveedores y archivo. " * 8
+
+
+class Peer:
+    def __init__(self, address: tuple[str, int]) -> None:
+        self.address = address
+
+    def get_extra_info(self, name: str) -> Any:
+        return self.address if name == "server_addr" else None
+
+
+def transport(handler: Callable[[httpx.Request], httpx.Response]) -> httpx.MockTransport:
+    return httpx.MockTransport(handler)
+
+
+def page(
+    markup: str, *, peer: tuple[str, int] = PUBLIC, status: int = 200, **headers: str
+) -> httpx.Response:
+    return httpx.Response(
+        status,
+        content=markup.encode(),
+        headers={"content-type": "text/html; charset=utf-8", **headers},
+        extensions={"network_stream": Peer(peer)},
+    )
+
+
+def run(url: str, handler: Callable[[httpx.Request], httpx.Response], **kw: Any) -> Any:
+    return asyncio.run(
+        fetch_offer(
+            url,
+            timeout=5,
+            max_bytes=kw.pop("max_bytes", 1_000_000),
+            max_text=kw.pop("max_text", 60_000),
+            transport=transport(handler),
+            resolve=False,
+            **kw,
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "ftp://example.com/x",
+        "http://user:pw@example.com/",
+        "http://example.com:8080/",
+        "http://127.0.0.1/",
+        "http://10.0.0.5/",
+        "http://192.168.1.1/",
+        "http://169.254.169.254/latest/meta-data/",  # metadatos de nube
+        "http://[::1]/",
+        "http://[::ffff:127.0.0.1]/",
+        "http://localhost/",
+        "http://ollama.local/",
+        "http://host.docker.internal/",
+    ],
+)
+def test_internal_or_odd_urls_are_rejected(url: str) -> None:
+    with pytest.raises(OfferFetchError):
+        check_url(url)
+
+
+def test_public_url_is_accepted() -> None:
+    assert check_url("https://empleo.example.com/oferta/1") == ("empleo.example.com", 443)
+
+
+def test_dns_rebinding_is_caught_by_the_connected_peer() -> None:
+    """El nombre parece público, pero la conexión real acaba en una IP interna."""
+    with pytest.raises(OfferFetchError, match="interna"):
+        run(
+            "https://empleo.example.com/o",
+            lambda r: page(f"<p>{BODY}</p>", peer=("127.0.0.1", 443)),
+        )
+
+
+def test_missing_peer_information_is_not_trusted() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b"<p>x</p>", headers={"content-type": "text/html"})
+
+    with pytest.raises(OfferFetchError, match="interna"):
+        run("https://empleo.example.com/o", handler)
+
+
+def test_redirects_are_followed_and_each_hop_is_checked() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/corto":
+            return page("", status=302, location="/oferta/42")
+        return page(f"<main><h1>Administrativo</h1><p>{BODY}</p></main>")
+
+    result = run("https://empleo.example.com/corto", handler)
+    assert result.url == "https://empleo.example.com/oferta/42"
+
+    def to_internal(request: httpx.Request) -> httpx.Response:
+        return page("", status=301, location="http://169.254.169.254/latest/meta-data/")
+
+    with pytest.raises(OfferFetchError, match="interna"):
+        run("https://empleo.example.com/x", to_internal)
+
+    def loop(request: httpx.Request) -> httpx.Response:
+        return page("", status=302, location=str(request.url))
+
+    with pytest.raises(OfferFetchError, match="redirecciones"):
+        run("https://empleo.example.com/x", loop)
+
+
+def test_limits_and_errors() -> None:
+    big = lambda r: page("<p>" + "a" * 5000 + "</p>")  # noqa: E731
+    with pytest.raises(OfferFetchError, match="grande"):
+        run("https://e.example.com/", big, max_bytes=1000)
+    with pytest.raises(OfferFetchError, match="iniciar sesión"):
+        run("https://e.example.com/", lambda r: page("no", status=403))
+    with pytest.raises(OfferFetchError, match="404"):
+        run("https://e.example.com/", lambda r: page("no", status=404))
+    pdf = lambda r: page("%PDF", **{"content-type": "application/pdf"})  # noqa: E731
+    with pytest.raises(OfferFetchError, match="página web"):
+        run("https://e.example.com/", pdf)
+    login_wall = lambda r: page("<p>Inicia sesión para ver esta oferta</p>")  # noqa: E731
+    with pytest.raises(OfferFetchError, match="pega el texto"):
+        run("https://e.example.com/", login_wall)
+
+
+def test_jobposting_fields_are_extracted_without_ai() -> None:
+    posting = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {"@type": "Organization", "name": "Otra"},
+            {
+                "@type": "JobPosting",
+                "title": "Auxiliar administrativo/a",
+                "hiringOrganization": {"@type": "Organization", "name": "Acme Logística"},
+                "jobLocation": {
+                    "@type": "Place",
+                    "address": {"addressLocality": "Getafe", "addressRegion": "Madrid"},
+                },
+                "employmentType": ["FULL_TIME", "TEMPORARY"],
+                "baseSalary": {
+                    "@type": "MonetaryAmount",
+                    "currency": "EUR",
+                    "value": {"minValue": 18000, "maxValue": 21000, "unitText": "YEAR"},
+                },
+                "description": "&lt;p&gt;"
+                + BODY
+                + "&lt;/p&gt;&lt;script&gt;alert(1)&lt;/script&gt;",
+            },
+        ],
+    }
+    markup = (
+        f'<html><head><script type="application/ld+json">{json.dumps(posting)}</script></head>'
+        "<body><nav>Menú</nav></body></html>"
+    )
+    offer = extract_offer("https://e.example.com/o", markup, 60_000)
+    assert offer.method == "jobposting"
+    assert offer.fields == {
+        "title": "Auxiliar administrativo/a",
+        "company": "Acme Logística",
+        "location": "Getafe, Madrid",
+        "workday": "Jornada completa",
+        "contract_type": "Temporal",
+        "salary_min_cents": 1_800_000,
+        "salary_max_cents": 2_100_000,
+    }
+    assert offer.text.startswith("Auxiliar administrativo/a\nEmpresa: Acme Logística")
+    assert "alert(1)" not in offer.text and "<p>" not in offer.text
+
+
+def test_salary_in_other_units_is_not_converted() -> None:
+    posting = {
+        "@type": "JobPosting",
+        "title": "X",
+        "description": BODY,
+        "baseSalary": {"currency": "EUR", "value": {"value": 1500, "unitText": "MONTH"}},
+    }
+    markup = f'<script type="application/ld+json">{json.dumps(posting)}</script>'
+    assert "salary_min_cents" not in extract_offer("https://e.example.com", markup, 60_000).fields
+
+
+def test_page_text_fallback_skips_chrome_and_scripts() -> None:
+    markup = (
+        "<html><head><title>t</title><style>p{}</style></head><body>"
+        "<header>Cabecera</header><nav>Menú</nav><script>var secreto=1</script>"
+        f"<main><h1>Administrativo</h1><p>{BODY}</p><ul><li>Excel</li><li>Inglés</li></ul></main>"
+        "<footer>Pie</footer></body></html>"
+    )
+    offer = extract_offer("https://e.example.com", markup, 60_000)
+    assert offer.method == "page_text" and offer.fields == {}
+    assert offer.text.startswith("Administrativo\n")
+    assert "Excel\nInglés" in offer.text
+    for noise in ("Cabecera", "Menú", "secreto", "Pie", "p{}"):
+        assert noise not in offer.text
+    cut = extract_offer("https://e.example.com", markup, 400)
+    assert cut.truncated and len(cut.text) == 400
+
+
+def test_html_to_text_decodes_entities() -> None:
+    assert html_to_text("<p>Gesti&oacute;n &amp; archivo</p>") == "Gestión & archivo"
+
+
+def test_names_resolving_to_internal_addresses_are_rejected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import socket
+
+    from products.career import fetch
+
+    def fake_getaddrinfo(host: str, port: int, *args: Any, **kwargs: Any) -> list[Any]:
+        address = "10.1.2.3" if host == "trampa.example.com" else "93.184.216.34"
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (address, port))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
+    with pytest.raises(OfferFetchError, match="interna"):
+        asyncio.run(fetch._resolve_public("trampa.example.com", 443))
+    asyncio.run(fetch._resolve_public("empleo.example.com", 443))  # pública: no lanza
