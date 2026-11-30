@@ -236,3 +236,26 @@ def test_client_files_reach_the_container_unchanged() -> None:
         )
     )
     assert outcome.execution is not None and outcome.execution.tests_passed == 1
+
+
+# §16.11 de punta a punta: un fallo que solo se ve ejecutando, corregido y verificado en Docker
+def test_self_correction_loop_fixes_a_runtime_failure() -> None:
+    from code_validation.loop import Generation, correct
+
+    broken = GOOD.replace("return a / b", "return a // b")  # 1 / 4 → 0 en vez de 0.25
+    fix = GOOD.split("**test_calc.py**")[0]  # solo calc.py, ya corregido
+
+    async def model(messages: Any, keep: str | None) -> Generation:
+        assert "test_dividir" in messages[1].content  # la salida real de pytest llega al modelo
+        return Generation(fix, keep or "x")
+
+    app = create_app(settings())
+    client = SandboxClient("http://runner", TOKEN, transport=httpx.ASGITransport(app=app))
+    result = asyncio.run(
+        correct("Función dividir con tests pytest", broken, "coder", model, client=client)
+    )
+    assert [a.status for a in result.attempts] == [
+        ValidationStatus.FAILED,
+        ValidationStatus.VERIFIED,
+    ]
+    assert result.stop_reason == "verified" and result.corrected
