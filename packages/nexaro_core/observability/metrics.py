@@ -69,3 +69,60 @@ class RequestMetrics:
                 },
                 "recent_errors": list(reversed(self._errors)),
             }
+
+
+CODE_COUNTERS = (
+    "code_generation_requests_total",
+    "code_validation_runs_total",
+    "code_validation_failures_total",
+    "code_self_correction_attempts_total",
+    "code_self_correction_success_total",
+    "code_sandbox_execution_total",
+    "code_sandbox_failures_total",
+)
+CODE_DURATIONS = (
+    "code_generation_duration_seconds",
+    "code_validation_duration_seconds",
+    "code_execution_duration_seconds",
+)
+
+
+class CodeValidationMetrics:
+    """Contadores y duraciones del Code Validation Engine (ADR-0041), con los nombres del
+    encargo. En memoria, como RequestMetrics: se reinician con el proceso."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._counters = dict.fromkeys(CODE_COUNTERS, 0)
+        self._durations: dict[str, deque[float]] = {
+            name: deque(maxlen=MAX_SAMPLES) for name in CODE_DURATIONS
+        }
+        self._statuses: dict[str, int] = {}
+
+    def increment(self, name: str, amount: int = 1) -> None:
+        with self._lock:
+            self._counters[name] += amount  # KeyError con un nombre desconocido: a propósito
+
+    def observe(self, name: str, seconds: float) -> None:
+        with self._lock:
+            self._durations[name].append(seconds)
+
+    def status(self, status: str) -> None:
+        with self._lock:
+            self._statuses[status] = self._statuses.get(status, 0) + 1
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._lock:
+            durations = {}
+            for name, values in self._durations.items():
+                ordered = sorted(values)
+                durations[name] = {
+                    "samples": len(ordered),
+                    "p50": _percentile(ordered, 0.5),
+                    "p95": _percentile(ordered, 0.95),
+                }
+            return {
+                "counters": dict(self._counters),
+                "durations": durations,
+                "results": dict(self._statuses),
+            }

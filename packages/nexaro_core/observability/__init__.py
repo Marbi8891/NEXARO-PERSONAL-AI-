@@ -5,9 +5,10 @@ from nexaro_core.observability.logs import (
     redact,
     request_id_var,
 )
-from nexaro_core.observability.metrics import RequestMetrics
+from nexaro_core.observability.metrics import CodeValidationMetrics, RequestMetrics
 
 __all__ = [
+    "CodeValidationMetrics",
     "JsonFormatter",
     "RequestMetrics",
     "configure_logging",

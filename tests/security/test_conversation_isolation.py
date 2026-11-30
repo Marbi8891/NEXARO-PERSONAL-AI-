@@ -439,6 +439,9 @@ def test_12e_no_route_exposes_agents_tasks_or_embeddings_without_a_scoped_test(a
         # Learning Hub (ADR-0032): aislamiento en tests/security/test_learning_isolation.py.
         ("GET", "/api/learning/courses/{course_id}/lessons/{lesson_id}"),
         ("PUT", "/api/learning/courses/{course_id}/lessons/{lesson_id}/progress"),
+        # Code Validation (ADR-0041): tests/security/test_code_validation_isolation.py.
+        ("GET", "/api/code/validation/{job_id}"),
+        ("GET", "/api/code/validation/{job_id}/logs"),
         # Fábrica (ADR-0036): aislamiento en tests/security/test_factory_isolation.py.
         ("GET", "/api/factory/engagements/{engagement_id}"),
         ("PATCH", "/api/factory/engagements/{engagement_id}"),
@@ -510,7 +513,7 @@ def test_legacy_orphans_survive_the_migration_untouched_and_invisible(
             "INSERT INTO messages (conversation_id, role, content) VALUES ('huerfana', 'user', ?)",
             ("dato antiguo",),
         )
-    assert run_migrations(database, migrations) == list(range(8, 23))
+    assert run_migrations(database, migrations) == list(range(8, 24))
     with database.connect() as db:
         assert db.execute("SELECT user_id FROM conversations").fetchall()[0]["user_id"] is None
         assert db.execute("SELECT COUNT(*) AS n FROM messages").fetchone()["n"] == 1
@@ -705,6 +708,7 @@ def test_migration_numbering_keeps_message_agent_as_7_and_ownership_as_13() -> N
     assert names[20] == "factory"
     assert names[21] == "career"
     assert names[22] == "career_verification"
+    assert names[23] == "code_validation"
     assert [m.version for m in migrations] == list(range(1, len(migrations) + 1))
     for engine in ("sqlite", "postgresql"):
         folder = ROOT / "packages/nexaro_core/database/migrations" / engine
@@ -727,7 +731,7 @@ def test_main_database_with_migration_7_upgrades_to_13_keeping_agents(tmp_path: 
             "INSERT INTO messages (conversation_id, role, content, agent)"
             " VALUES ('c1', 'assistant', 'hola', 'tutor')"
         )
-    assert run_migrations(database, migrations) == list(range(8, 23))
+    assert run_migrations(database, migrations) == list(range(8, 24))
     assert run_migrations(database, migrations) == []
     with database.connect() as db:
         row = db.execute(
@@ -737,7 +741,7 @@ def test_main_database_with_migration_7_upgrades_to_13_keeping_agents(tmp_path: 
             r["name"] for r in db.execute("SELECT name FROM schema_migrations ORDER BY version")
         ]
     assert (row["content"], row["agent"]) == ("hola", "tutor")
-    assert names[6] == "message_agent" and names[-1] == "career_verification"
+    assert names[6] == "message_agent" and names[-1] == "code_validation"
 
 
 def test_database_from_the_old_security_branch_is_rejected_not_reinterpreted(
