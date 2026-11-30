@@ -16,6 +16,9 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
     groups:
+      # Herramientas de desarrollo (dev.txt usa rangos «>=»): una sola PR, también las mayores.
+      dev-tools:
+        patterns: ["ruff", "mypy", "pytest*", "pip-audit", "pre-commit", "psycopg*", "pgserver", "python-hcl2"]
       python:
         patterns: ["*"]
         update-types: [minor, patch]
