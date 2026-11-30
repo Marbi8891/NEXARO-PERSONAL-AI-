@@ -227,7 +227,13 @@ def test_timeout_kills_the_container(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.parametrize(
     ("returncode", "detail"),
-    [(124, "supera"), (125, "error de Docker"), (137, "proceso terminado")],
+    [
+        (124, "supera"),
+        (125, "no ejecutado: error de Docker"),
+        (126, "no ejecutado: error de Docker"),
+        (127, "no ejecutado: error de Docker"),
+        (137, "proceso terminado"),
+    ],
 )
 def test_sandbox_exit_codes_are_explained(
     monkeypatch: pytest.MonkeyPatch, returncode: int, detail: str
