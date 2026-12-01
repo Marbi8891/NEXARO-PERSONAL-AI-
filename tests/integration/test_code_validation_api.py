@@ -29,7 +29,6 @@ from tests.unit.test_code_validation_sandbox import FakeRunner
 BROKEN = IMPLEMENTATION.replace("import re\n", "")
 FIXED = f"**email_validator.py**\n```python\n{IMPLEMENTATION}```\n"
 
-
 class CoderFake(FakeProvider):
     """Responde con `replies` en orden; lista modelos para NEXARO Router; `gate` bloquea."""
 
@@ -58,17 +57,14 @@ class CoderFake(FakeProvider):
         return [{"name": n, "size_bytes": 1, "parameter_size": None, "quantization": None}
                 for n in self.installed]  # fmt: skip
 
-
 @pytest.fixture
 def provider() -> CoderFake:
     return CoderFake()
-
 
 @pytest.fixture
 def app(settings: Settings, provider: CoderFake) -> Any:
     gateway = Gateway({"fake": provider}, [Route("fake", "qwen2.5:3b")], GatewayPolicy())
     return create_app(settings, chat_provider=gateway)
-
 
 @pytest.fixture
 def session(app: Any, settings: Settings) -> Callable[..., TestClient]:
@@ -89,11 +85,9 @@ def session(app: Any, settings: Settings) -> Callable[..., TestClient]:
     for client in opened:
         client.__exit__(None, None, None)
 
-
 def submit(client: TestClient, **body: Any) -> Any:
     payload = {"answer": answer(implementation=BROKEN), "request": REQUEST, **body}
     return client.post("/api/code/validate", json=payload, headers=HEADERS)
-
 
 def wait(client: TestClient, job_id: str, seconds: float = 10) -> dict[str, Any]:
     deadline = time.monotonic() + seconds
@@ -103,7 +97,6 @@ def wait(client: TestClient, job_id: str, seconds: float = 10) -> dict[str, Any]
             return data
         time.sleep(0.05)
     raise AssertionError("la validación no terminó")
-
 
 def test_validation_corrects_with_the_same_model_and_is_stored(
     session: Callable[..., TestClient], provider: CoderFake
@@ -129,7 +122,6 @@ def test_validation_corrects_with_the_same_model_and_is_stored(
     system = sent.messages[0].content
     assert "No elimines tests" in system and "NEXARO" in system  # reglas propias + plataforma
 
-
 def test_without_a_model_the_router_picks_the_coder(
     session: Callable[..., TestClient], provider: CoderFake
 ) -> None:
@@ -140,7 +132,6 @@ def test_without_a_model_the_router_picks_the_coder(
     assert data["models"]["routing"]["task"] == "coding"
     assert provider.requests[0].model_override == "qwen2.5-coder:3b"
 
-
 def test_without_self_correction_the_model_is_not_called(
     session: Callable[..., TestClient], provider: CoderFake
 ) -> None:
@@ -148,7 +139,6 @@ def test_without_self_correction_the_model_is_not_called(
     data = wait(alice, submit(alice, self_correct=False).json()["id"])
     assert data["status"] == "FAILED" and data["attempts"] == 1
     assert provider.requests == []
-
 
 def test_tutor_conversations_are_never_corrected(
     session: Callable[..., TestClient], provider: CoderFake, settings: Settings
@@ -170,7 +160,6 @@ def test_tutor_conversations_are_never_corrected(
     assert provider.requests == []
     assert submit(alice, agent="tutor").json()["self_correction"] is False
 
-
 def test_restricted_requests_never_reach_the_model(
     session: Callable[..., TestClient], provider: CoderFake
 ) -> None:
@@ -180,7 +169,6 @@ def test_restricted_requests_never_reach_the_model(
     wait(alice, response.json()["id"])
     assert provider.requests == []
 
-
 def test_validations_are_private(session: Callable[..., TestClient], provider: CoderFake) -> None:
     alice = session("alice@example.com")
     bob = session("bob@example.com")
@@ -189,7 +177,6 @@ def test_validations_are_private(session: Callable[..., TestClient], provider: C
     assert bob.get(f"/api/code/validation/{job_id}").status_code == 404
     assert bob.get(f"/api/code/validation/{job_id}/logs").status_code == 404
     assert alice.get(f"/api/code/validation/{uuid.uuid4()}").status_code == 404
-
 
 def test_another_users_conversation_is_not_found(
     session: Callable[..., TestClient], settings: Settings
@@ -204,7 +191,6 @@ def test_another_users_conversation_is_not_found(
         )
     assert submit(alice, conversation_id=conversation_id).status_code == 404
 
-
 def test_one_validation_at_a_time_per_user(
     session: Callable[..., TestClient], provider: CoderFake
 ) -> None:
@@ -218,7 +204,6 @@ def test_one_validation_at_a_time_per_user(
     second = submit(alice)
     assert second.status_code == 429
     assert alice.get(f"/api/code/validation/{first.json()['id']}").json()["status"] == "running"
-
 
 def test_concurrent_requests_reserve_the_user_slot_before_model_lookup(
     session: Callable[..., TestClient], provider: CoderFake
@@ -238,7 +223,6 @@ def test_concurrent_requests_reserve_the_user_slot_before_model_lookup(
     assert first.status_code == 202
     assert second.status_code == 429
     wait(alice, first.json()["id"])
-
 
 def test_interrupted_validations_are_marked_on_startup(
     settings: Settings, provider: CoderFake
@@ -260,7 +244,6 @@ def test_interrupted_validations_are_marked_on_startup(
         data = client.get("/api/code/validation/job-1").json()
     assert data["status"] == "error" and "reinicio" in data["error"]
 
-
 def test_sandbox_execution_is_reported_and_logs_are_kept(
     app: Any, session: Callable[..., TestClient], provider: CoderFake
 ) -> None:
@@ -277,7 +260,6 @@ def test_sandbox_execution_is_reported_and_logs_are_kept(
     assert data["report"]["execution"]["tests_passed"] == 9
     logs = alice.get(f"/api/code/validation/{data['id']}/logs").json()
     assert "9 passed" in logs["logs"]
-
 
 def test_metrics_reach_the_operations_panel(
     session: Callable[..., TestClient], provider: CoderFake
@@ -296,7 +278,6 @@ def test_metrics_reach_the_operations_panel(
     assert counters["code_generation_requests_total"] == 1
     assert code["results"] == {"NOT_EXECUTED": 1}
 
-
 def test_disabled_feature_and_csrf(settings: Settings, provider: CoderFake) -> None:
     off = settings.model_copy(update={"code_validation_enabled": False})
     gateway = Gateway({"fake": provider}, [Route("fake", "qwen2.5:3b")], GatewayPolicy())
@@ -308,12 +289,10 @@ def test_disabled_feature_and_csrf(settings: Settings, provider: CoderFake) -> N
         no_origin = client.post("/api/code/validate", json={"answer": "x"})
         assert no_origin.status_code == 403
 
-
 def test_anonymous_requests_are_rejected(app: Any) -> None:
     with TestClient(app) as client:
         assert submit(client).status_code == 401
         assert client.get(f"/api/code/validation/{uuid.uuid4()}").status_code == 401
-
 
 def test_the_prompt_sent_to_the_model_fits_the_context_budget(
     session: Callable[..., TestClient], provider: CoderFake, settings: Settings
@@ -333,3 +312,51 @@ def test_the_prompt_sent_to_the_model_fits_the_context_budget(
     sent = [sum(len(m.content) for m in r.messages) for r in provider.requests]
     assert all(size <= budget for size in sent), (sent, budget)
     assert data["stop_reason"] == "context_budget"  # no cabe: se para y lo dice
+
+def test_user_can_delete_a_terminal_validation_and_audit_it(
+    session: Callable[..., TestClient], settings: Settings
+) -> None:
+    alice = session("alice@example.com")
+    with Database(settings.database_path).connect() as db:
+        user_id = db.execute(
+            "SELECT id FROM users WHERE email = ?", ("alice@example.com",)
+        ).fetchone()["id"]
+        db.execute(
+            "INSERT INTO code_validations (id, user_id, status, report, history, files, logs) "
+            "VALUES (?, ?, 'NOT_EXECUTED', '{}', '[]', '[]', 'private logs')",
+            ("delete-me", user_id),
+        )
+
+    response = alice.delete("/api/code/validation/delete-me", headers=HEADERS)
+    assert response.status_code == 204
+    assert alice.get("/api/code/validation/delete-me").status_code == 404
+    with Database(settings.database_path).connect() as db:
+        assert db.execute(
+            "SELECT 1 FROM code_validations WHERE id = ?", ("delete-me",)
+        ).fetchone() is None
+        event = db.execute(
+            "SELECT action, target_id FROM audit_events WHERE action = ? ORDER BY id DESC LIMIT 1",
+            ("code.validation.delete",),
+        ).fetchone()
+    assert event["target_id"] == "delete-me"
+
+
+def test_active_validation_cannot_be_deleted(
+    session: Callable[..., TestClient], settings: Settings
+) -> None:
+    alice = session("alice@example.com")
+    with Database(settings.database_path).connect() as db:
+        user_id = db.execute(
+            "SELECT id FROM users WHERE email = ?", ("alice@example.com",)
+        ).fetchone()["id"]
+        db.execute(
+            "INSERT INTO code_validations (id, user_id, status) VALUES (?, ?, 'running')",
+            ("still-running", user_id),
+        )
+
+    response = alice.delete("/api/code/validation/still-running", headers=HEADERS)
+    assert response.status_code == 409
+    with Database(settings.database_path).connect() as db:
+        assert db.execute(
+            "SELECT status FROM code_validations WHERE id = ?", ("still-running",)
+        ).fetchone()["status"] == "running"

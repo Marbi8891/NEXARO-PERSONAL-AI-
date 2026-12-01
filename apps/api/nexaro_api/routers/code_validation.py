@@ -8,7 +8,7 @@ import asyncio
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from nexaro_api import code_validation as jobs
 from nexaro_api.deps import Ctx, CurrentUser, client_ip, validate_origin
@@ -123,6 +123,30 @@ def get_validation(job_id: str, user: CurrentUser, ctx: Ctx) -> dict[str, Any]:
     if row is None:
         raise NOT_FOUND
     return jobs.public(row)
+
+
+@router.delete("/validation/{job_id}", status_code=204)
+def delete_validation(
+    job_id: str, request: Request, user: CurrentUser, ctx: Ctx
+) -> Response:
+    validate_origin(request, ctx)
+    with ctx.database.connect() as db:
+        row = jobs.get(db, user["id"], job_id)
+        if row is None:
+            raise NOT_FOUND
+        if row["status"] not in jobs.DONE:
+            raise HTTPException(
+                status_code=409, detail="No se puede borrar una validación en curso"
+            )
+        if not jobs.delete(db, user["id"], job_id):
+            raise HTTPException(
+                status_code=409, detail="La validación cambió; vuelve a intentarlo"
+            )
+        record_event(
+            db, "code.validation.delete", "success", actor_user_id=user["id"],
+            target_type="code_validation", target_id=job_id, ip=client_ip(request),
+        )
+    return Response(status_code=204)
 
 
 @router.get("/validation/{job_id}/logs")
