@@ -123,6 +123,16 @@ def get(db: sqlite3.Connection, user_id: str, job_id: str) -> sqlite3.Row | None
     return row
 
 
+def delete(db: sqlite3.Connection, user_id: str, job_id: str) -> bool:
+    """Borra una validación terminal del propietario; no elimina trabajos en curso."""
+    cursor = db.execute(
+        "DELETE FROM code_validations WHERE id = ? AND user_id = ? AND status IN "
+        "('VERIFIED', 'PARTIALLY_VERIFIED', 'NOT_EXECUTED', 'FAILED', 'error')",
+        (job_id, user_id),
+    )
+    return cursor.rowcount == 1
+
+
 def public(row: sqlite3.Row) -> dict[str, Any]:
     def load(column: str) -> Any:
         return json.loads(row[column]) if row[column] else None
