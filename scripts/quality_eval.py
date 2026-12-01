@@ -283,8 +283,11 @@ def run_python(code: str, tests: str) -> Check:
         return Check("codigo_python", True)
     if proc.returncode == 124:  # `timeout` dentro del contenedor
         return Check("codigo_python", False, f"supera {CODE_TIMEOUT_SECONDS} s")
-    if proc.returncode == 125:  # el propio `docker run` falló
-        return Check("codigo_python", False, f"error de Docker: {_last_line(proc.stderr)}")
+    if proc.returncode in (125, 126, 127):
+        # 125: falló el propio `docker run`; 126/127: el comando no se pudo ejecutar en la imagen
+        # (p. ej. falta `timeout`). No es un fallo del código: no se ejecutó.
+        first = next((ln for ln in proc.stderr.splitlines() if ln.strip()), "sin salida")
+        return Check("codigo_python", False, f"no ejecutado: error de Docker: {first[:200]}")
     if proc.returncode == 137:
         return Check("codigo_python", False, f"proceso terminado (límite de {SANDBOX_MEMORY}?)")
     return Check("codigo_python", False, _last_line(proc.stderr))

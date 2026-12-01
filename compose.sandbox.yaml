@@ -3,7 +3,7 @@
 #   1. Imagen del sandbox (una vez y al cambiar versiones):
 #        docker build -t nexaro-sandbox-python:1 infrastructure/sandbox
 #   2. En .env: NEXARO_RUNNER_TOKEN=<32+ caracteres aleatorios>
-#        PowerShell: -join ((48..57)+(97..122) | Get-Random -Count 48 | % {[char]$_})
+#        PowerShell 7: [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(24))   (48 caracteres hex)
 #        bash:       openssl rand -hex 32
 #   3. docker compose -f compose.yaml -f compose.sandbox.yaml up -d --build
 #
