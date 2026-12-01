@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 KNOWN_PROVIDERS = frozenset({"ollama", "bedrock", "sagemaker"})
@@ -59,6 +59,19 @@ class Settings(BaseSettings):
     career_fetch_max_bytes: int = Field(
         default=3_000_000, ge=100_000, le=20_000_000, alias="CAREER_FETCH_MAX_BYTES"
     )
+
+    # Code Validation Engine (ADR-0041). Sin NEXARO_CODE_RUNNER_URL no hay sandbox: el código se
+    # valida solo estáticamente y el informe dice NOT_EXECUTED. Intentos = 1 + MAX_RETRIES.
+    code_validation_enabled: bool = Field(default=True, alias="NEXARO_CODE_VALIDATION_ENABLED")
+    code_self_correction_enabled: bool = Field(
+        default=True, alias="NEXARO_CODE_SELF_CORRECTION_ENABLED"
+    )
+    code_max_retries: int = Field(default=2, ge=0, le=5, alias="NEXARO_CODE_MAX_RETRIES")
+    code_execution_timeout: int = Field(
+        default=30, ge=1, le=120, alias="NEXARO_CODE_EXECUTION_TIMEOUT"
+    )
+    code_runner_url: str = Field(default="", alias="NEXARO_CODE_RUNNER_URL")
+    code_runner_token: SecretStr = Field(default=SecretStr(""), alias="NEXARO_RUNNER_TOKEN")
 
     # AI Gateway. Nube desactivada por defecto; activarla exige región, presupuesto y precios.
     ai_provider_order: Annotated[tuple[str, ...], NoDecode] = Field(
@@ -185,6 +198,12 @@ class Settings(BaseSettings):
             raise ValueError("Bedrock exige BEDROCK_MODEL_ID y los precios por 1.000 tokens")
         if "sagemaker" in cloud and not self.sagemaker_endpoint:
             raise ValueError("SageMaker exige SAGEMAKER_ENDPOINT")
+        return self
+
+    @model_validator(mode="after")
+    def _runner_needs_a_token(self) -> "Settings":
+        if self.code_runner_url and len(self.code_runner_token.get_secret_value()) < 32:
+            raise ValueError("NEXARO_CODE_RUNNER_URL exige NEXARO_RUNNER_TOKEN de 32+ caracteres")
         return self
 
     @model_validator(mode="after")

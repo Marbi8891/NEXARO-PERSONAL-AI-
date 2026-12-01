@@ -1,5 +1,12 @@
 # Changelog
 
+## [Sin publicar] — rama `feature/code-validation-sandbox` (apilada sobre #60)
+
+### Añadido
+- **Sandbox de ejecución de código** (ADR-0041 fase 3, `docs/code-validation/SANDBOX.md`), opcional con `compose.sandbox.yaml`: servicio interno `nexaro-runner` (sin puertos, con token) que crea un contenedor efímero por ejecución a través de `docker-proxy` (solo API de contenedores). Cada contenedor: sin red, raíz de solo lectura, uid 65534, sin capacidades, memoria/CPU/procesos/disco limitados y borrado siempre. Imagen `nexaro-sandbox-python:1` (pytest y ruff fijados, sin pip). El backend no ve Docker.
+- `code_validation.sandbox`: `validate_and_execute` ejecuta tests reales y Ruff; estados con evidencia (`VERIFIED` solo con tests superados en el sandbox), errores `timeout`, `memory_limit`, `test_failure`, `runtime_error` y `lint`. Sin runner, o si no responde, el informe queda `NOT_EXECUTED` y lo dice.
+- Configuración `NEXARO_CODE_*` en Settings, `compose.yaml` y `.env.example` (paridad comprobada por test). Dependabot para la imagen del sandbox.
+
 ## [Sin publicar] — rama `feature/code-validation-self-correction`
 
 ### Corregido

@@ -1,8 +1,8 @@
 # ADR-0041: Code Validation & Self-Correction Engine
 
-- **Estado:** Aceptada (fases 1.5 y 2 implementadas; 3-8 pendientes)
+- **Estado:** Aceptada (fases 1.5, 2 y 3 implementadas; 4-8 pendientes)
 - **Fecha:** 2026-11-30
-- **Auditoría:** `docs/code-validation/AUDIT.md`
+- **Auditoría:** `docs/code-validation/AUDIT.md` · **Sandbox:** `docs/code-validation/SANDBOX.md`
 
 ## Contexto
 
@@ -28,9 +28,14 @@ el backend era cero y el sandbox (APEX A9) estaba bloqueado a la espera de una d
    seguimiento («los tests fallan, arréglalo») mantiene la tarea del último mensaje claro del
    usuario (ventana de 3). Una tarea nueva clara o una tarea fijada por la experiencia ganan.
 5. **Sandbox (Fase 3): servicio `nexaro-runner`** (decisión del propietario, 2026-11-30, opción B
-   de la auditoría). Único componente con acceso a Docker, vía socket proxy restringido, sin
-   puertos publicados; un contenedor efímero por ejecución con los límites de
-   `scripts/quality_eval.py`. El backend sigue sin socket de Docker.
+   de la auditoría). El runner habla con Docker a través de `docker-proxy` (solo API de
+   contenedores), sin puertos publicados; un contenedor efímero por ejecución con los límites de
+   `scripts/quality_eval.py` más `ulimit`. El backend sigue sin socket de Docker.
+   - Va en un **override opcional** (`compose.sandbox.yaml`): el stack por defecto no cambia y
+     sigue cumpliendo «sin `docker.sock`» (`test_container_hardening.py`).
+   - Los archivos entran por una variable de entorno (≤ 120 KB): con raíz de solo lectura Docker
+     no permite copiarlos al contenedor antes de arrancarlo.
+   - Sin red en v1: `NEXARO_CODE_SANDBOX_NETWORK_DISABLED=false` hace que el runner no arranque.
 6. **Intentos:** 1 generación + `NEXARO_CODE_MAX_RETRIES` correcciones (2 por defecto = 3
    intentos). ASSUMPTION documentada: el encargo decía «máximo 3 intentos» y `MAX_RETRIES=2`.
 
@@ -42,5 +47,9 @@ el backend era cero y el sandbox (APEX A9) estaba bloqueado a la espera de una d
 - Heurísticas con límites conocidos: los nombres sin definir se buscan sin distinguir ámbitos
   (menos falsos positivos y algún falso negativo; Ruff `F821` en el sandbox lo completará) y el
   riesgo de ReDoS solo detecta la forma «grupo repetido de un átomo repetido».
+- El proxy filtra rutas de la API de Docker, no su contenido: un runner comprometido podría pedir
+  un contenedor privilegiado. Riesgo aceptado y documentado en `SANDBOX.md`.
+- El resultado de pytest lo produce el propio código evaluado: protege al anfitrión, no convierte
+  en fiable un código hostil (el caso cubierto es un modelo que se equivoca).
 - La continuidad del router puede mantener el modelo coder en un seguimiento que no era de
   código si usa esas palabras («añade una frase»): se acepta; el coder responde igual de bien.

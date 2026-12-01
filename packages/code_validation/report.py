@@ -22,9 +22,11 @@ def decide_status(report: ValidationReport) -> ValidationStatus:
         return ValidationStatus.FAILED
     if report.execution is None:
         return ValidationStatus.NOT_EXECUTED
-    if not report.execution.succeeded:
-        return ValidationStatus.FAILED
-    if all(r.status == RequirementStatus.PASS for r in report.requirements):
+    # Los fallos de ejecución ya son errores (timeout, memoria, tests, error al cargar). Aquí
+    # solo queda una ejecución limpia: VERIFIED si hubo tests superados y todo requisito es PASS.
+    if report.execution.succeeded and all(
+        r.status == RequirementStatus.PASS for r in report.requirements
+    ):
         return ValidationStatus.VERIFIED
     return ValidationStatus.PARTIALLY_VERIFIED
 
@@ -43,13 +45,20 @@ def render(report: ValidationReport) -> str:
     if execution is not None:
         if execution.timed_out:
             lines.append("✗ Ejecución cortada por tiempo límite en el sandbox")
-        else:
-            total = execution.tests_passed + execution.tests_failed
+        elif execution.oom_killed:
+            lines.append("✗ Ejecución detenida por el límite de memoria del sandbox")
+        elif execution.tests_run:
+            failed = execution.tests_failed + execution.tests_errors
             lines.append(
-                f"{'✓' if execution.succeeded else '✗'} {total} tests ejecutados en "
-                f"sandbox: {execution.tests_passed} superados, "
-                f"{execution.tests_failed} fallidos"
+                f"{'✓' if execution.succeeded else '✗'} {execution.tests_run} tests ejecutados en "
+                f"sandbox: {execution.tests_passed} superados, {failed} fallidos"
             )
+        else:
+            lines.append(
+                f"{'✓' if execution.exit_code == 0 else '✗'} Módulos cargados en el sandbox "
+                "(sin tests: no se puede verificar el comportamiento)"
+            )
+        lines.append(f"• Ejecución en sandbox Docker: {execution.duration_seconds:.1f} s")
     if report.requirements:
         lines += ["", "Requisitos:"]
         lines += [
