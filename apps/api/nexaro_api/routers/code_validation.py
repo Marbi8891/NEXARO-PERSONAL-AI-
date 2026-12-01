@@ -76,26 +76,32 @@ async def validate(
         and not tutor
         and restricted_topic(body.request) is None
     )
-    model, routing = await jobs.resolve_model(ctx, body.model, body.request)
-
-    with ctx.database.connect() as db:
-        job_id = jobs.create(
-            db, user["id"], body.conversation_id, body.request, self_correction, model, routing
-        )
-        record_event(
-            db, "code.validation.create", "success", actor_user_id=user["id"],
-            target_type="code_validation", target_id=job_id, ip=client_ip(request),
-            details={"self_correction": self_correction, "sandbox": ctx.sandbox is not None},
-        )  # fmt: skip
-
+    # Reserva antes del primer await: evita que dos peticiones simultáneas pasen el check
+    # anterior mientras resolve_model consulta los modelos disponibles.
     ctx.code_jobs.users.add(user["id"])
-    task = asyncio.create_task(
-        jobs.run(
-            ctx, job_id, user["id"], answer=body.answer, request=body.request, model=model,
-            self_correction=self_correction, truncated=body.truncated,
-        )
-    )  # fmt: skip
-    ctx.code_jobs.tasks.add(task)
+    try:
+        model, routing = await jobs.resolve_model(ctx, body.model, body.request)
+
+        with ctx.database.connect() as db:
+            job_id = jobs.create(
+                db, user["id"], body.conversation_id, body.request, self_correction, model, routing
+            )
+            record_event(
+                db, "code.validation.create", "success", actor_user_id=user["id"],
+                target_type="code_validation", target_id=job_id, ip=client_ip(request),
+                details={"self_correction": self_correction, "sandbox": ctx.sandbox is not None},
+            )  # fmt: skip
+
+        task = asyncio.create_task(
+            jobs.run(
+                ctx, job_id, user["id"], answer=body.answer, request=body.request, model=model,
+                self_correction=self_correction, truncated=body.truncated,
+            )
+        )  # fmt: skip
+        ctx.code_jobs.tasks.add(task)
+    except Exception:
+        ctx.code_jobs.users.discard(user["id"])
+        raise
 
     def done(finished: "asyncio.Task[None]") -> None:
         ctx.code_jobs.tasks.discard(finished)
