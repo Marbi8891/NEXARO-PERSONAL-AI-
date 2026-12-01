@@ -6,6 +6,7 @@ petición y cancelaría la validación en segundo plano."""
 
 import asyncio
 import dataclasses
+import threading
 import time
 import uuid
 from collections.abc import Callable
@@ -37,6 +38,8 @@ class CoderFake(FakeProvider):
         self.replies: list[str] = []
         self.installed = ["qwen2.5:3b", "qwen2.5-coder:3b"]
         self.gate: asyncio.Event | None = None
+        self.list_gate: threading.Event | None = None
+        self.list_entered: threading.Event | None = None
 
     async def complete(self, request: CompletionRequest) -> CompletionResult:
         self.requests.append(request)
@@ -48,6 +51,10 @@ class CoderFake(FakeProvider):
         )
 
     async def list_models(self) -> list[dict[str, Any]]:
+        if self.list_gate is not None:
+            if self.list_entered is not None:
+                self.list_entered.set()
+            await asyncio.to_thread(self.list_gate.wait, 5)
         return [{"name": n, "size_bytes": 1, "parameter_size": None, "quantization": None}
                 for n in self.installed]  # fmt: skip
 
@@ -211,6 +218,26 @@ def test_one_validation_at_a_time_per_user(
     second = submit(alice)
     assert second.status_code == 429
     assert alice.get(f"/api/code/validation/{first.json()['id']}").json()["status"] == "running"
+
+
+def test_concurrent_requests_reserve_the_user_slot_before_model_lookup(
+    session: Callable[..., TestClient], provider: CoderFake
+) -> None:
+    """Dos POST simultáneos no deben atravesar la reserva mientras Router lista modelos."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    alice = session("alice@example.com")
+    provider.list_gate = threading.Event()
+    provider.list_entered = threading.Event()
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        first_future = pool.submit(submit, alice)
+        assert provider.list_entered.wait(5), "la primera petición no llegó a listar modelos"
+        second = submit(alice)
+        provider.list_gate.set()
+        first = first_future.result(timeout=10)
+    assert first.status_code == 202
+    assert second.status_code == 429
+    wait(alice, first.json()["id"])
 
 
 def test_interrupted_validations_are_marked_on_startup(
