@@ -1,5 +1,10 @@
 # Changelog
 
+## [Sin publicar] — rama `feature/code-validation-api` (apilada sobre #62)
+
+### Añadido
+- **API de validación de código** (ADR-0041 fase 5, `API.md`): `POST /api/code/validate` (202, en segundo plano), `GET /api/code/validation/{id}` y `/logs`. Persistencia en `code_validations` (migración 23, SQLite y PostgreSQL), solo del propietario y borrada con su conversación. Continuidad del modelo (el que generó o el coder elegido por NEXARO Router), sin autocorrección para el Tutor ni con temas restringidos, una validación en curso por usuario, tiempo máximo por trabajo y recuperación tras reinicio. Métricas `code_*` en Administración > Operaciones.
+
 ## [Sin publicar] — rama `feature/code-validation-self-correction-loop` (apilada sobre #61)
 
 ### Añadido

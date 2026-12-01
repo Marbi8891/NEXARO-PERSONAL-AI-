@@ -2,7 +2,7 @@
 bueno. Paquete puro: sin FastAPI ni productos, sin ejecutar código en el proceso."""
 
 from code_validation.engine import validate
-from code_validation.report import render
+from code_validation.report import render, to_dict
 from code_validation.schemas import (
     ExecutionResult,
     Issue,
@@ -22,5 +22,6 @@ __all__ = [
     "ValidationReport",
     "ValidationStatus",
     "render",
+    "to_dict",
     "validate",
 ]

@@ -1,6 +1,8 @@
 """Estado final y texto para el usuario. Nunca dice que algo se ejecutó o pasó sin un
 ExecutionResult real."""
 
+from typing import Any
+
 from code_validation.schemas import RequirementStatus, ValidationReport, ValidationStatus
 
 _LABELS = {
@@ -81,3 +83,45 @@ def render(report: ValidationReport) -> str:
             "No se puede garantizar que funcione.",
         ]
     return "\n".join(lines)
+
+
+def to_dict(report: ValidationReport) -> dict[str, Any]:
+    """Informe para la API y la base de datos. Los logs de ejecución van aparte (son largos)."""
+    execution = report.execution
+    return {
+        "status": report.status.value,
+        "checks": report.checks,
+        "test_cases": report.test_cases,
+        "requirements": [
+            {
+                "id": r.id,
+                "description": r.description,
+                "type": r.type,
+                "status": r.status.value,
+                "evidence": r.evidence,
+            }
+            for r in report.requirements
+        ],
+        "issues": [
+            {
+                "type": i.type,
+                "message": i.message,
+                "severity": i.severity,
+                "file": i.file,
+                "line": i.line,
+            }
+            for i in report.issues
+        ],
+        "execution": None
+        if execution is None
+        else {
+            "exit_code": execution.exit_code,
+            "tests_passed": execution.tests_passed,
+            "tests_failed": execution.tests_failed + execution.tests_errors,
+            "duration_seconds": execution.duration_seconds,
+            "timed_out": execution.timed_out,
+            "oom_killed": execution.oom_killed,
+            "lint_ran": execution.lint_ran,
+        },
+        "text": render(report),
+    }

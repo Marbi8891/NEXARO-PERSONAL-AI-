@@ -1,6 +1,6 @@
 # ADR-0041: Code Validation & Self-Correction Engine
 
-- **Estado:** Aceptada (fases 1.5, 2, 3 y 4 implementadas; 5-8 pendientes)
+- **Estado:** Aceptada (fases 1.5 a 5 implementadas; 6-8 pendientes)
 - **Fecha:** 2026-11-30
 - **Auditoría:** `docs/code-validation/AUDIT.md` · **Sandbox:** `docs/code-validation/SANDBOX.md`
 
@@ -46,7 +46,16 @@ el backend era cero y el sandbox (APEX A9) estaba bloqueado a la espera de una d
    (código igual a un intento anterior), si no vuelve código o si el prompt no cabe en el
    presupuesto de contexto, y se entrega el mejor intento, no el último. El modelo devuelve solo
    los archivos que cambia; el resto se conserva (menos tokens de salida en CPU).
-   El historial persistente y las métricas van con la API (Fase 5): el esquema depende de ella.
+8. **API y persistencia (Fase 5).** `POST /api/code/validate` responde 202 y la validación corre
+   como tarea en segundo plano (minutos en CPU); `GET /api/code/validation/{id}` y `/logs`.
+   Una tabla (`code_validations`, migración 23) con informe, historial y archivos finales en JSON,
+   del usuario y borrada con él y con su conversación. Una validación en curso por usuario, el
+   mismo límite de ritmo que el chat, un hueco de generación por llamada al modelo y un tiempo
+   máximo por trabajo; lo interrumpido por un reinicio queda como `error` al arrancar.
+   Continuidad: sin modelo explícito, NEXARO Router con tarea «coding». Sin autocorrección para
+   el Tutor ni con temas restringidos. Presupuesto del prompt de corrección derivado de
+   `OLLAMA_NUM_CTX` menos la salida de código, a ~3 caracteres por token (ASSUMPTION).
+   Métricas con los nombres del encargo en memoria, visibles en Administración > Operaciones.
 
 ## Consecuencias
 
