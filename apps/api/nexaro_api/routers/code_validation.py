@@ -99,7 +99,8 @@ async def validate(
             )
         )  # fmt: skip
         ctx.code_jobs.tasks.add(task)
-    except Exception:
+    except BaseException:
+        # También liberar si se cancela la petición mientras el routing está esperando.
         ctx.code_jobs.users.discard(user["id"])
         raise
 
