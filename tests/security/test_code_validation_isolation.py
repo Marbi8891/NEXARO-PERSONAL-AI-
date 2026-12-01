@@ -80,3 +80,18 @@ def test_validations_are_deleted_with_their_conversation(
     with database.connect() as db:
         gone = db.execute("SELECT 1 FROM code_validations WHERE id = ?", (job_id,)).fetchone()
     assert gone is None
+
+
+
+def test_foreign_user_cannot_delete_validation(
+    logged_in: Factory, database: Database
+) -> None:
+    logged_in("ana@example.com")
+    bea = logged_in("bea@example.com")
+    job_id = _job(database, "ana@example.com")
+    response = bea.delete(f"/api/code/validation/{job_id}", headers=HEADERS)
+    assert response.status_code == 404
+    with database.connect() as db:
+        assert db.execute(
+            "SELECT 1 FROM code_validations WHERE id = ?", (job_id,)
+        ).fetchone() is not None
