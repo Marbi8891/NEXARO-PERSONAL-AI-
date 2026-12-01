@@ -333,3 +333,32 @@ def test_the_prompt_sent_to_the_model_fits_the_context_budget(
     sent = [sum(len(m.content) for m in r.messages) for r in provider.requests]
     assert all(size <= budget for size in sent), (sent, budget)
     assert data["stop_reason"] == "context_budget"  # no cabe: se para y lo dice
+
+
+
+def test_user_can_delete_a_terminal_validation_and_audit_it(
+    session: Callable[..., TestClient], settings: Settings
+) -> None:
+    alice = session("alice@example.com")
+    with Database(settings.database_path).connect() as db:
+        user_id = db.execute(
+            "SELECT id FROM users WHERE email = ?", ("alice@example.com",)
+        ).fetchone()["id"]
+        db.execute(
+            "INSERT INTO code_validations (id, user_id, status, report, history, files, logs) "
+            "VALUES (?, ?, 'NOT_EXECUTED', '{}', '[]', '[]', 'private logs')",
+            ("delete-me", user_id),
+        )
+
+    response = alice.delete("/api/code/validation/delete-me", headers=HEADERS)
+    assert response.status_code == 204
+    assert alice.get("/api/code/validation/delete-me").status_code == 404
+    with Database(settings.database_path).connect() as db:
+        assert db.execute(
+            "SELECT 1 FROM code_validations WHERE id = ?", ("delete-me",)
+        ).fetchone() is None
+        event = db.execute(
+            "SELECT action, target_id FROM audit_events WHERE action = ? ORDER BY id DESC LIMIT 1",
+            ("code.validation.delete",),
+        ).fetchone()
+    assert event["target_id"] == "delete-me"
