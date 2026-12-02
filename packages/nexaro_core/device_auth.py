@@ -12,7 +12,15 @@ from nexaro_core.database import begin_write
 CREDENTIAL_MARKER = "nxr_d_"
 PAIRING_TTL = timedelta(minutes=5)
 DEVICE_TTL = timedelta(days=30)
-DEVICE_SCOPES = ("chat:write", "conversations:read")
+DEVICE_SCOPES = (
+    "chat:write",
+    "conversations:read",
+    "workspaces:read",
+    "workspaces:write",
+    "patches:propose",
+    "patches:apply",
+    "factory:instantiate",
+)
 
 
 def _now() -> datetime:
