@@ -311,8 +311,21 @@ async function generateRemotePatch(event, workspaceId, prompt, paths = [], allow
 
 async function proposeRemotePatch(event, workspaceId, summary, operation) {
   assertTrustedSender(event);
-  if (!operation || typeof operation.path !== "string") {
+  if (
+    !operation ||
+    typeof operation.path !== "string" ||
+    !["add", "modify", "delete"].includes(operation.operation)
+  ) {
     throw new Error("La operación del archivo no es válida.");
+  }
+  if (operation.operation !== "delete" && typeof operation.content !== "string") {
+    throw new Error("El contenido del archivo no es válido.");
+  }
+  if (
+    operation.operation === "modify" &&
+    !/^[a-f0-9]{64}$/.test(operation.base_sha256 || "")
+  ) {
+    throw new Error("Falta el hash del archivo original.");
   }
   const contentHash = operation.operation === "delete"
     ? null
