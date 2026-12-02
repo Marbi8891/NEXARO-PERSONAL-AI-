@@ -24,6 +24,7 @@ class FakeProvider:
     def __init__(self) -> None:
         self.requests: list[CompletionRequest] = []
         self.error: Exception | None = None
+        self.response_content = "respuesta de prueba"
         self.healthy = True
 
     async def complete(self, request: CompletionRequest) -> CompletionResult:
@@ -31,7 +32,7 @@ class FakeProvider:
         if self.error is not None:
             raise self.error
         return CompletionResult(
-            content="respuesta de prueba", model=request.model, provider=self.name
+            content=self.response_content, model=request.model, provider=self.name
         )
 
     async def health(self) -> bool:
