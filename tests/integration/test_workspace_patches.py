@@ -1,5 +1,6 @@
 """Workspace Broker y Patch Engine: aprobación ligada al hash y aplicación desde el backend."""
 import hashlib
+import json
 import os
 from pathlib import Path
 from typing import Any
@@ -276,7 +277,7 @@ def test_backend_generates_patch_without_writing_until_approval(
     provider.response_content = (
         '{"summary":"Actualizar saludo","operations":['
         '{"operation":"modify","path":"hello.py","content":'
-        + __import__("json").dumps(proposed_content, ensure_ascii=False)
+        + json.dumps(proposed_content, ensure_ascii=False)
         + ',"reason":"Actualizar el texto solicitado"}]}'
     )
     response = ana.post(
