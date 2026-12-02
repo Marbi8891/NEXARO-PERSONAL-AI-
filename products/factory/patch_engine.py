@@ -510,7 +510,6 @@ def read_workspace_file(
     relative_path: str,
 ) -> dict[str, Any]:
     record = get_workspace(db, user_id, workspace_id)
-    workspace = _workspace_path(root, record["relative_path"])
     relative = _safe_relative_path(relative_path)
     data, _ = _read_workspace_file_at(root, record["relative_path"], relative)
     try:
@@ -678,7 +677,6 @@ def patch_diff(
 ) -> str:
     patch = get_patch_set(db, user_id, workspace_id, patch_id)
     workspace_record = get_workspace(db, user_id, workspace_id)
-    workspace = _workspace_path(root, workspace_record["relative_path"])
     chunks: list[str] = []
     for operation in patch["patch"]["operations"]:
         relative = operation["path"]
