@@ -49,6 +49,7 @@ services:
       ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-http://127.0.0.1:8001,http://localhost:8001}"
       COOKIE_SECURE: "${COOKIE_SECURE:-false}"
       DATABASE_PATH: "/data/nexaro.db"
+      NEXARO_AGENT_WORKSPACE_ROOT: "/workspaces"
       OBSIDIAN_VAULT_PATH: "/knowledge/obsidian"
       # Además de los administradores, cuentas que pueden leer el Vault (separadas por comas).
       OBSIDIAN_ALLOWED_EMAILS: "${OBSIDIAN_ALLOWED_EMAILS:-}"
@@ -59,6 +60,8 @@ services:
       HEALTH_CACHE_SECONDS: "5"
     volumes:
       - nexaro_data:/data
+      # Workspace aislado para las herramientas backend de Agent Runtime.
+      - nexaro_agent_workspaces:/workspaces
       # El frontend se sirve desde la imagen construida (Dockerfile: COPY frontend ./frontend).
       # Obsidian Vault: bind mount explicitly configured by the user, read-only.
       - ${OBSIDIAN_VAULT_HOST_PATH:-./obsidian-vault}:/knowledge/obsidian:ro
@@ -124,6 +127,7 @@ services:
 
 volumes:
   nexaro_data:
+  nexaro_agent_workspaces:
   ollama_models:
 
 networks:

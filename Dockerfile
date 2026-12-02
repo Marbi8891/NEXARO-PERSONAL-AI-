@@ -35,7 +35,7 @@ COPY frontend ./frontend
 # una instalación desde cero el volumen sería de root y la base no se podría crear). Un volumen
 # con datos no cambia.
 RUN chmod -R a+rX /app \
-    && mkdir -p /data && chown 10001:10001 /data
+    && mkdir -p /data /workspaces && chown 10001:10001 /data /workspaces
 
 USER 10001:10001
 

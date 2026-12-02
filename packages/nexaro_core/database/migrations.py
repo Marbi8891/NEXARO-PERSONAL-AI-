@@ -103,6 +103,12 @@ def platform_migrations() -> list[Migration]:
         sql_migration(
             22, "career_verification", MIGRATIONS_DIR / "sqlite" / "0022_career_verification.sql"
         ),
+        sql_migration(
+            23, "agent_operations", MIGRATIONS_DIR / "sqlite" / "0023_agent_operations.sql"
+        ),
+        sql_migration(
+            24, "agent_context", MIGRATIONS_DIR / "sqlite" / "0024_agent_context.sql"
+        ),
     ]
 
 
