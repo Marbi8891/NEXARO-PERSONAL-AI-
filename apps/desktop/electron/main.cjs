@@ -250,7 +250,9 @@ async function consumeDeviceChatStream(streamId, state, baseUrl, token, body) {
       } catch {
         // Mantener el error HTTP genérico si el Core no devuelve JSON.
       }
-      throw new Error(detail);
+      const error = new Error(detail);
+      error.status = response.status;
+      throw error;
     }
     if (!response.headers.get("content-type")?.toLowerCase().includes("text/event-stream")) {
       throw new Error("NEXARO AI Core no devolvió un flujo SSE.");
@@ -308,7 +310,11 @@ async function consumeDeviceChatStream(streamId, state, baseUrl, token, body) {
       : error instanceof Error
         ? error.message
         : "Error desconocido al generar la respuesta.";
-    sendChatStreamEvent(state, streamId, { event: "error", message });
+    sendChatStreamEvent(state, streamId, {
+      event: "error",
+      message,
+      ...(Number.isInteger(error.status) ? { status: error.status } : {}),
+    });
   } finally {
     clearTimeout(timeout);
     state.sender.removeListener("destroyed", state.onDestroyed);
