@@ -607,8 +607,10 @@ def _fsync_directory(path: Path) -> None:
 
 
 def _restore_backup(workspace: Path, backup_dir: Path) -> None:
+    if backup_dir.is_symlink() or not backup_dir.is_dir():
+        raise PatchError("El directorio de recuperación no es seguro")
     manifest_path = backup_dir / "manifest.json"
-    if not manifest_path.is_file():
+    if manifest_path.is_symlink() or not manifest_path.is_file():
         raise PatchError("No existe el manifiesto de recuperación del PatchSet")
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     for entry in reversed(manifest):
@@ -616,8 +618,8 @@ def _restore_backup(workspace: Path, backup_dir: Path) -> None:
         target = _file_path(workspace, relative, allow_missing=True)
         if entry["existed"]:
             source = backup_dir / "files" / Path(*relative.split("/"))
-            if not source.is_file():
-                raise PatchError(f"Falta una copia de recuperación: {relative}")
+            if source.is_symlink() or not source.is_file():
+                raise PatchError(f"Falta una copia de recuperación segura: {relative}")
             target.parent.mkdir(parents=True, exist_ok=True)
             with tempfile.NamedTemporaryFile(
                 dir=target.parent, prefix=".nexaro-restore-", delete=False
@@ -754,6 +756,8 @@ def apply_patch_set(
 def recover_incomplete_patches(
     db: sqlite3.Connection, root: Path, backup_root: Path
 ) -> int:
+    if backup_root.is_symlink():
+        raise PatchError("El directorio de copias no puede ser un enlace simbólico")
     rows = db.execute(
         """SELECT p.id, p.workspace_id, w.relative_path
            FROM factory_patch_sets p JOIN factory_workspaces w ON w.id = p.workspace_id
