@@ -19,9 +19,7 @@ def test_patchset_hash_is_stable_and_covers_content() -> None:
 
 def test_patchset_hash_is_bound_to_owner_and_project() -> None:
     operations = [_add("src/main.py", "print(1)")]
-    first = validate_patchset(
-        "task-1", operations, owner_user_id="owner-a", project_id="project-a"
-    )
+    first = validate_patchset("task-1", operations, owner_user_id="owner-a", project_id="project-a")
     other_project = validate_patchset(
         "task-1", operations, owner_user_id="owner-a", project_id="project-b"
     )
