@@ -22,7 +22,6 @@ from nexaro_core.security.prompt_injection import (
     inspect_prompt,
 )
 from nexaro_core.timeseries import fill_days, last_days
-
 from products.personal_ai import attachments as att
 from products.personal_ai import documents as docs
 from products.personal_ai import projects
