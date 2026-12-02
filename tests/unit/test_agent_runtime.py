@@ -99,6 +99,16 @@ def test_pytest_requires_explicit_approval(tmp_path: Path) -> None:
     assert operation.status == OperationStatus.BLOCKED
     assert operation.exit_code is None
 
+def test_pytest_remains_blocked_even_after_approval_without_sandbox(tmp_path: Path) -> None:
+    operation = execute_and_record(
+        _db(),
+        "user-1",
+        ToolRequest("testing", "pytest", approved=True),
+        ToolExecutionEngine(tmp_path),
+    )
+    assert operation.status == OperationStatus.BLOCKED
+    assert operation.evidence[0]["kind"] == "sandbox_not_configured"
+
 
 def test_unconfigured_integrations_are_blocked_not_simulated(tmp_path: Path) -> None:
     for tool, action in (("github", "create_pr"), ("docker", "ps"), ("terminal", "run")):
