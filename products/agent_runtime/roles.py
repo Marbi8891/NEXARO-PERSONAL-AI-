@@ -58,7 +58,6 @@ ROLE_TOOLS: dict[AgentRole, tuple[str, ...]] = {
         "git.diff",
         "git.commit",
         "testing.ruff",
-        "testing.pytest",
     ),
     AgentRole.SECURITY_ENGINEER: (
         "filesystem.read",
@@ -74,7 +73,6 @@ ROLE_TOOLS: dict[AgentRole, tuple[str, ...]] = {
         "git.status",
         "git.diff",
         "testing.ruff",
-        "testing.pytest",
     ),
     AgentRole.GITHUB: ("github.repository", "github.branch", "github.pull_request"),
 }
