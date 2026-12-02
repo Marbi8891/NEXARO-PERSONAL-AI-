@@ -61,7 +61,7 @@ async function requestCoreJson(baseUrl, endpoint, options = {}) {
     }
     return JSON.parse(new TextDecoder().decode(bytes));
   } catch (error) {
-    if (error.message.includes("supera el tamaño permitido")) throw error;
+    if (error instanceof Error && error.message.includes("supera el tamaño permitido")) throw error;
     throw new Error("NEXARO AI Core devolvió una respuesta no válida.");
   }
 }
@@ -305,7 +305,9 @@ async function consumeDeviceChatStream(streamId, state, baseUrl, token, body) {
   } catch (error) {
     const message = state.controller.signal.aborted
       ? "Generación detenida o se alcanzó el tiempo máximo."
-      : error.message;
+      : error instanceof Error
+        ? error.message
+        : "Error desconocido al generar la respuesta.";
     sendChatStreamEvent(state, streamId, { event: "error", message });
   } finally {
     clearTimeout(timeout);
