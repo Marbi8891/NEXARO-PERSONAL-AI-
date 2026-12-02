@@ -51,9 +51,9 @@ def inspect_model_output(output: str) -> OutputInspection:
             continue
         finding = next(
             (
-                item for item in result["findings"]
-                if item["rule_id"] == "COMMAND-DESTRUCTIVE-001"
-                and item["severity"] == "critical"
+                item
+                for item in result["findings"]
+                if item["rule_id"] == "COMMAND-DESTRUCTIVE-001" and item["severity"] == "critical"
             ),
             None,
         )
