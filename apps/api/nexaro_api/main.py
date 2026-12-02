@@ -80,10 +80,7 @@ def _is_originless_device_request(request: Request) -> bool:
     if request.headers.get("origin") is not None:
         return False
     path = request.url.path
-    if (
-        path in ORIGINLESS_DESKTOP_PAIRING_PATHS
-        and request.headers.get("x-nexaro-desktop") == "1"
-    ):
+    if path in ORIGINLESS_DESKTOP_PAIRING_PATHS and request.headers.get("x-nexaro-desktop") == "1":
         return True
     scheme, _, secret = request.headers.get("authorization", "").partition(" ")
     return (
