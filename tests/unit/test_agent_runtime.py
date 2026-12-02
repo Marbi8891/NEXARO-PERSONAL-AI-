@@ -158,3 +158,22 @@ def test_only_one_running_operation_per_user(tmp_path: Path) -> None:
     )
     assert operation.status == OperationStatus.BLOCKED
     assert operation.evidence[0]["kind"] == "concurrency_limit"
+
+def test_repository_metadata_and_env_variants_are_blocked(tmp_path: Path) -> None:
+    git_dir = tmp_path / ".git"
+    git_dir.mkdir()
+    (git_dir / "config").write_text("credential helper config", encoding="utf-8")
+    (tmp_path / ".env.production").write_text("SECRET=private", encoding="utf-8")
+    engine = ToolExecutionEngine(tmp_path)
+    for path in (".git/config", ".env.production"):
+        operation = execute_and_record(
+            _db(), "user-1", ToolRequest("filesystem", "read", path), engine
+        )
+        assert operation.status == OperationStatus.FAILED
+
+
+def test_filesystem_root_cannot_be_used_as_workspace() -> None:
+    import pytest
+
+    with pytest.raises(ValueError, match="raíz del sistema"):
+        ToolExecutionEngine(Path("/"))
