@@ -66,10 +66,17 @@ async def _route(
     """«router» (ADR-0032) también en las experiencias: devuelve candidatos automáticos."""
     if model != ROUTER_MODEL:
         return _model(model), None, None
-    lister = getattr(ctx.provider, "available_models", None)
+    capability_loader = getattr(ctx.provider, "model_capabilities", None)
+    lister = capability_loader or getattr(ctx.provider, "available_models", None)
     info: dict[str, Any] = await lister() if lister is not None else {}
     installed = info.get("models", []) if info.get("available") else []
-    routing = select_model(message, installed, ctx.personal_ai.router_overrides, task=task)
+    routing = select_model(
+        message,
+        installed,
+        ctx.personal_ai.router_overrides,
+        task=task,
+        model_metadata=installed,
+    )
     return None, list(routing.candidates) or None, routing.to_dict(ctx.personal_ai.model)
 
 
