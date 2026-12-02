@@ -90,9 +90,12 @@ def _python_analysis(source: str) -> tuple[list[dict[str, Any]], list[dict[str, 
     destructive_literals: list[ast.Constant] = []
 
     for node in ast.walk(tree):
-        if isinstance(node, ast.Constant) and isinstance(node.value, str):
-            if _DESTRUCTIVE.search(node.value):
-                destructive_literals.append(node)
+        if (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and _DESTRUCTIVE.search(node.value)
+        ):
+            destructive_literals.append(node)
         if not isinstance(node, ast.Call):
             continue
         name = ""
