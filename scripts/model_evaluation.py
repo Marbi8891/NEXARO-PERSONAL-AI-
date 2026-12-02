@@ -240,16 +240,21 @@ def render_report(report: dict[str, Any]) -> str:
 
 
 def run_command(command: list[str], timeout: float) -> tuple[int, str]:
-    proc = subprocess.run(
-        command,
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=timeout,
-        check=False,
-    )
+    try:
+        proc = subprocess.run(
+            command,
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return 124, f"tiempo máximo superado ({timeout:.0f} s)"
+    except OSError as exc:
+        return 127, f"no se pudo iniciar el proceso: {type(exc).__name__}: {exc}"
     return proc.returncode, proc.stderr[-4000:]
 
 
