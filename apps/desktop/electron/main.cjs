@@ -7,6 +7,7 @@ const { spawn } = require("node:child_process");
 const { resolveExistingPath, resolveWritePath, writeWorkspaceFileSafely } = require("./workspace-security.cjs");
 const { getGitOverview } = require("./git-service.cjs");
 const { readCoreSettings, saveCoreSettings, checkCoreHealth } = require("./core-service.cjs");
+const { buildDeviceApprovalUrl } = require("./device-approval.cjs");
 const {
   assertSecureStorageAvailable,
   saveDeviceCredential,
@@ -74,7 +75,8 @@ async function startDevicePairing(event) {
     throw new Error("Este equipo ya tiene una cuenta vinculada.");
   }
   if (pendingDevicePairing && Date.parse(pendingDevicePairing.expiresAt) > Date.now()) {
-    return { userCode: pendingDevicePairing.userCode, expiresAt: pendingDevicePairing.expiresAt };
+    await shell.openExternal(pendingDevicePairing.approvalUrl);
+    return { expiresAt: pendingDevicePairing.expiresAt, browserOpened: true };
   }
 
   const settings = await readCoreSettings(userDataPath);
@@ -86,21 +88,29 @@ async function startDevicePairing(event) {
   if (
     typeof result.pairing_id !== "string" ||
     typeof result.verifier !== "string" ||
-    typeof result.user_code !== "string" ||
-    result.user_code.length !== 8 ||
+    typeof result.approval_token !== "string" ||
+    !/^[A-Za-z0-9_-]{32,128}$/.test(result.approval_token) ||
     typeof result.expires_at !== "string"
   ) {
-    throw new Error("NEXARO AI Core devolvió datos de emparejamiento incompletos.");
+    throw new Error("NEXARO AI Core devolvió datos de autorización incompletos.");
   }
+
+  const approvalUrl = buildDeviceApprovalUrl(settings.baseUrl, result.approval_token);
   pendingDevicePairing = {
     pairingId: result.pairing_id,
     verifier: result.verifier,
-    userCode: result.user_code,
     expiresAt: result.expires_at,
     baseUrl: settings.baseUrl,
+    approvalUrl,
     issuedToken: null,
   };
-  return { userCode: result.user_code, expiresAt: result.expires_at };
+  try {
+    await shell.openExternal(approvalUrl);
+  } catch {
+    pendingDevicePairing = null;
+    throw new Error("No se pudo abrir el navegador para aprobar el dispositivo.");
+  }
+  return { expiresAt: result.expires_at, browserOpened: true };
 }
 
 async function pollDevicePairing(event) {

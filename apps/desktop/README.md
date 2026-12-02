@@ -45,11 +45,11 @@ npm run build
 
 1. Inicia NEXARO AI Core en el equipo y comprueba que la URL local configurada en el panel responde.
 2. En NEXARO IDE, pulsa «Vincular cuenta».
-3. En la web de NEXARO, abre Ajustes → Dispositivos conectados, introduce el código que muestra el IDE y aprueba el dispositivo.
-4. Vuelve al IDE y pulsa «Comprobar aprobación». El IDE guardará la credencial cifrada y comprobará la identidad.
-5. Para revocar el acceso al servidor, utiliza «Revocar» en Ajustes web. «Desvincular este equipo» solo borra la copia local.
+3. El IDE solicita al backend una autorización de un solo uso y abre automáticamente el navegador.
+4. Si hace falta, inicia sesión. Comprueba el nombre del equipo y pulsa «Aprobar dispositivo».
+5. El IDE detecta la aprobación automáticamente y guarda la credencial cifrada con DPAPI. No hay que copiar ni introducir códigos.
 
-El código de emparejamiento caduca a los cinco minutos. La credencial de dispositivo caduca a los 30 días; no se renueva automáticamente.
+El enlace de aprobación caduca a los cinco minutos. La credencial de dispositivo caduca a los 30 días; no se renueva automáticamente. Para revocar el acceso, utiliza «Revocar» en Ajustes web. «Desvincular este equipo» solo borra la copia local.
 
 ## Límites conocidos
 

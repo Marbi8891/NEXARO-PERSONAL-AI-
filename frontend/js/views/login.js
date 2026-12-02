@@ -22,7 +22,18 @@ export function loginView({ container }) {
       const data = await api.login(email.input.value.trim(), password.input.value);
       rememberConversation(null);
       setUser(data.user);
-      navigate("/chat");
+      let returnPath = null;
+      try {
+        returnPath = sessionStorage.getItem("nexaro:post-login-path");
+        sessionStorage.removeItem("nexaro:post-login-path");
+      } catch {
+        returnPath = null;
+      }
+      navigate(
+        returnPath && /^\/desktop-pairing\/[A-Za-z0-9_-]{32,128}$/.test(returnPath)
+          ? returnPath
+          : "/chat",
+      );
     } catch (failure) {
       error.textContent = failure.message;
       password.input.value = "";

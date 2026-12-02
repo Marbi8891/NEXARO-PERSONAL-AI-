@@ -48,37 +48,10 @@ export function profileView({ container, shell }) {
     h("button", { class: "button", type: "submit" }, "Cambiar contraseña"),
   );
 
-  const devicesCode = field({
-    id: "desktop-pairing-code",
-    label: "Código mostrado en NEXARO IDE",
-    type: "text",
-    required: true,
-    minlength: "8",
-    maxlength: "16",
-    autocomplete: "one-time-code",
-    hint: "Introduce el código de 8 caracteres. Caduca a los 5 minutos.",
-  });
-  const pairingMessage = h("p", { class: "form-error", role: "alert" });
-  const pairingForm = h(
-    "form",
-    {
-      class: "inline-form",
-      onsubmit: async (event) => {
-        event.preventDefault();
-        pairingMessage.textContent = "";
-        const userCode = devicesCode.input.value.trim().toUpperCase().replace(/\s+/g, "");
-        try {
-          const result = await api.approveDesktopPairing(userCode);
-          devicesCode.input.value = "";
-          toast(`Solicitud aprobada para ${result.device_name}. Vuelve a NEXARO IDE para completar el emparejamiento.`);
-          await refreshDevices();
-        } catch (error) {
-          pairingMessage.textContent = error.message;
-        }
-      },
-    },
-    devicesCode.element,
-    h("button", { class: "button", type: "submit" }, "Aprobar dispositivo"),
+  const pairingInfo = h(
+    "p",
+    { class: "hint" },
+    "Para vincular NEXARO IDE, inicia el proceso desde la aplicación de escritorio. Se abrirá esta web con la solicitud preparada. Solo tendrás que confirmar que reconoces el equipo y pulsar «Aprobar dispositivo».",
   );
   const devicesTable = dataTable({
     caption: "Dispositivos vinculados",
@@ -152,8 +125,7 @@ export function profileView({ container, shell }) {
         { class: "card" },
         h("h2", {}, "Dispositivos conectados"),
         h("p", { class: "hint" }, "Aprueba nuevas instalaciones de NEXARO IDE y revoca las que ya no utilices."),
-        pairingForm,
-        pairingMessage,
+        pairingInfo,
         devicesTable.element,
       ),
       h("section", { class: "card" }, h("h2", {}, "Sesión"), h("p", { class: "hint" }, "Cierra la sesión en este dispositivo."), h("button", { class: "button secondary", type: "button", onclick: shell.logout }, "Cerrar sesión")),

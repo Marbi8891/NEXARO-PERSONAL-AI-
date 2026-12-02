@@ -23,9 +23,18 @@ def test_device_pairing_requires_explicit_web_approval_and_is_revocable(
     )
     assert started.status_code == 201, started.text
     pairing = started.json()
-    assert len(pairing["user_code"]) == 8
+    assert len(pairing["approval_token"]) >= 40
+    assert "user_code" not in pairing
     assert pairing["verifier"]
     assert electron.get("/api/desktop/me").status_code == 401
+
+    inspected = web.post(
+        "/api/desktop/pairings/inspect",
+        json={"approval_token": pairing["approval_token"]},
+        headers=HEADERS,
+    )
+    assert inspected.status_code == 200, inspected.text
+    assert inspected.json()["device_name"] == "ThinkPad T490"
 
     pending = electron.post(
         "/api/desktop/pairings/consume",
@@ -37,11 +46,19 @@ def test_device_pairing_requires_explicit_web_approval_and_is_revocable(
 
     approved = web.post(
         "/api/desktop/pairings/approve",
-        json={"user_code": pairing["user_code"]},
+        json={"approval_token": pairing["approval_token"]},
         headers=HEADERS,
     )
     assert approved.status_code == 200, approved.text
     assert approved.json()["device_name"] == "ThinkPad T490"
+    assert (
+        web.post(
+            "/api/desktop/pairings/inspect",
+            json={"approval_token": pairing["approval_token"]},
+            headers=HEADERS,
+        ).status_code
+        == 404
+    )
 
     consumed = electron.post(
         "/api/desktop/pairings/consume",
@@ -73,7 +90,45 @@ def test_device_pairing_requires_explicit_web_approval_and_is_revocable(
     )
 
 
-def test_pairing_code_is_single_use_and_verifier_is_required(
+def test_approval_token_is_hashed_and_inspection_requires_web_session(
+    logged_in: Factory, app: object, database: object
+) -> None:
+    web = logged_in("desktop-token-hash@example.com")
+    electron = TestClient(app)
+    started = electron.post(
+        "/api/desktop/pairings",
+        json={"device_name": "IDE"},
+        headers=DESKTOP_HEADERS,
+    )
+    assert started.status_code == 201
+    approval_token = started.json()["approval_token"]
+
+    assert (
+        electron.post(
+            "/api/desktop/pairings/inspect",
+            json={"approval_token": approval_token},
+        ).status_code
+        == 401
+    )
+    assert (
+        web.post(
+            "/api/desktop/pairings/inspect",
+            json={"approval_token": "x" * 43},
+            headers=HEADERS,
+        ).status_code
+        == 404
+    )
+    with database.connect() as db:
+        row = db.execute(
+            "SELECT approval_token_hash FROM desktop_pairings WHERE id = ?",
+            (started.json()["pairing_id"],),
+        ).fetchone()
+    assert row is not None
+    assert row["approval_token_hash"] != approval_token
+    assert len(row["approval_token_hash"]) == 64
+
+
+def test_pairing_approval_token_is_single_use_and_verifier_is_required(
     logged_in: Factory, app: object
 ) -> None:
     web = logged_in("desktop-once@example.com")
@@ -96,7 +151,7 @@ def test_pairing_code_is_single_use_and_verifier_is_required(
     assert (
         web.post(
             "/api/desktop/pairings/approve",
-            json={"user_code": pairing["user_code"]},
+            json={"approval_token": pairing["approval_token"]},
             headers=HEADERS,
         ).status_code
         == 200
@@ -148,7 +203,11 @@ def test_pairing_mutations_require_allowed_origin(logged_in: Factory, app: objec
         == 201
     )
     assert (
-        web.post("/api/desktop/pairings/approve", json={"user_code": "ABCDEFGH"}).status_code == 403
+        web.post(
+            "/api/desktop/pairings/approve",
+            json={"approval_token": "x" * 43},
+        ).status_code
+        == 403
     )
 
 
@@ -169,8 +228,16 @@ def test_expired_pairing_cannot_be_approved_or_consumed(
 
     assert (
         web.post(
+            "/api/desktop/pairings/inspect",
+            json={"approval_token": pairing["approval_token"]},
+            headers=HEADERS,
+        ).status_code
+        == 404
+    )
+    assert (
+        web.post(
             "/api/desktop/pairings/approve",
-            json={"user_code": pairing["user_code"]},
+            json={"approval_token": pairing["approval_token"]},
             headers=HEADERS,
         ).status_code
         == 404
@@ -196,7 +263,7 @@ def test_disabled_user_cannot_consume_approved_pairing(
     assert (
         web.post(
             "/api/desktop/pairings/approve",
-            json={"user_code": pairing["user_code"]},
+            json={"approval_token": pairing["approval_token"]},
             headers=HEADERS,
         ).status_code
         == 200
@@ -227,7 +294,7 @@ def test_user_cannot_revoke_another_users_device(logged_in: Factory, app: object
     assert (
         owner.post(
             "/api/desktop/pairings/approve",
-            json={"user_code": pairing["user_code"]},
+            json={"approval_token": pairing["approval_token"]},
             headers=HEADERS,
         ).status_code
         == 200
