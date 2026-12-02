@@ -4,7 +4,7 @@ import sqlite3
 from pathlib import Path
 
 from products.agent_runtime.execution import (
-    OperationStatus, ToolExecutionEngine, ToolRequest, execute_and_record, init_schema,
+    OperationStatus, ToolExecutionEngine, ToolRequest, execute_and_record, init_schema,\n    recover_interrupted_operations,
 )
 
 
@@ -72,3 +72,28 @@ def test_operation_is_persisted_with_owner_and_timestamps(tmp_path: Path) -> Non
     assert row["owner_user_id"] == "user-1"
     assert row["status"] in {"VERIFIED", "FAILED"}
     assert row["created_at"] and row["started_at"] and row["finished_at"]
+
+
+def test_interrupted_running_operations_are_marked_failed(tmp_path: Path) -> None:
+    db = _db()
+    db.execute(
+        "INSERT INTO agent_operations(id,owner_user_id,tool,parameters_json,status,created_at,started_at) "
+        "VALUES('op-1','user-1','testing','{}','RUNNING','2026-12-02T10:00:00+00:00',"
+        "'2026-12-02T10:00:01+00:00')"
+    )
+    recovered = recover_interrupted_operations(db)
+    row = db.execute("SELECT status,evidence_json,finished_at FROM agent_operations WHERE id='op-1'").fetchone()
+    assert recovered == 1
+    assert row["status"] == "FAILED"
+    assert "interrupted_on_restart" in row["evidence_json"]
+    assert row["finished_at"]
+
+
+def test_operation_cannot_be_read_through_another_owner(tmp_path: Path) -> None:
+    from products.agent_runtime.execution import get_operation
+
+    db = _db()
+    operation = execute_and_record(
+        db, "user-1", ToolRequest("filesystem", "list", "."), ToolExecutionEngine(tmp_path),
+    )
+    assert get_operation(db, "different-user", operation.id) is None
