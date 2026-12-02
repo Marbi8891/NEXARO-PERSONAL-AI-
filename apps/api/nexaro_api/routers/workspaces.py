@@ -55,14 +55,14 @@ def _raise(error: engine.PatchError) -> NoReturn:
 
 
 @router.get("")
-def list_workspaces(user: CurrentUser, ctx: Ctx) -> dict[str, Any]:
+def list_workspaces(user: WorkspaceReader, ctx: Ctx) -> dict[str, Any]:
     with ctx.database.connect() as db:
         return {"workspaces": engine.list_workspaces(db, user["id"])}
 
 
 @router.post("", status_code=201)
 def create_workspace(
-    body: WorkspaceCreateRequest, request: Request, user: CurrentUser, ctx: Ctx
+    body: WorkspaceCreateRequest, request: Request, user: WorkspaceWriter, ctx: Ctx
 ) -> dict[str, Any]:
     validate_origin(request, ctx)
     try:
@@ -87,7 +87,7 @@ def create_workspace(
 
 
 @router.get("/{workspace_id}")
-def get_workspace(workspace_id: str, user: CurrentUser, ctx: Ctx) -> dict[str, Any]:
+def get_workspace(workspace_id: str, user: WorkspaceReader, ctx: Ctx) -> dict[str, Any]:
     try:
         with ctx.database.connect() as db:
             return engine.get_workspace(db, user["id"], workspace_id)
@@ -98,7 +98,7 @@ def get_workspace(workspace_id: str, user: CurrentUser, ctx: Ctx) -> dict[str, A
 @router.get("/{workspace_id}/files")
 def list_workspace_files(
     workspace_id: str,
-    user: CurrentUser,
+    user: PatchProposer,
     ctx: Ctx,
     path: str = Query(default="", max_length=240),
 ) -> dict[str, Any]:
@@ -115,7 +115,7 @@ def list_workspace_files(
 @router.get("/{workspace_id}/files/content")
 def read_workspace_file(
     workspace_id: str,
-    user: CurrentUser,
+    user: WorkspaceReader,
     ctx: Ctx,
     path: str = Query(min_length=1, max_length=240),
 ) -> dict[str, Any]:
@@ -133,7 +133,7 @@ def propose_patch(
     workspace_id: str,
     body: PatchSetCreateRequest,
     request: Request,
-    user: CurrentUser,
+    user: PatchApprover,
     ctx: Ctx,
 ) -> dict[str, Any]:
     validate_origin(request, ctx)
