@@ -48,7 +48,7 @@ def test_only_the_broker_mounts_the_socket_read_only() -> None:
 
 
 def test_broker_is_a_policy_enforcing_service() -> None:
-    broker = SANDBOX.split("\\n  docker-broker:\\n", 1)[1].split("\\nnetworks:\\n", 1)[0]
+    broker = SANDBOX.split("\n  docker-broker:\n", 1)[1].split("\nnetworks:\n", 1)[0]
     assert "nexaro_runner.docker_broker:create_app" in broker
     assert "CONTAINERS:" not in broker
     assert "NEXARO_RUNNER_TOKEN" in broker
@@ -58,7 +58,7 @@ def test_broker_is_a_policy_enforcing_service() -> None:
 
 
 def test_runner_authenticates_to_the_broker() -> None:
-    runner = SANDBOX.split("\\n  runner:\\n", 1)[1].split("\\n  docker-broker:\\n", 1)[0]
+    runner = SANDBOX.split("\n  runner:\n", 1)[1].split("\n  docker-broker:\n", 1)[0]
     assert 'NEXARO_RUNNER_DOCKER_HOST: "tcp://docker-broker:2375"' in runner
     assert "NEXARO_RUNNER_TOKEN" in runner
 
