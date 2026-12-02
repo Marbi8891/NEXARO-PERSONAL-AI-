@@ -15,7 +15,9 @@ def test_destructive_command_as_plain_string_is_not_reported_as_executed() -> No
     assert result["execution_performed"] is False
     assert result["execution_authorized"] is False
     assert any(item["rule_id"] == "COMMAND-DESTRUCTIVE-001" for item in result["findings"])
-    finding = next(item for item in result["findings"] if item["rule_id"] == "COMMAND-DESTRUCTIVE-001")
+    finding = next(
+        item for item in result["findings"] if item["rule_id"] == "COMMAND-DESTRUCTIVE-001"
+    )
     assert "no se demuestra que se ejecute" in finding["detail"]
 
 
