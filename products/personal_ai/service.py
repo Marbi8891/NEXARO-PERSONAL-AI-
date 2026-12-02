@@ -328,10 +328,13 @@ class PersonalAIService:
         """
         if choice != ROUTER_MODEL:
             return choice, None, None
-        lister = getattr(self._provider, "available_models", None)
+        capability_loader = getattr(self._provider, "model_capabilities", None)
+        lister = capability_loader or getattr(self._provider, "available_models", None)
         info: dict[str, Any] = await lister() if lister is not None else {}
         installed = info.get("models", []) if info.get("available") else []
-        routing = select_model(message, installed, self._router_overrides)
+        routing = select_model(
+            message, installed, self._router_overrides, model_metadata=installed
+        )
         candidates = list(routing.candidates) or None
         return None, candidates, routing.to_dict(self._model)
 
