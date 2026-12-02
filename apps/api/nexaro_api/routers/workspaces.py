@@ -205,6 +205,7 @@ def apply_patch(
     backup_root = ctx.settings.database_path.parent / "patch_backups"
     try:
         with ctx.database.connect() as db:
+            begin_write(db)
             patch = engine.apply_patch_set(
                 db,
                 user["id"],
