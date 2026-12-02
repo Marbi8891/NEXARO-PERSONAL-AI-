@@ -138,7 +138,7 @@ def _open_workspace_directory(
     except OSError as error:
         raise PatchError("No se pudo abrir de forma segura la raíz de workspaces") from error
     try:
-        parts = (*workspace_relative.split("/"), *relative_directory.split("/") if relative_directory else ())
+        parts = tuple(workspace_relative.split("/")) + (tuple(relative_directory.split("/")) if relative_directory else ())
         for part in parts:
             try:
                 next_fd = os.open(part, flags, dir_fd=current_fd)
