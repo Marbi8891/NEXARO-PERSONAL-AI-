@@ -56,8 +56,12 @@ def begin_pairing(body: PairingStartRequest, request: Request, ctx: Ctx) -> dict
     with ctx.database.connect() as db:
         pairing = start_pairing(db, body.device_name)
         record_event(
-            db, "desktop.pairing_start", "success", ip=client_ip(request),
-            target_type="desktop_pairing", target_id=pairing["pairing_id"],
+            db,
+            "desktop.pairing_start",
+            "success",
+            ip=client_ip(request),
+            target_type="desktop_pairing",
+            target_id=pairing["pairing_id"],
             details={"device_name": body.device_name},
         )
     ctx.ip_limiter.record(key)
@@ -78,9 +82,12 @@ def poll_pairing(body: PairingConsumeRequest, request: Request, ctx: Ctx) -> dic
                 (result["device_id"],),
             ).fetchone()
             record_event(
-                db, "desktop.device_created", "success",
+                db,
+                "desktop.device_created",
+                "success",
                 actor_user_id=device["user_id"] if device else None,
-                target_type="desktop_device", target_id=result["device_id"],
+                target_type="desktop_device",
+                target_id=result["device_id"],
                 details={"pairing_id": body.pairing_id},
             )
     if result["status"] == "invalid":
@@ -102,14 +109,21 @@ def approve(
         result = approve_pairing(db, user["id"], body.user_code)
         if result is None:
             record_event(
-                db, "desktop.pairing_approve", "failure",
-                actor_user_id=user["id"], ip=client_ip(request),
+                db,
+                "desktop.pairing_approve",
+                "failure",
+                actor_user_id=user["id"],
+                ip=client_ip(request),
             )
         else:
             record_event(
-                db, "desktop.pairing_approve", "success",
-                actor_user_id=user["id"], target_type="desktop_pairing",
-                target_id=result["pairing_id"], ip=client_ip(request),
+                db,
+                "desktop.pairing_approve",
+                "success",
+                actor_user_id=user["id"],
+                target_type="desktop_pairing",
+                target_id=result["pairing_id"],
+                ip=client_ip(request),
                 details={"device_name": result["device_name"]},
             )
     if result is None:
@@ -125,17 +139,19 @@ def devices(user: CurrentUser, ctx: Ctx) -> dict[str, Any]:
 
 
 @router.delete("/devices/{device_id}", status_code=204)
-def revoke(
-    device_id: str, request: Request, user: CurrentUser, ctx: Ctx
-) -> None:
+def revoke(device_id: str, request: Request, user: CurrentUser, ctx: Ctx) -> None:
     validate_origin(request, ctx)
     with ctx.database.connect() as db:
         if not revoke_device(db, user["id"], device_id):
             raise HTTPException(status_code=404, detail="Dispositivo no encontrado")
         record_event(
-            db, "desktop.device_revoked", "success",
-            actor_user_id=user["id"], target_type="desktop_device",
-            target_id=device_id, ip=client_ip(request),
+            db,
+            "desktop.device_revoked",
+            "success",
+            actor_user_id=user["id"],
+            target_type="desktop_device",
+            target_id=device_id,
+            ip=client_ip(request),
         )
 
 
