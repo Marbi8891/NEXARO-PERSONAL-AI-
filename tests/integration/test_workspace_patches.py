@@ -3,27 +3,17 @@ import hashlib
 import os
 from pathlib import Path
 from typing import Any
-
 import pytest
 from fastapi.testclient import TestClient
-
 from products.factory import patch_engine
-
 from tests.conftest import HEADERS
-
 BASE = "/api/workspaces"
-
-
 def sha(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
-
-
 def create_workspace(client: TestClient) -> dict[str, Any]:
     response = client.post(BASE, json={"name": "Proyecto de prueba"}, headers=HEADERS)
     assert response.status_code == 201, response.text
     return dict(response.json())
-
-
 def test_patch_is_not_written_until_approved_and_applied(
     logged_in: Any, settings: Any
 ) -> None:
@@ -52,11 +42,9 @@ def test_patch_is_not_written_until_approved_and_applied(
     patch = response.json()
     assert patch["status"] == "pending_approval"
     assert not (workspace_path / "src" / "main.py").exists()
-
     details = ana.get(f"{BASE}/{workspace['id']}/patches/{patch['id']}")
     assert details.status_code == 200
     assert "+print('hola desde NEXARO')" in details.json()["diff"]
-
     rejected = ana.post(
         f"{BASE}/{workspace['id']}/patches/{patch['id']}/apply",
         json={"patch_hash": patch["patch_hash"]},
@@ -64,7 +52,6 @@ def test_patch_is_not_written_until_approved_and_applied(
     )
     assert rejected.status_code == 422
     assert not (workspace_path / "src" / "main.py").exists()
-
     approved = ana.post(
         f"{BASE}/{workspace['id']}/patches/{patch['id']}/approve",
         json={"patch_hash": patch["patch_hash"]},
@@ -84,8 +71,6 @@ def test_patch_is_not_written_until_approved_and_applied(
     )
     assert read.status_code == 200
     assert read.json()["sha256"] == sha(content)
-
-
 def test_patch_hash_cannot_be_changed_after_approval(logged_in: Any) -> None:
     ana = logged_in("patch-hash@example.com")
     workspace = create_workspace(ana)
@@ -109,9 +94,8 @@ def test_patch_hash_cannot_be_changed_after_approval(logged_in: Any) -> None:
         headers=HEADERS,
     )
     assert approved.status_code == 422
-    assert ana.get(f"{BASE}/{workspace['id']}/patches/{patch['id']}").json()["status"] == "pending_approval"
-
-
+    details = ana.get(f"{BASE}/{workspace['id']}/patches/{patch['id']}")
+    assert details.json()["status"] == "pending_approval"
 def test_stale_base_file_conflicts_instead_of_overwriting(
     logged_in: Any, settings: Any
 ) -> None:
@@ -149,20 +133,25 @@ def test_stale_base_file_conflicts_instead_of_overwriting(
     assert applied.status_code == 409
     assert target.read_text(encoding="utf-8") == "value = 99\n"
     assert ana.get(f"{BASE}/{workspace['id']}/patches/{patch['id']}").json()["status"] == "conflict"
-
-
 def test_workspace_and_patch_are_private_to_the_owner(logged_in: Any) -> None:
     ana = logged_in("patch-private-a@example.com")
     bob = logged_in("patch-private-b@example.com")
     workspace = create_workspace(ana)
     assert bob.get(f"{BASE}/{workspace['id']}").status_code == 404
     assert bob.get(f"{BASE}/{workspace['id']}/files").status_code == 404
-
-
 def test_patch_rejects_traversal_and_protected_paths(logged_in: Any) -> None:
     ana = logged_in("patch-paths@example.com")
     workspace = create_workspace(ana)
-    for path in ("../outside.py", ".env", ".git/config", "secrets/token.txt", "Dockerfile", ".github/workflows/ci.yml", "compose.dev.yaml"):
+    protected_paths = (
+        "../outside.py",
+        ".env",
+        ".git/config",
+        "secrets/token.txt",
+        "Dockerfile",
+        ".github/workflows/ci.yml",
+        "compose.dev.yaml",
+    )
+    for path in protected_paths:
         content = "x = 1\n"
         response = ana.post(
             f"{BASE}/{workspace['id']}/patches",
@@ -176,8 +165,6 @@ def test_patch_rejects_traversal_and_protected_paths(logged_in: Any) -> None:
             headers=HEADERS,
         )
         assert response.status_code == 422, (path, response.text)
-
-
 def test_apply_failure_restores_every_file(
     logged_in: Any, settings: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -206,14 +193,12 @@ def test_apply_failure_restores_every_file(
     )
     original_replace = os.replace
     failed = False
-
     def fail_patch_write(source: Any, destination: Any) -> None:
         nonlocal failed
         if Path(source).name.startswith(".nexaro-patch-") and not failed:
             failed = True
             raise OSError("simulated disk failure")
         original_replace(source, destination)
-
     monkeypatch.setattr(patch_engine.os, "replace", fail_patch_write)
     applied = ana.post(
         f"{BASE}/{workspace['id']}/patches/{patch['id']}/apply",
@@ -223,8 +208,6 @@ def test_apply_failure_restores_every_file(
     assert applied.status_code == 422
     assert target.read_text(encoding="utf-8") == "value = 1\\n"
     assert ana.get(f"{BASE}/{workspace['id']}/patches/{patch['id']}").json()["status"] == "failed"
-
-
 def test_workspace_broker_rejects_symlink_targets(
     logged_in: Any, settings: Any
 ) -> None:
