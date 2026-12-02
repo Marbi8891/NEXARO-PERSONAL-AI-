@@ -209,7 +209,17 @@ class ToolExecutionEngine:
         completed = subprocess.run(
             argv, cwd=self.workspace_root, shell=False, capture_output=True, text=True,
             encoding="utf-8", errors="replace", timeout=COMMAND_TIMEOUT_SECONDS,
-            env={\n                "PATH": os.environ.get("PATH", ""), "LANG": "C.UTF-8",\n                "PYTHONIOENCODING": "utf-8", "GIT_CONFIG_NOSYSTEM": "1",\n                "GIT_CONFIG_GLOBAL": os.devnull, "GIT_OPTIONAL_LOCKS": "0",\n                "GIT_TERMINAL_PROMPT": "0", "GIT_PAGER": "cat", "PAGER": "cat",\n            },
+            env={
+                "PATH": os.environ.get("PATH", ""),
+                "LANG": "C.UTF-8",
+                "PYTHONIOENCODING": "utf-8",
+                "GIT_CONFIG_NOSYSTEM": "1",
+                "GIT_CONFIG_GLOBAL": os.devnull,
+                "GIT_OPTIONAL_LOCKS": "0",
+                "GIT_TERMINAL_PROMPT": "0",
+                "GIT_PAGER": "cat",
+                "PAGER": "cat",
+            },
             check=False,
         )
         output = (completed.stdout + completed.stderr)[:MAX_OUTPUT_CHARS]
@@ -225,9 +235,18 @@ class ToolExecutionEngine:
             if request.tool == "filesystem":
                 return self._filesystem(request)
             if request.tool == "git" and request.action == "status":
-                return self._command(["git", "-c", "core.fsmonitor=false", "--no-pager", "status", "--short", "--branch"], request.action)
+                return self._command(
+                    ["git", "-c", "core.fsmonitor=false", "--no-pager", "status", "--short", "--branch"],
+                    request.action,
+                )
             if request.tool == "git" and request.action == "diff":
-                return self._command(["git", "-c", "core.fsmonitor=false", "--no-pager", "diff", "--no-ext-diff", "--no-textconv", "--"], request.action)
+                return self._command(
+                    [
+                        "git", "-c", "core.fsmonitor=false", "--no-pager", "diff",
+                        "--no-ext-diff", "--no-textconv", "--",
+                    ],
+                    request.action,
+                )
             if request.tool == "testing" and request.action == "pytest":
                 if not request.approved:
                     return ToolResult(OperationStatus.BLOCKED,
