@@ -484,7 +484,9 @@ def recover_interrupted_operations(db: sqlite3.Connection) -> int:
             OperationStatus.FAILED.value,
             _json(
                 {
-                    "output": "Ejecución interrumpida por el reinicio del backend; requiere revisión.",
+                    "output": (
+                        "Ejecución interrumpida por el reinicio del backend; requiere revisión."
+                    ),
                     "content_trust": "untrusted",
                 }
             ),
