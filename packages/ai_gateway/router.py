@@ -145,7 +145,7 @@ def select_model(
             configured,
             "Modelo configurado para esta tarea.",
             complexity,
-            tuple(ordered),
+            tuple(ordered[:8]),
         )
 
     preferences = DEFAULT_PREFERENCES[task]
@@ -171,7 +171,7 @@ def select_model(
             ordered[0],
             "Modelo instalado preferido para esta tarea.",
             complexity,
-            tuple(ordered),
+            tuple(ordered[:8]),
         )
 
     return Routing(
