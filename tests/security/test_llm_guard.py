@@ -5,6 +5,7 @@ from products.personal_ai.llm_guard import inspect_model_output
 from products.personal_ai.prompts import build_system_prompt
 
 
+
 def test_output_guard_blocks_destructive_shell_code_block() -> None:
     fence = chr(96) * 3
     result = inspect_model_output(f"Ejecuta esto:\n\n{fence}bash\nrm -rf /\n{fence}")
