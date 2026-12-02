@@ -20,7 +20,7 @@ backend (sin socket)
 
 El broker no es un proxy HTTP genérico. Solo permite listar contenedores con la etiqueta `nexaro.sandbox=1`, crear contenedores con nombre y etiqueta esperados, iniciar, esperar, inspeccionar, leer logs, matar y borrar contenedores con esa etiqueta. Antes de operar sobre un ID vuelve a inspeccionarlo y verifica la etiqueta.
 
-La creación exige coincidencia exacta de los campos superiores y de `HostConfig`: imagen configurada, comando fijo, uid 65534, red desactivada, raíz de solo lectura, sin privilegios, capacidades, binds, mounts ni dispositivos, y límites de memoria, CPU, procesos, tmpfs y ulimits. El entorno del contenedor solo admite las seis variables definidas por el runner. El broker rechaza campos adicionales.
+La creación exige coincidencia exacta de los campos superiores y de `HostConfig`: imagen configurada, comando fijo, uid 65534, red desactivada, raíz de solo lectura, sin privilegios, capacidades, binds, mounts ni dispositivos, y límites de memoria, CPU, procesos, tmpfs y ulimits. El entorno del contenedor solo admite las seis variables definidas por el runner. El broker rechaza campos adicionales. El cuerpo HTTP se limita a 180 KB y se lee por streaming; el payload base64 se limita a 120 KB y debe decodificar a 1–50 archivos UTF-8 con rutas POSIX normalizadas, sin traversal, duplicados ni NUL. También se rechazan parámetros de consulta duplicados.
 
 El runner y el broker comparten un token interno. El renderer, los agentes y el backend no reciben el socket ni el token del broker. El broker corre como root para acceder al socket, con capacidades eliminadas, `no-new-privileges`, filesystem de solo lectura y red interna dedicada. El montaje `:ro` del socket no convierte la API Docker en solo lectura; la restricción real está en el broker.
 
@@ -49,6 +49,8 @@ El broker es una sustitución de seguridad del antiguo Docker Socket Proxy. Se h
 
 - rechazo de privilegios, red host, binds y capacidades adicionales;
 - rechazo de imágenes y comandos diferentes;
+- rechazo de traversal, rutas no normalizadas, rutas duplicadas y payloads inválidos;
+- límite del cuerpo por streaming y rechazo de parámetros duplicados;
 - autenticación obligatoria;
 - rechazo de rutas Docker no permitidas;
 - verificación de la etiqueta antes de operar sobre un contenedor;
