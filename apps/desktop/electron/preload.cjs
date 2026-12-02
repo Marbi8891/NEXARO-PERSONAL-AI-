@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld("nexaroDesktop", Object.freeze({
   getWorkspace: () => ipcRenderer.invoke("workspace:get"),
   listDirectory: (relativePath = "") => ipcRenderer.invoke("workspace:list", relativePath),
   readFile: (relativePath) => ipcRenderer.invoke("workspace:read", relativePath),
+  createFile: (relativePath) => ipcRenderer.invoke("workspace:create", relativePath),
   writeFile: (relativePath, content) => ipcRenderer.invoke("workspace:write", relativePath, content),
   runPowerShell: (command) => ipcRenderer.invoke("terminal:run", command),
 }));
