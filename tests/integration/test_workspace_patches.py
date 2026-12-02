@@ -2,7 +2,6 @@
 import hashlib
 import os
 import sqlite3
-import sqlite3
 from pathlib import Path
 from typing import Any
 
@@ -410,3 +409,32 @@ def test_database_rejects_overlapping_workspace_registration(
                     "Workspace solapado",
                 ),
             )
+
+
+def test_descriptor_writes_reject_symlink_parent_and_create_nested_directories(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "workspaces"
+    workspace = root / "owner"
+    workspace.mkdir(parents=True)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    link = workspace / "linked"
+    try:
+        link.symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("el sistema no permite crear enlaces simbólicos en esta ejecución")
+
+    with pytest.raises(patch_engine.PatchError):
+        patch_engine._write_workspace_file_at(
+            root, "owner", "linked/escaped.py", b"safe = False\\n", 0o644
+        )
+    assert not (outside / "escaped.py").exists()
+
+    assert not patch_engine._workspace_file_exists_at(root, "owner", "src/main.py")
+    patch_engine._write_workspace_file_at(
+        root, "owner", "src/main.py", b"safe = True\\n", 0o644
+    )
+    written, mode = patch_engine._read_workspace_file_at(root, "owner", "src/main.py")
+    assert written == b"safe = True\\n"
+    assert mode == 0o644
