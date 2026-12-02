@@ -93,6 +93,7 @@ class DockerSandbox:
         args = _client_args(settings.docker_host)
         if transport is not None:  # pruebas
             args["transport"] = transport
+        args["headers"] = {"Authorization": f"Bearer {settings.token}"}
         self._args = args
 
     def container_spec(self, payload: str, nonce: str, timeout: int, lint: bool) -> dict[str, Any]:
