@@ -143,16 +143,45 @@ class Broker:
         except httpx.HTTPError as exc:
             raise HTTPException(503, "Docker no está disponible") from exc
 
+    async def is_safe_container(self, container_id: str) -> bool:
+        if not CONTAINER_ID.fullmatch(container_id):
+            return False
+        response = await self.docker("GET", f"/containers/{container_id}/json")
+        if not response.is_success:
+            return False
+        data = response.json()
+        config = data.get("Config") or {}
+        host = data.get("HostConfig") or {}
+        return (
+            config.get("Image") == self.image
+            and (config.get("Labels") or {}).get(LABEL) == "1"
+            and config.get("User") == "65534:65534"
+            and config.get("Cmd") == ["python", "-I", "-B", "/opt/nexaro/run.py"]
+            and host.get("NetworkMode") == "none"
+            and host.get("ReadonlyRootfs") is True
+            and host.get("Privileged") is False
+            and host.get("CapDrop") == ["ALL"]
+            and "no-new-privileges" in (host.get("SecurityOpt") or [])
+            and host.get("Memory") == self.memory_bytes
+            and host.get("MemorySwap") == self.memory_bytes
+            and host.get("NanoCpus") == self.cpu_nanos
+            and host.get("PidsLimit") == self.pids_limit
+            and host.get("Binds") in (None, [])
+            and not data.get("Mounts")
+            and not host.get("Devices")
+        )
+
     async def hydrate(self) -> None:
         response = await self.docker("GET", "/containers/json", params={"all": "1"})
         if response.is_success:
             for item in response.json():
+                container_id = str(item.get("Id", ""))
                 if (
                     item.get("Image") == self.image
                     and (item.get("Labels") or {}).get(LABEL) == "1"
-                    and CONTAINER_ID.fullmatch(str(item.get("Id", "")))
+                    and await self.is_safe_container(container_id)
                 ):
-                    self.managed.add(item["Id"])
+                    self.managed.add(container_id)
 
     def require_managed(self, container_id: str) -> None:
         if not CONTAINER_ID.fullmatch(container_id) or container_id not in self.managed:
@@ -226,12 +255,13 @@ def create_app(
             return await broker.close_response(response)
         allowed = []
         for item in response.json():
+            container_id = str(item.get("Id", ""))
             if (
                 item.get("Image") == broker.image
                 and (item.get("Labels") or {}).get(LABEL) == "1"
-                and CONTAINER_ID.fullmatch(str(item.get("Id", "")))
+                and await broker.is_safe_container(container_id)
             ):
-                broker.managed.add(item["Id"])
+                broker.managed.add(container_id)
                 allowed.append(item)
         return JSONResponse(allowed)
 
