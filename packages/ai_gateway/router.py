@@ -2,6 +2,7 @@
 
 La clasificación no llama a otro modelo, no usa red y no registra el texto del usuario.
 """
+
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -16,26 +17,36 @@ ROUTER_TASKS: tuple[Task, ...] = ("coding", "writing", "reasoning", "general")
 ROUTER_COMPLEXITIES: tuple[Complexity, ...] = ("low", "medium", "high", "very_high")
 
 _PATTERNS: tuple[tuple[Task, re.Pattern[str]], ...] = (
-    ("coding", re.compile(
-        r"\x60{3}|\b(code|c[oó]digo|coding|program(?:a|ar|aci[oó]n|ming)?|python|javascript|"
-        r"typescript|java|sql|html|css|bug|debug|depura(?:r)?|traceback|script|"
-        r"funci[oó]n|function|api|regex|terminal|powershell|docker|git|linux)\b",
-        re.IGNORECASE,
-    )),
-    ("writing", re.compile(
-        r"\b(write|rewrite|redact[ae]?|redactar|draft|borrador|email|correo|carta|letter|"
-        r"art[ií]culo|article|essay|ensayo|resume|resumir|resumen|summary|summarize|"
-        r"traduc(?:e|ir)|translate|corrige el texto|proofread|tono|tone)\b",
-        re.IGNORECASE,
-    )),
-    ("reasoning", re.compile(
-        r"\b(analy[sz]e|analysis|anali[zc]a(?:r)?|an[aá]lisis|compar(?:e|a|ar)|"
-        r"eval[uú]a(?:r)?|evaluate|razona(?:r|miento)?|reason|estrategia|strategy|"
-        r"arquitectura|architecture|trade-?offs|pros y contras|pros and cons|decisi[oó]n|"
-        r"decision|investiga(?:r)?|research|auditor[ií]a|audit|diseña(?:r)?|design)\b",
-        re.IGNORECASE,
-    )),
+    (
+        "coding",
+        re.compile(
+            r"\x60{3}|\b(code|c[oó]digo|coding|program(?:a|ar|aci[oó]n|ming)?|python|javascript|"
+            r"typescript|java|sql|html|css|bug|debug|depura(?:r)?|traceback|script|"
+            r"funci[oó]n|function|api|regex|terminal|powershell|docker|git|linux)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "writing",
+        re.compile(
+            r"\b(write|rewrite|redact[ae]?|redactar|draft|borrador|email|correo|carta|letter|"
+            r"art[ií]culo|article|essay|ensayo|resume|resumir|resumen|summary|summarize|"
+            r"traduc(?:e|ir)|translate|corrige el texto|proofread|tono|tone)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "reasoning",
+        re.compile(
+            r"\b(analy[sz]e|analysis|anali[zc]a(?:r)?|an[aá]lisis|compar(?:e|a|ar)|"
+            r"eval[uú]a(?:r)?|evaluate|razona(?:r|miento)?|reason|estrategia|strategy|"
+            r"arquitectura|architecture|trade-?offs|pros y contras|pros and cons|decisi[oó]n|"
+            r"decision|investiga(?:r)?|research|auditor[ií]a|audit|diseña(?:r)?|design)\b",
+            re.IGNORECASE,
+        ),
+    ),
 )
+
 DEFAULT_PREFERENCES: Mapping[Task, tuple[str, ...]] = {
     "coding": ("qwen2.5-coder", "deepseek-coder", "codellama", "qwen2.5", "gemma3"),
     "writing": ("llama3.2", "gemma3", "qwen2.5"),
@@ -90,7 +101,8 @@ def analyze_complexity(message: str) -> Complexity:
         score += 1
     if words >= 350:
         score += 1
-    if len(re.findall(r"\b(and|y|además|also|then|después|luego)\b", message, re.I)) >= 3:
+    connectors = re.findall(r"\b(and|y|además|also|then|después|luego)\b", message, re.I)
+    if len(connectors) >= 3:
         score += 1
     if message.count(chr(96) * 3) >= 2 or len(message) >= 5000:
         score += 1
@@ -125,21 +137,36 @@ def select_model(
     complexity = analyze_complexity(message)
     names = [str(model["name"]) for model in installed if model.get("name")]
     configured = (overrides or {}).get(task)
+
     if configured and model_installed(configured, installed):
         ordered = [configured, *[name for name in names if name != configured]]
-        return Routing(task, configured, "Modelo configurado para esta tarea.", complexity, tuple(ordered))
+        return Routing(
+            task,
+            configured,
+            "Modelo configurado para esta tarea.",
+            complexity,
+            tuple(ordered),
+        )
 
     ordered: list[str] = []
     for family in DEFAULT_PREFERENCES[task]:
         match = next((name for name in names if _family(name) == family), None)
         if match and match not in ordered:
             ordered.append(match)
+
     if ordered:
         return Routing(
-            task, ordered[0], "Modelo instalado preferido para esta tarea.",
-            complexity, tuple(ordered),
+            task,
+            ordered[0],
+            "Modelo instalado preferido para esta tarea.",
+            complexity,
+            tuple(ordered),
         )
+
     return Routing(
-        task, None, "No hay un modelo preferido instalado: se usa el configurado.",
-        complexity, (),
+        task,
+        None,
+        "No hay un modelo preferido instalado: se usa el configurado.",
+        complexity,
+        (),
     )

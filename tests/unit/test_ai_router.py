@@ -1,4 +1,5 @@
 """NEXARO Router: clasificación local, complejidad y selección de modelos instalados."""
+
 import pytest
 
 from ai_gateway.router import analyze_complexity, classify_task, select_model
@@ -44,10 +45,13 @@ def test_complexity_increases_for_architecture_and_long_requests() -> None:
 def test_picks_preferred_installed_family_and_exposes_candidates() -> None:
     routing = select_model("Corrige este script Python", INSTALLED)
     assert (routing.task, routing.model, routing.fallback) == (
-        "coding", "qwen2.5-coder:3b", False
+        "coding",
+        "qwen2.5-coder:3b",
+        False,
     )
     assert routing.candidates[0] == routing.model
-    assert all(candidate in {model["name"] for model in INSTALLED} for candidate in routing.candidates)
+    installed_names = {model["name"] for model in INSTALLED}
+    assert all(candidate in installed_names for candidate in routing.candidates)
 
 
 def test_without_preferred_model_it_falls_back_to_configured_one() -> None:
