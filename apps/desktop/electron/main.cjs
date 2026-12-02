@@ -306,8 +306,12 @@ async function startDeviceChatStream(event, payload) {
   if (activeChatStreams.has(validated.streamId)) {
     throw new Error("Ya existe una generación con ese identificador.");
   }
+  if ([...activeChatStreams.values()].some((stream) => stream.sender === event.sender)) {
+    throw new Error("Ya hay una generación activa en este IDE.");
+  }
   const { token, baseUrl } = await getDeviceApiContext(event);
   const state = { sender: event.sender, controller: new AbortController() };
+  event.sender.once("destroyed", () => state.controller.abort());
   activeChatStreams.set(validated.streamId, state);
   void consumeDeviceChatStream(validated.streamId, state, baseUrl, token, validated.body);
   return { started: true, streamId: validated.streamId };
