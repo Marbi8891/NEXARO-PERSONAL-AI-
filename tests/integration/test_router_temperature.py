@@ -51,6 +51,8 @@ def test_router_picks_an_installed_model_and_reports_it(
         "model": "qwen2.5-coder:3b",
         "fallback": False,
         "reason": "Modelo instalado preferido para esta tarea.",
+        "complexity": "low",
+        "candidates": ["qwen2.5-coder:3b", "qwen2.5:3b"],
     }
     # La conversación recuerda «router», no el modelo concreto: el siguiente turno vuelve a elegir.
     conversation_id = body["conversation_id"]
