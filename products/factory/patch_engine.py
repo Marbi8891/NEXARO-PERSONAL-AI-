@@ -19,6 +19,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+MAX_WORKSPACES_PER_USER = 100
 MAX_OPERATIONS = 50
 MAX_FILE_BYTES = 256_000
 MAX_TOTAL_BYTES = 1_000_000
@@ -128,6 +129,11 @@ def create_workspace(
     clean_name = " ".join(name.split())
     if not clean_name or len(clean_name) > 120:
         raise PatchError("El nombre del workspace debe tener entre 1 y 120 caracteres")
+    (count,) = db.execute(
+        "SELECT COUNT(*) FROM factory_workspaces WHERE owner_user_id = ?", (user_id,)
+    ).fetchone()
+    if count >= MAX_WORKSPACES_PER_USER:
+        raise PatchError(f"Máximo {MAX_WORKSPACES_PER_USER} workspaces por usuario")
     workspace_id = str(uuid.uuid4())
     created_directory = False
     if relative_path:
@@ -140,6 +146,12 @@ def create_workspace(
         path = _workspace_path(root, relative)
         path.mkdir(parents=False, exist_ok=False)
         created_directory = True
+    if db.execute(
+        "SELECT 1 FROM factory_workspaces WHERE relative_path = ?", (relative,)
+    ).fetchone():
+        if created_directory:
+            path.rmdir()
+        raise PatchError("El directorio ya está registrado como workspace")
     try:
         db.execute(
             """INSERT INTO factory_workspaces
@@ -381,7 +393,15 @@ def patch_diff(
     for operation in patch["patch"]["operations"]:
         relative = operation["path"]
         target = _file_path(workspace, relative, allow_missing=True)
-        old = target.read_text(encoding="utf-8").splitlines(keepends=True) if target.is_file() else []
+        old: list[str] = []
+        if target.is_file():
+            data = target.read_bytes()
+            if len(data) > MAX_FILE_BYTES:
+                raise PatchError(f"El archivo base supera {MAX_FILE_BYTES} bytes: {relative}")
+            try:
+                old = data.decode("utf-8").splitlines(keepends=True)
+            except UnicodeDecodeError:
+                raise PatchError(f"Solo se admiten archivos UTF-8: {relative}") from None
         new = (operation["content"] or "").splitlines(keepends=True)
         if operation["operation"] == "delete":
             new = []
