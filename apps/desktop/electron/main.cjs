@@ -172,6 +172,7 @@ async function getDeviceStatus(event) {
       paired: true,
       authenticated: true,
       email: identity.user?.email ?? null,
+      scopes: Array.isArray(identity.scopes) ? identity.scopes : [],
     };
   } catch (error) {
     if (error.message.includes("no es válida") || error.message.includes("HTTP 401")) {
