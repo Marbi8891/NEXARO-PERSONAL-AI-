@@ -477,6 +477,22 @@ class Gateway:
         }
         if error_kind:
             fields["error_kind"] = error_kind
+        if request.router_task is not None:
+            fields["router_task"] = request.router_task
+            fields["router_complexity"] = request.router_complexity
+            fields["router_reason"] = request.router_reason
+            candidates = request.model_candidates or []
+            selected = next(
+                (
+                    index
+                    for index, candidate in enumerate(candidates)
+                    if _canonical_model(candidate) == _canonical_model(route.model)
+                ),
+                None,
+            )
+            fields["router_candidate_count"] = len(candidates)
+            fields["router_candidate_rank"] = selected + 1 if selected is not None else None
+            fields["router_fallback"] = selected != 0
         if error is not None:
             fields["detail"] = str(error)[:300]
             http_status = getattr(error, "status", None)
