@@ -67,10 +67,10 @@ CONTENT_SECURITY_POLICY = (
 # Swagger UI necesita recursos externos y scripts en línea: solo fuera de producción.
 CSP_EXEMPT_PATHS = ("/docs", "/redoc", "/openapi.json")
 # CSRF (ADR-0040): las rutas con sesión web exigen Origin permitido también en el router.
-# /api/v1 usa Bearer; el flujo de pairing permite llamadas Electron sin Origin con marcador
-# propio. Aprobación del pairing sigue validando Origin en router; otras rutas desktop no se eximen.
+# /api/v1 usa Bearer; pairing y chat aceptan Bearer de dispositivo sin Origin. Las rutas
+# web siguen validando Origin en router; solo se eximen los prefijos de estas rutas autenticadas.
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
-ORIGIN_EXEMPT_PREFIXES = ("/api/v1/", "/api/desktop/pairings")
+ORIGIN_EXEMPT_PREFIXES = ("/api/v1/", "/api/desktop/pairings", "/api/chat")
 
 
 def create_app(
