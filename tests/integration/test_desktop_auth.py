@@ -135,6 +135,14 @@ def test_pairing_mutations_require_allowed_origin(logged_in: Factory, app: objec
         electron.post(
             "/api/desktop/pairings",
             json={"device_name": "IDE"},
+            headers={**HEADERS, **DESKTOP_HEADERS},
+        ).status_code
+        == 403
+    )
+    assert (
+        electron.post(
+            "/api/desktop/pairings",
+            json={"device_name": "IDE"},
             headers=DESKTOP_HEADERS,
         ).status_code
         == 201
