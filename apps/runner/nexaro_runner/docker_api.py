@@ -55,17 +55,19 @@ class RunResult:
 
 
 def _client_args(docker_host: str, token: str) -> dict[str, Any]:
+    headers = {"Authorization": f"Bearer {token}"}
     if docker_host.startswith("unix://"):
         return {
             "transport": httpx.AsyncHTTPTransport(uds=docker_host.removeprefix("unix://")),
             "base_url": "http://docker",
-            "headers": {"Authorization": f"Bearer {token}"},
+            "headers": headers,
         }
     if docker_host.startswith("tcp://"):
-        return {\n            "base_url": "http://" + docker_host.removeprefix("tcp://"),
-            "headers": {"Authorization": f"Bearer {token}"},\n        }
+        return {
+            "base_url": "http://" + docker_host.removeprefix("tcp://"),
+            "headers": headers,
+        }
     raise ValueError(f"NEXARO_RUNNER_DOCKER_HOST no soportado: {docker_host!r}")
-
 
 def demux(raw: bytes) -> str:
     """Logs de Docker sin TTY: tramas [stream 0-2, 0, 0, 0, tamaño (4 bytes BE)] + datos. Si algo
