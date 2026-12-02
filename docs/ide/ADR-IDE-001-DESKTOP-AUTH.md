@@ -1,6 +1,6 @@
 # ADR-IDE-001 — Autenticación de NEXARO IDE con NEXARO AI Core
 
-- **Estado:** Propuesta; pendiente de revisión.
+- **Estado:** En revisión; ampliación de permisos de workspace y Patch Engine en PR #87.
 - **Fecha:** 2026-12-02.
 - **Ámbito:** Aplicación Electron local y API FastAPI.
 
@@ -38,11 +38,11 @@ El token de aprobación debe tener al menos 256 bits de entropía, almacenarse c
 - Token opaco aleatorio de al menos 256 bits; en servidor se guarda solo SHA-256.
 - Una credencial por instalación/dispositivo, con identificador no secreto, nombre, propietario, fechas de creación/último uso, expiración y revocación.
 - Duración inicial propuesta: 30 días, sin renovación silenciosa en la primera versión. Al caducar, repetir emparejamiento.
-- Scopes iniciales: `chat:write` y `conversations:read`. Ambos se comprueban en cada petición.
-- La identidad de dispositivo puede crear mensajes en chat y leer sus propias conversaciones. Puede usar agentes predefinidos, pero no agentes personalizados, proyectos, documentos ni adjuntos. No puede renombrar ni borrar conversaciones.
+- Scopes: `chat:write`, `conversations:read`, `workspaces:read`, `workspaces:write`, `patches:propose`, `patches:apply` y `factory:instantiate`. Se comprueban en cada petición; los dispositivos ya vinculados deben volver a emparejarse para recibir los nuevos scopes.
+- La identidad de dispositivo puede usar el chat y leer sus conversaciones, crear y leer workspaces propios, instanciar plantillas de Project Factory y proponer PatchSets. La aprobación y aplicación de un PatchSet se solicita desde una acción IPC concreta; Electron Main muestra un diálogo nativo con resumen, archivos, diff y hash antes de llamar a la API de aprobación y aplicación. El token no llega al renderer ni al modelo.
 - No concede acceso a administración, API keys, organizaciones, archivos privados, terminal ni ejecución de herramientas.
 - La autorización del usuario se comprueba en cada petición; una cuenta desactivada, pendiente o eliminada no puede seguir usando el dispositivo.
-- La conversación y el contexto se limitan al usuario autenticado. El contenido del workspace no se envía al Core.
+- La conversación y el contexto se limitan al usuario autenticado. Para generar un PatchSet, el backend envía al modelo el prompt y solo los archivos seleccionados por el usuario. El modo predeterminado es local; si `AI_ALLOW_CLOUD=true`, además se exige marcar una casilla y confirmar un diálogo nativo antes de enviar el código a un proveedor cloud.
 - Las credenciales se envían en `Authorization: Bearer`; nunca en query string ni URL.
 
 ### Transporte y límites
@@ -71,6 +71,7 @@ El trabajo está dividido en PRs apiladas y sigue en revisión:
 - PR #74: flujo Electron Main, almacenamiento cifrado con `safeStorage` y DPAPI en Windows. El renderer no recibe el token ni el verificador.
 - PR #75: autenticación Bearer con scopes para chat y lectura de conversaciones; aislamiento por propietario y límites de acceso para dispositivos.
 - PR #76: interfaz de chat en el IDE, historial y streaming SSE a través de Electron Main. El token nunca llega al renderer.
+- PR #87: acceso de dispositivo a workspaces, Project Factory y Patch Engine; generación de PatchSets desde el backend, revisión de diff y aprobación nativa antes de aplicar. El runner y la ejecución de agentes siguen deshabilitados hasta verificar el Docker Broker.
 
 El IDE usa el agente Tutor. No habilita herramientas de agente, archivos, proyectos, terminal ni operaciones de escritura sobre conversaciones.
 
@@ -82,7 +83,8 @@ El IDE usa el agente Tutor. No habilita herramientas de agente, archivos, proyec
 - La credencial no se almacena en claro en disco, renderer, logs ni base de datos.
 - Revocar un dispositivo invalida su siguiente petición.
 - Una cuenta suspendida o sin aprobación pierde acceso.
-- Una credencial no puede leer conversaciones de otro usuario ni acceder a endpoints administrativos.
+- Una credencial no puede leer conversaciones ni workspaces de otro usuario ni acceder a endpoints administrativos.
+- El renderer no puede aplicar cambios directamente: la aprobación requiere el diálogo nativo de Electron Main y el backend vuelve a comprobar el hash.
 - No se puede invocar terminal, Git de escritura ni herramientas de agente mediante esta identidad.
 - Las pruebas cubren ataques de replay, fuerza bruta, IDOR y revocación.
 - La conexión y el chat siguen funcionando sin modificar la autenticación web existente.
@@ -91,7 +93,8 @@ El IDE usa el agente Tutor. No habilita herramientas de agente, archivos, proyec
 
 - Core remoto o multi-host.
 - Renovación automática de credenciales.
-- Sincronización de archivos del workspace.
+- Sincronización de archivos del workspace con carpetas del host.
+- Ejecución de código y agentes autónomos hasta verificar el sandbox.
 - Ejecución de herramientas de agente, terminal, comandos y operaciones Git de escritura.
 - Distribución/firmado del instalador de Windows.
 
