@@ -42,6 +42,7 @@ class FakeProvider:
 def settings(tmp_path: Path) -> Settings:
     return Settings(
         database_path=tmp_path / "nexaro.db",
+        workspace_root=tmp_path / "workspaces",
         frontend_path=tmp_path / "sin-frontend",
         allowed_origins=frozenset({ORIGIN}),
     )
