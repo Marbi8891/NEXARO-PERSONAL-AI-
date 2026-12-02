@@ -98,7 +98,7 @@ def get_workspace(workspace_id: str, user: WorkspaceReader, ctx: Ctx) -> dict[st
 @router.get("/{workspace_id}/files")
 def list_workspace_files(
     workspace_id: str,
-    user: PatchProposer,
+    user: WorkspaceReader,
     ctx: Ctx,
     path: str = Query(default="", max_length=240),
 ) -> dict[str, Any]:
@@ -133,7 +133,7 @@ def propose_patch(
     workspace_id: str,
     body: PatchSetCreateRequest,
     request: Request,
-    user: PatchApprover,
+    user: PatchProposer,
     ctx: Ctx,
 ) -> dict[str, Any]:
     validate_origin(request, ctx)
@@ -157,7 +157,7 @@ def propose_patch(
 
 @router.get("/{workspace_id}/patches/{patch_id}")
 def get_patch(
-    workspace_id: str, patch_id: str, user: CurrentUser, ctx: Ctx
+    workspace_id: str, patch_id: str, user: WorkspaceReader, ctx: Ctx
 ) -> dict[str, Any]:
     try:
         with ctx.database.connect() as db:
@@ -176,7 +176,7 @@ def approve_patch(
     patch_id: str,
     body: PatchApprovalRequest,
     request: Request,
-    user: CurrentUser,
+    user: PatchApprover,
     ctx: Ctx,
 ) -> dict[str, Any]:
     validate_origin(request, ctx)
@@ -198,7 +198,7 @@ def apply_patch(
     patch_id: str,
     body: PatchApprovalRequest,
     request: Request,
-    user: CurrentUser,
+    user: PatchApprover,
     ctx: Ctx,
 ) -> dict[str, Any]:
     validate_origin(request, ctx)
