@@ -41,11 +41,7 @@ def installed_models(base_url: str) -> list[str]:
     if not isinstance(models, list):
         raise ValueError("Ollama no devolvió una lista de modelos en /api/tags")
     return sorted(
-        {
-            str(item["name"])
-            for item in models
-            if isinstance(item, dict) and item.get("name")
-        }
+        {str(item["name"]) for item in models if isinstance(item, dict) and item.get("name")}
     )
 
 
