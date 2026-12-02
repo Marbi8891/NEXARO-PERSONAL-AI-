@@ -193,9 +193,8 @@ def select_model(
     ordered: list[str] = []
     preference_rank = {family: index for index, family in enumerate(preferences)}
     for family in preferences:
-        match = next((name for name in chat_names if _family(name) == family), None)
-        if match and match not in ordered:
-            ordered.append(match)
+        matches = [name for name in chat_names if _family(name) == family]
+        ordered.extend(name for name in matches if name not in ordered)
 
     # El proveedor no declara todas las capacidades en todas sus versiones. Solo se usan
     # valores explícitos: contexto suficiente y modelo ya cargado mejoran el orden; None
