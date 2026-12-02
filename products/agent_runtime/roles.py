@@ -40,7 +40,7 @@ _QA = re.compile(
     r"\b(qa|test|tests|pytest|pruebas|verifica|regresi[oó]n|validaci[oó]n)\w*",
     re.I,
 )
-_RESEARCH = re.compile(r"\\b(investiga|investigar|research|fuentes|evidencia|documenta)\\w*", re.I)
+_RESEARCH = re.compile(r"\b(investiga|investigar|research|fuentes|evidencia|documenta)\w*", re.I)
 _GITHUB = re.compile(r"\b(github|pull request|\bpr\b|issue|branch|commit|release)\b", re.I)
 _PLANNING = re.compile(
     r"\b(planifica|plan|roadmap|prioriza|desglosa|planificaci[oó]n)\w*", re.I
