@@ -20,6 +20,23 @@ CREATE TRIGGER factory_workspace_owner_update
 BEFORE UPDATE OF owner_user_id, relative_path, project_id ON factory_workspaces
 FOR EACH ROW EXECUTE FUNCTION guard_factory_workspace_update();
 
+CREATE OR REPLACE FUNCTION require_factory_patch_pending_insert() RETURNS trigger AS $pending_patch$
+BEGIN
+    IF NEW.status <> 'pending_approval'
+        OR NEW.approved_hash IS NOT NULL
+        OR NEW.approved_at IS NOT NULL
+        OR NEW.applied_at IS NOT NULL
+        OR NEW.failure_reason <> '' THEN
+        RAISE EXCEPTION 'factory_patch_sets: la propuesta debe crearse pendiente';
+    END IF;
+    RETURN NEW;
+END;
+$pending_patch$ LANGUAGE plpgsql;
+
+CREATE TRIGGER factory_patch_set_pending_insert
+BEFORE INSERT ON factory_patch_sets
+FOR EACH ROW EXECUTE FUNCTION require_factory_patch_pending_insert();
+
 CREATE OR REPLACE FUNCTION guard_factory_patch_set_update() RETURNS trigger AS $patch_guard$
 BEGIN
     IF NEW.id IS DISTINCT FROM OLD.id
@@ -30,6 +47,7 @@ BEGIN
         OR NEW.patch_json IS DISTINCT FROM OLD.patch_json
         OR NEW.patch_hash IS DISTINCT FROM OLD.patch_hash
         OR NEW.expires_at IS DISTINCT FROM OLD.expires_at
+        OR NEW.created_at IS DISTINCT FROM OLD.created_at
         OR (
             OLD.approved_hash IS NULL
             AND NEW.approved_hash IS NOT NULL
