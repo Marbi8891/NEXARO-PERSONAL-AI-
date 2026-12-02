@@ -81,8 +81,8 @@ def test_stream_emits_start_tokens_done_and_persists_full_answer(
     assert response.headers["content-type"].startswith("text/event-stream")
     assert response.headers["cache-control"] == "no-store"
     events = events_of(response)
-    assert [e["event"] for e in events] == ["start", "token", "token", "token", "done"]
-    assert "".join(e["content"] for e in events if e["event"] == "token") == "Hola, mundo"
+    assert [e["event"] for e in events] == ["start", "token", "done"]
+    assert [e["content"] for e in events if e["event"] == "token"] == ["Hola, mundo"]
     assert events[-1]["truncated"] is True  # done_reason == "length"
     assert stored(database, events[0]["conversation_id"]) == [
         ("user", "hola"),
@@ -163,7 +163,7 @@ def test_non_streaming_provider_is_served_as_single_chunk(
     assert events[1]["content"] == "respuesta de prueba"
 
 
-def test_cancelling_the_stream_keeps_what_was_generated_and_closes_the_provider(
+def test_cancelling_after_inspected_response_keeps_full_answer_and_closes_provider(
     database: Database, provider: StreamProvider, add_user: Callable[..., str]
 ) -> None:
     user_id = add_user("a@example.com")
@@ -172,13 +172,13 @@ def test_cancelling_the_stream_keeps_what_was_generated_and_closes_the_provider(
     async def scenario() -> str:
         conversation_id, events = await service.open_stream(user_id, "hola", None)
         first = await anext(events)  # type: ignore[arg-type]
-        assert first == {"event": "token", "content": "Hola"}
+        assert first == {"event": "token", "content": "Hola, mundo"}
         await events.aclose()  # type: ignore[attr-defined]  # el cliente pulsa «Detener»
         return conversation_id
 
     conversation_id = asyncio.run(scenario())
     assert provider.closed is True
-    assert stored(database, conversation_id) == [("user", "hola"), ("assistant", "Hola")]
+    assert stored(database, conversation_id) == [("user", "hola"), ("assistant", "Hola, mundo")]
 
 
 def test_history_is_trimmed_to_the_character_budget(
@@ -277,7 +277,8 @@ def test_real_gateway_streams_from_ollama_and_records_inference_metrics(
             client.post("/api/chat/stream", json={"message": "hola"}, headers=HEADERS)
         )
 
-    assert [e["event"] for e in events] == ["start", "token", "token", "done"]
+    assert [e["event"] for e in events] == ["start", "token", "done"]
+    assert events[1]["content"] == "hola"
     metrics = events[-1]["metrics"]
     assert metrics["load_ms"] == 2500.0 and metrics["tokens"] == 10
     assert metrics["ttft_ms"] is not None
