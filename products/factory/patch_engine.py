@@ -77,11 +77,19 @@ def _safe_relative_path(value: Any) -> str:
         raise PatchError("La ruta contiene componentes no permitidos")
     for index, part in enumerate(parts):
         lower = part.casefold()
-        if lower == ".github" and index + 1 < len(parts) and parts[index + 1].casefold() in {"workflows", "actions"}:
+        if (
+            lower == ".github"
+            and index + 1 < len(parts)
+            and parts[index + 1].casefold() in {"workflows", "actions"}
+        ):
             raise PatchError("Los workflows y acciones CI están protegidos")
         if lower in BLOCKED_COMPONENTS or lower.startswith(".env"):
             raise PatchError("La ruta apunta a un archivo o directorio protegido")
-        if lower in BLOCKED_FILES or lower.startswith(("dockerfile.", "compose.", "docker-compose.", "requirements-")) or lower in {"id_rsa", "id_ed25519", "credentials.json"}:
+        if (
+            lower in BLOCKED_FILES
+            or lower.startswith(("dockerfile.", "compose.", "docker-compose.", "requirements-"))
+            or lower in {"id_rsa", "id_ed25519", "credentials.json"}
+        ):
             raise PatchError("La ruta apunta a configuración protegida o credenciales")
         if lower.startswith(("id_rsa.", "id_ed25519.")):
             raise PatchError("La ruta apunta a una clave SSH")
@@ -214,8 +222,14 @@ def list_workspace_files(
     if not directory.is_dir():
         raise PatchError("La ruta solicitada no es un directorio")
     items: list[dict[str, Any]] = []
-    for child in sorted(directory.iterdir(), key=lambda item: (not item.is_dir(), item.name.casefold())):
-        if child.is_symlink() or child.name.casefold() in BLOCKED_COMPONENTS or child.name.casefold().startswith(".env"):
+    for child in sorted(
+        directory.iterdir(), key=lambda item: (not item.is_dir(), item.name.casefold())
+    ):
+        if (
+            child.is_symlink()
+            or child.name.casefold() in BLOCKED_COMPONENTS
+            or child.name.casefold().startswith(".env")
+        ):
             continue
         relative = child.relative_to(workspace).as_posix()
         try:
@@ -299,7 +313,9 @@ def _prepare_operations(
             if len(current) > MAX_FILE_BYTES:
                 raise PatchError(f"El archivo base supera {MAX_FILE_BYTES} bytes: {relative}")
             if _sha(current) != base_hash:
-                raise PatchConflictError(f"El archivo cambió desde que se preparó el PatchSet: {relative}")
+                raise PatchConflictError(
+                    f"El archivo cambió desde que se preparó el PatchSet: {relative}"
+                )
             try:
                 current.decode("utf-8")
             except UnicodeDecodeError:
@@ -371,7 +387,16 @@ def create_patch_set(
         """INSERT INTO factory_patch_sets
            (id, workspace_id, owner_user_id, task_id, summary, patch_json, patch_hash, expires_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-        (patch_id, workspace_id, user_id, task_id, summary.strip(), serialized, patch_hash, expires),
+        (
+            patch_id,
+            workspace_id,
+            user_id,
+            task_id,
+            summary.strip(),
+            serialized,
+            patch_hash,
+            expires,
+        ),
     )
     return get_patch_set(db, user_id, workspace_id, patch_id)
 
@@ -460,7 +485,9 @@ def _assert_current(workspace: Path, operation: dict[str, Any]) -> Path:
     target = _file_path(workspace, operation["path"], allow_missing=True)
     if operation["operation"] == "add":
         if target.exists():
-            raise PatchConflictError(f"El archivo apareció después de la aprobación: {operation['path']}")
+            raise PatchConflictError(
+                f"El archivo apareció después de la aprobación: {operation['path']}"
+            )
         return target
     if not target.is_file():
         raise PatchConflictError(f"El archivo base ya no existe: {operation['path']}")
@@ -494,7 +521,9 @@ def _restore_backup(workspace: Path, backup_dir: Path) -> None:
             if not source.is_file():
                 raise PatchError(f"Falta una copia de recuperación: {relative}")
             target.parent.mkdir(parents=True, exist_ok=True)
-            with tempfile.NamedTemporaryFile(dir=target.parent, prefix=".nexaro-restore-", delete=False) as tmp:
+            with tempfile.NamedTemporaryFile(
+                dir=target.parent, prefix=".nexaro-restore-", delete=False
+            ) as tmp:
                 tmp.write(source.read_bytes())
                 tmp.flush()
                 os.fsync(tmp.fileno())
@@ -559,7 +588,8 @@ def apply_patch_set(
                 shutil.copy2(target, backup)
         (backup_dir / "manifest.json").write_text(_canonical(manifest), encoding="utf-8")
         db.execute(
-            "UPDATE factory_patch_sets SET status = 'applying' WHERE id = ? AND status = 'approved'",
+            "UPDATE factory_patch_sets SET status = 'applying' "
+            "WHERE id = ? AND status = 'approved'",
             (patch_id,),
         )
         db.commit()
@@ -583,7 +613,9 @@ def apply_patch_set(
                 os.replace(temporary, target)
                 _fsync_directory(target.parent)
                 if _sha(target.read_bytes()) != operation["content_sha256"]:
-                    raise PatchError(f"No se pudo verificar el archivo aplicado: {operation['path']}")
+                    raise PatchError(
+                        f"No se pudo verificar el archivo aplicado: {operation['path']}"
+                    )
             db.execute(
                 """UPDATE factory_patch_sets SET status = 'applied', applied_at = CURRENT_TIMESTAMP
                    WHERE id = ? AND status = 'applying'""",
@@ -596,7 +628,8 @@ def apply_patch_set(
                 _restore_backup(workspace, backup_dir)
             except Exception as restore_error:
                 raise PatchError(
-                    f"Falló la aplicación y también la recuperación ({type(restore_error).__name__})"
+                    "Falló la aplicación y también la recuperación "
+                    f"({type(restore_error).__name__})"
                 ) from error
             db.execute(
                 """UPDATE factory_patch_sets SET status = 'failed', failure_reason = ?
