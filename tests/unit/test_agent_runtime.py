@@ -4,7 +4,12 @@ import sqlite3
 from pathlib import Path
 
 from products.agent_runtime.execution import (
-    OperationStatus, ToolExecutionEngine, ToolRequest, execute_and_record, init_schema,\n    recover_interrupted_operations,
+    OperationStatus,
+    ToolExecutionEngine,
+    ToolRequest,
+    execute_and_record,
+    init_schema,
+    recover_interrupted_operations,
 )
 
 
@@ -36,8 +41,12 @@ def test_path_traversal_and_symlinks_are_rejected(tmp_path: Path) -> None:
     (tmp_path / "link.txt").symlink_to(outside)
     db = _db()
     engine = ToolExecutionEngine(tmp_path)
-    traversal = execute_and_record(db, "user-1", ToolRequest("filesystem", "read", "../outside-agent-runtime.txt"), engine)
-    symlink = execute_and_record(db, "user-1", ToolRequest("filesystem", "read", "link.txt"), engine)
+    traversal = execute_and_record(
+        db, "user-1", ToolRequest("filesystem", "read", "../outside-agent-runtime.txt"), engine
+    )
+    symlink = execute_and_record(
+        db, "user-1", ToolRequest("filesystem", "read", "link.txt"), engine
+    )
     assert traversal.status == OperationStatus.FAILED
     assert symlink.status == OperationStatus.FAILED
     outside.unlink()
@@ -77,12 +86,15 @@ def test_operation_is_persisted_with_owner_and_timestamps(tmp_path: Path) -> Non
 def test_interrupted_running_operations_are_marked_failed(tmp_path: Path) -> None:
     db = _db()
     db.execute(
-        "INSERT INTO agent_operations(id,owner_user_id,tool,parameters_json,status,created_at,started_at) "
+        "INSERT INTO agent_operations("
+        "id,owner_user_id,tool,parameters_json,status,created_at,started_at) "
         "VALUES('op-1','user-1','testing','{}','RUNNING','2026-12-02T10:00:00+00:00',"
         "'2026-12-02T10:00:01+00:00')"
     )
     recovered = recover_interrupted_operations(db)
-    row = db.execute("SELECT status,evidence_json,finished_at FROM agent_operations WHERE id='op-1'").fetchone()
+    row = db.execute(
+        "SELECT status,evidence_json,finished_at FROM agent_operations WHERE id='op-1'"
+    ).fetchone()
     assert recovered == 1
     assert row["status"] == "FAILED"
     assert "interrupted_on_restart" in row["evidence_json"]
