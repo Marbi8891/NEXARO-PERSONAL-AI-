@@ -1,0 +1,174 @@
+"""Workspace Broker y Patch Engine: aprobación ligada al hash y aplicación desde el backend."""
+import hashlib
+from pathlib import Path
+from typing import Any
+
+from fastapi.testclient import TestClient
+
+from tests.conftest import HEADERS
+
+BASE = "/api/workspaces"
+
+
+def sha(value: str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def create_workspace(client: TestClient) -> dict[str, Any]:
+    response = client.post(BASE, json={"name": "Proyecto de prueba"}, headers=HEADERS)
+    assert response.status_code == 201, response.text
+    return dict(response.json())
+
+
+def test_patch_is_not_written_until_approved_and_applied(
+    logged_in: Any, settings: Any
+) -> None:
+    ana = logged_in("patch-owner@example.com")
+    workspace = create_workspace(ana)
+    workspace_path = settings.workspace_root / workspace["relative_path"]
+    content = "print('hola desde NEXARO')\n"
+    proposal = {
+        "summary": "Añadir un ejemplo Python",
+        "task_id": "task-123",
+        "operations": [
+            {
+                "operation": "add",
+                "path": "src/main.py",
+                "content": content,
+                "content_sha256": sha(content),
+                "base_sha256": None,
+                "reason": "Crear el punto de entrada inicial",
+            }
+        ],
+    }
+    response = ana.post(
+        f"{BASE}/{workspace['id']}/patches", json=proposal, headers=HEADERS
+    )
+    assert response.status_code == 201, response.text
+    patch = response.json()
+    assert patch["status"] == "pending_approval"
+    assert not (workspace_path / "src" / "main.py").exists()
+
+    details = ana.get(f"{BASE}/{workspace['id']}/patches/{patch['id']}")
+    assert details.status_code == 200
+    assert "+print('hola desde NEXARO')" in details.json()["diff"]
+
+    rejected = ana.post(
+        f"{BASE}/{workspace['id']}/patches/{patch['id']}/apply",
+        json={"patch_hash": patch["patch_hash"]},
+        headers=HEADERS,
+    )
+    assert rejected.status_code == 422
+    assert not (workspace_path / "src" / "main.py").exists()
+
+    approved = ana.post(
+        f"{BASE}/{workspace['id']}/patches/{patch['id']}/approve",
+        json={"patch_hash": patch["patch_hash"]},
+        headers=HEADERS,
+    )
+    assert approved.status_code == 200
+    applied = ana.post(
+        f"{BASE}/{workspace['id']}/patches/{patch['id']}/apply",
+        json={"patch_hash": patch["patch_hash"]},
+        headers=HEADERS,
+    )
+    assert applied.status_code == 200, applied.text
+    assert applied.json()["status"] == "applied"
+    assert (workspace_path / "src" / "main.py").read_text(encoding="utf-8") == content
+    read = ana.get(
+        f"{BASE}/{workspace['id']}/files/content", params={"path": "src/main.py"}
+    )
+    assert read.status_code == 200
+    assert read.json()["sha256"] == sha(content)
+
+
+def test_patch_hash_cannot_be_changed_after_approval(logged_in: Any) -> None:
+    ana = logged_in("patch-hash@example.com")
+    workspace = create_workspace(ana)
+    content = "x = 1\n"
+    response = ana.post(
+        f"{BASE}/{workspace['id']}/patches",
+        json={
+            "summary": "Añadir archivo",
+            "operations": [{
+                "operation": "add", "path": "x.py", "content": content,
+                "content_sha256": sha(content), "base_sha256": None, "reason": "Prueba",
+            }],
+        },
+        headers=HEADERS,
+    )
+    patch = response.json()
+    wrong = "0" * 64
+    approved = ana.post(
+        f"{BASE}/{workspace['id']}/patches/{patch['id']}/approve",
+        json={"patch_hash": wrong},
+        headers=HEADERS,
+    )
+    assert approved.status_code == 422
+    assert ana.get(f"{BASE}/{workspace['id']}/patches/{patch['id']}").json()["status"] == "pending_approval"
+
+
+def test_stale_base_file_conflicts_instead_of_overwriting(
+    logged_in: Any, settings: Any
+) -> None:
+    ana = logged_in("patch-conflict@example.com")
+    workspace = create_workspace(ana)
+    target = settings.workspace_root / workspace["relative_path"] / "main.py"
+    target.write_text("value = 1\n", encoding="utf-8")
+    proposed = "value = 2\n"
+    response = ana.post(
+        f"{BASE}/{workspace['id']}/patches",
+        json={
+            "summary": "Actualizar valor",
+            "operations": [{
+                "operation": "modify", "path": "main.py", "content": proposed,
+                "content_sha256": sha(proposed), "base_sha256": sha("value = 1\n"),
+                "reason": "Actualizar el valor inicial",
+            }],
+        },
+        headers=HEADERS,
+    )
+    assert response.status_code == 201, response.text
+    patch = response.json()
+    approved = ana.post(
+        f"{BASE}/{workspace['id']}/patches/{patch['id']}/approve",
+        json={"patch_hash": patch["patch_hash"]},
+        headers=HEADERS,
+    )
+    assert approved.status_code == 200
+    target.write_text("value = 99\n", encoding="utf-8")
+    applied = ana.post(
+        f"{BASE}/{workspace['id']}/patches/{patch['id']}/apply",
+        json={"patch_hash": patch["patch_hash"]},
+        headers=HEADERS,
+    )
+    assert applied.status_code == 409
+    assert target.read_text(encoding="utf-8") == "value = 99\n"
+    assert ana.get(f"{BASE}/{workspace['id']}/patches/{patch['id']}").json()["status"] == "conflict"
+
+
+def test_workspace_and_patch_are_private_to_the_owner(logged_in: Any) -> None:
+    ana = logged_in("patch-private-a@example.com")
+    bob = logged_in("patch-private-b@example.com")
+    workspace = create_workspace(ana)
+    assert bob.get(f"{BASE}/{workspace['id']}").status_code == 404
+    assert bob.get(f"{BASE}/{workspace['id']}/files").status_code == 404
+
+
+def test_patch_rejects_traversal_and_protected_paths(logged_in: Any) -> None:
+    ana = logged_in("patch-paths@example.com")
+    workspace = create_workspace(ana)
+    for path in ("../outside.py", ".env", ".git/config", "secrets/token.txt"):
+        content = "x = 1\n"
+        response = ana.post(
+            f"{BASE}/{workspace['id']}/patches",
+            json={
+                "summary": "Ruta no permitida",
+                "operations": [{
+                    "operation": "add", "path": path, "content": content,
+                    "content_sha256": sha(content), "base_sha256": None, "reason": "Test",
+                }],
+            },
+            headers=HEADERS,
+        )
+        assert response.status_code == 422, (path, response.text)
