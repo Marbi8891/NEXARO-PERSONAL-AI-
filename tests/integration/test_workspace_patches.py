@@ -8,8 +8,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from products.factory import patch_engine
-
 from tests.conftest import HEADERS
+
 
 BASE = "/api/workspaces"
 
@@ -52,11 +52,9 @@ def test_patch_is_not_written_until_approved_and_applied(
     patch = response.json()
     assert patch["status"] == "pending_approval"
     assert not (workspace_path / "src" / "main.py").exists()
-
     details = ana.get(f"{BASE}/{workspace['id']}/patches/{patch['id']}")
     assert details.status_code == 200
     assert "+print('hola desde NEXARO')" in details.json()["diff"]
-
     rejected = ana.post(
         f"{BASE}/{workspace['id']}/patches/{patch['id']}/apply",
         json={"patch_hash": patch["patch_hash"]},
@@ -64,7 +62,6 @@ def test_patch_is_not_written_until_approved_and_applied(
     )
     assert rejected.status_code == 422
     assert not (workspace_path / "src" / "main.py").exists()
-
     approved = ana.post(
         f"{BASE}/{workspace['id']}/patches/{patch['id']}/approve",
         json={"patch_hash": patch["patch_hash"]},
@@ -109,7 +106,8 @@ def test_patch_hash_cannot_be_changed_after_approval(logged_in: Any) -> None:
         headers=HEADERS,
     )
     assert approved.status_code == 422
-    assert ana.get(f"{BASE}/{workspace['id']}/patches/{patch['id']}").json()["status"] == "pending_approval"
+    details = ana.get(f"{BASE}/{workspace['id']}/patches/{patch['id']}")
+    assert details.json()["status"] == "pending_approval"
 
 
 def test_stale_base_file_conflicts_instead_of_overwriting(
@@ -162,7 +160,16 @@ def test_workspace_and_patch_are_private_to_the_owner(logged_in: Any) -> None:
 def test_patch_rejects_traversal_and_protected_paths(logged_in: Any) -> None:
     ana = logged_in("patch-paths@example.com")
     workspace = create_workspace(ana)
-    for path in ("../outside.py", ".env", ".git/config", "secrets/token.txt", "Dockerfile", ".github/workflows/ci.yml", "compose.dev.yaml"):
+    protected_paths = (
+        "../outside.py",
+        ".env",
+        ".git/config",
+        "secrets/token.txt",
+        "Dockerfile",
+        ".github/workflows/ci.yml",
+        "compose.dev.yaml",
+    )
+    for path in protected_paths:
         content = "x = 1\n"
         response = ana.post(
             f"{BASE}/{workspace['id']}/patches",
@@ -206,14 +213,12 @@ def test_apply_failure_restores_every_file(
     )
     original_replace = os.replace
     failed = False
-
     def fail_patch_write(source: Any, destination: Any) -> None:
         nonlocal failed
         if Path(source).name.startswith(".nexaro-patch-") and not failed:
             failed = True
             raise OSError("simulated disk failure")
         original_replace(source, destination)
-
     monkeypatch.setattr(patch_engine.os, "replace", fail_patch_write)
     applied = ana.post(
         f"{BASE}/{workspace['id']}/patches/{patch['id']}/apply",
