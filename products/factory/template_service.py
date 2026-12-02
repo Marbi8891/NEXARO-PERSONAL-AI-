@@ -2,11 +2,9 @@
 from __future__ import annotations
 
 import keyword
-import os
 import re
 import shutil
 import sqlite3
-import tempfile
 import uuid
 from pathlib import Path
 from typing import Any
@@ -90,17 +88,14 @@ def instantiate_template(
     try:
         for item in rendered:
             relative = patch_engine._safe_relative_path(item["path"])
-            target = patch_engine._file_path(workspace_path, relative, allow_missing=True)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            with tempfile.NamedTemporaryFile(
-                dir=target.parent, prefix=".nexaro-template-", delete=False
-            ) as tmp:
-                tmp.write(item["content"].encode("utf-8"))
-                tmp.flush()
-                os.fsync(tmp.fileno())
-                temporary = Path(tmp.name)
-            os.chmod(temporary, 0o644)
-            os.replace(temporary, target)
+            patch_engine._write_workspace_file_at(
+                root,
+                workspace["relative_path"],
+                relative,
+                item["content"].encode("utf-8"),
+                0o644,
+                exclusive=True,
+            )
         db.execute(
             """INSERT INTO factory_template_instantiations
                (id, workspace_id, owner_user_id, template_id, template_version, template_checksum)
