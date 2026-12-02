@@ -112,11 +112,22 @@ def _python_analysis(source: str) -> tuple[list[dict[str, Any]], list[dict[str, 
             name = ".".join(reversed(parts))
         calls.append((name, node))
 
-    sinks = {name for name, _ in calls if name in {
-        "os.system", "os.popen", "subprocess.run", "subprocess.Popen",
-        "subprocess.call", "subprocess.check_call", "subprocess.check_output",
-        "exec", "eval",
-    }}
+    sinks = {
+        name
+        for name, _ in calls
+        if name
+        in {
+            "os.system",
+            "os.popen",
+            "subprocess.run",
+            "subprocess.Popen",
+            "subprocess.call",
+            "subprocess.check_call",
+            "subprocess.check_output",
+            "exec",
+            "eval",
+        }
+    }
     dangerous_variables: set[str] = set()
     for item in ast.walk(tree):
         if isinstance(item, ast.Assign) and any(
