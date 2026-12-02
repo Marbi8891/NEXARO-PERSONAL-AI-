@@ -16,6 +16,7 @@ from nexaro_api.request_context import RequestContextMiddleware
 from nexaro_api.routers import (
     admin,
     agents,
+    agent_operations,
     api_keys,
     auth,
     career,
@@ -237,6 +238,7 @@ def create_app(
         api_keys,
         chat,
         agents,
+        agent_operations,
         dashboard,
         documents,
         expenses,
