@@ -228,6 +228,9 @@ class PersonalAIService:
             update={
                 "model_override": override,
                 "model_candidates": candidates,
+                "router_task": routing.get("task") if routing else None,
+                "router_complexity": routing.get("complexity") if routing else None,
+                "router_reason": routing.get("reason") if routing else None,
                 "temperature": temperature,
             }
         )
@@ -294,6 +297,9 @@ class PersonalAIService:
             update={
                 "model_override": override,
                 "model_candidates": candidates,
+                "router_task": routing.get("task") if routing else None,
+                "router_complexity": routing.get("complexity") if routing else None,
+                "router_reason": routing.get("reason") if routing else None,
                 "temperature": temperature,
             }
         )
