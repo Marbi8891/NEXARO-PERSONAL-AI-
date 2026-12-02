@@ -1,11 +1,18 @@
-const { app, BrowserWindow, dialog, ipcMain, shell } = require("electron");
+const { app, BrowserWindow, dialog, ipcMain, safeStorage, shell } = require("electron");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const os = require("node:os");
 const { fileURLToPath } = require("node:url");
 const { spawn } = require("node:child_process");
 const { resolveExistingPath, resolveWritePath, writeWorkspaceFileSafely } = require("./workspace-security.cjs");
 const { getGitOverview } = require("./git-service.cjs");
 const { readCoreSettings, saveCoreSettings, checkCoreHealth } = require("./core-service.cjs");
+const {
+  assertSecureStorageAvailable,
+  saveDeviceCredential,
+  readDeviceCredential,
+  clearDeviceCredential,
+} = require("./device-credential.cjs");
 
 const MAX_FILE_BYTES = 1024 * 1024;
 const MAX_COMMAND_CHARS = 8000;
@@ -13,6 +20,146 @@ const MAX_TERMINAL_OUTPUT = 1024 * 1024;
 const COMMAND_TIMEOUT_MS = 120000;
 let mainWindow;
 let workspaceRoot = null;
+let pendingDevicePairing = null;
+
+async function requestCoreJson(baseUrl, endpoint, options = {}) {
+  let response;
+  try {
+    response = await fetch(baseUrl + endpoint, {
+      ...options,
+      headers: {
+        Accept: "application/json",
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...(options.headers ?? {}),
+      },
+      redirect: "error",
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch {
+    throw new Error("No se pudo conectar con NEXARO AI Core.");
+  }
+  if (!response.ok) {
+    if (response.status === 401) throw new Error("La solicitud de dispositivo no es válida o ha caducado.");
+    if (response.status === 403) throw new Error("NEXARO AI Core rechazó el origen de la aplicación.");
+    throw new Error("NEXARO AI Core respondió con HTTP " + response.status + ".");
+  }
+  try {
+    return await response.json();
+  } catch {
+    throw new Error("NEXARO AI Core devolvió una respuesta no válida.");
+  }
+}
+
+async function startDevicePairing(event) {
+  assertTrustedSender(event);
+  assertSecureStorageAvailable(safeStorage);
+  const userDataPath = app.getPath("userData");
+  if (await readDeviceCredential(userDataPath, safeStorage)) {
+    throw new Error("Este equipo ya tiene una cuenta vinculada.");
+  }
+  if (pendingDevicePairing && Date.parse(pendingDevicePairing.expiresAt) > Date.now()) {
+    return { userCode: pendingDevicePairing.userCode, expiresAt: pendingDevicePairing.expiresAt };
+  }
+
+  const settings = await readCoreSettings(userDataPath);
+  const result = await requestCoreJson(settings.baseUrl, "/api/desktop/pairings", {
+    method: "POST",
+    headers: { "X-NEXARO-Desktop": "1" },
+    body: JSON.stringify({ device_name: (os.hostname() || "NEXARO IDE").slice(0, 80) }),
+  });
+  if (
+    typeof result.pairing_id !== "string" ||
+    typeof result.verifier !== "string" ||
+    typeof result.user_code !== "string" ||
+    result.user_code.length !== 8 ||
+    typeof result.expires_at !== "string"
+  ) {
+    throw new Error("NEXARO AI Core devolvió datos de emparejamiento incompletos.");
+  }
+  pendingDevicePairing = {
+    pairingId: result.pairing_id,
+    verifier: result.verifier,
+    userCode: result.user_code,
+    expiresAt: result.expires_at,
+    baseUrl: settings.baseUrl,
+    issuedToken: null,
+  };
+  return { userCode: result.user_code, expiresAt: result.expires_at };
+}
+
+async function pollDevicePairing(event) {
+  assertTrustedSender(event);
+  assertSecureStorageAvailable(safeStorage);
+  const pending = pendingDevicePairing;
+  if (!pending) throw new Error("No hay ninguna solicitud de emparejamiento pendiente.");
+  if (Date.parse(pending.expiresAt) <= Date.now()) {
+    pendingDevicePairing = null;
+    return { status: "expired" };
+  }
+
+  if (pending.issuedToken) {
+    await saveDeviceCredential(app.getPath("userData"), pending.issuedToken, safeStorage);
+    pendingDevicePairing = null;
+    return { status: "authorized" };
+  }
+
+  const result = await requestCoreJson(pending.baseUrl, "/api/desktop/pairings/consume", {
+    method: "POST",
+    headers: { "X-NEXARO-Desktop": "1" },
+    body: JSON.stringify({ pairing_id: pending.pairingId, verifier: pending.verifier }),
+  });
+  if (result.status === "authorized") {
+    if (typeof result.device_token !== "string" || !result.device_token.startsWith("nxr_d_")) {
+      pendingDevicePairing = null;
+      throw new Error("El Core no devolvió una credencial de dispositivo válida.");
+    }
+    pending.issuedToken = result.device_token;
+    await saveDeviceCredential(app.getPath("userData"), pending.issuedToken, safeStorage);
+    pendingDevicePairing = null;
+    return { status: "authorized" };
+  }
+  if (["expired", "rejected", "consumed", "invalid"].includes(result.status)) {
+    pendingDevicePairing = null;
+  }
+  return { status: result.status };
+}
+
+async function getDeviceStatus(event) {
+  assertTrustedSender(event);
+  try {
+    assertSecureStorageAvailable(safeStorage);
+  } catch (error) {
+    return { storageAvailable: false, paired: false, error: error.message };
+  }
+  const token = await readDeviceCredential(app.getPath("userData"), safeStorage);
+  if (!token) return { storageAvailable: true, paired: false, authenticated: false };
+
+  try {
+    const settings = await readCoreSettings(app.getPath("userData"));
+    const identity = await requestCoreJson(settings.baseUrl, "/api/desktop/me", {
+      method: "GET",
+      headers: { Authorization: "Bearer " + token },
+    });
+    return {
+      storageAvailable: true,
+      paired: true,
+      authenticated: true,
+      email: identity.user?.email ?? null,
+    };
+  } catch (error) {
+    if (error.message.includes("no es válida") || error.message.includes("HTTP 401")) {
+      return { storageAvailable: true, paired: true, authenticated: false };
+    }
+    return { storageAvailable: true, paired: true, authenticated: null, error: error.message };
+  }
+}
+
+async function disconnectDevice(event) {
+  assertTrustedSender(event);
+  pendingDevicePairing = null;
+  await clearDeviceCredential(app.getPath("userData"));
+  return { disconnected: true };
+}
 
 function requireWorkspace() {
   if (!workspaceRoot) throw new Error("Abre primero una carpeta de proyecto.");
@@ -107,6 +254,10 @@ function registerWorkspaceHandlers() {
     const settings = await readCoreSettings(app.getPath("userData"));
     return checkCoreHealth(settings.baseUrl);
   });
+  ipcMain.handle("device:get-status", getDeviceStatus);
+  ipcMain.handle("device:start-pairing", startDevicePairing);
+  ipcMain.handle("device:poll-pairing", pollDevicePairing);
+  ipcMain.handle("device:disconnect", disconnectDevice);
 }
 
 function killProcessTree(child) {
