@@ -10,10 +10,10 @@ from pydantic import BaseModel, Field
 from nexaro_api.deps import Ctx, CurrentUser, client_ip, validate_origin
 from nexaro_core.audit import record_event
 from nexaro_core.database import begin_write
-from products.agent_runtime.roles import route_task
 from products.agent_runtime.execution import (
     ToolExecutionEngine, ToolRequest, execute_and_record, get_operation, operation_public,
 )
+from products.agent_runtime.roles import route_task
 
 router = APIRouter(prefix="/api/agent-operations", tags=["agent-runtime"])
 
@@ -57,7 +57,10 @@ def run_operation(
     ctx.chat_limiter.record(rate_key)
     workspace = os.environ.get("NEXARO_AGENT_WORKSPACE_ROOT")
     if not workspace:
-        raise HTTPException(status_code=503, detail="NEXARO_AGENT_WORKSPACE_ROOT no está configurado")
+        raise HTTPException(
+            status_code=503,
+            detail="NEXARO_AGENT_WORKSPACE_ROOT no está configurado",
+        )
     try:
         engine = ToolExecutionEngine(Path(workspace))
     except (OSError, ValueError) as error:
