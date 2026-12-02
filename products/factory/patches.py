@@ -51,7 +51,7 @@ def _validate_path(value: Any) -> str:
         raise PatchSetValidationError("Ruta vacía o demasiado larga")
     if value != unicodedata.normalize("NFC", value):
         raise PatchSetValidationError("La ruta debe estar normalizada en Unicode NFC")
-    if value.startswith("/") or value.startswith("\\\\") or "\\\\" in value or ":" in value:
+    if value.startswith("/") or value.startswith("\\\\") or "\\" in value or ":" in value:
         raise PatchSetValidationError("La ruta debe ser relativa y usar separadores POSIX")
     if any(ord(char) < 32 or ord(char) == 127 for char in value):
         raise PatchSetValidationError("La ruta contiene caracteres de control")
@@ -73,7 +73,10 @@ def _validate_path(value: Any) -> str:
     return str(PurePosixPath(*parts))
 
 
-def validate_patchset(task_id: Any, operations: Any) -> dict[str, Any]:
+def validate_patchset(
+    task_id: Any, operations: Any, *, owner_user_id: str | None = None,
+    project_id: str | None = None,
+) -> dict[str, Any]:
     """Valida estructura y calcula un hash canónico; no accede al workspace."""
     if not isinstance(task_id, str) or not task_id.strip() or len(task_id) > MAX_TASK_ID:
         raise PatchSetValidationError("Identificador de tarea no válido")
@@ -130,6 +133,8 @@ def validate_patchset(task_id: Any, operations: Any) -> dict[str, Any]:
 
     canonical = {
         "version": 1,
+        "owner_user_id": owner_user_id,
+        "project_id": project_id,
         "task_id": task_id.strip(),
         "operations": sorted(clean, key=lambda item: item["path"].casefold()),
     }
@@ -144,7 +149,9 @@ def create_patchset(
     db: sqlite3.Connection, owner_user_id: str, project_id: str, task_id: str,
     operations: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    patchset = validate_patchset(task_id, operations)
+    patchset = validate_patchset(
+        task_id, operations, owner_user_id=owner_user_id, project_id=project_id
+    )
     patchset_id = str(uuid.uuid4())
     payload = json.dumps(
         {"version": patchset["version"], "task_id": patchset["task_id"],
