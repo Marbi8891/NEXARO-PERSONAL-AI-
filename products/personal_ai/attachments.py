@@ -100,7 +100,9 @@ def build_context(attachments: list[Attachment], budget: int) -> tuple[str, list
             if share < MIN_USEFUL_CHARS:
                 item["note"] = "No cabe en el contexto de este mensaje"
             else:
-                text = _UNTRUSTED_TAG.sub(lambda match: f"&lt;{match.group(1)}{match.group(2)}", attachment.text)
+                text = _UNTRUSTED_TAG.sub(
+                    lambda match: f"&lt;{match.group(1)}{match.group(2)}", attachment.text
+                )
                 truncated = len(text) > share
                 body = text[:share]
                 if truncated:
