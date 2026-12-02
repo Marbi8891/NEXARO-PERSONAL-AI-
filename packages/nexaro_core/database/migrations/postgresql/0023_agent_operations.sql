@@ -15,3 +15,5 @@ CREATE TABLE agent_operations (
 );
 CREATE INDEX idx_agent_operations_owner_created
     ON agent_operations(owner_user_id, created_at DESC);
+CREATE UNIQUE INDEX idx_agent_operations_one_running_per_owner
+    ON agent_operations(owner_user_id) WHERE status='RUNNING';

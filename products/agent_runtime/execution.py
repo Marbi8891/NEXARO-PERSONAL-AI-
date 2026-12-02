@@ -124,6 +124,10 @@ def init_schema(db: sqlite3.Connection) -> None:
         "CREATE INDEX idx_agent_operations_owner_created "
         "ON agent_operations(owner_user_id, created_at DESC)"
     )
+    db.execute(
+        "CREATE UNIQUE INDEX idx_agent_operations_one_running_per_owner "
+        "ON agent_operations(owner_user_id) WHERE status='RUNNING'"
+    )
 
 
 def _json(value: Any) -> str:
@@ -385,11 +389,33 @@ def execute_and_record(
     )
     db.commit()  # PLANNED sobrevive a una caída antes de iniciar el ejecutor.
     started = utc_now()
-    db.execute(
-        "UPDATE agent_operations SET status=?, started_at=? WHERE id=? AND status=?",
-        (OperationStatus.RUNNING.value, started, operation_id, OperationStatus.PLANNED.value),
-    )
-    db.commit()  # RUNNING queda durable mientras la herramienta está trabajando.
+    try:
+        db.execute(
+            "UPDATE agent_operations SET status=?, started_at=? WHERE id=? AND status=?",
+            (OperationStatus.RUNNING.value, started, operation_id, OperationStatus.PLANNED.value),
+        )
+        db.commit()  # RUNNING queda durable mientras la herramienta está trabajando.
+    except sqlite3.IntegrityError:
+        db.rollback()
+        db.execute(
+            "UPDATE agent_operations SET status=?, result_json=?, evidence_json=?, finished_at=? "
+            "WHERE id=? AND status=?",
+            (
+                OperationStatus.BLOCKED.value,
+                _json({"output": "Ya hay una operación activa para este usuario."}),
+                _json([{"kind": "concurrency_limit"}]),
+                utc_now(),
+                operation_id,
+                OperationStatus.PLANNED.value,
+            ),
+        )
+        db.commit()
+        row = db.execute(
+            "SELECT * FROM agent_operations WHERE id=?", (operation_id,)
+        ).fetchone()
+        if row is None:
+            raise RuntimeError("No se pudo recuperar la operación bloqueada")
+        return _row(row)
     result = engine.execute(request)
     finished = utc_now()
     status = result.status
