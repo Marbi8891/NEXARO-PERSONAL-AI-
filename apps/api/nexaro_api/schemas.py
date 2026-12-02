@@ -568,3 +568,11 @@ class TemplateInstantiateRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=120)
     project_id: str | None = Field(default=None, max_length=64)
+
+
+class PatchGenerateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    prompt: str = Field(min_length=1, max_length=4_000)
+    paths: list[str] = Field(default_factory=list, max_length=20)
+    task_id: str = Field(default="", max_length=64, pattern="^[A-Za-z0-9_.:-]{0,64}$")
+    allow_cloud: bool = False
