@@ -12,6 +12,7 @@ from products.agent_runtime.roles import AgentRole, route_task
         ("Audita OWASP y revisa prompt injection", AgentRole.SECURITY_ENGINEER),
         ("Ejecuta pytest y verifica regresiones", AgentRole.QA),
         ("Crea una pull request en GitHub", AgentRole.GITHUB),
+        ("Investiga y contrasta las fuentes", AgentRole.RESEARCH),
         ("Planifica la siguiente fase", AgentRole.PLANNING),
         ("Explícame qué es una API", AgentRole.CONVERSATIONAL),
     ],
