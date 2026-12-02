@@ -286,18 +286,23 @@ class PersonalAIService:
         conv_id, turn = await asyncio.to_thread(
             self._begin_turn, user_id, message, conversation_id, organization_id, project_id
         )
-        request, summary = self._build_request(
-            user_id,
-            message,
-            turn.history,
-            organization_id,
-            api_key_id,
-            hits,
-            agent,
-            profile.instructions,
-            turn.project,
-            attachments,
-        )
+        try:
+            request, summary = await asyncio.to_thread(
+                self._build_request,
+                user_id,
+                message,
+                turn.history,
+                organization_id,
+                api_key_id,
+                hits,
+                agent,
+                profile.instructions,
+                turn.project,
+                attachments,
+            )
+        except PolicyError:
+            await asyncio.to_thread(self._discard_turn, conv_id, turn)
+            raise
         override, routing = await self._resolve_model(
             _effective_model(model, turn.model, profile.model), message
         )
