@@ -1,6 +1,6 @@
 # ADR-0044: AI Engineering — generación de cambios, aplicación controlada y sandbox
 
-- **Estado:** Aceptada para la implementación inicial; integración IDE y ejecución aislada pendientes
+- **Estado:** Aceptada; integración IDE en revisión (PR #91); ejecución aislada pendiente de verificación
 - **Fecha:** 2026-12-02
 - **Relacionada con:** ADR-0004 (AI Gateway), ADR-0022 (Agentes especializados), ADR-0036 (Fábrica de software), ADR-0042 (Project Factory)
 
