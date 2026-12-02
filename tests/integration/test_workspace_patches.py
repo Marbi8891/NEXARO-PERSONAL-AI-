@@ -1,6 +1,5 @@
 """Workspace Broker y Patch Engine: aprobación ligada al hash y aplicación desde el backend."""
 import hashlib
-from pathlib import Path
 from typing import Any
 
 from fastapi.testclient import TestClient
