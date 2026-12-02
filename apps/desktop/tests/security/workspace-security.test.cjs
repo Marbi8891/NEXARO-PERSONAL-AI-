@@ -21,7 +21,7 @@ test("resolves files and writable paths inside the workspace", () => {
   try {
     fs.mkdirSync(path.join(root, "src"));
     fs.writeFileSync(path.join(root, "src", "main.py"), "print('hello')");
-    assert.equal(resolveExistingPath(root, "src/main.py"), path.join(root, "src", "main.py"));
+    assert.equal(resolveExistingPath(root, "src/main.py"), fs.realpathSync(path.join(root, "src", "main.py")));
     assert.equal(resolveWritePath(root, "src/new.py"), path.join(root, "src", "new.py"));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
