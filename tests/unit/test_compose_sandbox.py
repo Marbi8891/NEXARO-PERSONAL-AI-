@@ -1,4 +1,4 @@
-"""compose.sandbox.yaml (ADR-0041): sandbox opcional; el socket de Docker solo lo ve el proxy.
+"""compose.sandbox.yaml (ADR-0041): sandbox opcional; el socket de Docker solo lo ve el broker.
 
 Las comprobaciones con `docker compose config` solo necesitan la CLI (no el daemon)."""
 
@@ -39,23 +39,23 @@ def config() -> dict[str, Any]:
 
 
 def test_default_stack_never_sees_the_docker_socket() -> None:
-    """Sin el override no hay runner, proxy, socket ni URL del runner: el sandbox es opt-in."""
+    """Sin el override no hay runner, broker, socket ni URL del runner: el sandbox es opt-in."""
     assert "docker.sock" not in BASE
-    assert not re.search(r"^  (runner|docker-proxy):$", BASE, re.MULTILINE)
+    assert not re.search(r"^  (runner|docker-broker):$", BASE, re.MULTILINE)
     assert "NEXARO_CODE_RUNNER_URL" not in BASE and "NEXARO_RUNNER_TOKEN" not in BASE
 
 
-def test_only_the_proxy_mounts_the_socket_and_read_only() -> None:
+def test_only_the_broker_mounts_the_socket_and_read_only() -> None:
     assert SANDBOX.count("docker.sock") == 1
     assert "- /var/run/docker.sock:/var/run/docker.sock:ro" in SANDBOX
 
 
-def test_proxy_exposes_only_the_containers_api() -> None:
-    proxy = SANDBOX.split("\n  docker-proxy:\n", 1)[1].split("\nnetworks:\n", 1)[0]
-    assert 'CONTAINERS: "1"' in proxy and 'POST: "1"' in proxy
-    assert 'DISABLE_IPV6: "1"' in proxy  # sin IPv6 en el contenedor, [::]:2375 no arranca
-    for closed in ("IMAGES", "EXEC", "NETWORKS", "VOLUMES", "BUILD", "SWARM", "SYSTEM", "AUTH"):
-        assert f'{closed}: "0"' in proxy, closed
+def test_broker_exposes_only_the_containers_api() -> None:
+    broker = SANDBOX.split("\n  docker-broker:\n", 1)[1].split("\nnetworks:\n", 1)[0]
+    assert "docker_broker:create_app" in broker
+    assert "CONTAINERS:" not in broker
+    assert "NEXARO_RUNNER_TOKEN" in broker
+    assert 'user: "0:0"' in broker
 
 
 def test_token_is_mandatory_and_never_literal() -> None:
@@ -66,11 +66,11 @@ def test_token_is_mandatory_and_never_literal() -> None:
 
 
 @pytest.mark.skipif(DOCKER is None, reason="sin CLI de Docker")
-def test_merged_stack_isolates_runner_and_proxy() -> None:
+def test_merged_stack_isolates_runner_and_broker() -> None:
     services = config()["services"]
     networks = config()["networks"]
-    assert {"backend", "runner", "docker-proxy"} <= set(services)
-    for name in ("runner", "docker-proxy"):
+    assert {"backend", "runner", "docker-broker"} <= set(services)
+    for name in ("runner", "docker-broker"):
         assert not services[name].get("ports"), name
         assert services[name]["cap_drop"] == ["ALL"], name
         assert "no-new-privileges:true" in services[name]["security_opt"], name
@@ -79,10 +79,11 @@ def test_merged_stack_isolates_runner_and_proxy() -> None:
         name: [v["source"] for v in s.get("volumes", []) if "docker.sock" in v.get("source", "")]
         for name, s in services.items()
     }
-    assert sockets == {"backend": [], "runner": [], "docker-proxy": ["/var/run/docker.sock"]}
+    assert sockets == {"backend": [], "runner": [], "docker-broker": ["/var/run/docker.sock"]}
     assert set(services["runner"]["networks"]) == {"runner_net", "docker_api"}
-    assert set(services["docker-proxy"]["networks"]) == {"docker_api"}
-    assert "docker_api" not in services["backend"]["networks"]  # el backend no llega al proxy
+    assert set(services["docker-broker"]["networks"]) == {"docker_api"}
+    assert services["docker-broker"]["user"] == "0:0"
+    assert "docker_api" not in services["backend"]["networks"]  # el backend no llega al broker
     assert networks["runner_net"]["internal"] is True
     assert networks["docker_api"]["internal"] is True
     runner = services["runner"]
