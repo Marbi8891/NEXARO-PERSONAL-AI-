@@ -14,5 +14,6 @@ contextBridge.exposeInMainWorld("nexaroDesktop", Object.freeze({
   startDevicePairing: () => ipcRenderer.invoke("device:start-pairing"),
   pollDevicePairing: () => ipcRenderer.invoke("device:poll-pairing"),
   disconnectDevice: () => ipcRenderer.invoke("device:disconnect"),
+  cancelDevicePairing: () => ipcRenderer.invoke("device:cancel-pairing"),
   runPowerShell: (command) => ipcRenderer.invoke("terminal:run", command),
 }));
