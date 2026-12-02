@@ -675,8 +675,13 @@ def apply_patch_set(
     if backup_root.is_symlink():
         raise PatchError("El directorio de copias no puede ser un enlace simbólico")
     backup_dir = backup_root / patch_id
+    if backup_dir.is_symlink():
+        raise PatchError("La copia de recuperación no puede ser un enlace simbólico")
+    if backup_dir.exists():
+        # Si el registro sigue aprobado, el proceso anterior no llegó a iniciar la aplicación.
+        shutil.rmtree(backup_dir)
     backup_dir.mkdir(exist_ok=False)
-    cleanup_backup = False
+    cleanup_backup = True
     manifest: list[dict[str, Any]] = []
     try:
         for operation in operations:
@@ -697,6 +702,7 @@ def apply_patch_set(
             (patch_id,),
         )
         db.commit()
+        cleanup_backup = False
         try:
             for operation in operations:
                 target = _assert_current(workspace, operation)
