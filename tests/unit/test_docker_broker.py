@@ -1,6 +1,4 @@
 """Pruebas del broker Docker: allowlist de rutas y validación de la especificación."""
-import json
-
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -77,7 +75,8 @@ def test_create_accepts_only_the_fixed_sandbox_spec(
 )
 def test_create_rejects_host_escape_options(
     client: TestClient, settings: RunnerSettings, docker: DockerFake,
-    field: str, value: object,
+    field: str,
+    value: object,
 ) -> None:
     spec = valid_spec(settings)
     host = dict(spec["HostConfig"])  # type: ignore[arg-type]
