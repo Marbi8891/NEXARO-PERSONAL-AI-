@@ -118,7 +118,7 @@ def get_operation(db: sqlite3.Connection, owner_user_id: str, operation_id: str)
 
 
 def _safe_path(root: Path, relative: str | None, *, must_exist: bool) -> Path:
-    if not relative or "\\\\" in relative or "\x00" in relative:
+    if not relative or "\\" in relative or "\x00" in relative:
         raise ValueError("Ruta relativa no válida")
     candidate = Path(relative)
     if candidate.is_absolute() or any(part in ("", ".", "..") for part in candidate.parts):
@@ -216,9 +216,11 @@ def execute_and_record(
         (operation_id, owner_user_id, request.tool, _json(request.parameters()),
          OperationStatus.PLANNED.value, created),
     )
+    db.commit()  # PLANNED sobrevive a una caída antes de iniciar el ejecutor.
     started = utc_now()
     db.execute("UPDATE agent_operations SET status=?, started_at=? WHERE id=? AND status=?",
         (OperationStatus.RUNNING.value, started, operation_id, OperationStatus.PLANNED.value))
+    db.commit()  # RUNNING queda durable mientras la herramienta está trabajando.
     result = engine.execute(request)
     finished = utc_now()
     status = result.status
@@ -232,7 +234,8 @@ def execute_and_record(
         (status.value, result.exit_code, _json({"output": result.output}),
          _json(list(result.evidence)), finished, operation_id, OperationStatus.RUNNING.value),
     )
-    db.commit()\n    row = db.execute("SELECT * FROM agent_operations WHERE id=?", (operation_id,)).fetchone()
+    db.commit()\n    db.commit()
+    row = db.execute("SELECT * FROM agent_operations WHERE id=?", (operation_id,)).fetchone()
     if row is None:
         raise RuntimeError("No se pudo recuperar la operación registrada")
     return _row(row)
@@ -247,3 +250,18 @@ def operation_public(operation: Operation) -> dict[str, Any]:
         "started_at": operation.started_at, "finished_at": operation.finished_at,
     }
 \n\ndef recover_interrupted_operations(db: sqlite3.Connection) -> int:\n    """Marca como FAILED las operaciones que seguían RUNNING tras reiniciar el backend."""\n    cursor = db.execute(\n        "UPDATE agent_operations SET status=?, result_json=?, evidence_json=?, finished_at=? "\n        "WHERE status=?",\n        (OperationStatus.FAILED.value,\n         _json({"output": "Ejecución interrumpida por el reinicio del backend; requiere revisión."}),\n         _json([{"kind": "interrupted_on_restart"}]), utc_now(), OperationStatus.RUNNING.value),\n    )\n    return cursor.rowcount\n
+ 
+def recover_interrupted_operations(db: sqlite3.Connection) -> int:
+    """Marca como FAILED las operaciones que seguían RUNNING tras reiniciar el backend."""
+    cursor = db.execute(
+        "UPDATE agent_operations SET status=?, result_json=?, evidence_json=?, finished_at=? "
+        "WHERE status=?",
+        (
+            OperationStatus.FAILED.value,
+            _json({"output": "Ejecución interrumpida por el reinicio del backend; requiere revisión."}),
+            _json([{"kind": "interrupted_on_restart"}]),
+            utc_now(),
+            OperationStatus.RUNNING.value,
+        ),
+    )
+    return cursor.rowcount
