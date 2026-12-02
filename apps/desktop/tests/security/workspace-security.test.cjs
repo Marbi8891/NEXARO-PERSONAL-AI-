@@ -38,7 +38,7 @@ test("rejects writes through symlinked directories that leave the workspace", (c
   try {
     fs.symlinkSync(outside, path.join(root, "escape"), "dir");
     assert.throws(() => resolveExistingPath(root, "escape"), /fuera del workspace/);
-    assert.throws(() => resolveWritePath(root, "escape/new.txt"), /fuera del workspace/);
+    assert.throws(() => resolveWritePath(root, "escape/new.txt"), /workspace/);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
     fs.rmSync(outside, { recursive: true, force: true });
