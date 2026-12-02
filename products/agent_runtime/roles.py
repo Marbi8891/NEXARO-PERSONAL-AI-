@@ -12,6 +12,7 @@ class AgentRole(str, Enum):
     PLANNING = "planning"
     SOFTWARE_ENGINEER = "software_engineer"
     SECURITY_ENGINEER = "security_engineer"
+    RESEARCH = "research"
     QA = "qa"
     GITHUB = "github"
 
@@ -39,6 +40,7 @@ _QA = re.compile(
     r"\b(qa|test|tests|pytest|pruebas|verifica|regresi[oó]n|validaci[oó]n)\w*",
     re.I,
 )
+_RESEARCH = re.compile(r"\\b(investiga|investigar|research|fuentes|evidencia|documenta)\\w*", re.I)
 _GITHUB = re.compile(r"\b(github|pull request|\bpr\b|issue|branch|commit|release)\b", re.I)
 _PLANNING = re.compile(
     r"\b(planifica|plan|roadmap|prioriza|desglosa|planificaci[oó]n)\w*", re.I
@@ -65,6 +67,7 @@ ROLE_TOOLS: dict[AgentRole, tuple[str, ...]] = {
         "git.diff",
         "testing.ruff",
     ),
+    AgentRole.RESEARCH: ("filesystem.read", "filesystem.list", "github.repository"),
     AgentRole.QA: (
         "filesystem.read",
         "filesystem.list",
@@ -111,6 +114,10 @@ def route_task(task: str) -> AgentRoute:
         role = AgentRole.GITHUB
         workflow = (AgentRole.PLANNING, role)
         reason = "La tarea requiere una operación de repositorio o colaboración."
+    elif _RESEARCH.search(clean):
+        role = AgentRole.RESEARCH
+        workflow = (AgentRole.PLANNING, role)
+        reason = "La tarea requiere recopilar y contrastar información."
     elif _PLANNING.search(clean):
         role = AgentRole.PLANNING
         workflow = (role,)
