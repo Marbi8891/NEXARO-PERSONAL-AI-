@@ -37,11 +37,18 @@
         </section>
       </section>
       <aside class="assistant panel">
-        <div class="panel-heading"><span>NEXARO AI</span><span class="status-dot"></span></div>
+        <div class="panel-heading"><span>NEXARO AI CORE</span><span id="core-status-dot" class="status-dot" title="Sin comprobar"></span></div>
         <div class="assistant-content">
-          <div class="assistant-icon">✳</div><h2>Asistente de desarrollo</h2>
-          <p>La conexión con NEXARO AI Core se incorporará en la siguiente fase.</p>
-          <div class="notice">La edición, los archivos y la terminal funcionan sin conexión a Ollama.</div>
+          <div class="assistant-icon">✳</div><h2>Conexión local</h2>
+          <p>Configura la dirección local de NEXARO AI Core. La comprobación solo consulta el endpoint público de disponibilidad.</p>
+          <form id="core-connection-form" class="core-connection-form">
+            <label for="core-base-url">Dirección base</label>
+            <input id="core-base-url" type="url" inputmode="url" autocomplete="url" maxlength="200" value="http://127.0.0.1:8001" required>
+            <button class="button button-primary" type="submit">Guardar y comprobar</button>
+            <button id="core-check" class="button" type="button">Comprobar conexión</button>
+          </form>
+          <div id="core-connection-status" class="core-connection-status" role="status" aria-live="polite">Sin comprobar</div>
+          <div class="notice">Por seguridad, esta versión solo admite HTTP en 127.0.0.1. No envía credenciales ni datos del workspace.</div>
           <div class="git-panel">
             <div class="git-panel-heading"><strong>GIT</strong><button id="git-refresh" class="button button-small" type="button">Actualizar</button></div>
             <pre id="git-overview" aria-live="polite">Abre un repositorio Git y pulsa Actualizar.</pre>

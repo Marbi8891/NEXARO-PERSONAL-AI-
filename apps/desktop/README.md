@@ -35,12 +35,14 @@ npm run build
 - Editor CodeMirror 6 con Python, JavaScript/TypeScript, HTML, CSS, JSON y Markdown.
 - Pestañas y guardado con Ctrl+S.
 - Panel Git de solo lectura: estado, resumen de cambios y últimos cinco commits.
+- Configuración y comprobación de salud de NEXARO AI Core en `http://127.0.0.1:8001`.
 - Terminal PowerShell de ejecución manual, limitada a 120 segundos y 1 MB de salida.
 
 ## Límites conocidos
 
-- No incluye conexión a NEXARO AI Core todavía.
+- La conexión con NEXARO AI Core se limita a consultar `GET /api/health/live`; todavía no hay chat, streaming ni autenticación desde el IDE.
 - La integración Git es de consulta; no permite stage, commit, checkout, push ni pull.
+- La URL de Core se guarda en el directorio de datos de Electron. Solo se admite HTTP en `127.0.0.1`, sin rutas adicionales ni credenciales. No se envían tokens ni datos del workspace.
 - No incluye LSP, DAP ni instalador.
 - La terminal ejecuta un comando por proceso; no es una PTY interactiva persistente.
 - La terminal es una herramienta manual local. No está expuesta como shell para agentes.
