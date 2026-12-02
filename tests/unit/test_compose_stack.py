@@ -221,3 +221,8 @@ def test_security_settings_from_env_reach_the_backend_with_the_same_defaults() -
 def test_cloud_settings_never_reach_the_local_container() -> None:
     for name in CLOUD_VARIABLES:
         assert f"{name}:" not in BACKEND, name
+
+
+def test_backend_mounts_an_isolated_workspace_directory() -> None:
+    assert '${NEXARO_WORKSPACE_HOST_PATH:-./workspaces}:${NEXARO_WORKSPACE_ROOT:-/workspaces}' in BACKEND
+    assert 'NEXARO_WORKSPACE_ROOT: "${NEXARO_WORKSPACE_ROOT:-/workspaces}"' in BACKEND
