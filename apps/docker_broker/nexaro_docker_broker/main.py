@@ -189,7 +189,9 @@ class Broker:
 
     async def close_response(self, response: httpx.Response) -> Response:
         media = response.headers.get("content-type", "application/json")
-        return Response(content=response.content, status_code=response.status_code, media_type=media)
+        return Response(
+            content=response.content, status_code=response.status_code, media_type=media
+        )
 
 
 def create_app(
@@ -211,7 +213,9 @@ def create_app(
         if not match:
             raise ValueError("NEXARO_CODE_SANDBOX_MEMORY_LIMIT no válido")
         memory_bytes = int(match.group(1)) * (1024**2 if match.group(2) == "m" else 1024**3)
-    cpu_nanos = cpu_nanos or int(float(os.getenv("NEXARO_CODE_SANDBOX_CPU_LIMIT", "1")) * 1_000_000_000)
+    cpu_nanos = cpu_nanos or int(
+        float(os.getenv("NEXARO_CODE_SANDBOX_CPU_LIMIT", "1")) * 1_000_000_000
+    )
     pids_limit = pids_limit or int(os.getenv("NEXARO_CODE_SANDBOX_PIDS_LIMIT", "64"))
     broker = Broker(
         socket_path=socket_path, token=token, image=image, memory_bytes=memory_bytes,
@@ -304,7 +308,10 @@ def create_app(
         response = await broker.docker("GET", f"/containers/{container_id}/json")
         if response.is_success:
             data = response.json()
-            if data.get("Config", {}).get("Image") != broker.image or (data.get("Config", {}).get("Labels") or {}).get(LABEL) != "1":
+            if (
+                data.get("Config", {}).get("Image") != broker.image
+                or (data.get("Config", {}).get("Labels") or {}).get(LABEL) != "1"
+            ):
                 broker.managed.discard(container_id)
                 raise HTTPException(404, "Contenedor no gestionado")
         return await broker.close_response(response)
