@@ -23,7 +23,7 @@ class RunnerSettings(BaseSettings):
     # Compartido con el backend. Defensa en profundidad: el runner no publica puertos y solo
     # está en una red interna con el backend.
     token: str = Field(min_length=32, alias="NEXARO_RUNNER_TOKEN")
-    # tcp://docker-proxy:2375 (compose.sandbox.yaml) o unix:///var/run/docker.sock (pruebas).
+    # tcp://docker-broker:8101 (compose.sandbox.yaml) o unix:///var/run/docker.sock (pruebas).
     docker_host: str = Field(default="tcp://docker-broker:8101", alias="NEXARO_RUNNER_DOCKER_HOST")
     broker_token: str = Field(default="", alias="NEXARO_DOCKER_BROKER_TOKEN")
     image: str = Field(default="nexaro-sandbox-python:1", alias="NEXARO_CODE_SANDBOX_IMAGE")
