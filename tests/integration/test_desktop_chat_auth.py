@@ -41,7 +41,7 @@ def test_device_can_chat_and_read_its_own_conversations_without_origin(
     logged_in: Factory, app: object
 ) -> None:
     web = logged_in("desktop-chat@example.com")
-    token, _ = pair_device(web, app)
+    token, device_id = pair_device(web, app)
     electron = TestClient(app)
     auth = {"Authorization": f"Bearer {token}"}
 
@@ -60,6 +60,10 @@ def test_device_can_chat_and_read_its_own_conversations_without_origin(
     detail = electron.get(f"/api/conversations/{conversation_id}", headers=auth)
     assert detail.status_code == 200
     assert [item["role"] for item in detail.json()["messages"]] == ["user", "assistant"]
+
+    revoked = web.delete(f"/api/desktop/devices/{device_id}", headers=HEADERS)
+    assert revoked.status_code == 204
+    assert electron.get("/api/conversations", headers=auth).status_code == 401
 
 
 def test_device_token_can_use_streaming_without_origin(settings, database) -> None:
