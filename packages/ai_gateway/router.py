@@ -140,6 +140,7 @@ def select_model(
     overrides: Mapping[str, str] | None = None,
     *,
     task: Task | None = None,
+    model_metadata: list[dict[str, Any]] | None = None,
 ) -> Routing:
     """Devuelve candidato principal y alternativas, todos instalados.
 
@@ -149,9 +150,23 @@ def select_model(
     task = task or classify_task(message)
     complexity = analyze_complexity(message)
     names = [str(model["name"]) for model in installed if model.get("name")]
+    metadata = {
+        _family(str(item["name"])): item
+        for item in (model_metadata or installed)
+        if item.get("name")
+    }
+
+    def supports_chat(name: str) -> bool:
+        item = metadata.get(_family(name), {})
+        capabilities = item.get("capabilities")
+        # Si el proveedor declara capacidades, no enviar chat a modelos solo de embeddings.
+        # Si no las declara, se conserva el modelo sin atribuirle capacidades desconocidas.
+        return not isinstance(capabilities, list) or not capabilities or "completion" in capabilities
+
+    chat_names = [name for name in names if supports_chat(name)]
     configured = (overrides or {}).get(task)
 
-    if configured and model_installed(configured, installed):
+    if configured and model_installed(configured, installed) and supports_chat(configured):
         override_order = [configured, *[name for name in names if name != configured]]
         return Routing(
             task,
@@ -171,10 +186,26 @@ def select_model(
         }[task]
 
     ordered: list[str] = []
+    preference_rank = {family: index for index, family in enumerate(preferences)}
     for family in preferences:
-        match = next((name for name in names if _family(name) == family), None)
+        match = next((name for name in chat_names if _family(name) == family), None)
         if match and match not in ordered:
             ordered.append(match)
+
+    # El proveedor no declara todas las capacidades en todas sus versiones. Solo se usan
+    # valores explícitos: contexto suficiente y modelo ya cargado mejoran el orden; None
+    # permanece neutral. La familia solo aporta una preferencia, nunca una capacidad.
+    required_context = max(2048, (len(message) + 3) // 4 + 1024)
+
+    def score(name: str) -> tuple[int, int, int]:
+        item = metadata.get(_family(name), {})
+        context = item.get("context_length")
+        context_fit = int(not isinstance(context, int) or context >= required_context)
+        loaded = int(item.get("loaded") is True)
+        rank = preference_rank.get(_family(name), len(preferences))
+        return context_fit, loaded, -rank
+
+    ordered.sort(key=score, reverse=True)
 
     # Solo se enrutan automáticamente familias preferidas. Si ninguna está instalada,
     # el gateway conserva su cadena configurada en lugar de elegir por descarte.
