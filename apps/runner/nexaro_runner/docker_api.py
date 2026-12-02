@@ -54,14 +54,14 @@ class RunResult:
         return asdict(self)
 
 
-def _client_args(docker_host: str) -> dict[str, Any]:
+def _client_args(docker_host: str, token: str) -> dict[str, Any]:
     if docker_host.startswith("unix://"):
         return {
             "transport": httpx.AsyncHTTPTransport(uds=docker_host.removeprefix("unix://")),
-            "base_url": "http://docker",
+            "base_url": "http://docker",\n            "headers": {"Authorization": f"Bearer {token}"},
         }
     if docker_host.startswith("tcp://"):
-        return {"base_url": "http://" + docker_host.removeprefix("tcp://")}
+        return {\n            "base_url": "http://" + docker_host.removeprefix("tcp://"),\n            "headers": {"Authorization": f"Bearer {token}"},\n        }
     raise ValueError(f"NEXARO_RUNNER_DOCKER_HOST no soportado: {docker_host!r}")
 
 
@@ -90,7 +90,7 @@ def encode_payload(files: list[dict[str, str]]) -> str:
 class DockerSandbox:
     def __init__(self, settings: RunnerSettings, transport: httpx.AsyncBaseTransport | None = None):
         self._settings = settings
-        args = _client_args(settings.docker_host)
+        args = _client_args(settings.docker_host, settings.token)
         if transport is not None:  # pruebas
             args["transport"] = transport
         self._args = args
