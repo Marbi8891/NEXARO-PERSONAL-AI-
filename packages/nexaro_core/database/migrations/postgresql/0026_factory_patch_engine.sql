@@ -33,11 +33,18 @@ CREATE INDEX idx_factory_patch_sets_workspace
 CREATE INDEX idx_factory_patch_sets_owner
     ON factory_patch_sets(owner_user_id, status, created_at);
 
-CREATE TRIGGER factory_patch_owner_insert BEFORE INSERT ON factory_patch_sets
-WHEN NOT EXISTS (
-    SELECT 1 FROM factory_workspaces
-    WHERE id = NEW.workspace_id AND owner_user_id = NEW.owner_user_id
-)
+CREATE OR REPLACE FUNCTION check_factory_patch_owner() RETURNS trigger AS $
 BEGIN
-    SELECT RAISE(ABORT, 'factory_patch_sets: workspace owner mismatch');
+    IF NOT EXISTS (
+        SELECT 1 FROM factory_workspaces
+        WHERE id = NEW.workspace_id AND owner_user_id = NEW.owner_user_id
+    ) THEN
+        RAISE EXCEPTION 'factory_patch_sets: workspace owner mismatch';
+    END IF;
+    RETURN NEW;
 END;
+$ LANGUAGE plpgsql;
+
+CREATE TRIGGER factory_patch_owner_insert
+BEFORE INSERT ON factory_patch_sets
+FOR EACH ROW EXECUTE FUNCTION check_factory_patch_owner();
