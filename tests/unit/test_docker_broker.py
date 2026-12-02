@@ -52,6 +52,18 @@ def client(settings: RunnerSettings, docker: DockerFake) -> TestClient:
     return TestClient(create_app(settings, httpx.MockTransport(docker)))
 
 
+def with_payload(spec: dict[str, object], payload: str) -> dict[str, object]:
+    env = spec["Env"]
+    assert isinstance(env, list)
+    spec["Env"] = [
+        f"NEXARO_SANDBOX_PAYLOAD={payload}"
+        if value.startswith("NEXARO_SANDBOX_PAYLOAD=")
+        else value
+        for value in env
+    ]
+    return spec
+
+
 def valid_spec(settings: RunnerSettings) -> dict[str, object]:
     sandbox = DockerSandbox(settings, httpx.MockTransport(lambda request: httpx.Response(200)))
     payload = encode_payload([{"path": "main.py", "content": "print('ok')"}])
@@ -160,10 +172,7 @@ def test_create_rejects_payload_path_traversal(
 ) -> None:
     spec = valid_spec(settings)
     payload = encode_payload([{"path": "../escape.py", "content": "print('x')"}])
-    spec["Env"] = [
-        f"NEXARO_SANDBOX_PAYLOAD={payload}" if value.startswith("NEXARO_SANDBOX_PAYLOAD=") else value
-        for value in spec["Env"]  # type: ignore[union-attr]
-    ]
+    spec = with_payload(spec, payload)
     response = client.post(
         "/containers/create?name=nexaro-sbx-0123456789ab", json=spec, headers=AUTH
     )
@@ -183,10 +192,7 @@ def test_create_rejects_non_normalized_and_duplicate_payload_paths(
     ):
         spec = valid_spec(settings)
         payload = encode_payload(files)
-        spec["Env"] = [
-            f"NEXARO_SANDBOX_PAYLOAD={payload}" if value.startswith("NEXARO_SANDBOX_PAYLOAD=") else value
-            for value in spec["Env"]  # type: ignore[union-attr]
-        ]
+        spec = with_payload(spec, payload)
         response = client.post(
             "/containers/create?name=nexaro-sbx-0123456789ab", json=spec, headers=AUTH
         )
