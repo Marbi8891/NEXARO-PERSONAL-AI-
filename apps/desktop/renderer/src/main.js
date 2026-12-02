@@ -5,6 +5,7 @@ import { html } from "@codemirror/lang-html";
 import { css } from "@codemirror/lang-css";
 import { json } from "@codemirror/lang-json";
 import { markdown } from "@codemirror/lang-markdown";
+import { oneDark } from "@codemirror/theme-one-dark";
 import "./styles.css";
 
 const desktop = window.nexaroDesktop;
@@ -82,6 +83,7 @@ function createEditor(filePath, content) {
     parent: editorElement,
     extensions: [
       basicSetup,
+      oneDark,
       languageFor(filePath),
       EditorView.updateListener.of((update) => {
         if (!update.docChanged || !activePath) return;
