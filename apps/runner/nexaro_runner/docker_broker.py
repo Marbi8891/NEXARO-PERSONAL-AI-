@@ -89,6 +89,7 @@ def _validate_payload(encoded: str) -> None:
         parsed = PurePosixPath(path)
         if (
             parsed.is_absolute()
+            or not parsed.parts
             or parsed.as_posix() != path
             or any(part in {"", ".", ".."} for part in parsed.parts)
         ):
