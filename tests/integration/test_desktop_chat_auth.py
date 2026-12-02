@@ -22,7 +22,7 @@ def pair_device(web: TestClient, app: object, name: str = "NEXARO IDE") -> tuple
     pairing = started.json()
     approved = web.post(
         "/api/desktop/pairings/approve",
-        json={"user_code": pairing["user_code"]},
+        json={"approval_token": pairing["approval_token"]},
         headers=HEADERS,
     )
     assert approved.status_code == 200, approved.text
