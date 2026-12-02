@@ -858,11 +858,13 @@ def apply_patch_set(
             stream.flush()
             os.fsync(stream.fileno())
         _fsync_directory(backup_dir)
-        db.execute(
+        transition = db.execute(
             "UPDATE factory_patch_sets SET status = 'applying' "
             "WHERE id = ? AND status = 'approved'",
             (patch_id,),
         )
+        if transition.rowcount != 1:
+            raise PatchConflictError("El PatchSet ya está siendo aplicado o cambió de estado")
         db.commit()
         cleanup_backup = False
         try:
