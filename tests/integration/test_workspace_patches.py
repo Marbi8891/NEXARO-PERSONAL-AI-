@@ -560,3 +560,49 @@ def test_rollback_does_not_delete_a_concurrent_external_add(
 
     patch_engine._restore_backup(root, "owner", backup_dir)
     assert target.read_text(encoding="utf-8") == "external = True\\n"
+
+
+def test_backend_generates_patch_without_writing_until_approval(
+    logged_in: Any, settings: Any, provider: Any
+) -> None:
+    ana = logged_in("patch-generator@example.com")
+    created = ana.post("/api/workspaces", json={"name": "Generación backend"}, headers=HEADERS)
+    assert created.status_code == 201
+    workspace_id = created.json()["id"]
+    root = settings.workspace_root / workspace_id
+    root.mkdir(parents=True, exist_ok=True)
+    source = root / "hello.py"
+    source.write_text("print('antes')\\n", encoding="utf-8")
+
+    proposed_content = "print('después')\\n"
+    provider.response_content = (
+        '{"summary":"Actualizar saludo","operations":['
+        '{"operation":"modify","path":"hello.py","content":'
+        + json.dumps(proposed_content, ensure_ascii=False)
+        + ',"reason":"Actualizar el texto solicitado"}]}'
+    )
+    response = ana.post(
+        f"{BASE}/{workspace_id}/patches/generate",
+        json={"prompt": "Cambia el mensaje a después", "paths": ["hello.py"]},
+        headers=HEADERS,
+    )
+    assert response.status_code == 201, response.text
+    patch = response.json()
+    assert patch["status"] == "pending_approval"
+    assert patch["patch"]["schema_version"] == 1
+    assert source.read_text(encoding="utf-8") == "print('antes')\\n"
+    assert provider.requests[-1].agent == "coder"
+
+    approved = ana.post(
+        f"{BASE}/{workspace_id}/patches/{patch['id']}/approve",
+        json={"patch_hash": patch["patch_hash"]},
+        headers=HEADERS,
+    )
+    assert approved.status_code == 200, approved.text
+    applied = ana.post(
+        f"{BASE}/{workspace_id}/patches/{patch['id']}/apply",
+        json={"patch_hash": patch["patch_hash"]},
+        headers=HEADERS,
+    )
+    assert applied.status_code == 200, applied.text
+    assert source.read_text(encoding="utf-8") == proposed_content
