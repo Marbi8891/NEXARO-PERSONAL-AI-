@@ -299,6 +299,7 @@ async function openWorkspace() {
     if (!selected) return;
     workspaceEpoch += 1;
     workspace = { ...selected, remote: false };
+    remoteWorkspaceSelect.value = "";
     pendingPatch = null;
     documents.clear();
     activePath = null;
