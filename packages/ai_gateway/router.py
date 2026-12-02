@@ -154,6 +154,8 @@ def select_model(
         if match and match not in ordered:
             ordered.append(match)
 
+    # Conserva el orden por tarea y añade el resto de modelos instalados como respaldo.
+    ordered.extend(name for name in names if name not in ordered)
     if ordered:
         return Routing(
             task,

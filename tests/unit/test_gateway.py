@@ -217,3 +217,36 @@ def test_gateway_validates_its_routes() -> None:
         Gateway({}, [])
     with pytest.raises(ValueError, match="no registrados"):
         Gateway({"a": StubProvider("a")}, [Route("b", "m")])
+
+
+
+class ModelListingProvider(StubProvider):
+    async def list_models(self) -> list[dict[str, str]]:
+        return [{"name": "m1"}, {"name": "m2"}, {"name": "m3"}]
+
+
+def test_automatic_router_candidates_fall_back_in_order() -> None:
+    provider = ModelListingProvider("local", ProviderError("m1 failed"))
+    gateway = local_gateway(provider, max_retries=0)
+    result = run(gateway, request(model_candidates=["m1", "m2", "m3"]))
+    assert result.model == "m2"
+    assert [item.model for item in provider.requests] == ["m1", "m2"]
+
+
+def test_manual_model_override_does_not_use_automatic_fallback() -> None:
+    provider = ModelListingProvider("local", ProviderError("manual model failed"))
+    gateway = local_gateway(provider, max_retries=0)
+    with pytest.raises(ProviderError):
+        run(
+            gateway,
+            request(model_override="m2", model_candidates=["m1", "m2", "m3"]),
+        )
+    assert [item.model for item in provider.requests] == ["m2"]
+
+
+def test_router_candidates_skip_models_no_longer_installed() -> None:
+    provider = ModelListingProvider("local")
+    gateway = local_gateway(provider, max_retries=0)
+    result = run(gateway, request(model_candidates=["removed", "m2"]))
+    assert result.model == "m2"
+    assert [item.model for item in provider.requests] == ["m2"]
