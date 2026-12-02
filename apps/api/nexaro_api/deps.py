@@ -240,6 +240,7 @@ def require_scope(scope: str) -> Callable[..., ApiKeyIdentity]:
 ChatKey = Annotated[ApiKeyIdentity, Depends(require_scope("chat:write"))]
 ReadKey = Annotated[ApiKeyIdentity, Depends(require_scope("conversations:read"))]
 
+
 def get_workspace_reader(request: Request, ctx: Ctx) -> dict[str, Any]:
     return _get_scoped_user(request, ctx, "workspaces:read")
 
