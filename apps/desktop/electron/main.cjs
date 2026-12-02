@@ -116,10 +116,15 @@ async function runPowerShell(event, command) {
     noLink: true,
   });
   if (confirmation.response !== 1) return { stdout: "", stderr: "Ejecución cancelada por el usuario.", exitCode: null, timedOut: false, outputTruncated: false, cancelled: true };
+  // The approval dialog is asynchronous: the user may have switched workspaces
+  // while it was open. Never execute an approved command in a different folder.
+  if (workspaceRoot !== root) {
+    return { stdout: "", stderr: "El proyecto cambió durante la confirmación. Vuelve a revisar el comando.", exitCode: null, timedOut: false, outputTruncated: false, cancelled: true };
+  }
 
   return new Promise((resolve, reject) => {
     const child = spawn("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command], {
-      cwd: workspaceRoot, windowsHide: true, shell: false, env: process.env,
+      cwd: root, windowsHide: true, shell: false, env: process.env,
     });
     let stdout = "";
     let stderr = "";
