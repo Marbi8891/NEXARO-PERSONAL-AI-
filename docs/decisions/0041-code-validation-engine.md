@@ -27,15 +27,17 @@ el backend era cero y el sandbox (APEX A9) estaba bloqueado a la espera de una d
 4. **Continuidad del router sin cambio de esquema.** Un mensaje «general» con señal de
    seguimiento («los tests fallan, arréglalo») mantiene la tarea del último mensaje claro del
    usuario (ventana de 3). Una tarea nueva clara o una tarea fijada por la experiencia ganan.
-5. **Sandbox (Fase 3): servicio `nexaro-runner`** (decisión del propietario, 2026-11-30, opción B
-   de la auditoría). El runner habla con Docker a través de `docker-proxy` (solo API de
-   contenedores), sin puertos publicados; un contenedor efímero por ejecución con los límites de
-   `scripts/quality_eval.py` más `ulimit`. El backend sigue sin socket de Docker.
-   - Va en un **override opcional** (`compose.sandbox.yaml`): el stack por defecto no cambia y
-     sigue cumpliendo «sin `docker.sock`» (`test_container_hardening.py`).
+5. **Sandbox (Fase 3): servicio nexaro-runner y Docker API broker.** El runner no accede al
+   socket. Un broker propio expone solo operaciones de ciclo de vida y valida el cuerpo completo
+   de creación contra una política fija: imagen, usuario, red, capacidades, montajes, memoria,
+   CPU y procesos. Las operaciones posteriores solo se permiten sobre contenedores que el broker
+   haya creado o revalidado tras un reinicio. El broker es un componente de alta confianza porque
+   su socket permite administrar Docker; la allowlist reduce la superficie, pero no sustituye un
+   daemon rootless o una VM dedicada frente a agentes hostiles.
+   - Va en un override opcional (compose.sandbox.yaml); el stack por defecto no cambia.
    - Los archivos entran por una variable de entorno (≤ 120 KB): con raíz de solo lectura Docker
      no permite copiarlos al contenedor antes de arrancarlo.
-   - Sin red en v1: `NEXARO_CODE_SANDBOX_NETWORK_DISABLED=false` hace que el runner no arranque.
+   - Sin red en v1: NEXARO_CODE_SANDBOX_NETWORK_DISABLED=false hace que el runner no arranque.
 6. **Intentos:** 1 generación + `NEXARO_CODE_MAX_RETRIES` correcciones (2 por defecto = 3
    intentos). ASSUMPTION documentada: el encargo decía «máximo 3 intentos» y `MAX_RETRIES=2`.
 
@@ -47,8 +49,10 @@ el backend era cero y el sandbox (APEX A9) estaba bloqueado a la espera de una d
 - Heurísticas con límites conocidos: los nombres sin definir se buscan sin distinguir ámbitos
   (menos falsos positivos y algún falso negativo; Ruff `F821` en el sandbox lo completará) y el
   riesgo de ReDoS solo detecta la forma «grupo repetido de un átomo repetido».
-- El proxy filtra rutas de la API de Docker, no su contenido: un runner comprometido podría pedir
-  un contenedor privilegiado. Riesgo aceptado y documentado en `SANDBOX.md`.
+- El broker limita rutas y valida el cuerpo de creación. Aun así, controla un socket de Docker de
+  alto privilegio: una vulnerabilidad en el broker o Docker puede comprometer el host. La ejecución
+  de agentes autónomos permanece bloqueada hasta verificar Docker Desktop y las pruebas de
+  aislamiento. Véase docs/code-validation/SANDBOX.md.
 - El resultado de pytest lo produce el propio código evaluado: protege al anfitrión, no convierte
   en fiable un código hostil (el caso cubierto es un modelo que se equivoca).
 - La continuidad del router puede mantener el modelo coder en un seguimiento que no era de
