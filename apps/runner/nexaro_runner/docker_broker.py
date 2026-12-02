@@ -60,7 +60,7 @@ def _docker_client(transport: httpx.AsyncBaseTransport | None = None) -> httpx.A
     )
 
 
-def _validate_create(body: Any, image: str) -> None:
+def _validate_create(body: Any, settings: RunnerSettings) -> None:
     if not isinstance(body, dict):
         raise HTTPException(422, "Docker create body must be an object")
     required = {
@@ -69,7 +69,7 @@ def _validate_create(body: Any, image: str) -> None:
     }
     if set(body) != required:
         raise HTTPException(422, "Unexpected Docker create fields")
-    if body["Image"] != image or body["Cmd"] != FIXED_CMD:
+    if body["Image"] != settings.image or body["Cmd"] != FIXED_CMD:
         raise HTTPException(422, "Image or command not allowed")
     if body["User"] != FIXED_USER or body["WorkingDir"] != "/tmp":
         raise HTTPException(422, "Container identity or working directory not allowed")
@@ -81,10 +81,10 @@ def _validate_create(body: Any, image: str) -> None:
         raise HTTPException(422, "Sandbox label required")
     host = body["HostConfig"]
     expected = dict(FIXED_HOST_CONFIG)
-    expected["Memory"] = config.memory_bytes
-    expected["MemorySwap"] = config.memory_bytes
-    expected["NanoCpus"] = int(config.cpu_limit * 1_000_000_000)
-    expected["PidsLimit"] = config.pids_limit
+    expected["Memory"] = settings.memory_bytes
+    expected["MemorySwap"] = settings.memory_bytes
+    expected["NanoCpus"] = int(settings.cpu_limit * 1_000_000_000)
+    expected["PidsLimit"] = settings.pids_limit
     if not isinstance(host, dict) or set(host) != set(expected):
         raise HTTPException(422, "Unexpected HostConfig fields")
     if host != expected:
@@ -116,7 +116,7 @@ def _validate_create(body: Any, image: str) -> None:
         json.loads(decoded)
     except (ValueError, TypeError, binascii.Error, json.JSONDecodeError):
         raise HTTPException(422, "Invalid sandbox payload or timeout") from None
-    if not 1 <= timeout <= 60 or len(payload) > MAX_PAYLOAD:
+    if not 1 <= timeout <= settings.max_timeout_seconds or len(payload) > MAX_PAYLOAD:
         raise HTTPException(422, "Sandbox payload or timeout exceeds policy")
 
 
@@ -177,7 +177,7 @@ def create_app(
                     body = json.loads(raw)
                 except ValueError:
                     raise HTTPException(400, "Invalid JSON") from None
-                _validate_create(body, config.image)
+                _validate_create(body, config)
                 upstream = await client.post("/containers/create", params={"name": params["name"]}, json=body)
             elif len(parts) == 3 and parts[0] == "containers":
                 container_id, action = parts[1], parts[2]
