@@ -19,6 +19,7 @@ class Settings(BaseSettings):
         default="development", alias="NEXARO_ENV"
     )
     database_path: Path = Field(default=Path("/data/nexaro.db"), alias="DATABASE_PATH")
+    workspace_root: Path = Field(default=Path("/workspaces"), alias="NEXARO_WORKSPACE_ROOT")
     frontend_path: Path = Field(default=Path("/app/frontend"), alias="FRONTEND_PATH")
 
     ollama_base_url: str = Field(default="http://localhost:11434", alias="OLLAMA_BASE_URL")
