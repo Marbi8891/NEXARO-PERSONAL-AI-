@@ -224,5 +224,5 @@ def test_cloud_settings_never_reach_the_local_container() -> None:
 
 
 def test_backend_mounts_an_isolated_workspace_directory() -> None:
-    assert 'nexaro_workspaces:${NEXARO_WORKSPACE_ROOT:-/workspaces}' in BACKEND
-    assert 'NEXARO_WORKSPACE_ROOT: "${NEXARO_WORKSPACE_ROOT:-/workspaces}"' in BACKEND
+    assert 'nexaro_workspaces:/workspaces' in BACKEND
+    assert 'NEXARO_WORKSPACE_ROOT: "/workspaces"' in BACKEND
