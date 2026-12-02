@@ -61,7 +61,26 @@
             </div>
             <button id="device-disconnect" class="button" type="button" hidden>Desvincular este equipo</button>
           </section>
-          <div class="notice">Por seguridad, esta versión solo admite HTTP en 127.0.0.1. No envía credenciales ni datos del workspace.</div>
+          <section class="ide-chat" aria-labelledby="ide-chat-title">
+            <div class="chat-heading">
+              <h3 id="ide-chat-title">CHAT CON NEXARO</h3>
+              <button id="chat-new" class="button button-small" type="button">Nuevo</button>
+            </div>
+            <label for="chat-conversations">Conversación</label>
+            <select id="chat-conversations" aria-label="Seleccionar conversación">
+              <option value="">Nueva conversación</option>
+            </select>
+            <p id="chat-status" role="status" aria-live="polite">Vincula tu cuenta para usar el chat.</p>
+            <div id="chat-messages" class="chat-messages" role="log" aria-live="polite" aria-relevant="additions"></div>
+            <form id="chat-form" class="chat-form">
+              <textarea id="chat-input" rows="3" maxlength="20000" placeholder="Escribe tu mensaje…" aria-label="Mensaje para NEXARO" required></textarea>
+              <div class="chat-actions">
+                <button id="chat-send" class="button button-primary" type="submit" disabled>Enviar</button>
+                <button id="chat-cancel" class="button" type="button" hidden>Detener</button>
+              </div>
+            </form>
+          </section>
+          <div class="notice">La credencial solo se envía al Core local por loopback. El contenido del workspace no se envía automáticamente.</div>
           <div class="git-panel">
             <div class="git-panel-heading"><strong>GIT</strong><button id="git-refresh" class="button button-small" type="button">Actualizar</button></div>
             <pre id="git-overview" aria-live="polite">Abre un repositorio Git y pulsa Actualizar.</pre>
