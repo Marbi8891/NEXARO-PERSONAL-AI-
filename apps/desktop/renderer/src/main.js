@@ -312,6 +312,9 @@ async function openWorkspace() {
     renderTabs();
     activeFileStatus.textContent = "Sin archivo";
     workspaceName.textContent = selected.name;
+    document.querySelector("#terminal-command").disabled = false;
+    document.querySelector("#terminal-form button").disabled = false;
+    document.querySelector("#git-refresh").disabled = false;
     expandedDirectories.clear();
     expandedDirectories.add("");
     await refreshTree();
@@ -1000,6 +1003,23 @@ desktop.onChatStreamEvent(({ streamId, event, payload }) => {
 });
 
 refreshDeviceStatus();
+
+
+remoteWorkspaceSelect.addEventListener("change", openSelectedRemoteWorkspace);
+document.querySelector("#remote-workspace-refresh").addEventListener("click", async () => {
+  try {
+    await loadRemoteWorkspaces();
+    remoteWorkspaceStatus.textContent = "Lista de workspaces actualizada.";
+  } catch (error) {
+    remoteWorkspaceStatus.textContent = error.message;
+  }
+});
+document.querySelector("#remote-workspace-create").addEventListener("click", createRemoteWorkspace);
+document.querySelector("#template-preview").addEventListener("click", previewSelectedTemplate);
+document.querySelector("#template-create").addEventListener("click", instantiateSelectedTemplate);
+document.querySelector("#patch-generate-form").addEventListener("submit", generatePatchFromPrompt);
+patchApproveButton.addEventListener("click", approvePendingPatch);
+document.querySelector("#patch-close").addEventListener("click", closePatchReview);
 
 document.querySelector("#open-workspace").addEventListener("click", openWorkspace);
 document.querySelector("#welcome-open").addEventListener("click", openWorkspace);
