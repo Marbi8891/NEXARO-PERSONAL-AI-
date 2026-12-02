@@ -124,6 +124,7 @@ def test_pairing_mutations_require_allowed_origin(logged_in: Factory, app: objec
         web.post("/api/desktop/pairings/approve", json={"user_code": "ABCDEFGH"}).status_code == 403
     )
 
+
 def test_expired_pairing_cannot_be_approved_or_consumed(
     logged_in: Factory, app: object, database: object
 ) -> None:
@@ -159,9 +160,7 @@ def test_disabled_user_cannot_consume_approved_pairing(
 ) -> None:
     web = logged_in("desktop-disabled@example.com")
     electron = TestClient(app)
-    started = electron.post(
-        "/api/desktop/pairings", json={"device_name": "IDE"}, headers=HEADERS
-    )
+    started = electron.post("/api/desktop/pairings", json={"device_name": "IDE"}, headers=HEADERS)
     pairing = started.json()
     assert (
         web.post(
@@ -190,9 +189,7 @@ def test_user_cannot_revoke_another_users_device(logged_in: Factory, app: object
     owner = logged_in("desktop-device-owner@example.com")
     other = logged_in("desktop-device-other@example.com")
     electron = TestClient(app)
-    started = electron.post(
-        "/api/desktop/pairings", json={"device_name": "IDE"}, headers=HEADERS
-    )
+    started = electron.post("/api/desktop/pairings", json={"device_name": "IDE"}, headers=HEADERS)
     pairing = started.json()
     assert (
         owner.post(
