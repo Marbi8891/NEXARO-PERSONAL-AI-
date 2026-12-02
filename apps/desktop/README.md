@@ -33,17 +33,21 @@ npm run build
 - Abrir una carpeta local como workspace.
 - Explorador de directorios y archivos.
 - Editor CodeMirror 6 con Python, JavaScript/TypeScript, HTML, CSS, JSON y Markdown.
-- Pestañas y guardado con Ctrl+S.\n- Panel Git de solo lectura: estado, resumen de cambios y últimos cinco commits.
+- Pestañas y guardado con Ctrl+S.
+- Panel Git de solo lectura: estado, resumen de cambios y últimos cinco commits.
 - Terminal PowerShell de ejecución manual, limitada a 120 segundos y 1 MB de salida.
 
 ## Límites conocidos
 
-- No incluye conexión a NEXARO AI Core todavía.\n- La integración Git es de consulta; no permite stage, commit, checkout, push ni pull.
-- No incluye Git UI, LSP, DAP ni instalador.
+- No incluye conexión a NEXARO AI Core todavía.
+- La integración Git es de consulta; no permite stage, commit, checkout, push ni pull.
+- No incluye operaciones Git de escritura, LSP, DAP ni instalador.
 - La terminal ejecuta un comando por proceso; no es una PTY interactiva persistente.
 - La terminal es una herramienta manual local. No está expuesta como shell para agentes.
 - Los archivos mayores de 1 MB no se abren en el editor.
 - El explorador oculta carpetas que empiezan por punto, .git y node_modules.
 - No ejecutar esta versión con proyectos o archivos no confiables sin revisar primero el modelo de seguridad.
 
-La ejecución de comandos manuales tiene los permisos del usuario de Windows. Comprueba el comando antes de ejecutarlo.\n\nEl workspace es una carpeta local de confianza del usuario, no un sandbox. No abras proyectos no confiables ni ejecutes scripts de procedencia dudosa. La terminal requiere confirmación nativa antes de cada comando.
+La ejecución de comandos manuales tiene los permisos del usuario de Windows. Comprueba el comando antes de ejecutarlo.
+
+El workspace es una carpeta local de confianza del usuario, no un sandbox. No abras proyectos no confiables ni ejecutes scripts de procedencia dudosa. La terminal requiere confirmación nativa antes de cada comando.
