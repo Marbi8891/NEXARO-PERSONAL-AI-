@@ -351,3 +351,34 @@ def test_workspace_broker_rejects_symlink_parent_directories(
     )
     assert response.status_code == 422
     assert not target.exists()
+
+
+def test_workspaces_cannot_overlap_between_users(
+    logged_in: Any, settings: Any
+) -> None:
+    ana = logged_in("workspace-overlap-a@example.com")
+    bob = logged_in("workspace-overlap-b@example.com")
+    parent = settings.workspace_root / "shared-parent"
+    child = parent / "child"
+    child.mkdir(parents=True, exist_ok=True)
+
+    owned = ana.post(
+        BASE,
+        json={"name": "Workspace hijo", "relative_path": "shared-parent/child"},
+        headers=HEADERS,
+    )
+    assert owned.status_code == 201, owned.text
+
+    nested = bob.post(
+        BASE,
+        json={"name": "Workspace anidado", "relative_path": "shared-parent/child/subdir"},
+        headers=HEADERS,
+    )
+    parent_claim = bob.post(
+        BASE,
+        json={"name": "Workspace padre", "relative_path": "shared-parent"},
+        headers=HEADERS,
+    )
+    assert nested.status_code == 422
+    assert parent_claim.status_code == 422
+    assert bob.get(f"{BASE}/{owned.json()['id']}").status_code == 404
