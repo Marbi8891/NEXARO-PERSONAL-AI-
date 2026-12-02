@@ -233,9 +233,11 @@ def create_app(
                         raise HTTPException(400, "Invalid Content-Length") from None
                     if declared_length < 0 or declared_length > MAX_BODY:
                         raise HTTPException(413, "Request too large")
-                raw = await request.body()
-                if len(raw) > MAX_BODY:
-                    raise HTTPException(413, "Request too large")
+                raw = bytearray()
+                async for chunk in request.stream():
+                    if len(raw) + len(chunk) > MAX_BODY:
+                        raise HTTPException(413, "Request too large")
+                    raw.extend(chunk)
                 try:
                     body = json.loads(raw)
                 except ValueError:
