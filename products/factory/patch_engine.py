@@ -174,6 +174,65 @@ def list_workspaces(db: sqlite3.Connection, user_id: str) -> list[dict[str, Any]
     return [dict(row) for row in rows]
 
 
+
+def list_workspace_files(
+    db: sqlite3.Connection,
+    user_id: str,
+    workspace_id: str,
+    root: Path,
+    relative_directory: str = "",
+) -> list[dict[str, Any]]:
+    record = get_workspace(db, user_id, workspace_id)
+    workspace = _workspace_path(root, record["relative_path"])
+    directory = (
+        workspace
+        if not relative_directory
+        else _file_path(workspace, _safe_relative_path(relative_directory), allow_missing=False)
+    )
+    if not directory.is_dir():
+        raise PatchError("La ruta solicitada no es un directorio")
+    items: list[dict[str, Any]] = []
+    for child in sorted(directory.iterdir(), key=lambda item: (not item.is_dir(), item.name.casefold())):
+        if child.is_symlink() or child.name.casefold() in BLOCKED_COMPONENTS or child.name.casefold().startswith(".env"):
+            continue
+        relative = child.relative_to(workspace).as_posix()
+        try:
+            _safe_relative_path(relative)
+        except PatchError:
+            continue
+        if child.is_dir():
+            items.append({"path": relative, "kind": "directory"})
+        elif child.is_file():
+            stat = child.stat()
+            items.append({"path": relative, "kind": "file", "size_bytes": stat.st_size})
+        if len(items) >= 500:
+            break
+    return items
+
+
+def read_workspace_file(
+    db: sqlite3.Connection,
+    user_id: str,
+    workspace_id: str,
+    root: Path,
+    relative_path: str,
+) -> dict[str, Any]:
+    record = get_workspace(db, user_id, workspace_id)
+    workspace = _workspace_path(root, record["relative_path"])
+    relative = _safe_relative_path(relative_path)
+    target = _file_path(workspace, relative, allow_missing=False)
+    if not target.is_file():
+        raise PatchError("La ruta no es un archivo regular")
+    data = target.read_bytes()
+    if len(data) > MAX_FILE_BYTES:
+        raise PatchError(f"El archivo supera {MAX_FILE_BYTES} bytes")
+    try:
+        content = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise PatchError("Solo se admiten archivos UTF-8") from None
+    return {"path": relative, "content": content, "sha256": _sha(data), "size_bytes": len(data)}
+
+
 def _prepare_operations(
     workspace: Path, operations: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
