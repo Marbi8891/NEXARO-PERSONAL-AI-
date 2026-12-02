@@ -15,7 +15,7 @@ MAX_DECODED_BYTES = 4_096
 
 _SEVERITY = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 _DESTRUCTIVE = re.compile(
-    r"(?:\brm\s+-rf\s+/(?:\s|["']|$)|\brm\s+-rf\s+--no-preserve-root\b|"
+    r"(?:\brm\s+-rf\s+/(?:\s|$)|\brm\s+-rf\s+--no-preserve-root\b|"
     r"\bdel\s+/s\s+/q\s+[a-z]:\\|\bformat\s+[a-z]:|"
     r"\bremove-item\b.*\b-recurse\b.*\-force)",
     re.IGNORECASE,
@@ -178,6 +178,20 @@ def _python_analysis(source: str) -> tuple[list[dict[str, Any]], list[dict[str, 
                     line,
                 )
             )
+
+    if executed_destructive and not destructive_literals:
+        call = next(
+            node for name, node in calls if name in sinks and passes_destructive_command(node)
+        )
+        findings.append(
+            _finding(
+                "COMMAND-DESTRUCTIVE-001",
+                "critical",
+                "Comando destructivo detectado",
+                "Los argumentos de una llamada de ejecución contienen un comando destructivo.",
+                getattr(call, "lineno", None),
+            )
+        )
 
     if destructive_literals:
         executed = executed_destructive
