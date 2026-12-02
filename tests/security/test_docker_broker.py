@@ -13,22 +13,21 @@ CONTAINER_ID = "a" * 64
 class FakeDocker:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str]] = []
+        self.list_items: list[dict] = []
+        self.inspect_data: dict = {}
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.calls.append((request.method, request.url.path))
         if request.method == "GET" and request.url.path == "/containers/json":
-            return httpx.Response(200, json=[])
+            return httpx.Response(200, json=self.list_items)
+        if request.method == "GET" and request.url.path.endswith("/json"):
+            return httpx.Response(200, json=self.inspect_data)
         if request.method == "POST" and request.url.path == "/containers/create":
             return httpx.Response(201, json={"Id": CONTAINER_ID})
         if request.method == "POST":
             return httpx.Response(204)
         if request.method == "DELETE":
             return httpx.Response(204)
-        if request.method == "GET" and request.url.path.endswith("/json"):
-            return httpx.Response(200, json={
-                "Config": {"Image": IMAGE, "Labels": {"nexaro.sandbox": "1"}},
-                "State": {"Running": True},
-            })
         if request.method == "GET" and request.url.path.endswith("/logs"):
             return httpx.Response(200, content=b"")
         return httpx.Response(404)
@@ -154,5 +153,74 @@ def test_rejects_unmanaged_container_id(client, docker):
     response = client.delete(
         f"/containers/{CONTAINER_ID}?force=1&v=1", headers=auth()
     )
+    assert response.status_code == 404
+    assert not any(method == "DELETE" for method, _ in docker.calls)
+
+def test_broker_adopts_only_revalidated_sandbox_containers(docker: FakeDocker):
+    docker.list_items = [{
+        "Id": CONTAINER_ID,
+        "Image": IMAGE,
+        "Labels": {"nexaro.sandbox": "1"},
+    }]
+    docker.inspect_data = {
+        "Config": {
+            "Image": IMAGE,
+            "Labels": {"nexaro.sandbox": "1"},
+            "User": "65534:65534",
+            "Cmd": ["python", "-I", "-B", "/opt/nexaro/run.py"],
+        },
+        "HostConfig": {
+            "NetworkMode": "none",
+            "ReadonlyRootfs": True,
+            "Privileged": False,
+            "CapDrop": ["ALL"],
+            "SecurityOpt": ["no-new-privileges"],
+            "Memory": 512 * 1024**2,
+            "MemorySwap": 512 * 1024**2,
+            "NanoCpus": 1_000_000_000,
+            "PidsLimit": 64,
+            "Binds": [],
+            "Devices": [],
+        },
+        "Mounts": [],
+    }
+    app = create_app(
+        token=TOKEN, image=IMAGE, memory_bytes=512 * 1024**2,
+        cpu_nanos=1_000_000_000, pids_limit=64,
+        transport=httpx.MockTransport(docker),
+    )
+    with TestClient(app) as test_client:
+        response = test_client.delete(
+            f"/containers/{CONTAINER_ID}?force=1&v=1", headers=auth()
+        )
+    assert response.status_code == 204
+    assert ("DELETE", f"/containers/{CONTAINER_ID}") in docker.calls
+
+
+def test_broker_does_not_adopt_privileged_container(docker: FakeDocker):
+    docker.list_items = [{
+        "Id": CONTAINER_ID,
+        "Image": IMAGE,
+        "Labels": {"nexaro.sandbox": "1"},
+    }]
+    docker.inspect_data = {
+        "Config": {
+            "Image": IMAGE,
+            "Labels": {"nexaro.sandbox": "1"},
+            "User": "65534:65534",
+            "Cmd": ["python", "-I", "-B", "/opt/nexaro/run.py"],
+        },
+        "HostConfig": {"Privileged": True},
+        "Mounts": [],
+    }
+    app = create_app(
+        token=TOKEN, image=IMAGE, memory_bytes=512 * 1024**2,
+        cpu_nanos=1_000_000_000, pids_limit=64,
+        transport=httpx.MockTransport(docker),
+    )
+    with TestClient(app) as test_client:
+        response = test_client.delete(
+            f"/containers/{CONTAINER_ID}?force=1&v=1", headers=auth()
+        )
     assert response.status_code == 404
     assert not any(method == "DELETE" for method, _ in docker.calls)
