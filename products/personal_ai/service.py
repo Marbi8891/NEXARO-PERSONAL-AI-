@@ -15,13 +15,13 @@ from ai_gateway.router import ROUTER_MODEL, select_model
 from ai_gateway.schemas import ChatMessage, CompletionRequest
 from ai_gateway.streaming import stream_completion
 from nexaro_core.database import Database, begin_write
-from nexaro_core.timeseries import fill_days, last_days
 from nexaro_core.security.prompt_injection import (
     OUTPUT_BLOCK_MESSAGE,
     OUTPUT_GUARD_HOLDBACK_CHARS,
     inspect_output,
     inspect_prompt,
 )
+from nexaro_core.timeseries import fill_days, last_days
 
 from products.personal_ai import attachments as att
 from products.personal_ai import documents as docs
