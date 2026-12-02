@@ -1,0 +1,481 @@
+"""Workspace Broker y Patch Engine supervisado (ADR-0043).
+
+Los agentes solo proponen PatchSets. Este módulo valida rutas y hashes, registra la aprobación
+ligada al hash exacto, crea una copia de recuperación y aplica escrituras atómicas.
+"""
+from __future__ import annotations
+
+import difflib
+import hashlib
+import json
+import os
+import re
+import shutil
+import sqlite3
+import tempfile
+import uuid
+from datetime import datetime, timedelta, timezone
+from pathlib import Path, PurePosixPath
+from typing import Any
+
+MAX_OPERATIONS = 50
+MAX_FILE_BYTES = 256_000
+MAX_TOTAL_BYTES = 1_000_000
+MAX_PATCH_JSON_BYTES = 1_500_000
+HASH = re.compile(r"^[0-9a-f]{64}$")
+TASK_ID = re.compile(r"^[A-Za-z0-9_.:-]{0,64}$")
+BLOCKED_COMPONENTS = {
+    ".git", ".nexaro", ".ssh", ".venv", "venv", "node_modules", "__pycache__",
+    "secrets", "credentials",
+}
+
+
+class PatchError(Exception):
+    """Error de validación apto para devolver a la API."""
+
+
+class WorkspaceNotFoundError(PatchError):
+    pass
+
+
+class PatchNotFoundError(PatchError):
+    pass
+
+
+class PatchConflictError(PatchError):
+    pass
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _canonical(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def _safe_relative_path(value: Any) -> str:
+    if not isinstance(value, str) or not value or len(value) > 240:
+        raise PatchError("Ruta no válida")
+    if value.startswith(("/", "\\")) or "\\" in value or "\x00" in value:
+        raise PatchError("La ruta debe ser relativa y usar separadores POSIX")
+    if re.match(r"^[A-Za-z]:", value):
+        raise PatchError("No se permiten rutas con unidad de disco")
+    parts = value.split("/")
+    if any(part in {"", ".", ".."} for part in parts):
+        raise PatchError("La ruta contiene componentes no permitidos")
+    for part in parts:
+        lower = part.casefold()
+        if lower in BLOCKED_COMPONENTS or lower.startswith(".env"):
+            raise PatchError("La ruta apunta a un archivo o directorio protegido")
+        if lower in {"id_rsa", "id_ed25519", "credentials.json"}:
+            raise PatchError("La ruta apunta a credenciales")
+        if lower.endswith((".pem", ".key", ".p12", ".pfx", ".db", ".sqlite", ".sqlite3")):
+            raise PatchError("No se permiten secretos, claves ni bases de datos")
+    return str(PurePosixPath(*parts))
+
+
+def _workspace_path(root: Path, relative: str) -> Path:
+    if root.is_symlink():
+        raise PatchError("El directorio raíz de workspaces no puede ser un enlace simbólico")
+    root.mkdir(parents=True, exist_ok=True)
+    resolved_root = root.resolve(strict=True)
+    current = resolved_root
+    for part in relative.split("/"):
+        current = current / part
+        if current.is_symlink():
+            raise PatchError("El workspace contiene un enlace simbólico")
+    resolved = current.resolve(strict=False)
+    try:
+        resolved.relative_to(resolved_root)
+    except ValueError:
+        raise PatchError("La ruta sale del directorio de workspaces") from None
+    return resolved
+
+
+def _file_path(workspace: Path, relative: str, *, allow_missing: bool) -> Path:
+    current = workspace
+    parts = relative.split("/")
+    for index, part in enumerate(parts):
+        current = current / part
+        if current.is_symlink():
+            raise PatchError("No se permiten enlaces simbólicos en el workspace")
+        if current.exists() and index < len(parts) - 1 and not current.is_dir():
+            raise PatchError("Un componente de la ruta no es un directorio")
+        if not current.exists() and not allow_missing and index == len(parts) - 1:
+            raise PatchConflictError(f"No existe el archivo base: {relative}")
+    resolved = current.resolve(strict=False)
+    try:
+        resolved.relative_to(workspace.resolve(strict=True))
+    except ValueError:
+        raise PatchError("La ruta sale del workspace") from None
+    return resolved
+
+
+def create_workspace(
+    db: sqlite3.Connection,
+    user_id: str,
+    root: Path,
+    name: str,
+    project_id: str | None = None,
+    relative_path: str | None = None,
+) -> dict[str, Any]:
+    clean_name = " ".join(name.split())
+    if not clean_name or len(clean_name) > 120:
+        raise PatchError("El nombre del workspace debe tener entre 1 y 120 caracteres")
+    workspace_id = str(uuid.uuid4())
+    created_directory = False
+    if relative_path:
+        relative = _safe_relative_path(relative_path)
+        path = _workspace_path(root, relative)
+        if not path.exists() or not path.is_dir():
+            raise PatchError("El directorio seleccionado no existe dentro de NEXARO_WORKSPACE_ROOT")
+    else:
+        relative = workspace_id
+        path = _workspace_path(root, relative)
+        path.mkdir(parents=False, exist_ok=False)
+        created_directory = True
+    try:
+        db.execute(
+            """INSERT INTO factory_workspaces
+               (id, owner_user_id, project_id, relative_path, name)
+               VALUES (?, ?, ?, ?, ?)""",
+            (workspace_id, user_id, project_id, relative, clean_name),
+        )
+    except Exception:
+        if created_directory:
+            path.rmdir()
+        raise
+    return get_workspace(db, user_id, workspace_id)
+
+
+def get_workspace(db: sqlite3.Connection, user_id: str, workspace_id: str) -> dict[str, Any]:
+    row = db.execute(
+        """SELECT id, project_id, relative_path, name, created_at, updated_at
+           FROM factory_workspaces WHERE id = ? AND owner_user_id = ?""",
+        (workspace_id, user_id),
+    ).fetchone()
+    if row is None:
+        raise WorkspaceNotFoundError(workspace_id)
+    return dict(row)
+
+
+def list_workspaces(db: sqlite3.Connection, user_id: str) -> list[dict[str, Any]]:
+    rows = db.execute(
+        """SELECT id, project_id, relative_path, name, created_at, updated_at
+           FROM factory_workspaces WHERE owner_user_id = ?
+           ORDER BY updated_at DESC, name""",
+        (user_id,),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def _prepare_operations(
+    workspace: Path, operations: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    if not 1 <= len(operations) <= MAX_OPERATIONS:
+        raise PatchError(f"Un PatchSet debe contener entre 1 y {MAX_OPERATIONS} operaciones")
+    prepared: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    total_bytes = 0
+    for item in operations:
+        if not isinstance(item, dict):
+            raise PatchError("Operación de PatchSet no válida")
+        operation = item.get("operation")
+        if operation not in {"add", "modify", "delete"}:
+            raise PatchError("Operación permitida: add, modify o delete")
+        relative = _safe_relative_path(item.get("path"))
+        folded = relative.casefold()
+        if folded in seen:
+            raise PatchError("El PatchSet contiene rutas repetidas")
+        seen.add(folded)
+        reason = str(item.get("reason") or "").strip()
+        if not reason or len(reason) > 500:
+            raise PatchError("Cada archivo necesita una justificación de hasta 500 caracteres")
+        base_hash = item.get("base_sha256")
+        content = item.get("content")
+        content_hash = item.get("content_sha256")
+        target = _file_path(workspace, relative, allow_missing=operation == "add")
+        exists = target.exists()
+        if operation == "add":
+            if exists or base_hash is not None:
+                raise PatchConflictError(f"El archivo que se quiere crear ya existe: {relative}")
+        else:
+            if not exists or target.is_dir():
+                raise PatchConflictError(f"No existe un archivo regular para {relative}")
+            if not isinstance(base_hash, str) or not HASH.fullmatch(base_hash):
+                raise PatchError("modify y delete requieren base_sha256")
+            current = target.read_bytes()
+            if len(current) > MAX_FILE_BYTES:
+                raise PatchError(f"El archivo base supera {MAX_FILE_BYTES} bytes: {relative}")
+            if _sha(current) != base_hash:
+                raise PatchConflictError(f"El archivo cambió desde que se preparó el PatchSet: {relative}")
+            try:
+                current.decode("utf-8")
+            except UnicodeDecodeError:
+                raise PatchError(f"Solo se admiten archivos de texto UTF-8: {relative}") from None
+        if operation == "delete":
+            if content is not None or content_hash is not None:
+                raise PatchError("Una operación delete no puede incluir contenido")
+            clean_content = None
+            clean_hash = None
+        else:
+            if not isinstance(content, str) or "\x00" in content:
+                raise PatchError("El contenido debe ser texto UTF-8")
+            encoded = content.encode("utf-8")
+            if len(encoded) > MAX_FILE_BYTES:
+                raise PatchError(f"El contenido supera {MAX_FILE_BYTES} bytes: {relative}")
+            total_bytes += len(encoded)
+            clean_hash = _sha(encoded)
+            if content_hash != clean_hash:
+                raise PatchError(f"content_sha256 no coincide: {relative}")
+            clean_content = content
+        prepared.append(
+            {
+                "operation": operation,
+                "path": relative,
+                "content": clean_content,
+                "content_sha256": clean_hash,
+                "base_sha256": base_hash,
+                "reason": reason,
+            }
+        )
+    if total_bytes > MAX_TOTAL_BYTES:
+        raise PatchError(f"El PatchSet supera el límite total de {MAX_TOTAL_BYTES} bytes")
+    return prepared
+
+
+def create_patch_set(
+    db: sqlite3.Connection,
+    user_id: str,
+    workspace_id: str,
+    root: Path,
+    *,
+    summary: str,
+    operations: list[dict[str, Any]],
+    task_id: str = "",
+) -> dict[str, Any]:
+    workspace_record = get_workspace(db, user_id, workspace_id)
+    if not isinstance(summary, str) or not summary.strip() or len(summary) > 500:
+        raise PatchError("El resumen debe tener entre 1 y 500 caracteres")
+    if not isinstance(task_id, str) or not TASK_ID.fullmatch(task_id):
+        raise PatchError("task_id no válido")
+    workspace = _workspace_path(root, workspace_record["relative_path"])
+    if not workspace.is_dir():
+        raise WorkspaceNotFoundError(workspace_id)
+    prepared = _prepare_operations(workspace, operations)
+    payload = {"task_id": task_id, "summary": summary.strip(), "operations": prepared}
+    serialized = _canonical(payload)
+    if len(serialized.encode("utf-8")) > MAX_PATCH_JSON_BYTES:
+        raise PatchError("El PatchSet supera el tamaño máximo")
+    patch_hash = _sha(serialized.encode("utf-8"))
+    patch_id = str(uuid.uuid4())
+    expires = (datetime.now(timezone.utc) + timedelta(hours=24)).isoformat()
+    db.execute(
+        """INSERT INTO factory_patch_sets
+           (id, workspace_id, owner_user_id, task_id, summary, patch_json, patch_hash, expires_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+        (patch_id, workspace_id, user_id, task_id, summary.strip(), serialized, patch_hash, expires),
+    )
+    return get_patch_set(db, user_id, workspace_id, patch_id)
+
+
+def _patch_row(
+    db: sqlite3.Connection, user_id: str, workspace_id: str, patch_id: str
+) -> sqlite3.Row:
+    row = db.execute(
+        """SELECT * FROM factory_patch_sets
+           WHERE id = ? AND workspace_id = ? AND owner_user_id = ?""",
+        (patch_id, workspace_id, user_id),
+    ).fetchone()
+    if row is None:
+        raise PatchNotFoundError(patch_id)
+    return row
+
+
+def get_patch_set(
+    db: sqlite3.Connection, user_id: str, workspace_id: str, patch_id: str
+) -> dict[str, Any]:
+    row = _patch_row(db, user_id, workspace_id, patch_id)
+    result = dict(row)
+    result["patch"] = json.loads(result.pop("patch_json"))
+    return result
+
+
+def patch_diff(
+    db: sqlite3.Connection, user_id: str, workspace_id: str, patch_id: str, root: Path
+) -> str:
+    patch = get_patch_set(db, user_id, workspace_id, patch_id)
+    workspace_record = get_workspace(db, user_id, workspace_id)
+    workspace = _workspace_path(root, workspace_record["relative_path"])
+    chunks: list[str] = []
+    for operation in patch["patch"]["operations"]:
+        relative = operation["path"]
+        target = _file_path(workspace, relative, allow_missing=True)
+        old = target.read_text(encoding="utf-8").splitlines(keepends=True) if target.is_file() else []
+        new = (operation["content"] or "").splitlines(keepends=True)
+        if operation["operation"] == "delete":
+            new = []
+        chunks.extend(
+            difflib.unified_diff(
+                old, new, fromfile=f"a/{relative}", tofile=f"b/{relative}", lineterm=""
+            )
+        )
+    return "\n".join(chunks)[:300_000]
+
+
+def approve_patch_set(
+    db: sqlite3.Connection,
+    user_id: str,
+    workspace_id: str,
+    patch_id: str,
+    patch_hash: str,
+) -> dict[str, Any]:
+    row = _patch_row(db, user_id, workspace_id, patch_id)
+    if row["status"] != "pending_approval":
+        raise PatchError("El PatchSet ya no está pendiente de aprobación")
+    if row["expires_at"] < _now():
+        db.execute("UPDATE factory_patch_sets SET status = 'expired' WHERE id = ?", (patch_id,))
+        raise PatchError("La propuesta ha caducado; genera un PatchSet nuevo")
+    if not HASH.fullmatch(patch_hash) or patch_hash != row["patch_hash"]:
+        raise PatchError("El hash aprobado no coincide con la propuesta")
+    db.execute(
+        """UPDATE factory_patch_sets
+           SET status = 'approved', approved_hash = ?, approved_at = CURRENT_TIMESTAMP
+           WHERE id = ? AND owner_user_id = ? AND status = 'pending_approval'""",
+        (patch_hash, patch_id, user_id),
+    )
+    return get_patch_set(db, user_id, workspace_id, patch_id)
+
+
+def _restore_backup(workspace: Path, backup_dir: Path) -> None:
+    manifest_path = backup_dir / "manifest.json"
+    if not manifest_path.is_file():
+        raise PatchError("No existe el manifiesto de recuperación del PatchSet")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    for entry in reversed(manifest):
+        relative = _safe_relative_path(entry["path"])
+        target = _file_path(workspace, relative, allow_missing=True)
+        if entry["existed"]:
+            source = backup_dir / "files" / Path(*relative.split("/"))
+            if not source.is_file():
+                raise PatchError(f"Falta una copia de recuperación: {relative}")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(dir=target.parent, prefix=".nexaro-restore-", delete=False) as tmp:
+                tmp.write(source.read_bytes())
+                tmp.flush()
+                os.fsync(tmp.fileno())
+                temporary = Path(tmp.name)
+            os.replace(temporary, target)
+        elif target.exists():
+            target.unlink()
+
+
+def apply_patch_set(
+    db: sqlite3.Connection,
+    user_id: str,
+    workspace_id: str,
+    patch_id: str,
+    root: Path,
+    backup_root: Path,
+    approved_hash: str,
+) -> dict[str, Any]:
+    row = _patch_row(db, user_id, workspace_id, patch_id)
+    if row["status"] != "approved" or row["approved_hash"] != row["patch_hash"]:
+        raise PatchError("El PatchSet no tiene una aprobación válida")
+    if approved_hash != row["patch_hash"]:
+        raise PatchError("El hash solicitado no coincide con el aprobado")
+    if row["expires_at"] < _now():
+        db.execute("UPDATE factory_patch_sets SET status = 'expired' WHERE id = ?", (patch_id,))
+        raise PatchError("La aprobación ha caducado")
+    workspace_record = get_workspace(db, user_id, workspace_id)
+    workspace = _workspace_path(root, workspace_record["relative_path"])
+    payload = json.loads(row["patch_json"])
+    operations = _prepare_operations(workspace, payload["operations"])
+    backup_root.mkdir(parents=True, exist_ok=True)
+    if backup_root.is_symlink():
+        raise PatchError("El directorio de copias no puede ser un enlace simbólico")
+    backup_dir = backup_root / patch_id
+    backup_dir.mkdir(exist_ok=False)
+    manifest: list[dict[str, Any]] = []
+    try:
+        for operation in operations:
+            relative = operation["path"]
+            target = _file_path(workspace, relative, allow_missing=True)
+            existed = target.exists()
+            manifest.append({"path": relative, "existed": existed})
+            if existed:
+                backup = backup_dir / "files" / Path(*relative.split("/"))
+                backup.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(target, backup)
+        (backup_dir / "manifest.json").write_text(_canonical(manifest), encoding="utf-8")
+        db.execute(
+            "UPDATE factory_patch_sets SET status = 'applying' WHERE id = ? AND status = 'approved'",
+            (patch_id,),
+        )
+        db.commit()
+        try:
+            for operation in operations:
+                target = _file_path(workspace, operation["path"], allow_missing=True)
+                if operation["operation"] == "delete":
+                    target.unlink()
+                    continue
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with tempfile.NamedTemporaryFile(
+                    dir=target.parent, prefix=".nexaro-patch-", delete=False
+                ) as tmp:
+                    tmp.write(operation["content"].encode("utf-8"))
+                    tmp.flush()
+                    os.fsync(tmp.fileno())
+                    temporary = Path(tmp.name)
+                os.replace(temporary, target)
+            db.execute(
+                """UPDATE factory_patch_sets SET status = 'applied', applied_at = CURRENT_TIMESTAMP
+                   WHERE id = ? AND status = 'applying'""",
+                (patch_id,),
+            )
+        except Exception as error:
+            _restore_backup(workspace, backup_dir)
+            db.execute(
+                """UPDATE factory_patch_sets SET status = 'failed', failure_reason = ?
+                   WHERE id = ?""",
+                (type(error).__name__, patch_id),
+            )
+            raise
+    except PatchConflictError:
+        db.execute(
+            "UPDATE factory_patch_sets SET status = 'conflict' WHERE id = ?",
+            (patch_id,),
+        )
+        raise
+    finally:
+        if backup_dir.exists():
+            shutil.rmtree(backup_dir, ignore_errors=True)
+    return get_patch_set(db, user_id, workspace_id, patch_id)
+
+
+def recover_incomplete_patches(
+    db: sqlite3.Connection, root: Path, backup_root: Path
+) -> int:
+    rows = db.execute(
+        """SELECT p.id, p.workspace_id, w.relative_path
+           FROM factory_patch_sets p JOIN factory_workspaces w ON w.id = p.workspace_id
+           WHERE p.status = 'applying'"""
+    ).fetchall()
+    recovered = 0
+    for row in rows:
+        workspace = _workspace_path(root, row["relative_path"])
+        backup_dir = backup_root / row["id"]
+        _restore_backup(workspace, backup_dir)
+        db.execute(
+            """UPDATE factory_patch_sets SET status = 'failed',
+               failure_reason = 'recovered_after_restart' WHERE id = ?""",
+            (row["id"],),
+        )
+        shutil.rmtree(backup_dir, ignore_errors=True)
+        recovered += 1
+    return recovered
