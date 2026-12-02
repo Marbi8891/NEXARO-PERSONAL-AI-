@@ -359,6 +359,28 @@ const devicePairingExpiry = document.querySelector("#device-pairing-expiry");
 const devicePairingCheck = document.querySelector("#device-pairing-check");
 const devicePairingCancel = document.querySelector("#device-pairing-cancel");
 const deviceDisconnectButton = document.querySelector("#device-disconnect");
+const chatStatus = document.querySelector("#chat-status");
+const chatMessages = document.querySelector("#chat-messages");
+const chatForm = document.querySelector("#chat-form");
+const chatInput = document.querySelector("#chat-input");
+const chatSendButton = document.querySelector("#chat-send");
+const chatCancelButton = document.querySelector("#chat-cancel");
+const chatNewButton = document.querySelector("#chat-new");
+const chatConversations = document.querySelector("#chat-conversations");
+
+let chatAvailable = false;
+let activeChatStreamId = null;
+let activeAssistantMessage = null;
+let currentConversationId = null;
+
+function setChatAvailability(available, message) {
+  chatAvailable = available;
+  chatStatus.textContent = message;
+  chatInput.disabled = !available || Boolean(activeChatStreamId);
+  chatSendButton.disabled = !available || Boolean(activeChatStreamId);
+  chatNewButton.disabled = !available || Boolean(activeChatStreamId);
+  chatConversations.disabled = !available || Boolean(activeChatStreamId);
+}
 
 function showDevicePairing(visible) {
   devicePairingPanel.hidden = !visible;
@@ -367,35 +389,43 @@ function showDevicePairing(visible) {
 
 async function refreshDeviceStatus() {
   deviceStatus.textContent = "Comprobando cuenta…";
+  setChatAvailability(false, "Comprobando la cuenta vinculada…");
   deviceConnectButton.hidden = true;
   deviceDisconnectButton.hidden = true;
   try {
     const result = await desktop.getDeviceStatus();
     if (!result.storageAvailable) {
       deviceStatus.textContent = result.error || "El almacén seguro del sistema no está disponible.";
+      setChatAvailability(false, "El almacén seguro no está disponible.");
       deviceConnectButton.hidden = true;
       return;
     }
     if (!result.paired) {
       deviceStatus.textContent = "No hay una cuenta vinculada. La credencial se guardará cifrada con el almacén del sistema.";
+      setChatAvailability(false, "Vincula tu cuenta NEXARO para utilizar el chat.");
       deviceConnectButton.hidden = false;
       return;
     }
     if (result.authenticated === true) {
       deviceStatus.textContent = result.email ? "Cuenta vinculada: " + result.email : "Cuenta vinculada y autenticada.";
       deviceDisconnectButton.hidden = false;
+      setChatAvailability(true, "Conectado al Core local. Las conversaciones se guardan en tu cuenta.");
+      await loadChatConversations();
       return;
     }
     if (result.authenticated === false) {
       deviceStatus.textContent = "La credencial ha caducado o se ha revocado. Vuelve a vincular la cuenta.";
+      setChatAvailability(false, "La credencial ha caducado o se ha revocado.");
       deviceConnectButton.hidden = false;
       deviceDisconnectButton.hidden = false;
       return;
     }
     deviceStatus.textContent = "Credencial guardada. No se pudo comprobar el Core: " + (result.error || "sin conexión");
+    setChatAvailability(false, "No se puede conectar con NEXARO AI Core.");
     deviceDisconnectButton.hidden = false;
   } catch (error) {
     deviceStatus.textContent = error.message;
+    setChatAvailability(false, "No se ha podido comprobar la cuenta.");
     deviceConnectButton.hidden = false;
     deviceDisconnectButton.hidden = false;
   }
@@ -472,6 +502,144 @@ deviceDisconnectButton.addEventListener("click", async () => {
     deviceStatus.textContent = error.message;
   } finally {
     deviceDisconnectButton.disabled = false;
+  }
+});
+
+function appendChatMessage(role, content = "", isError = false) {
+  const message = document.createElement("div");
+  message.className = "chat-message " + (role === "user" ? "user" : "assistant");
+  if (isError) message.classList.add("error");
+  message.textContent = content;
+  chatMessages.append(message);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+  return message;
+}
+
+async function loadChatConversations() {
+  try {
+    const result = await desktop.listConversations();
+    const conversations = Array.isArray(result.conversations) ? result.conversations : [];
+    chatConversations.replaceChildren();
+    const newOption = document.createElement("option");
+    newOption.value = "";
+    newOption.textContent = "Nueva conversación";
+    chatConversations.append(newOption);
+    for (const conversation of conversations) {
+      const option = document.createElement("option");
+      option.value = conversation.id;
+      const title = conversation.title || conversation.preview || "Conversación";
+      option.textContent = title.slice(0, 72);
+      chatConversations.append(option);
+    }
+    chatConversations.value = currentConversationId || "";
+  } catch (error) {
+    chatStatus.textContent = "No se pudieron cargar las conversaciones: " + error.message;
+  }
+}
+
+async function loadChatConversation(conversationId) {
+  try {
+    const result = await desktop.getConversation(conversationId);
+    currentConversationId = conversationId;
+    chatMessages.replaceChildren();
+    for (const message of result.messages || []) {
+      if (message.role === "user" || message.role === "assistant") {
+        appendChatMessage(message.role, message.content || "");
+      }
+    }
+    chatConversations.value = conversationId;
+    chatStatus.textContent = "Conversación cargada.";
+  } catch (error) {
+    chatStatus.textContent = "No se pudo abrir la conversación: " + error.message;
+  }
+}
+
+chatConversations.addEventListener("change", async () => {
+  const conversationId = chatConversations.value;
+  if (!conversationId) {
+    currentConversationId = null;
+    chatMessages.replaceChildren();
+    chatStatus.textContent = "Nueva conversación.";
+    return;
+  }
+  await loadChatConversation(conversationId);
+});
+
+chatNewButton.addEventListener("click", () => {
+  currentConversationId = null;
+  chatConversations.value = "";
+  chatMessages.replaceChildren();
+  chatStatus.textContent = "Nueva conversación.";
+  chatInput.focus();
+});
+
+chatForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const message = chatInput.value.trim();
+  if (!message || !chatAvailable || activeChatStreamId) return;
+
+  const streamId = window.crypto.randomUUID();
+  activeChatStreamId = streamId;
+  appendChatMessage("user", message);
+  activeAssistantMessage = appendChatMessage("assistant", "");
+  chatInput.value = "";
+  setChatAvailability(true, "Generando respuesta…");
+  chatCancelButton.hidden = false;
+
+  try {
+    await desktop.startChatStream({
+      streamId,
+      message,
+      agent: "tutor",
+      conversationId: currentConversationId,
+    });
+  } catch (error) {
+    activeChatStreamId = null;
+    if (activeAssistantMessage) {
+      activeAssistantMessage.textContent = error.message;
+      activeAssistantMessage.classList.add("error");
+    }
+    chatCancelButton.hidden = true;
+    setChatAvailability(chatAvailable, "No se pudo iniciar la respuesta.");
+  }
+});
+
+chatCancelButton.addEventListener("click", async () => {
+  if (!activeChatStreamId) return;
+  chatCancelButton.disabled = true;
+  chatStatus.textContent = "Deteniendo generación…";
+  try {
+    await desktop.cancelChatStream(activeChatStreamId);
+  } catch (error) {
+    chatStatus.textContent = error.message;
+  } finally {
+    chatCancelButton.disabled = false;
+  }
+});
+
+desktop.onChatStreamEvent(({ streamId, event, payload }) => {
+  if (streamId !== activeChatStreamId) return;
+  if (event === "start") {
+    currentConversationId = payload.conversation_id;
+    chatConversations.value = currentConversationId;
+    chatStatus.textContent = "Respuesta en curso…";
+  } else if (event === "token") {
+    if (activeAssistantMessage) activeAssistantMessage.textContent += payload.content;
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  } else if (event === "done") {
+    activeChatStreamId = null;
+    chatCancelButton.hidden = true;
+    setChatAvailability(chatAvailable, "Respuesta completada.");
+    loadChatConversations();
+  } else if (event === "error") {
+    activeChatStreamId = null;
+    chatCancelButton.hidden = true;
+    const message = payload.message || payload.error || payload.detail || "Error al generar la respuesta.";
+    if (activeAssistantMessage) {
+      activeAssistantMessage.textContent = message;
+      activeAssistantMessage.classList.add("error");
+    }
+    setChatAvailability(chatAvailable, message);
   }
 });
 
