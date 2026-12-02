@@ -2,7 +2,12 @@
 
 import pytest
 
-from ai_gateway.router import analyze_complexity, classify_task, select_model
+from ai_gateway.router import (
+    analyze_complexity,
+    classify_task,
+    select_model,
+    temperature_for_task,
+)
 
 INSTALLED = [
     {"name": "qwen2.5:3b"},
@@ -74,3 +79,11 @@ def test_high_complexity_general_request_prefers_reasoning_capable_model() -> No
     routing = select_model(message, INSTALLED)
     assert routing.complexity in {"high", "very_high"}
     assert routing.model == "gemma3:4b"
+
+
+@pytest.mark.parametrize(
+    ("task", "temperature"),
+    [("coding", 0.2), ("writing", 0.7), ("reasoning", 0.3), ("general", 0.5)],
+)
+def test_temperature_defaults_follow_task(task: str, temperature: float) -> None:
+    assert temperature_for_task(task) == temperature
