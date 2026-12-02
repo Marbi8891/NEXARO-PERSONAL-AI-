@@ -251,7 +251,9 @@ def test_router_candidates_skip_models_no_longer_installed() -> None:
     assert [item.model for item in provider.requests] == ["m2"]
 
 
-def test_router_telemetry_records_task_complexity_and_fallback_rank(caplog: pytest.LogCaptureFixture) -> None:
+def test_router_telemetry_records_task_complexity_and_fallback_rank(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
     import logging
 
     provider = ModelListingProvider("local", ProviderError("primary failed"))
