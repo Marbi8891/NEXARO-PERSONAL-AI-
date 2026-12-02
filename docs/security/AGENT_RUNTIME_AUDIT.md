@@ -1,0 +1,30 @@
+# Auditoría del sistema de agentes y ejecución
+
+Fecha: 2026-12-02  
+Base auditada: `main` en `2a05b5e0b1289a105660b5c0f90846ad8c71c5a6`  
+Rama de trabajo: `security/agent-runtime-audit`
+
+## Hallazgos confirmados en el código de main
+
+1. **Los agentes no tienen ejecución de herramientas de desarrollo.** `products/personal_ai/agents.py` declara agentes general, developer, security, research, productivity, data y tutor. La única herramienta registrada es `documents`; los perfiles de desarrollo no pueden inspeccionar ni modificar repositorios.
+2. **El Router selecciona modelos, no agentes ni flujos de trabajo.** `packages/ai_gateway/router.py` clasifica coding/writing/reasoning/general y selecciona modelos instalados. No despacha a QA, GitHub o agentes de planificación.
+3. **APEX es solo un planificador determinista.** `products/reasoning/planner.py` y `routers/reasoning.py` generan planes sin modelo, ejecución, persistencia ni verificador. El propio endpoint declara estas limitaciones.
+4. **No existe un registro persistente de operaciones ejecutadas.** La auditoría existente registra eventos de negocio, pero no conserva una cadena operation-id/tool/parameters/status/exit-code/evidence para cada herramienta.
+5. **El prompt base declara que no hay herramientas integradas.** Esto es coherente con la capacidad disponible en main y evita que el modelo anuncie acciones inexistentes, pero también confirma que el chat no es un agente de ingeniería ejecutor.
+6. **Contexto de proyecto parcial.** El servicio de chat carga el contexto del proyecto asociado a la conversación, pero no hay un almacén general de objetivos, decisiones, tareas y resultados con recuperación por proyecto.
+
+## Primer cambio de esta rama
+
+Se añade el núcleo inicial de Agent Runtime: estados tipados, journal SQLite versionado, ejecutores backend cerrados para lectura de workspace, git status/diff y pytest/ruff. Los tests requieren aprobación explícita antes de ejecutar pytest. Los comandos se invocan como argv con `shell=False`, timeout y entorno mínimo. Las operaciones no configuradas (GitHub, Docker, terminal genérica y escritura) quedan BLOCKED; no se simulan.
+
+## Límites de esta entrega
+
+- El motor no se ha conectado todavía al endpoint de chat ni al ciclo de vida de tareas APEX.
+- GitHub y Docker necesitan adaptadores reales, gestión de credenciales y permisos explícitos.
+- La lectura filesystem usa validación de ruta y rechazo de symlinks; para escrituras concurrentes se requerirán operaciones por descriptor de directorio y aprobación ligada al hash.
+- El journal registra parámetros tipados y resultados; no debe almacenar secretos ni cuerpos completos de repositorios. El output se limita.
+- No se ha ejecutado CI ni la suite desde este entorno. La creación de archivos en GitHub no equivale a validar el código.
+
+## Criterio de aceptación de la fase
+
+Una operación solo llega a VERIFIED si el ejecutor backend devuelve exit code 0 y evidencia estructurada. Una respuesta del modelo, un comando propuesto o un mensaje de texto no constituyen evidencia. VERIFIED significa que la operación concreta se ejecutó y fue comprobada; no significa que la tarea global haya satisfecho todos sus criterios.
