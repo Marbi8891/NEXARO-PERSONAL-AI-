@@ -46,3 +46,5 @@ Una decisión aceptada no se cambia en silencio: se propone un *DECISION REVIEW*
 | [0039](0039-ai-error-diagnostics.md) | Diagnóstico de los fallos de IA (causa por código, log por intento) | Aceptada |
 | [0040](0040-security-hardening-2026-11.md) | Hardening de seguridad: CSRF en dos capas, configuración de Docker, cadena de suministro | Aceptada |
 | [0041](0041-code-validation-engine.md) | Code Validation & Self-Correction Engine: validación estática, estados honestos, continuidad del router, sandbox con runner | Aceptada |
+| [0042](0042-project-factory-templates.md) | Project Factory: catálogo de plantillas versionadas y creación reproducible | Aceptada (primera entrega) |
+| [0043](0043-ai-engineering-patch-engine-sandbox.md) | AI Engineering: Patch Engine, Workspace Broker y sandbox | Aceptada (integración IDE y sandbox pendientes) |
