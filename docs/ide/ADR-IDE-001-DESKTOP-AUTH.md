@@ -49,8 +49,8 @@ El código de aprobación debe tener entropía suficiente para no ser adivinable
 
 - En esta fase solo se permite Core en `http://127.0.0.1`; rechazar LAN, DNS, dominios externos y redirecciones.
 - El token solo se transmite por loopback al proceso Core local. Si se plantea Core remoto en el futuro, exigir HTTPS y una revisión de amenazas independiente.
-- Electron Main valida la URL, timeout, tamaño y tipo de respuesta. El renderer accede a operaciones IPC concretas, no a `fetch`, Node ni al token.
-- No habilitar CORS general para el IDE. Las llamadas Electron de inicio/consumo de pairing y chat Bearer pueden llegar sin Origin; el pairing exige `X-NEXARO-Desktop: 1` y, si llega un Origin, se valida contra la allowlist. La aprobación web y la revocación mantienen la validación Origin de sesión. El chat con cookie de sesión también valida Origin en el router.
+- Electron Main valida la URL, el timeout y la estructura JSON de las respuestas. El renderer accede a operaciones IPC concretas, no a `fetch`, Node ni al token.
+- No habilitar CORS general para el IDE. El inicio/consumo de pairing solo acepta peticiones sin Origin y con `X-NEXARO-Desktop: 1`; cualquier Origin en esas rutas se rechaza. Chat Bearer puede llegar sin Origin solo con un token `nxr_d_`; si incluye Origin, debe estar en la allowlist. La aprobación web, la revocación y el chat con cookie de sesión mantienen la validación Origin.
 - Aplicar rate limits al inicio, consulta y aprobación del emparejamiento, así como a chat y streaming. Respuestas de error no deben revelar si un código o token existe.
 - Registrar eventos de creación, aprobación, rechazo, expiración, uso relevante y revocación sin registrar secretos, mensajes ni contenido del workspace.
 
