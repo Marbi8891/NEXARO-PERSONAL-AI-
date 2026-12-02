@@ -300,7 +300,7 @@ async function openWorkspace() {
     workspaceEpoch += 1;
     workspace = { ...selected, remote: false };
     remoteWorkspaceSelect.value = "";
-    pendingPatch = null;
+    closePatchReview();
     documents.clear();
     activePath = null;
     if (editor) editor.destroy();
