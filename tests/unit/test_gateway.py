@@ -271,8 +271,7 @@ def test_router_telemetry_records_task_complexity_and_fallback_rank(
 
     assert result.model == "m2"
     success = next(
-        record for record in caplog.records
-        if getattr(record, "fields", {}).get("status") == "ok"
+        record for record in caplog.records if getattr(record, "fields", {}).get("status") == "ok"
     )
     fields = success.fields
     assert fields["router_task"] == "coding"
