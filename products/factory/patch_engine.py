@@ -345,7 +345,13 @@ def create_patch_set(
     if not workspace.is_dir():
         raise WorkspaceNotFoundError(workspace_id)
     prepared = _prepare_operations(workspace, operations)
-    payload = {"task_id": task_id, "summary": summary.strip(), "operations": prepared}
+    payload = {
+        "workspace_id": workspace_id,
+        "owner_user_id": user_id,
+        "task_id": task_id,
+        "summary": summary.strip(),
+        "operations": prepared,
+    }
     serialized = _canonical(payload)
     if len(serialized.encode("utf-8")) > MAX_PATCH_JSON_BYTES:
         raise PatchError("El PatchSet supera el tamaño máximo")
