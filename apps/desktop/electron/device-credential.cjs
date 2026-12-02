@@ -12,11 +12,11 @@ function assertSecureStorageAvailable(safeStorage, platform = process.platform) 
 
   if (typeof safeStorage.getSelectedStorageBackend === "function") {
     const backend = safeStorage.getSelectedStorageBackend();
-    if (backend === "basic_text" || backend === "plaintext") {
-      throw new Error("Electron no dispone de un almacén cifrado. Configura el almacén seguro del sistema antes de vincular la cuenta.");
-    }
     if (platform === "win32" && backend !== "dpapi") {
       throw new Error("En Windows, NEXARO IDE requiere el almacén DPAPI del sistema.");
+    }
+    if (backend === "basic_text" || backend === "plaintext") {
+      throw new Error("Electron no dispone de un almacén cifrado. Configura el almacén seguro del sistema antes de vincular la cuenta.");
     }
   }
 }
