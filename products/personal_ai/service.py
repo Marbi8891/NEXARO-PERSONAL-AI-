@@ -188,7 +188,9 @@ class PersonalAIService:
             raise PolicyError("La petición no se puede procesar")
         if len(system_prompt) + len(user_message) > self._input_max_chars:
             raise PolicyError("El contexto de generación supera el límite de entrada")
-        override, routing = await self._resolve_model(ROUTER_MODEL, user_message, [])
+        override, routing = await self._resolve_model(
+            ROUTER_MODEL, "Tarea de programación y modificación de código. " + user_message, []
+        )
         request = CompletionRequest(
             model=self._model,
             messages=[
