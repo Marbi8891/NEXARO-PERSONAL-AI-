@@ -400,6 +400,9 @@ def approve_patch_set(
     patch_hash: str,
 ) -> dict[str, Any]:
     row = _patch_row(db, user_id, workspace_id, patch_id)
+    payload = json.loads(row["patch_json"])
+    if _sha(_canonical(payload).encode("utf-8")) != row["patch_hash"]:
+        raise PatchError("El contenido del PatchSet ya no coincide con su hash")
     if row["status"] != "pending_approval":
         raise PatchError("El PatchSet ya no está pendiente de aprobación")
     if row["expires_at"] < _now():
@@ -461,7 +464,14 @@ def apply_patch_set(
     payload = json.loads(row["patch_json"])
     if _sha(_canonical(payload).encode("utf-8")) != row["patch_hash"]:
         raise PatchError("El contenido del PatchSet ya no coincide con su hash")
-    operations = _prepare_operations(workspace, payload["operations"])
+    try:
+        operations = _prepare_operations(workspace, payload["operations"])
+    except PatchConflictError:
+        db.execute(
+            "UPDATE factory_patch_sets SET status = 'conflict' WHERE id = ?",
+            (patch_id,),
+        )
+        raise
     if backup_root.is_symlink():
         raise PatchError("El directorio de copias no puede ser un enlace simbólico")
     backup_root.mkdir(parents=True, exist_ok=True)
