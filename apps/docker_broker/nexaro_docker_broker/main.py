@@ -219,7 +219,7 @@ def create_app(
     )
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI):
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         try:
             await broker.hydrate()
         except HTTPException:
@@ -236,11 +236,11 @@ def create_app(
             raise HTTPException(401, "No autorizado")
 
     @app.get("/_ping")
-    async def ping(_: None = None):
+    async def ping() -> dict[str, str]:
         return {"status": "ok"}
 
     @app.get("/containers/json", dependencies=[Depends(authorize)])
-    async def list_containers(request: Request):
+    async def list_containers(request: Request) -> Response:
         params = dict(request.query_params)
         if set(params) - {"all", "filters"} or params.get("all") != "1":
             raise HTTPException(400, "Consulta de contenedores no permitida")
@@ -265,8 +265,8 @@ def create_app(
                 allowed.append(item)
         return JSONResponse(allowed)
 
-    @app.post("/containers/create", dependencies=[__import__("fastapi").Depends(authorize)])
-    async def create_container(request: Request):
+    @app.post("/containers/create", dependencies=[Depends(authorize)])
+    async def create_container(request: Request) -> Response:
         params = dict(request.query_params)
         if set(params) != {"name"}:
             raise HTTPException(400, "Parámetros de creación no permitidos")
@@ -286,8 +286,8 @@ def create_app(
             broker.managed.add(container_id)
         return await broker.close_response(response)
 
-    @app.post("/containers/{container_id}/{action}", dependencies=[__import__("fastapi").Depends(authorize)])
-    async def container_action(container_id: str, action: str, request: Request):
+    @app.post("/containers/{container_id}/{action}", dependencies=[Depends(authorize)])
+    async def container_action(container_id: str, action: str, request: Request) -> Response:
         broker.require_managed(container_id)
         if action not in {"start", "wait", "kill"} or request.query_params:
             raise HTTPException(404, "Operación no permitida")
@@ -296,8 +296,8 @@ def create_app(
         response = await broker.docker("POST", f"/containers/{container_id}/{action}")
         return await broker.close_response(response)
 
-    @app.get("/containers/{container_id}/json", dependencies=[__import__("fastapi").Depends(authorize)])
-    async def inspect_container(container_id: str, request: Request):
+    @app.get("/containers/{container_id}/json", dependencies=[Depends(authorize)])
+    async def inspect_container(container_id: str, request: Request) -> Response:
         broker.require_managed(container_id)
         if request.query_params:
             raise HTTPException(400, "Parámetros no permitidos")
@@ -309,8 +309,8 @@ def create_app(
                 raise HTTPException(404, "Contenedor no gestionado")
         return await broker.close_response(response)
 
-    @app.get("/containers/{container_id}/logs", dependencies=[__import__("fastapi").Depends(authorize)])
-    async def logs_container(container_id: str, request: Request):
+    @app.get("/containers/{container_id}/logs", dependencies=[Depends(authorize)])
+    async def logs_container(container_id: str, request: Request) -> Response:
         broker.require_managed(container_id)
         params = dict(request.query_params)
         if params != {"stdout": "1", "stderr": "1"}:
@@ -319,8 +319,8 @@ def create_app(
         return Response(content=response.content, status_code=response.status_code,
                         media_type=response.headers.get("content-type", "application/octet-stream"))
 
-    @app.delete("/containers/{container_id}", dependencies=[__import__("fastapi").Depends(authorize)])
-    async def delete_container(container_id: str, request: Request):
+    @app.delete("/containers/{container_id}", dependencies=[Depends(authorize)])
+    async def delete_container(container_id: str, request: Request) -> Response:
         broker.require_managed(container_id)
         params = dict(request.query_params)
         if params != {"force": "1", "v": "1"}:
