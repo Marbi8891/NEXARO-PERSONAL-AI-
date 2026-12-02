@@ -9,7 +9,7 @@ from typing import Any
 
 from nexaro_core.database import begin_write
 
-TOKEN_PREFIX = "nxr_d_"
+CREDENTIAL_MARKER = "nxr_d_"
 PAIRING_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 PAIRING_TTL = timedelta(minutes=5)
 DEVICE_TTL = timedelta(days=30)
@@ -96,7 +96,10 @@ def consume_pairing(
     now_text = _iso(now)
     if row["expires_at"] <= now_text and row["status"] in ("pending", "approved"):
         db.execute(
-            "UPDATE desktop_pairings SET status = 'expired' WHERE id = ? AND status IN ('pending', 'approved')",
+            """
+            UPDATE desktop_pairings SET status = 'expired'
+            WHERE id = ? AND status IN ('pending', 'approved')
+            """,
             (pairing_id,),
         )
         return {"status": "expired"}
@@ -114,7 +117,7 @@ def consume_pairing(
         return {"status": "rejected"}
 
     device_id = str(uuid.uuid4())
-    token = TOKEN_PREFIX + secrets.token_urlsafe(32)
+    token = CREDENTIAL_MARKER + secrets.token_urlsafe(32)
     expires_at = _iso(now + DEVICE_TTL)
     db.execute(
         """
@@ -147,7 +150,7 @@ def consume_pairing(
 
 
 def authenticate_device(db: sqlite3.Connection, token: str) -> dict[str, Any] | None:
-    if not token.startswith(TOKEN_PREFIX) or len(token) > 200:
+    if not token.startswith(CREDENTIAL_MARKER) or len(token) > 200:
         return None
     row = db.execute(
         """
