@@ -21,7 +21,8 @@ class DockerFake:
         if request.method == "POST" and request.url.path == "/containers/create":
             return httpx.Response(201, json={"Id": CID, "Warnings": []})
         if request.method == "GET" and request.url.path == f"/containers/{CID}/json":
-            return httpx.Response(200, json={"Config": {"Labels": {"nexaro.sandbox": "1"}}})
+            return httpx.Response(200, json={"Name": "/nexaro-sbx-0123456789ab",
+                "Config": {"Labels": {"nexaro.sandbox": "1"}}})
         if request.method == "GET" and request.url.path == "/containers/json":
             return httpx.Response(200, json=[])
         if request.method == "POST":
@@ -61,7 +62,7 @@ def test_create_accepts_only_the_fixed_sandbox_spec(
         headers=AUTH,
     )
     assert response.status_code == 201, response.text
-    assert docker.calls == [("POST", "/containers/create")]
+    assert docker.calls == [("GET", "/containers/json"), ("POST", "/containers/create")]
 
 
 @pytest.mark.parametrize(
