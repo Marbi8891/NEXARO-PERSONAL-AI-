@@ -167,9 +167,7 @@ def select_model(
         # Si el proveedor declara capacidades, no enviar chat a modelos solo de embeddings.
         # Si no las declara, se conserva el modelo sin atribuirle capacidades desconocidas.
         return (
-            not isinstance(capabilities, list)
-            or not capabilities
-            or "completion" in capabilities
+            not isinstance(capabilities, list) or not capabilities or "completion" in capabilities
         )
 
     chat_names = [name for name in names if supports_chat(name)]
