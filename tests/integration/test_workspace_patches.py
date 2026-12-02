@@ -178,7 +178,9 @@ def test_patch_rejects_traversal_and_protected_paths(logged_in: Any) -> None:
         ".pypirc",
         ".git-credentials",
         "credentials.json",
+        "secrets.json",
         "service-account.json",
+        "terraform.tfstate.backup",
         "foo/CON.txt",
         "foo/filename.",
     )
