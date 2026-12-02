@@ -243,7 +243,7 @@ async function createNewFile() {
     return;
   }
   try {
-    await desktop.writeFile(filePath, "");
+    await desktop.createFile(filePath);
     await refreshTree();
     await openFile(filePath);
     setStatus("Archivo creado");
