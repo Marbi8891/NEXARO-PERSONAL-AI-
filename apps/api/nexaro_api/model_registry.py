@@ -24,7 +24,7 @@ async def collect(ctx: AppContext, days: int) -> dict[str, Any]:
     for route in routes:
         for model in route.get("installed_models") or []:
             installed.setdefault(_canonical_model(str(model["name"])), model)
-    # El inventario unificado reutiliza la caché TTL del gateway y evita repetir /api/show y /api/ps.
+    # Reutiliza la caché TTL del gateway y evita repetir /api/show y /api/ps.
     capability_loader = getattr(provider, "model_capabilities", None)
     capability_inventory = await capability_loader() if capability_loader is not None else None
     capability_models = {
