@@ -46,7 +46,7 @@ def test_default_stack_never_sees_the_docker_socket() -> None:
 
 
 def test_only_the_proxy_mounts_the_socket_and_read_only() -> None:
-    assert SANDBOX.count("docker.sock") == 2  # el comentario de cabecera no lo menciona
+    assert SANDBOX.count("docker.sock") == 1
     assert "- /var/run/docker.sock:/var/run/docker.sock:ro" in SANDBOX
 
 
