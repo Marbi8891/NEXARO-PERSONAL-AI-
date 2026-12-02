@@ -18,9 +18,9 @@ from nexaro_api.deps import (
     validate_origin,
 )
 from nexaro_api.schemas import ChatRequest, ConversationRenameRequest
-from nexaro_core.security.prompt_injection import inspect_prompt
 from nexaro_core.audit import record_event
 from nexaro_core.audit.service import Outcome
+from nexaro_core.security.prompt_injection import inspect_prompt
 from products.personal_ai import attachments, custom_agents, org_agents, projects
 from products.personal_ai.agents import AgentToolPolicyError, permission_for_tool, public_agents
 from products.personal_ai.custom_agents import AgentNotFoundError, AgentProfile
