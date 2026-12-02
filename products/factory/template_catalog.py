@@ -32,9 +32,15 @@ class ProjectTemplate:
         payload = {
             "id": self.template_id,
             "version": self.version,
+            "title": self.title,
+            "description": self.description,
+            "category": self.category,
+            "language": self.language,
             "files": [{"path": item.path, "content": item.content} for item in self.files],
         }
-        canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        canonical = json.dumps(
+            payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        )
         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
     def public(self, *, include_files: bool = False) -> dict[str, Any]:
