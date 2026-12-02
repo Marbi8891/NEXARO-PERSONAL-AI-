@@ -127,6 +127,142 @@ def _read_regular_file(path: Path, relative: str) -> tuple[bytes, int]:
         os.close(descriptor)
 
 
+def _open_workspace_parent(
+    root: Path, workspace_relative: str, relative: str, *, create: bool = False
+) -> tuple[int, str]:
+    """Abre el padre del archivo recorriendo cada directorio con openat/O_NOFOLLOW.
+
+    Devuelve un descriptor del directorio final y el nombre del archivo. El llamador
+    debe cerrar el descriptor. Las operaciones posteriores usan dir_fd, no rutas resueltas.
+    """
+    directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    root.mkdir(parents=True, exist_ok=True)
+    try:
+        current_fd = os.open(root, directory_flags)
+    except OSError as error:
+        raise PatchError("No se pudo abrir de forma segura la raíz de workspaces") from error
+    try:
+        for part in (*workspace_relative.split("/"), *relative.split("/")[:-1]):
+            try:
+                next_fd = os.open(part, directory_flags, dir_fd=current_fd)
+            except FileNotFoundError:
+                if not create:
+                    raise PatchConflictError(f"No existe el directorio padre: {relative}") from None
+                try:
+                    os.mkdir(part, mode=0o755, dir_fd=current_fd)
+                except FileExistsError:
+                    pass
+                next_fd = os.open(part, directory_flags, dir_fd=current_fd)
+            except OSError as error:
+                raise PatchError(f"Directorio padre no seguro: {relative}") from error
+            os.close(current_fd)
+            current_fd = next_fd
+        return current_fd, relative.split("/")[-1]
+    except Exception:
+        os.close(current_fd)
+        raise
+
+
+def _read_workspace_file_at(
+    root: Path, workspace_relative: str, relative: str
+) -> tuple[bytes, int]:
+    parent_fd, name = _open_workspace_parent(root, workspace_relative, relative)
+    try:
+        try:
+            descriptor = os.open(
+                name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=parent_fd
+            )
+        except FileNotFoundError:
+            raise PatchConflictError(f"El archivo ha desaparecido: {relative}") from None
+        except OSError as error:
+            raise PatchError(f"No se pudo abrir el archivo de forma segura: {relative}") from error
+        try:
+            metadata = os.fstat(descriptor)
+            if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > MAX_FILE_BYTES:
+                raise PatchError(f"Archivo no regular o demasiado grande: {relative}")
+            chunks: list[bytes] = []
+            total = 0
+            while True:
+                chunk = os.read(descriptor, min(65_536, MAX_FILE_BYTES + 1 - total))
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                total += len(chunk)
+                if total > MAX_FILE_BYTES:
+                    raise PatchError(f"El archivo supera {MAX_FILE_BYTES} bytes: {relative}")
+            return b"".join(chunks), stat.S_IMODE(metadata.st_mode)
+        finally:
+            os.close(descriptor)
+    finally:
+        os.close(parent_fd)
+
+
+def _workspace_file_exists_at(root: Path, workspace_relative: str, relative: str) -> bool:
+    parent_fd, name = _open_workspace_parent(root, workspace_relative, relative)
+    try:
+        try:
+            metadata = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            return False
+        if not stat.S_ISREG(metadata.st_mode):
+            raise PatchError(f"La ruta no es un archivo regular: {relative}")
+        return True
+    finally:
+        os.close(parent_fd)
+
+
+def _write_workspace_file_at(
+    root: Path, workspace_relative: str, relative: str, data: bytes, mode: int
+) -> None:
+    parent_fd, name = _open_workspace_parent(
+        root, workspace_relative, relative, create=True
+    )
+    temporary = f".nexaro-patch-{uuid.uuid4().hex}.tmp"
+    descriptor = -1
+    try:
+        descriptor = os.open(
+            temporary,
+            os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+            0o600,
+            dir_fd=parent_fd,
+        )
+        view = memoryview(data)
+        while view:
+            written = os.write(descriptor, view)
+            view = view[written:]
+        os.fchmod(descriptor, mode)
+        os.fsync(descriptor)
+        os.close(descriptor)
+        descriptor = -1
+        os.replace(temporary, name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+        os.fsync(parent_fd)
+    except Exception:
+        if descriptor >= 0:
+            os.close(descriptor)
+        try:
+            os.unlink(temporary, dir_fd=parent_fd)
+        except OSError:
+            pass
+        raise
+    finally:
+        os.close(parent_fd)
+
+
+def _unlink_workspace_file_at(root: Path, workspace_relative: str, relative: str) -> None:
+    parent_fd, name = _open_workspace_parent(root, workspace_relative, relative)
+    try:
+        try:
+            metadata = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
+        except FileNotFoundError:
+            return
+        if not stat.S_ISREG(metadata.st_mode):
+            raise PatchError(f"La ruta no es un archivo regular: {relative}")
+        os.unlink(name, dir_fd=parent_fd)
+        os.fsync(parent_fd)
+    finally:
+        os.close(parent_fd)
+
+
 def _canonical(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
@@ -622,7 +758,7 @@ def _fsync_directory(path: Path) -> None:
         return
 
 
-def _restore_backup(workspace: Path, backup_dir: Path) -> None:
+def _restore_backup(root: Path, workspace_relative: str, backup_dir: Path) -> None:
     if (
         backup_dir.is_symlink()
         or backup_dir.parent.is_symlink()
@@ -638,24 +774,14 @@ def _restore_backup(workspace: Path, backup_dir: Path) -> None:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     for entry in reversed(manifest):
         relative = _safe_relative_path(entry["path"])
-        target = _file_path(workspace, relative, allow_missing=True)
         if entry["existed"]:
             source = backup_dir / "files" / Path(*relative.split("/"))
             if source.is_symlink() or not source.is_file():
                 raise PatchError(f"Falta una copia de recuperación segura: {relative}")
-            target.parent.mkdir(parents=True, exist_ok=True)
-            with tempfile.NamedTemporaryFile(
-                dir=target.parent, prefix=".nexaro-restore-", delete=False
-            ) as tmp:
-                tmp.write(source.read_bytes())
-                tmp.flush()
-                os.fsync(tmp.fileno())
-                temporary = Path(tmp.name)
-            os.chmod(temporary, stat.S_IMODE(source.stat().st_mode))
-            os.replace(temporary, target)
-            _fsync_directory(target.parent)
-        elif target.exists():
-            target.unlink()
+            data, mode = _read_regular_file(source, relative)
+            _write_workspace_file_at(root, workspace_relative, relative, data, mode)
+        elif _workspace_file_exists_at(root, workspace_relative, relative):
+            _unlink_workspace_file_at(root, workspace_relative, relative)
 
 
 def apply_patch_set(
@@ -709,13 +835,12 @@ def apply_patch_set(
     try:
         for operation in operations:
             relative = operation["path"]
-            target = _file_path(workspace, relative, allow_missing=True)
-            existed = target.exists()
+            existed = _workspace_file_exists_at(root, workspace_record["relative_path"], relative)
             manifest.append({"path": relative, "existed": existed})
             if existed:
                 backup = backup_dir / "files" / Path(*relative.split("/"))
                 backup.parent.mkdir(parents=True, exist_ok=True)
-                data, mode = _read_regular_file(target, relative)
+                data, mode = _read_workspace_file_at(root, workspace_record["relative_path"], relative)
                 with backup.open("wb") as stream:
                     stream.write(data)
                     stream.flush()
@@ -737,27 +862,24 @@ def apply_patch_set(
         cleanup_backup = False
         try:
             for operation in operations:
-                target = _assert_current(workspace, operation)
-                if operation["operation"] == "delete":
-                    target.unlink()
-                    _fsync_directory(target.parent)
-                    continue
-                target.parent.mkdir(parents=True, exist_ok=True)
-                if target.exists():
-                    _, mode = _read_regular_file(target, operation["path"])
-                else:
+                relative = operation["path"]
+                existed = _workspace_file_exists_at(root, workspace_record["relative_path"], relative)
+                if operation["operation"] == "add":
+                    if existed:
+                        raise PatchConflictError(f"El archivo apareció después de la aprobación: {relative}")
                     mode = 0o644
-                with tempfile.NamedTemporaryFile(
-                    dir=target.parent, prefix=".nexaro-patch-", delete=False
-                ) as tmp:
-                    tmp.write(operation["content"].encode("utf-8"))
-                    tmp.flush()
-                    os.fsync(tmp.fileno())
-                    temporary = Path(tmp.name)
-                os.chmod(temporary, mode)
-                os.replace(temporary, target)
-                _fsync_directory(target.parent)
-                written, _ = _read_regular_file(target, operation["path"])
+                else:
+                    if not existed:
+                        raise PatchConflictError(f"El archivo base ya no existe: {relative}")
+                    current, mode = _read_workspace_file_at(root, workspace_record["relative_path"], relative)
+                    if _sha(current) != operation["base_sha256"]:
+                        raise PatchConflictError(f"El archivo cambió después de la aprobación: {relative}")
+                if operation["operation"] == "delete":
+                    _unlink_workspace_file_at(root, workspace_record["relative_path"], relative)
+                    continue
+                encoded = operation["content"].encode("utf-8")
+                _write_workspace_file_at(root, workspace_record["relative_path"], relative, encoded, mode)
+                written, _ = _read_workspace_file_at(root, workspace_record["relative_path"], relative)
                 if _sha(written) != operation["content_sha256"]:
                     raise PatchError(
                         f"No se pudo verificar el archivo aplicado: {operation['path']}"
@@ -771,7 +893,7 @@ def apply_patch_set(
             cleanup_backup = True
         except Exception as error:
             try:
-                _restore_backup(workspace, backup_dir)
+                _restore_backup(root, workspace_record["relative_path"], backup_dir)
             except Exception as restore_error:
                 raise PatchError(
                     "Falló la aplicación y también la recuperación "
@@ -805,7 +927,7 @@ def recover_incomplete_patches(
     for row in rows:
         workspace = _workspace_path(root, row["relative_path"])
         backup_dir = backup_root / row["id"]
-        _restore_backup(workspace, backup_dir)
+        _restore_backup(root, row["relative_path"], backup_dir)
         db.execute(
             """UPDATE factory_patch_sets SET status = 'failed',
                failure_reason = 'recovered_after_restart' WHERE id = ?""",
