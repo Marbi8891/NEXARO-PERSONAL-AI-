@@ -21,6 +21,9 @@ let workspace = null;
 let editor = null;
 let activePath = null;
 let workspaceEpoch = 0;
+let pendingPatch = null;
+let deviceScopes = [];
+const requiredWorkspaceScopes = ["workspaces:read", "workspaces:write", "patches:propose", "patches:apply", "factory:instantiate"];
 const documents = new Map();
 const expandedDirectories = new Set([""]);
 
@@ -122,9 +125,17 @@ async function openFile(filePath) {
   }
   const epoch = workspaceEpoch;
   try {
-    const content = await desktop.readFile(filePath);
+    const result = workspace.remote
+      ? await desktop.readRemoteFile(workspace.id, filePath)
+      : await desktop.readFile(filePath);
     if (epoch !== workspaceEpoch) return;
-    documents.set(filePath, { content, savedContent: content });
+    const content = workspace.remote ? result.content : result;
+    documents.set(filePath, {
+      content,
+      savedContent: content,
+      baseSha256: workspace.remote ? result.sha256 : null,
+      isNew: false,
+    });
     activateDocument(filePath);
     setStatus("Archivo abierto");
   } catch (error) {
@@ -141,6 +152,23 @@ async function saveActiveDocument() {
   const contentSnapshot = editor.state.doc.toString();
   doc.content = contentSnapshot;
   try {
+    if (workspace.remote) {
+      const patch = await desktop.proposePatch(
+        workspace.id,
+        "Editar " + filePath,
+        {
+          operation: doc.isNew ? "add" : "modify",
+          path: filePath,
+          content: contentSnapshot,
+          base_sha256: doc.baseSha256,
+          reason: "Edición realizada en NEXARO IDE",
+        },
+      );
+      if (epoch !== workspaceEpoch || documents.get(filePath) !== doc) return;
+      showPatchReview(patch);
+      setStatus("Propuesta creada. Revisa el diff y aprueba para aplicar los cambios.");
+      return;
+    }
     await desktop.writeFile(filePath, contentSnapshot);
     if (epoch !== workspaceEpoch || documents.get(filePath) !== doc) return;
     doc.savedContent = contentSnapshot;
@@ -179,7 +207,15 @@ function closeTab(filePath) {
 async function renderDirectory(relativePath, parentElement, epoch = workspaceEpoch) {
   let entries;
   try {
-    entries = await desktop.listDirectory(relativePath);
+    if (workspace.remote) {
+      const result = await desktop.listRemoteFiles(workspace.id, relativePath);
+      entries = result.files.map((item) => ({
+        ...item,
+        name: item.path.split("/").pop(),
+      }));
+    } else {
+      entries = await desktop.listDirectory(relativePath);
+    }
     if (epoch !== workspaceEpoch) return;
   } catch (error) {
     if (epoch === workspaceEpoch) setStatus(error.message, true);
@@ -229,6 +265,10 @@ async function refreshGitOverview() {
     output.textContent = "Abre un proyecto antes de consultar Git.";
     return;
   }
+  if (workspace.remote) {
+    output.textContent = "Git local no está disponible para el workspace remoto.";
+    return;
+  }
   const epoch = workspaceEpoch;
   output.textContent = "Consultando repositorio…";
   try {
@@ -258,7 +298,8 @@ async function openWorkspace() {
     const selected = await desktop.openWorkspace();
     if (!selected) return;
     workspaceEpoch += 1;
-    workspace = selected;
+    workspace = { ...selected, remote: false };
+    pendingPatch = null;
     documents.clear();
     activePath = null;
     if (editor) editor.destroy();
@@ -292,6 +333,17 @@ async function createNewFile() {
     return;
   }
   try {
+    if (workspace.remote) {
+      documents.set(filePath, {
+        content: "",
+        savedContent: "",
+        baseSha256: null,
+        isNew: true,
+      });
+      activateDocument(filePath);
+      setStatus("Archivo nuevo. Al guardar se creará una propuesta para el backend.");
+      return;
+    }
     await desktop.createFile(filePath);
     await refreshTree();
     await openFile(filePath);
@@ -682,6 +734,10 @@ document.querySelector("#terminal-form").addEventListener("submit", async (event
   if (!command) return;
   if (!workspace) {
     setStatus("Abre un proyecto antes de usar la terminal.", true);
+    return;
+  }
+  if (workspace.remote) {
+    setStatus("La terminal no está habilitada para workspaces remotos.", true);
     return;
   }
   input.value = "";
