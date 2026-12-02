@@ -19,47 +19,29 @@ class AgentRole(str, Enum):
 @dataclass(frozen=True)
 class AgentRoute:
     role: AgentRole
+    workflow: tuple[AgentRole, ...]
     reason: str
     allowed_tools: tuple[str, ...]
     configured_tools: tuple[str, ...]
     blocked_tools: tuple[str, ...]
 
 
-_PATTERNS: tuple[tuple[AgentRole, re.Pattern[str], str], ...] = (
-    (
-        AgentRole.GITHUB,
-        re.compile(r"\b(github|pull request|\bpr\b|issue|branch|commit|release)\b", re.I),
-        "La tarea requiere una operación de repositorio o colaboración.",
-    ),
-    (
-        AgentRole.SECURITY_ENGINEER,
-        re.compile(
-            r"\b(owasp|seguridad|security|vulnerabil|prompt injection|hardening|pentest|cve)\w*",
-            re.I,
-        ),
-        "La tarea requiere análisis o cambios de seguridad.",
-    ),
-    (
-        AgentRole.QA,
-        re.compile(r"\b(qa|test|tests|pytest|pruebas|verifica|regresi[oó]n|validaci[oó]n)\w*",
-                   re.I),
-        "La tarea se centra en pruebas o verificación.",
-    ),
-    (
-        AgentRole.SOFTWARE_ENGINEER,
-        re.compile(
-            r"\b(implementa|implement|desarrolla|programa|c[oó]digo|refactor|bug|fix|"
-            r"modifica|archivo|funci[oó]n|api|software)\w*",
-            re.I,
-        ),
-        "La tarea requiere cambios de software.",
-    ),
-    (
-        AgentRole.PLANNING,
-        re.compile(r"\b(planifica|plan|roadmap|prioriza|desglosa|planificaci[oó]n)\w*",
-                   re.I),
-        "La tarea requiere planificación y descomposición.",
-    ),
+_SECURITY = re.compile(
+    r"\b(owasp|seguridad|security|vulnerabil|prompt injection|hardening|pentest|cve)\w*",
+    re.I,
+)
+_CODING = re.compile(
+    r"\b(implementa|implement|desarrolla|programa|c[oó]digo|refactor|bug|fix|"
+    r"modifica|archivo|funci[oó]n|api|software)\w*",
+    re.I,
+)
+_QA = re.compile(
+    r"\b(qa|test|tests|pytest|pruebas|verifica|regresi[oó]n|validaci[oó]n)\w*",
+    re.I,
+)
+_GITHUB = re.compile(r"\b(github|pull request|\bpr\b|issue|branch|commit|release)\b", re.I)
+_PLANNING = re.compile(
+    r"\b(planifica|plan|roadmap|prioriza|desglosa|planificaci[oó]n)\w*", re.I
 )
 
 
@@ -69,8 +51,10 @@ ROLE_TOOLS: dict[AgentRole, tuple[str, ...]] = {
     AgentRole.SOFTWARE_ENGINEER: (
         "filesystem.read",
         "filesystem.list",
+        "filesystem.write",
         "git.status",
         "git.diff",
+        "git.commit",
         "testing.ruff",
         "testing.pytest",
     ),
@@ -106,20 +90,45 @@ CONFIGURED_TOOLS = frozenset(
 
 def route_task(task: str) -> AgentRoute:
     clean = " ".join(task.split())
-    for role, pattern, reason in _PATTERNS:
-        if pattern.search(clean):
-            tools = ROLE_TOOLS[role]
-            return AgentRoute(
-                role=role,
-                reason=reason,
-                allowed_tools=tools,
-                configured_tools=tuple(tool for tool in tools if tool in CONFIGURED_TOOLS),
-                blocked_tools=tuple(tool for tool in tools if tool not in CONFIGURED_TOOLS),
-            )
+    has_security = bool(_SECURITY.search(clean))
+    has_coding = bool(_CODING.search(clean))
+    has_qa = bool(_QA.search(clean))
+    has_github = bool(_GITHUB.search(clean))
+
+    if has_security:
+        role = AgentRole.SECURITY_ENGINEER
+        workflow = (AgentRole.PLANNING, role, AgentRole.QA)
+        reason = "La tarea requiere análisis o cambios de seguridad."
+    elif has_coding:
+        role = AgentRole.SOFTWARE_ENGINEER
+        workflow = (AgentRole.PLANNING, role, AgentRole.QA)
+        reason = "La tarea requiere cambios de software y verificación posterior."
+    elif has_qa:
+        role = AgentRole.QA
+        workflow = (AgentRole.PLANNING, role)
+        reason = "La tarea se centra en pruebas o verificación."
+    elif has_github:
+        role = AgentRole.GITHUB
+        workflow = (AgentRole.PLANNING, role)
+        reason = "La tarea requiere una operación de repositorio o colaboración."
+    elif _PLANNING.search(clean):
+        role = AgentRole.PLANNING
+        workflow = (role,)
+        reason = "La tarea requiere planificación y descomposición."
+    else:
+        role = AgentRole.CONVERSATIONAL
+        workflow = (role,)
+        reason = "No se detecta una tarea especializada."
+
+    if has_github and role in (AgentRole.SOFTWARE_ENGINEER, AgentRole.SECURITY_ENGINEER):
+        workflow = (*workflow, AgentRole.GITHUB)
+
+    tools = ROLE_TOOLS[role]
     return AgentRoute(
-        role=AgentRole.CONVERSATIONAL,
-        reason="No se detecta una tarea especializada.",
-        allowed_tools=(),
-        configured_tools=(),
-        blocked_tools=(),
+        role=role,
+        workflow=workflow,
+        reason=reason,
+        allowed_tools=tools,
+        configured_tools=tuple(tool for tool in tools if tool in CONFIGURED_TOOLS),
+        blocked_tools=tuple(tool for tool in tools if tool not in CONFIGURED_TOOLS),
     )

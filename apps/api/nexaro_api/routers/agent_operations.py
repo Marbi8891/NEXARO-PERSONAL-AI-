@@ -37,6 +37,7 @@ def route_operation(
     route = route_task(body.task)
     return {
         "role": route.role.value,
+        "workflow": [role.value for role in route.workflow],
         "reason": route.reason,
         "allowed_tools": list(route.allowed_tools),
         "configured_tools": list(route.configured_tools),
