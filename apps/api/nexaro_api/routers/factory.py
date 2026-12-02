@@ -105,7 +105,10 @@ def create_project_patchset(
             begin_write(db)
             projects.get_project(db, user["id"], project_id)
             result = patches.create_patchset(
-                db, user["id"], project_id, body.task_id,
+                db,
+                user["id"],
+                project_id,
+                body.task_id,
                 [item.model_dump() for item in body.operations],
             )
     except ProjectNotFoundError:
@@ -146,9 +149,7 @@ def approve_project_patchset(
         with ctx.database.connect() as db:
             begin_write(db)
             projects.get_project(db, user["id"], project_id)
-            result = patches.approve_patchset(
-                db, user["id"], project_id, patchset_id, body.sha256
-            )
+            result = patches.approve_patchset(db, user["id"], project_id, patchset_id, body.sha256)
     except ProjectNotFoundError:
         raise HTTPException(status_code=404, detail="Proyecto no encontrado") from None
     except PatchSetNotFoundError:
