@@ -1,5 +1,3 @@
-from pathlib import Path
-
 from nexaro_core.database.migrations import MIGRATIONS_DIR, platform_migrations
 
 
