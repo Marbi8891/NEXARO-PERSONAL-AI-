@@ -985,12 +985,8 @@ await check("empleo: perfil, oferta pegada, extracción y veredictos propuestos 
   const button = (label) => [...document.querySelectorAll(".career-sheet button")].find((b) => b.textContent === label);
 
   button("Extraer con IA").click();
-  // Primer intento: el modelo agota el tiempo. Se dice la causa, sin detalles internos, y se reintenta.
-  await until(() => text().includes("Error: tiempo de espera agotado"), "timeout diferenciado");
-  assert.ok(!text().includes("11434"), "sin detalles internos");
-  assert.equal($(".career-sheet .error-state").getAttribute("role"), "alert");
-  button("Reintentar").click();
-  await until(() => document.querySelectorAll(".factory-suggestion-list li").length === 2, "requisitos propuestos");
+  // El primer modelo agota el tiempo; el router debe completar la extracción con un candidato alternativo.
+  await until(() => document.querySelectorAll(".factory-suggestion-list li").length === 2, "fallback automático tras timeout");
   assert.ok(!$(".factory-suggestions b"), "lo que propone el modelo se muestra como texto");
   assert.match($(".factory-suggestions .hint").textContent, /1 líneas descartadas/);
   button("Añadir seleccionados").click();
