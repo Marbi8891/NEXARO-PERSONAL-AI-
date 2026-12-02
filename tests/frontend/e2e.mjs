@@ -613,31 +613,22 @@ await check("un enlace en el chat ofrece analizarlo en Empleo con el enlace ya p
   location.hash = "#/chat";
   await until(() => $(".composer"), "vuelta al chat");
 });
-await check("botón Detener corta la respuesta, conserva lo generado y deja enviar de nuevo", async () => {
+await check("botón Detener cancela antes de inspección y no conserva una respuesta parcial", async () => {
   $("#message").value = "algo lento";
   submit($(".composer"));
   await until(() => $(".send-button").textContent === "Detener", "botón Detener");
   assert.ok($(".message.generating"), "indicador de generación");
-  await until(() => $(".message.generating")?.textContent.includes("parte"), "primeros fragmentos");
   $(".send-button").click();
   await until(() => $(".send-button").textContent === "Enviar", "enviar de nuevo");
   assert.ok(text().includes("Respuesta detenida."));
   assert.ok(!$(".message.generating"));
-  const last = [...document.querySelectorAll(".message.assistant")].pop();
-  assert.ok(last.textContent.includes("parte"), "se conserva lo generado");
   assert.equal($(".send-button").disabled, false);
 });
-await check("lo detenido queda guardado: al reabrir la conversación está el texto parcial", async () => {
+await check("lo detenido no queda guardado como respuesta del asistente", async () => {
   const id = decodeURIComponent(location.hash.split("/")[2]);
   const { api } = await import(pathToFileURL(`${REPO}/frontend/js/api.js`).href);
-  let saved = null;
-  for (let i = 0; i < 40 && !saved; i++) {
-    const data = await api.conversation(id);
-    const last = data.messages.at(-1);
-    if (last.role === "assistant" && last.content.includes("parte")) saved = last.content;
-    else await sleep(100);
-  }
-  assert.ok(saved, "respuesta parcial persistida");
+  const data = await api.conversation(id);
+  assert.ok(!data.messages.some((message) => message.role === "assistant"), "no se persiste una respuesta parcial sin inspeccionar");
 });
 await check("data lab: lectura de CSV/JSON, tipos, estadísticas, filtros, limpieza y exportación en el navegador", async () => {
   const ds = await import(pathToFileURL(`${REPO}/frontend/js/dataset.js`).href);
