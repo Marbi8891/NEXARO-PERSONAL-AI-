@@ -397,6 +397,7 @@ async function refreshDeviceStatus() {
   } catch (error) {
     deviceStatus.textContent = error.message;
     deviceConnectButton.hidden = false;
+    deviceDisconnectButton.hidden = false;
   }
 }
 
