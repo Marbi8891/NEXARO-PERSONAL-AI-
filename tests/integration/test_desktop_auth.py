@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from tests.conftest import HEADERS
 
 Factory = Callable[..., TestClient]
+DESKTOP_HEADERS = {"X-NEXARO-Desktop": "1"}
 
 
 def test_device_pairing_requires_explicit_web_approval_and_is_revocable(
@@ -18,7 +19,7 @@ def test_device_pairing_requires_explicit_web_approval_and_is_revocable(
     started = electron.post(
         "/api/desktop/pairings",
         json={"device_name": "ThinkPad T490"},
-        headers=HEADERS,
+        headers=DESKTOP_HEADERS,
     )
     assert started.status_code == 201, started.text
     pairing = started.json()
@@ -29,7 +30,7 @@ def test_device_pairing_requires_explicit_web_approval_and_is_revocable(
     pending = electron.post(
         "/api/desktop/pairings/consume",
         json={"pairing_id": pairing["pairing_id"], "verifier": pairing["verifier"]},
-        headers=HEADERS,
+        headers=DESKTOP_HEADERS,
     )
     assert pending.status_code == 200
     assert pending.json() == {"status": "pending"}
@@ -45,7 +46,7 @@ def test_device_pairing_requires_explicit_web_approval_and_is_revocable(
     consumed = electron.post(
         "/api/desktop/pairings/consume",
         json={"pairing_id": pairing["pairing_id"], "verifier": pairing["verifier"]},
-        headers=HEADERS,
+        headers=DESKTOP_HEADERS,
     )
     assert consumed.status_code == 200, consumed.text
     credentials = consumed.json()
@@ -77,7 +78,7 @@ def test_pairing_code_is_single_use_and_verifier_is_required(
 ) -> None:
     web = logged_in("desktop-once@example.com")
     electron = TestClient(app)
-    started = electron.post("/api/desktop/pairings", json={"device_name": "IDE"}, headers=HEADERS)
+    started = electron.post("/api/desktop/pairings", json={"device_name": "IDE"}, headers=DESKTOP_HEADERS)
     pairing = started.json()
 
     wrong_verifier = "wrong-verifier-value-that-is-long-enough-12345"
@@ -85,7 +86,7 @@ def test_pairing_code_is_single_use_and_verifier_is_required(
         electron.post(
             "/api/desktop/pairings/consume",
             json={"pairing_id": pairing["pairing_id"], "verifier": wrong_verifier},
-            headers=HEADERS,
+            headers=DESKTOP_HEADERS,
         ).status_code
         == 401
     )
@@ -101,14 +102,14 @@ def test_pairing_code_is_single_use_and_verifier_is_required(
     issued = electron.post(
         "/api/desktop/pairings/consume",
         json={"pairing_id": pairing["pairing_id"], "verifier": pairing["verifier"]},
-        headers=HEADERS,
+        headers=DESKTOP_HEADERS,
     ).json()
     assert issued["status"] == "authorized"
 
     repeated = electron.post(
         "/api/desktop/pairings/consume",
         json={"pairing_id": pairing["pairing_id"], "verifier": pairing["verifier"]},
-        headers=HEADERS,
+        headers=DESKTOP_HEADERS,
     )
     assert repeated.status_code == 200
     assert repeated.json()["status"] == "consumed"
@@ -121,6 +122,22 @@ def test_pairing_mutations_require_allowed_origin(logged_in: Factory, app: objec
 
     assert electron.post("/api/desktop/pairings", json={"device_name": "IDE"}).status_code == 403
     assert (
+        electron.post(
+            "/api/desktop/pairings",
+            json={"device_name": "IDE"},
+            headers={"Origin": "https://evil.example", **DESKTOP_HEADERS},
+        ).status_code
+        == 403
+    )
+    assert (
+        electron.post(
+            "/api/desktop/pairings",
+            json={"device_name": "IDE"},
+            headers=DESKTOP_HEADERS,
+        ).status_code
+        == 201
+    )
+    assert (
         web.post("/api/desktop/pairings/approve", json={"user_code": "ABCDEFGH"}).status_code == 403
     )
 
@@ -130,7 +147,7 @@ def test_expired_pairing_cannot_be_approved_or_consumed(
 ) -> None:
     web = logged_in("desktop-expired@example.com")
     electron = TestClient(app)
-    started = electron.post("/api/desktop/pairings", json={"device_name": "IDE"}, headers=HEADERS)
+    started = electron.post("/api/desktop/pairings", json={"device_name": "IDE"}, headers=DESKTOP_HEADERS)
     pairing = started.json()
     with database.connect() as db:
         db.execute(
@@ -149,7 +166,7 @@ def test_expired_pairing_cannot_be_approved_or_consumed(
     expired = electron.post(
         "/api/desktop/pairings/consume",
         json={"pairing_id": pairing["pairing_id"], "verifier": pairing["verifier"]},
-        headers=HEADERS,
+        headers=DESKTOP_HEADERS,
     )
     assert expired.status_code == 200
     assert expired.json() == {"status": "expired"}
@@ -160,7 +177,7 @@ def test_disabled_user_cannot_consume_approved_pairing(
 ) -> None:
     web = logged_in("desktop-disabled@example.com")
     electron = TestClient(app)
-    started = electron.post("/api/desktop/pairings", json={"device_name": "IDE"}, headers=HEADERS)
+    started = electron.post("/api/desktop/pairings", json={"device_name": "IDE"}, headers=DESKTOP_HEADERS)
     pairing = started.json()
     assert (
         web.post(
@@ -179,7 +196,7 @@ def test_disabled_user_cannot_consume_approved_pairing(
     rejected = electron.post(
         "/api/desktop/pairings/consume",
         json={"pairing_id": pairing["pairing_id"], "verifier": pairing["verifier"]},
-        headers=HEADERS,
+        headers=DESKTOP_HEADERS,
     )
     assert rejected.status_code == 200
     assert rejected.json() == {"status": "rejected"}
@@ -189,7 +206,7 @@ def test_user_cannot_revoke_another_users_device(logged_in: Factory, app: object
     owner = logged_in("desktop-device-owner@example.com")
     other = logged_in("desktop-device-other@example.com")
     electron = TestClient(app)
-    started = electron.post("/api/desktop/pairings", json={"device_name": "IDE"}, headers=HEADERS)
+    started = electron.post("/api/desktop/pairings", json={"device_name": "IDE"}, headers=DESKTOP_HEADERS)
     pairing = started.json()
     assert (
         owner.post(
@@ -202,7 +219,7 @@ def test_user_cannot_revoke_another_users_device(logged_in: Factory, app: object
     issued = electron.post(
         "/api/desktop/pairings/consume",
         json={"pairing_id": pairing["pairing_id"], "verifier": pairing["verifier"]},
-        headers=HEADERS,
+        headers=DESKTOP_HEADERS,
     ).json()
     response = other.delete(f"/api/desktop/devices/{issued['device_id']}", headers=HEADERS)
     assert response.status_code == 404
