@@ -28,7 +28,8 @@ _WINDOWS_RESERVED = {
 }
 _PROTECTED_NAMES = {
     ".git", ".env", ".env.local", ".env.production", ".ssh", ".aws", ".azure",
-    ".gnupg", "secrets", "credentials", "id_rsa", "id_ed25519",
+    ".gnupg", ".docker", ".kube", ".terraform", ".netrc", ".npmrc", ".pypirc",
+    ".git-credentials", "secrets", "credentials", "id_rsa", "id_ed25519",
 }
 _PROTECTED_SUFFIXES = {".pem", ".key", ".p12", ".pfx", ".keystore", ".kdbx"}
 
@@ -60,7 +61,7 @@ def _validate_path(value: Any) -> str:
     if any(part.endswith((".", " ")) for part in parts):
         raise PatchSetValidationError("La ruta contiene un nombre ambiguo para Windows")
     for part in parts:
-        stem = part.split(".", 1)[0].casefold()
+        stem = part.split(".", 1)[0].rstrip(" .").casefold()
         if stem in _WINDOWS_RESERVED:
             raise PatchSetValidationError("La ruta contiene un nombre reservado")
         if (
@@ -88,7 +89,7 @@ def validate_patchset(task_id: Any, operations: Any) -> dict[str, Any]:
         if not isinstance(raw, dict):
             raise PatchSetValidationError("Cada operación debe ser un objeto")
         operation = raw.get("operation")
-        if operation not in {"add", "modify", "delete"}:
+        if not isinstance(operation, str) or operation not in {"add", "modify", "delete"}:
             raise PatchSetValidationError("Operación no permitida")
         path = _validate_path(raw.get("path"))
         folded = path.casefold()
