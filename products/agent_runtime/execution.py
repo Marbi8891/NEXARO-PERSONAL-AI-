@@ -26,12 +26,14 @@ MAX_FILE_BYTES = 256 * 1024
 COMMAND_TIMEOUT_SECONDS = 300
 
 SENSITIVE_PARTS = frozenset(
-    {".aws", ".azure", ".docker", ".gnupg", ".kube", ".ssh", ".terraform"}
+    {".aws", ".azure", ".docker", ".git", ".gnupg", ".kube", ".ssh", ".terraform"}
 )
 SENSITIVE_NAMES = frozenset(
     {
         ".env",
+        ".git-credentials",
         ".netrc",
+        ".npmrc",
         ".pypirc",
         "credentials.json",
         "secrets.json",
@@ -40,6 +42,7 @@ SENSITIVE_NAMES = frozenset(
         "token.json",
         "id_rsa",
         "id_ed25519",
+        "id_ecdsa",
         "terraform.tfstate",
     }
 )
@@ -178,6 +181,9 @@ def _relative_parts(relative: str | None) -> tuple[str, ...]:
     if any(
         part.casefold() in SENSITIVE_PARTS
         or part.casefold() in SENSITIVE_NAMES
+        or part.casefold().startswith(".env")
+        or "credentials" in part.casefold()
+        or "secret" in part.casefold()
         or part.casefold().endswith(SENSITIVE_SUFFIXES)
         for part in parts
     ):
@@ -209,6 +215,8 @@ class ToolExecutionEngine:
         self.workspace_root = workspace_root.resolve(strict=True)
         if not self.workspace_root.is_dir():
             raise ValueError("El workspace debe ser un directorio")
+        if self.workspace_root == Path(self.workspace_root.anchor) or self.workspace_root == Path.home():
+            raise ValueError("El workspace no puede ser la raíz del sistema ni el directorio personal")
 
     def _filesystem(self, request: ToolRequest) -> ToolResult:
         parts = _relative_parts(request.path)
