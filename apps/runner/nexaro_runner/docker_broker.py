@@ -52,10 +52,10 @@ FIXED_HOST_CONFIG = {
 }
 
 
-def _docker_client() -> httpx.AsyncClient:
+def _docker_client(transport: httpx.AsyncBaseTransport | None = None) -> httpx.AsyncClient:
     return httpx.AsyncClient(
         base_url="http://docker",
-        transport=httpx.AsyncHTTPTransport(uds="/var/run/docker.sock"),
+        transport=transport or httpx.AsyncHTTPTransport(uds="/var/run/docker.sock"),
         timeout=30,
     )
 
@@ -81,7 +81,10 @@ def _validate_create(body: Any, image: str) -> None:
         raise HTTPException(422, "Sandbox label required")
     host = body["HostConfig"]
     expected = dict(FIXED_HOST_CONFIG)
-    expected["Memory"] = 512 * 1024**2
+    expected["Memory"] = config.memory_bytes
+    expected["MemorySwap"] = config.memory_bytes
+    expected["NanoCpus"] = int(config.cpu_limit * 1_000_000_000)
+    expected["PidsLimit"] = config.pids_limit
     if not isinstance(host, dict) or set(host) != set(expected):
         raise HTTPException(422, "Unexpected HostConfig fields")
     if host != expected:
@@ -117,7 +120,10 @@ def _validate_create(body: Any, image: str) -> None:
         raise HTTPException(422, "Sandbox payload or timeout exceeds policy")
 
 
-def create_app(settings: RunnerSettings | None = None) -> FastAPI:
+def create_app(
+    settings: RunnerSettings | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> FastAPI:
     config = settings or get_settings()
 
     @asynccontextmanager
@@ -155,7 +161,7 @@ def create_app(settings: RunnerSettings | None = None) -> FastAPI:
         parts = path.split("/")
         method = request.method
         params = dict(request.query_params)
-        async with _docker_client() as client:
+        async with _docker_client(transport) as client:
             if path == "containers/json" and method == "GET":
                 if set(params) - {"all", "filters"}:
                     raise HTTPException(400, "Query not allowed")
