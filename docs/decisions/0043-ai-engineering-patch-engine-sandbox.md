@@ -52,6 +52,17 @@ La aplicación será una operación del backend, no del renderer ni del proceso 
 
 El contenedor reduce el riesgo, pero no se considerará una frontera suficiente para ejecutar código hostil en un entorno multiusuario expuesto a Internet. Antes de ese escenario será necesaria una revisión específica de aislamiento del runtime.
 
+
+### 4.1 Reutilización del Code Validation Engine existente
+
+NEXARO ya tiene trabajo específico en Code Validation Engine (PR #60–#64, ADR-0041): validación estática, ejecución mediante `nexaro-runner`, bucle de autocorrección, API y persistencia. La Software Factory no debe crear un segundo motor de validación ni un segundo sandbox.
+
+- El Patch Engine será responsable de validar y aplicar cambios al workspace.
+- Code Validation Engine será responsable de validar el código y ejecutar pruebas en su runner aislado, una vez que su cadena de PR esté integrada y su estado se haya verificado.
+- El flujo de autocorrección podrá solicitar un nuevo PatchSet usando los resultados reales de validación, pero cada nueva versión requerirá validación y aprobación propia antes de aplicarse.
+- Antes de habilitar el runner desde IDE o agentes se revisará el límite de seguridad del Docker Socket Proxy y su compatibilidad con Docker Desktop en Windows. No se dará acceso al socket al agente ni al renderer.
+- Si Code Validation Engine no está disponible o no supera el health check, el resultado será `NOT_EXECUTED`; nunca se presentará como validado.
+
 ### 5. Autonomía y aprobaciones
 
 La política inicial será `approval`:
