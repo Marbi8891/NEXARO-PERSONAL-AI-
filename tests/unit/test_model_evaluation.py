@@ -121,6 +121,18 @@ def test_report_marks_missing_metrics_as_unavailable() -> None:
     assert "—" in text
 
 
+def test_parse_docker_stats_converts_memory_to_mib() -> None:
+    sample = evaluation.parse_docker_stats("12.50%|1.5GiB / 7.7GiB")
+    assert sample is not None
+    assert sample.cpu_percent == 12.5
+    assert sample.rss_mb == 1536
+
+
+def test_parse_docker_stats_rejects_unexpected_output() -> None:
+    assert evaluation.parse_docker_stats("not docker stats") is None
+    assert evaluation.parse_docker_stats("12.5%|unknown / 7.7GiB") is None
+
+
 def test_safe_model_names_do_not_create_nested_paths() -> None:
     assert evaluation.safe_name("namespace/model:latest") == "namespace_model_latest"
 
