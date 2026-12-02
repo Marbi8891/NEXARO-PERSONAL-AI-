@@ -10,5 +10,10 @@ contextBridge.exposeInMainWorld("nexaroDesktop", Object.freeze({
   getCoreSettings: () => ipcRenderer.invoke("core:get-settings"),
   setCoreBaseUrl: (baseUrl) => ipcRenderer.invoke("core:set-base-url", baseUrl),
   checkCoreHealth: () => ipcRenderer.invoke("core:check-health"),
+  getDeviceStatus: () => ipcRenderer.invoke("device:get-status"),
+  startDevicePairing: () => ipcRenderer.invoke("device:start-pairing"),
+  pollDevicePairing: () => ipcRenderer.invoke("device:poll-pairing"),
+  disconnectDevice: () => ipcRenderer.invoke("device:disconnect"),
+  cancelDevicePairing: () => ipcRenderer.invoke("device:cancel-pairing"),
   runPowerShell: (command) => ipcRenderer.invoke("terminal:run", command),
 }));
