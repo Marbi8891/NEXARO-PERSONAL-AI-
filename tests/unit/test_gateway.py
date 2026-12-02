@@ -280,3 +280,57 @@ def test_router_telemetry_records_task_complexity_and_fallback_rank(
     assert fields["router_candidate_rank"] == 2
     assert fields["router_fallback"] is True
     assert "prompt" not in fields
+
+
+def test_model_capability_inventory_combines_declared_and_loaded_metadata() -> None:
+    class CapabilityProvider(StubProvider):
+        def __init__(self) -> None:
+            super().__init__("local")
+            self.calls = {"list": 0, "show": 0, "loaded": 0}
+
+        async def list_models(self) -> list[dict]:
+            self.calls["list"] += 1
+            return [
+                {
+                    "name": "qwen2.5:3b",
+                    "size_bytes": 1_900,
+                    "parameter_size": "3B",
+                    "quantization": "Q4",
+                }
+            ]
+
+        async def show_model(self, model: str) -> dict:
+            self.calls["show"] += 1
+            assert model == "qwen2.5:3b"
+            return {
+                "context_length": 32768,
+                "capabilities": ["completion", "tools"],
+                "family": "qwen2",
+            }
+
+        async def loaded_models(self) -> list[dict]:
+            self.calls["loaded"] += 1
+            return [{"name": "qwen2.5:3b", "vram_bytes": 0, "expires_at": "never"}]
+
+    provider = CapabilityProvider()
+    gateway = local_gateway(provider)
+
+    async def collect() -> tuple[dict, dict]:
+        first = await gateway.model_capabilities()
+        first["models"][0]["capabilities"].append("mutated")
+        second = await gateway.model_capabilities()
+        return first, second
+
+    first, second = asyncio.run(collect())
+    model = second["models"][0]
+    assert model["context_length"] == 32768
+    assert model["capabilities"] == ["completion", "tools"]
+    assert model["family"] == "qwen2"
+    assert model["loaded"] is True and model["vram_bytes"] == 0
+    assert model["expires_at"] == "never"
+    assert "mutated" in first["models"][0]["capabilities"]
+    assert provider.calls == {"list": 1, "show": 1, "loaded": 1}
+
+    refreshed = asyncio.run(gateway.model_capabilities(refresh=True))
+    assert refreshed["models"][0]["capabilities"] == ["completion", "tools"]
+    assert provider.calls == {"list": 2, "show": 2, "loaded": 2}
