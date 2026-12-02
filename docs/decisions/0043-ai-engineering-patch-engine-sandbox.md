@@ -121,3 +121,14 @@ La aprobación debe mostrar el diff completo, archivos afectados, comandos que s
 - Todos los cambios, incluidos los borrados, usan aprobación explícita del mismo hash. Una confirmación separada para borrados aún no está implementada.
 - Los workspaces se guardan en el volumen persistente `nexaro_workspaces` bajo `/workspaces`; el backend es el único escritor. La sincronización con carpetas del host queda fuera de esta entrega.
 - La integración del Core/agentes y la interfaz de revisión/aprobación en NEXARO IDE corresponden a la fase 5. No se ha habilitado ejecución autónoma ni despliegue.
+
+
+## Integración IDE y generación de propuestas (PR #87)
+
+- El IDE emparejado puede listar y crear workspaces, previsualizar plantillas, instanciar proyectos y leer archivos mediante IPC de Electron Main. El token de dispositivo no se expone al renderer.
+- La generación de código ocurre en el backend: el IDE envía una instrucción y rutas seleccionadas; el backend lee esos archivos, invoca NEXARO Router con la tarea `coder` y crea un PatchSet pendiente. El renderer no recibe ni reenvía código generado para que el backend lo escriba.
+- Solo se incluye el contenido de los archivos seleccionados y el prompt. El contexto está limitado a 24.000 caracteres. Los archivos fuente se tratan como datos no confiables.
+- El proveedor es local por defecto. Si `AI_ALLOW_CLOUD=true`, el usuario debe marcar la casilla de consentimiento y confirmar un diálogo nativo antes de enviar el contexto a cloud.
+- La revisión muestra el diff. Electron Main vuelve a consultar el PatchSet, compara el hash esperado y presenta un diálogo nativo con resumen, operaciones, diff y SHA-256. Solo al confirmar se llama a aprobación y aplicación.
+- Los dispositivos antiguos deben volver a emparejarse para recibir scopes `workspaces:*`, `patches:*` y `factory:instantiate`. La pantalla web de emparejamiento muestra los permisos solicitados.
+- El IDE no ofrece terminal ni ejecución de comandos para workspaces remotos. La ejecución de agentes queda deshabilitada hasta que el Docker Broker y el sandbox superen CI y pruebas en Docker Desktop.
