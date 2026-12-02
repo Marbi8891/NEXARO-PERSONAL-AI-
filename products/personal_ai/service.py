@@ -19,6 +19,7 @@ from nexaro_core.timeseries import fill_days, last_days
 from products.personal_ai import attachments as att
 from products.personal_ai import documents as docs
 from products.personal_ai import projects
+from products.agent_runtime.context import get_context
 from products.personal_ai.agents import get_agent
 from products.personal_ai.custom_agents import AgentProfile
 from products.personal_ai.guard import REFUSAL, restricted_topic
@@ -395,6 +396,27 @@ class PersonalAIService:
                 db, user_id, conversation_id, organization_id, project_id
             )
             project = projects.project_for_conversation(db, user_id, conversation_id)
+            context_project_id = project_id or (project or {}).get("id")
+            if context_project_id:
+                context_items = get_context(db, user_id, str(context_project_id))[:20]
+                remaining = 12_000
+                persistent_context: list[dict[str, str]] = []
+                for item in context_items:
+                    if remaining <= 0:
+                        break
+                    content = item.content[:remaining]
+                    persistent_context.append(
+                        {
+                            "kind": item.kind.value,
+                            "key": item.key,
+                            "source": item.source,
+                            "content": content,
+                        }
+                    )
+                    remaining -= len(content)
+                if persistent_context:
+                    project = dict(project or {})
+                    project["agent_context"] = persistent_context
             stored = db.execute(
                 "SELECT model FROM conversations WHERE id = ?", (conversation_id,)
             ).fetchone()
