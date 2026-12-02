@@ -30,7 +30,10 @@ class OperationRequest(BaseModel):
 
 
 @router.post("/route")
-def route_operation(body: RouteRequest, user: CurrentUser) -> dict[str, Any]:
+def route_operation(
+    body: RouteRequest, request: Request, user: CurrentUser, ctx: Ctx
+) -> dict[str, Any]:
+    validate_origin(request, ctx)
     route = route_task(body.task)
     return {
         "role": route.role.value,
@@ -47,6 +50,10 @@ def run_operation(
 ) -> dict[str, Any]:
     """El backend ejecuta una acción cerrada; no acepta comandos ni argumentos shell del modelo."""
     validate_origin(request, ctx)
+    rate_key = f"agent-runtime:{user['id']}"
+    if ctx.chat_limiter.is_limited(rate_key):
+        raise HTTPException(status_code=429, detail="Demasiadas operaciones; espera un minuto.")
+    ctx.chat_limiter.record(rate_key)
     workspace = os.environ.get("NEXARO_AGENT_WORKSPACE_ROOT")
     if not workspace:
         raise HTTPException(status_code=503, detail="NEXARO_AGENT_WORKSPACE_ROOT no está configurado")
