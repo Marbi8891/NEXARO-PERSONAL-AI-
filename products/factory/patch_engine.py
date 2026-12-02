@@ -834,10 +834,14 @@ def apply_patch_set(
     backup_dir = backup_root / patch_id
     if backup_dir.is_symlink():
         raise PatchError("La copia de recuperación no puede ser un enlace simbólico")
-    if backup_dir.exists():
-        # Si el registro sigue aprobado, el proceso anterior no llegó a iniciar la aplicación.
-        shutil.rmtree(backup_dir)
-    backup_dir.mkdir(exist_ok=False)
+    try:
+        # No borrar una copia existente: otra petición podría estar preparándola
+        # para el mismo PatchSet. Ante restos de una interrupción, fallar de forma segura.
+        backup_dir.mkdir(exist_ok=False)
+    except FileExistsError:
+        raise PatchConflictError(
+            "Ya existe una copia de recuperación para este PatchSet; requiere revisión"
+        ) from None
     cleanup_backup = True
     manifest: list[dict[str, Any]] = []
     try:
@@ -863,11 +867,16 @@ def apply_patch_set(
             stream.flush()
             os.fsync(stream.fileno())
         _fsync_directory(backup_dir)
-        transition = db.execute(
-            "UPDATE factory_patch_sets SET status = 'applying' "
-            "WHERE id = ? AND status = 'approved'",
-            (patch_id,),
-        )
+        try:
+            transition = db.execute(
+                "UPDATE factory_patch_sets SET status = 'applying' "
+                "WHERE id = ? AND status = 'approved'",
+                (patch_id,),
+            )
+        except sqlite3.IntegrityError as error:
+            raise PatchConflictError(
+                "Ya existe una aplicación activa para este workspace"
+            ) from error
         if transition.rowcount != 1:
             raise PatchConflictError("El PatchSet ya está siendo aplicado o cambió de estado")
         db.commit()
