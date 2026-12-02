@@ -17,6 +17,21 @@ def test_patchset_hash_is_stable_and_covers_content() -> None:
     assert first["sha256"] != changed["sha256"]
 
 
+def test_patchset_hash_is_bound_to_owner_and_project() -> None:
+    operations = [_add("src/main.py", "print(1)")]
+    first = validate_patchset(
+        "task-1", operations, owner_user_id="owner-a", project_id="project-a"
+    )
+    other_project = validate_patchset(
+        "task-1", operations, owner_user_id="owner-a", project_id="project-b"
+    )
+    other_owner = validate_patchset(
+        "task-1", operations, owner_user_id="owner-b", project_id="project-a"
+    )
+    assert first["sha256"] != other_project["sha256"]
+    assert first["sha256"] != other_owner["sha256"]
+
+
 @pytest.mark.parametrize(
     "path",
     [
