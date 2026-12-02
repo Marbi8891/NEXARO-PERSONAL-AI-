@@ -16,7 +16,8 @@ CREATE TABLE factory_patchsets (
     CHECK (
         (status = 'approved' AND approved_sha256 = patchset_sha256
             AND approved_by = owner_user_id AND approved_at IS NOT NULL)
-        OR status <> 'approved'
+        OR (status <> 'approved' AND approved_sha256 IS NULL
+            AND approved_by IS NULL AND approved_at IS NULL)
     )
 );
 CREATE INDEX idx_factory_patchsets_owner_project
@@ -24,7 +25,7 @@ CREATE INDEX idx_factory_patchsets_owner_project
 
 CREATE TRIGGER factory_patchsets_project_owner_insert
 BEFORE INSERT ON factory_patchsets
-WHEN NOT EXISTS (
+WHEN NEW.status <> 'pending' OR NOT EXISTS (
     SELECT 1 FROM projects
     WHERE id = NEW.project_id AND owner_user_id = NEW.owner_user_id
 )
