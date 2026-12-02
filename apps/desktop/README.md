@@ -22,6 +22,7 @@ npm run dev
 ## Verificaciones
 
 ```powershell
+npm run check
 npm test
 npm run build
 ```
@@ -45,4 +46,4 @@ npm run build
 - El explorador oculta carpetas que empiezan por punto, .git y node_modules.
 - No ejecutar esta versión con proyectos o archivos no confiables sin revisar primero el modelo de seguridad.
 
-La ejecución de comandos manuales tiene los permisos del usuario de Windows. Comprueba el comando antes de ejecutarlo.
+La ejecución de comandos manuales tiene los permisos del usuario de Windows. Comprueba el comando antes de ejecutarlo.\n\nEl workspace es una carpeta local de confianza del usuario, no un sandbox. No abras proyectos no confiables ni ejecutes scripts de procedencia dudosa. La terminal requiere confirmación nativa antes de cada comando.
