@@ -7,7 +7,7 @@
 #        bash:       openssl rand -hex 32
 #   3. docker compose -f compose.yaml -f compose.sandbox.yaml up -d --build
 #
-# Solo `docker-proxy` ve el socket de Docker. El runner habla con él por una red interna y el
+# Solo `docker-broker` ve el socket de Docker. El runner habla con él por una red interna y el
 # backend habla con el runner por otra; ninguno publica puertos. Cada ejecución es un contenedor
 # nuevo sin red, raíz de solo lectura, uid 65534, sin capacidades y con memoria/CPU/procesos
 # limitados, que se borra al terminar (apps/runner/nexaro_runner/docker_api.py).
@@ -32,7 +32,7 @@ services:
     command: ["uvicorn", "nexaro_runner.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8100"]
     environment:
       NEXARO_RUNNER_TOKEN: "${NEXARO_RUNNER_TOKEN:?Define NEXARO_RUNNER_TOKEN (32+ caracteres) en .env}"
-      NEXARO_RUNNER_DOCKER_HOST: "tcp://docker-proxy:2375"
+      NEXARO_RUNNER_DOCKER_HOST: "tcp://docker-broker:2375"
       NEXARO_CODE_SANDBOX_IMAGE: "${NEXARO_CODE_SANDBOX_IMAGE:-nexaro-sandbox-python:1}"
       NEXARO_CODE_SANDBOX_MEMORY_LIMIT: "${NEXARO_CODE_SANDBOX_MEMORY_LIMIT:-512m}"
       NEXARO_CODE_SANDBOX_CPU_LIMIT: "${NEXARO_CODE_SANDBOX_CPU_LIMIT:-1}"
@@ -42,7 +42,7 @@ services:
       - runner_net
       - docker_api
     depends_on:
-      - docker-proxy
+      - docker-broker
     read_only: true
     tmpfs:
       - /tmp:size=16m,mode=1777
@@ -64,41 +64,20 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  docker-proxy:
-    # ASSUMPTION: fija una versión o digest tras la primera descarga (DOCKER_PROXY_IMAGE en .env).
-    image: "${DOCKER_PROXY_IMAGE:-tecnativa/docker-socket-proxy:latest}"
-    container_name: nexaro-docker-proxy
+  docker-broker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nexaro-docker-broker
     restart: unless-stopped
+    command: ["uvicorn", "nexaro_runner.docker_broker:create_app", "--factory", "--host", "0.0.0.0", "--port", "2375"]
     environment:
-      # Solo la API de contenedores (crear, arrancar, esperar, logs, matar, borrar). Con
-      # CONTAINERS=1 pasa todo /containers/*, incluidos start y kill (ALLOW_START/ALLOW_STOP solo
-      # sirven cuando CONTAINERS=0) y la CREACIÓN de un exec; arrancarlo (/exec/*/start) sigue
-      # bloqueado por EXEC=0. Verificado con el haproxy.cfg de Tecnativa (docs/code-validation).
-      CONTAINERS: "1"
-      POST: "1"
-      # Escucha solo IPv4: por defecto usa [::]:2375 y, si el kernel o la red del contenedor no
-      # tienen IPv6, HAProxy no arranca (reinicio en bucle). Las redes internas son IPv4.
-      DISABLE_IPV6: "1"
-      # Todo lo demás cerrado de forma explícita: sin imágenes (no hay pull), exec, redes,
-      # volúmenes, build, swarm ni información del sistema.
-      IMAGES: "0"
-      EXEC: "0"
-      NETWORKS: "0"
-      VOLUMES: "0"
-      BUILD: "0"
-      COMMIT: "0"
-      SERVICES: "0"
-      SWARM: "0"
-      NODES: "0"
-      TASKS: "0"
-      SECRETS: "0"
-      CONFIGS: "0"
-      PLUGINS: "0"
-      SYSTEM: "0"
-      AUTH: "0"
-      DISTRIBUTION: "0"
-      INFO: "0"
-      EVENTS: "0"
+      NEXARO_RUNNER_TOKEN: "${NEXARO_RUNNER_TOKEN:?Define NEXARO_RUNNER_TOKEN (32+ caracteres) en .env}"
+      NEXARO_CODE_SANDBOX_IMAGE: "${NEXARO_CODE_SANDBOX_IMAGE:-nexaro-sandbox-python:1}"
+      NEXARO_CODE_SANDBOX_MEMORY_LIMIT: "${NEXARO_CODE_SANDBOX_MEMORY_LIMIT:-512m}"
+      NEXARO_CODE_SANDBOX_CPU_LIMIT: "${NEXARO_CODE_SANDBOX_CPU_LIMIT:-1}"
+      NEXARO_CODE_SANDBOX_PIDS_LIMIT: "${NEXARO_CODE_SANDBOX_PIDS_LIMIT:-64}"
+    user: "0:0"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
@@ -108,7 +87,13 @@ services:
     security_opt:
       - no-new-privileges:true
     pids_limit: 64
-    mem_limit: 64m
+    mem_limit: 128m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:2375/health', timeout=2).status == 200 else 1)"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
     logging:
       driver: json-file
       options:
