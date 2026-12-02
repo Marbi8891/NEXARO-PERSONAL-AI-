@@ -27,13 +27,48 @@ MAX_PATCH_JSON_BYTES = 1_500_000
 HASH = re.compile(r"^[0-9a-f]{64}$")
 TASK_ID = re.compile(r"^[A-Za-z0-9_.:-]{0,64}$")
 BLOCKED_COMPONENTS = {
-    ".git", ".nexaro", ".ssh", ".venv", "venv", "node_modules", "__pycache__",
-    "secrets", "credentials",
+    ".git",
+    ".nexaro",
+    ".ssh",
+    ".aws",
+    ".azure",
+    ".gnupg",
+    ".docker",
+    ".kube",
+    ".terraform",
+    ".config",
+    ".venv",
+    "venv",
+    "node_modules",
+    "__pycache__",
+    "secrets",
+    "credentials",
 }
 BLOCKED_FILES = {
-    "dockerfile", "docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml",
-    "pyproject.toml", "package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock",
-    ".npmrc", "requirements.txt", "requirements-dev.txt",
+    "dockerfile",
+    "docker-compose.yml",
+    "docker-compose.yaml",
+    "compose.yml",
+    "compose.yaml",
+    "pyproject.toml",
+    "package.json",
+    "package-lock.json",
+    "pnpm-lock.yaml",
+    "yarn.lock",
+    ".npmrc",
+    ".netrc",
+    ".pypirc",
+    ".git-credentials",
+    "credentials.json",
+    "service-account.json",
+    "service_account.json",
+    "token.json",
+    "id_rsa",
+    "id_ed25519",
+    ".htpasswd",
+    "terraform.tfstate",
+    "requirements.txt",
+    "requirements-dev.txt",
 }
 
 
@@ -68,15 +103,34 @@ def _canonical(value: Any) -> str:
 def _safe_relative_path(value: Any) -> str:
     if not isinstance(value, str) or not value or len(value) > 240:
         raise PatchError("Ruta no válida")
-    if value.startswith(("/", "\\")) or "\\" in value or "\x00" in value:
-        raise PatchError("La ruta debe ser relativa y usar separadores POSIX")
-    if re.match(r"^[A-Za-z]:", value):
-        raise PatchError("No se permiten rutas con unidad de disco")
+    if (
+        value != unicodedata.normalize("NFC", value)
+        or value.startswith(("/", "\\"))
+        or "\\" in value
+        or "\x00" in value
+        or ":" in value
+    ):
+        raise PatchError("La ruta debe ser relativa, NFC y usar separadores POSIX")
+    if any(ord(char) < 32 or ord(char) == 127 for char in value):
+        raise PatchError("La ruta contiene caracteres de control")
     parts = value.split("/")
     if any(part in {"", ".", ".."} for part in parts):
         raise PatchError("La ruta contiene componentes no permitidos")
+    if any(part.endswith((".", " ")) for part in parts):
+        raise PatchError("La ruta contiene un nombre ambiguo para Windows")
+    reserved = {
+        "con",
+        "prn",
+        "aux",
+        "nul",
+        *(f"com{i}" for i in range(1, 10)),
+        *(f"lpt{i}" for i in range(1, 10)),
+    }
     for index, part in enumerate(parts):
         lower = part.casefold()
+        stem = part.split(".", 1)[0].rstrip(" .").casefold()
+        if stem in reserved:
+            raise PatchError("La ruta contiene un nombre reservado")
         if (
             lower == ".github"
             and index + 1 < len(parts)
@@ -88,12 +142,25 @@ def _safe_relative_path(value: Any) -> str:
         if (
             lower in BLOCKED_FILES
             or lower.startswith(("dockerfile.", "compose.", "docker-compose.", "requirements-"))
-            or lower in {"id_rsa", "id_ed25519", "credentials.json"}
         ):
             raise PatchError("La ruta apunta a configuración protegida o credenciales")
         if lower.startswith(("id_rsa.", "id_ed25519.")):
             raise PatchError("La ruta apunta a una clave SSH")
-        if lower.endswith((".pem", ".key", ".p12", ".pfx", ".db", ".sqlite", ".sqlite3")):
+        if lower.endswith(
+            (
+                ".pem",
+                ".key",
+                ".p12",
+                ".pfx",
+                ".db",
+                ".sqlite",
+                ".sqlite3",
+                ".tfstate",
+                ".kdbx",
+                ".jks",
+                ".keystore",
+            )
+        ):
             raise PatchError("No se permiten secretos, claves ni bases de datos")
     return str(PurePosixPath(*parts))
 
