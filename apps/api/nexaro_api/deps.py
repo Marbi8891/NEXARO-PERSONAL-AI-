@@ -239,3 +239,37 @@ def require_scope(scope: str) -> Callable[..., ApiKeyIdentity]:
 
 ChatKey = Annotated[ApiKeyIdentity, Depends(require_scope("chat:write"))]
 ReadKey = Annotated[ApiKeyIdentity, Depends(require_scope("conversations:read"))]
+
+def get_workspace_reader(request: Request, ctx: Ctx) -> dict[str, Any]:
+    return _get_scoped_user(request, ctx, "workspaces:read")
+
+
+WorkspaceReader = Annotated[dict[str, Any], Depends(get_workspace_reader)]
+
+
+def get_workspace_writer(request: Request, ctx: Ctx) -> dict[str, Any]:
+    return _get_scoped_user(request, ctx, "workspaces:write")
+
+
+WorkspaceWriter = Annotated[dict[str, Any], Depends(get_workspace_writer)]
+
+
+def get_patch_proposer(request: Request, ctx: Ctx) -> dict[str, Any]:
+    return _get_scoped_user(request, ctx, "patches:propose")
+
+
+PatchProposer = Annotated[dict[str, Any], Depends(get_patch_proposer)]
+
+
+def get_patch_approver(request: Request, ctx: Ctx) -> dict[str, Any]:
+    return _get_scoped_user(request, ctx, "patches:apply")
+
+
+PatchApprover = Annotated[dict[str, Any], Depends(get_patch_approver)]
+
+
+def get_factory_writer(request: Request, ctx: Ctx) -> dict[str, Any]:
+    return _get_scoped_user(request, ctx, "factory:instantiate")
+
+
+FactoryWriter = Annotated[dict[str, Any], Depends(get_factory_writer)]
