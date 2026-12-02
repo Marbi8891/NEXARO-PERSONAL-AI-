@@ -15,7 +15,7 @@ MAX_DECODED_BYTES = 4_096
 
 _SEVERITY = {"info": 0, "low": 1, "medium": 2, "high": 3, "critical": 4}
 _DESTRUCTIVE = re.compile(
-    r"(?:\brm\s+-rf\s+/(?:\s|$)|\brm\s+-rf\s+--no-preserve-root\b|"
+    r"(?:\brm\s+-rf\s+/(?:\s|["']|$)|\brm\s+-rf\s+--no-preserve-root\b|"
     r"\bdel\s+/s\s+/q\s+[a-z]:\\|\bformat\s+[a-z]:|"
     r"\bremove-item\b.*\b-recurse\b.*\-force)",
     re.IGNORECASE,
@@ -114,6 +114,37 @@ def _python_analysis(source: str) -> tuple[list[dict[str, Any]], list[dict[str, 
         "subprocess.call", "subprocess.check_call", "subprocess.check_output",
         "exec", "eval",
     }}
+    dangerous_variables: set[str] = set()
+    for item in ast.walk(tree):
+        if isinstance(item, ast.Assign) and any(
+            isinstance(child, ast.Constant)
+            and isinstance(child.value, str)
+            and _DESTRUCTIVE.search(child.value)
+            for child in ast.walk(item.value)
+        ):
+            dangerous_variables.update(
+                target.id for target in item.targets if isinstance(target, ast.Name)
+            )
+
+    def passes_destructive_command(call: ast.Call) -> bool:
+        values = [
+            child.value
+            for argument in [*call.args, *(keyword.value for keyword in call.keywords)]
+            for child in ast.walk(argument)
+            if isinstance(child, ast.Constant) and isinstance(child.value, str)
+        ]
+        joined = " ".join(values)
+        names = {
+            child.id
+            for argument in [*call.args, *(keyword.value for keyword in call.keywords)]
+            for child in ast.walk(argument)
+            if isinstance(child, ast.Name)
+        }
+        return bool(_DESTRUCTIVE.search(joined)) or bool(names & dangerous_variables)
+
+    executed_destructive = any(
+        name in sinks and passes_destructive_command(node) for name, node in calls
+    )
     for name, node in calls:
         line = getattr(node, "lineno", None)
         if name in {"exec", "eval"}:
@@ -149,7 +180,7 @@ def _python_analysis(source: str) -> tuple[list[dict[str, Any]], list[dict[str, 
             )
 
     if destructive_literals:
-        executed = bool(sinks)
+        executed = executed_destructive
         node = destructive_literals[0]
         findings.append(
             _finding(
