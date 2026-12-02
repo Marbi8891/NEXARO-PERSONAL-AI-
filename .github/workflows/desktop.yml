@@ -5,7 +5,7 @@ on:
       - "apps/desktop/**"
       - ".github/workflows/desktop.yml"
   push:
-    branches: [main]
+    branches: [main, "feat/nexaro-ide-desktop-mvp"]
     paths:
       - "apps/desktop/**"
       - ".github/workflows/desktop.yml"
