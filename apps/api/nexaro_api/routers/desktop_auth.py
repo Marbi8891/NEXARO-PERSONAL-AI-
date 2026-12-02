@@ -63,18 +63,20 @@ def begin_pairing(body: PairingStartRequest, request: Request, ctx: Ctx) -> dict
 @router.post("/pairings/consume")
 def poll_pairing(body: PairingConsumeRequest, request: Request, ctx: Ctx) -> dict[str, Any]:
     validate_origin(request, ctx)
+    key = f"desktop-pairing:{client_ip(request)}"
+    if ctx.ip_limiter.is_limited(key):
+        raise HTTPException(status_code=429, detail="Demasiados intentos. Inténtalo más tarde.")
     with ctx.database.connect() as db:
         result = consume_pairing(db, body.pairing_id, body.verifier)
-        if result["status"] == "invalid":
-            key = f"desktop-pairing:{client_ip(request)}"
-            ctx.ip_limiter.record(key)
-            raise HTTPException(status_code=401, detail="Solicitud de emparejamiento no válida")
         if result["status"] == "authorized":
             record_event(
                 db, "desktop.device_created", "success",
                 target_type="desktop_device", target_id=result["device_id"],
                 details={"pairing_id": body.pairing_id},
             )
+    if result["status"] == "invalid":
+        ctx.ip_limiter.record(key)
+        raise HTTPException(status_code=401, detail="Solicitud de emparejamiento no válida")
     return result
 
 
@@ -86,21 +88,24 @@ def approve(
     key = f"desktop-pairing-approve:{user['id']}:{client_ip(request)}"
     if ctx.ip_limiter.is_limited(key):
         raise HTTPException(status_code=429, detail="Demasiados intentos. Inténtalo más tarde.")
+    result = None
     with ctx.database.connect() as db:
         result = approve_pairing(db, user["id"], body.user_code)
         if result is None:
-            ctx.ip_limiter.record(key)
             record_event(
                 db, "desktop.pairing_approve", "failure",
                 actor_user_id=user["id"], ip=client_ip(request),
             )
-            raise HTTPException(status_code=404, detail="Código no válido o caducado")
-        record_event(
-            db, "desktop.pairing_approve", "success",
-            actor_user_id=user["id"], target_type="desktop_pairing",
-            target_id=result["pairing_id"], ip=client_ip(request),
-            details={"device_name": result["device_name"]},
-        )
+        else:
+            record_event(
+                db, "desktop.pairing_approve", "success",
+                actor_user_id=user["id"], target_type="desktop_pairing",
+                target_id=result["pairing_id"], ip=client_ip(request),
+                details={"device_name": result["device_name"]},
+            )
+    if result is None:
+        ctx.ip_limiter.record(key)
+        raise HTTPException(status_code=404, detail="Código no válido o caducado")
     return result
 
 
