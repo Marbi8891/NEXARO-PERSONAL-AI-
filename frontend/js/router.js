@@ -48,8 +48,18 @@ export async function render() {
   const found = match(currentPath());
   const route = found?.route;
 
-  // Guardas: invitados solo ven acceso/registro; usuarios ven la app; administración exige rol.
-  if (!user && !route?.guest) return navigate("/login");
+  // Conserva una solicitud de aprobación si el usuario debe iniciar sesión primero.
+  if (!user && !route?.guest) {
+    const requestedPath = currentPath();
+    if (/^\/desktop-pairing\/[A-Za-z0-9_-]{32,128}$/.test(requestedPath)) {
+      try {
+        sessionStorage.setItem("nexaro:post-login-path", requestedPath);
+      } catch {
+        // Si el almacenamiento está bloqueado, se mantiene el acceso normal al login.
+      }
+    }
+    return navigate("/login");
+  }
   // La conversación es la pantalla principal: la raíz y las rutas desconocidas abren el chat.
   if (user && route?.guest) return navigate("/chat");
   if (user && !route) return navigate("/chat");
