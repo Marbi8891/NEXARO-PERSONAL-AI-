@@ -1,0 +1,61 @@
+# NEXARO AI Guardrails
+
+Estado: primera implementación en la rama `security/ai-guardrails`. Pendiente de CI y revisión antes de integrar.
+
+## Controles ya presentes en `main`
+
+La auditoría no parte de cero. La aplicación ya aplica controles en varias capas:
+
+- FastAPI autentica las operaciones y comprueba el origen de las peticiones que cambian estado.
+- Los permisos de agentes y herramientas se verifican en el backend. El catálogo actual de herramientas de los agentes solo incluye consulta de documentos; el modelo no recibe acceso directo a terminal ni a procesos del host.
+- El historial de conversaciones se filtra por el usuario autenticado antes de enviarlo al proveedor.
+- Los documentos y adjuntos se transmiten como contenido de usuario, con delimitadores neutralizados; no pueden crear un mensaje de sistema.
+- El prompt común establece jerarquía de instrucciones y trata documentos y texto citado como datos no confiables.
+- El AI Gateway limita entrada, salida, tiempo y reintentos; la nube permanece desactivada por defecto.
+- Docker ejecuta el backend como usuario no root, con raíz de solo lectura, capacidades retiradas, `no-new-privileges` y límites de recursos.
+
+Estos controles reducen el riesgo, pero las instrucciones del prompt no sustituyen a las comprobaciones del backend.
+
+## Nuevo analizador estático
+
+La primera fase añade `POST /api/security/code/analyze`.
+
+- Requiere una sesión autenticada y un origen permitido.
+- Usa el límite de peticiones/concurrencia del chat y limita el código a 20.000 caracteres.
+- Analiza Python mediante AST sin importar ni ejecutar el código.
+- Reconoce ciertos lanzadores de procesos, ejecución dinámica, deserialización de riesgo, comandos destructivos y cadenas Base64 imprimibles.
+- Para shell, Bash y PowerShell aplica reglas heurísticas acotadas.
+- No llama a Ollama ni a ningún otro modelo.
+- La auditoría guarda solo lenguaje, nivel de riesgo y número de hallazgos. No guarda el código ni el payload.
+- Devuelve siempre `execution_performed=false` y `execution_authorized=false`.
+
+### Interpretación
+
+| Resultado | Significado |
+|---|---|
+| `none` | No se han encontrado indicadores cubiertos por las reglas |
+| `low` | Análisis incompleto o sintaxis no parseable |
+| `medium` | Patrón que requiere revisión; por ejemplo, un comando destructivo como texto |
+| `high` | Ejecución dinámica, deserialización de riesgo o payload destructivo codificado |
+| `critical` | Comando destructivo conectado a un punto de ejecución o presente como comando de shell |
+
+`block_execution` es una recomendación del análisis, no un permiso ni un mecanismo de ejecución. El endpoint no puede autorizar ni lanzar procesos.
+
+## Límites conocidos
+
+- Es un analizador heurístico, no un motor antimalware ni un análisis de comportamiento.
+- Puede producir falsos positivos y falsos negativos.
+- La decodificación Base64 se limita a cadenas literales pequeñas y UTF-8 imprimible; no sigue transformaciones arbitrarias ni múltiples capas.
+- No analiza dependencias, macros, binarios, JavaScript, Java, SQL ni PowerShell semánticamente.
+- Un resultado sin hallazgos no demuestra que el código sea seguro.
+- No se debe usar esta salida como única condición para ejecutar código.
+
+## Siguientes fases
+
+1. Ampliar la batería de pruebas con casos positivos, negativos y falsos positivos, y ejecutar Ruff, Mypy, Bandit y cobertura.
+2. Añadir análisis de salida del modelo y validación de propuestas de herramientas. La salida del LLM debe seguir siendo dato no confiable.
+3. Mantener herramientas con lista permitida, permisos mínimos y aprobación explícita para cada acción con efectos.
+4. Si NEXARO necesita ejecutar código para Code Validation o Software Factory, reutilizar el Code Validation Engine y su sandbox ya definidos en el proyecto. No crear un segundo runner. El sandbox debe estar aislado, sin red por defecto, sin Docker socket, con límites de CPU/memoria/PIDs/tiempo, sistema de archivos temporal y destrucción al finalizar.
+5. Separar análisis, aprobación, ejecución, escritura en workspace, Git push, merge y despliegue. Ningún permiso debe heredarse automáticamente del anterior.
+
+No activar ejecución automática de código como parte de esta fase.
