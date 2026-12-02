@@ -72,7 +72,7 @@ El trabajo está dividido en PRs apiladas y sigue en revisión:
 
 La implementación permite chat normal y SSE. No habilita herramientas de agente, archivos, proyectos, terminal ni operaciones de escritura sobre conversaciones.
 
-## Criterios de aceptación antes de implementar chat
+## Criterios de aceptación
 
 - Una instalación no puede autenticarse hasta que el usuario apruebe explícitamente el emparejamiento en la web.
 - Un código no puede aprobarse dos veces ni después de caducar.
@@ -97,6 +97,6 @@ La implementación permite chat normal y SSE. No habilita herramientas de agente
 - ADR-0003 — Autenticación por sesiones con cookie.
 - ADR-0009 — Claves de API por organización.
 - ADR-0011 — Scopes de claves y API de lectura.
-- `apps/api/nexaro_api/deps.py` — `CurrentUser`, `get_api_key_identity` y scopes actuales.
+- `apps/api/nexaro_api/deps.py` — `CurrentUser`, `ChatUser`, `ConversationUser` y scopes de dispositivo.
 - `packages/nexaro_core/api_keys/service.py` — generación, hash, expiración y revocación de claves.
 - `docs/security/THREAT_MODEL.md` — fronteras de confianza y controles actuales.
