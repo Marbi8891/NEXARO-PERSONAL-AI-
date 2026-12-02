@@ -9,10 +9,10 @@ from __future__ import annotations
 
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import uuid
-import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
@@ -249,7 +249,7 @@ def operation_public(operation: Operation) -> dict[str, Any]:
         "evidence": operation.evidence, "created_at": operation.created_at,
         "started_at": operation.started_at, "finished_at": operation.finished_at,
     }
-\n\ndef recover_interrupted_operations(db: sqlite3.Connection) -> int:\n    """Marca como FAILED las operaciones que seguían RUNNING tras reiniciar el backend."""\n    cursor = db.execute(\n        "UPDATE agent_operations SET status=?, result_json=?, evidence_json=?, finished_at=? "\n        "WHERE status=?",\n        (OperationStatus.FAILED.value,\n         _json({"output": "Ejecución interrumpida por el reinicio del backend; requiere revisión."}),\n         _json([{"kind": "interrupted_on_restart"}]), utc_now(), OperationStatus.RUNNING.value),\n    )\n    return cursor.rowcount\n
+
  
 def recover_interrupted_operations(db: sqlite3.Connection) -> int:
     """Marca como FAILED las operaciones que seguían RUNNING tras reiniciar el backend."""
