@@ -42,7 +42,7 @@ npm run build
 
 ## Límites conocidos
 
-- La autenticación de dispositivo permite emparejar y comprobar la identidad, pero todavía no hay chat ni streaming.
+- La autenticación de dispositivo permite emparejar y comprobar la identidad, pero todavía no hay chat ni streaming. Cuando la credencial caduque o sea revocada, habrá que repetir el emparejamiento.
 - La credencial se cifra y descifra exclusivamente en Electron Main. El renderer solo recibe el estado de vinculación; nunca recibe el token ni el verificador.
 - Si `safeStorage` no está disponible o usa el backend `basic_text`, no se permite iniciar el emparejamiento.
 - «Desvincular este equipo» elimina la copia local. Para invalidar también la credencial del servidor hay que revocarla desde Ajustes → Dispositivos conectados en la web.
