@@ -14,7 +14,6 @@ import statistics
 import subprocess
 import sys
 import threading
-import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
@@ -190,7 +189,8 @@ def render_report(report: dict[str, Any]) -> str:
         "",
         "## Resumen",
         "",
-        "| Modelo | Calidad | Latencia calidad ms | tok/s calidad | Total caliente ms | TTFT ms | tok/s benchmark | Carga fría ms | CPU media % | RAM pico MB |",
+        "| Modelo | Calidad | Latencia calidad ms | tok/s calidad | Total caliente ms | TTFT ms | "
+        "tok/s benchmark | Carga fría ms | CPU media % | RAM pico MB |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for item in report["models"]:
@@ -199,7 +199,8 @@ def render_report(report: dict[str, Any]) -> str:
         resources = item.get("resources", {})
         lines.append(
             f"| {item['model']} "
-            f"| {fmt(quality.get('pass_rate'))}% ({quality.get('passed', 0)}/{quality.get('cases', 0)}) "
+            f"| {fmt(quality.get('pass_rate'))}% "
+            f"({quality.get('passed', 0)}/{quality.get('cases', 0)}) "
             f"| {fmt(quality.get('median_latency_ms'), 0)} "
             f"| {fmt(quality.get('median_tokens_per_second'))} "
             f"| {fmt(bench.get('warm_median_total_ms'), 0)} "
@@ -241,7 +242,7 @@ def render_report(report: dict[str, Any]) -> str:
 
 def run_command(command: list[str], timeout: float) -> tuple[int, str]:
     try:
-        proc = subprocess.run(
+        proc = subprocess.run(  # noqa: S603 - scripts internos, argumentos separados y sin shell
             command,
             cwd=ROOT,
             capture_output=True,
@@ -307,7 +308,9 @@ def evaluate_model(
             errors.append("quality_eval.py no generó el JSON de resultados")
         benchmark_code, benchmark_error = run_command(benchmark_command, timeout * 10)
         if benchmark_code not in (0, 1):
-            errors.append(f"ollama_benchmark.py terminó con código {benchmark_code}: {benchmark_error}")
+            errors.append(
+                f"ollama_benchmark.py terminó con código {benchmark_code}: {benchmark_error}"
+            )
         if not benchmark_path.exists():
             errors.append("ollama_benchmark.py no generó el JSON de resultados")
     quality_results = load_json(quality_path) if quality_path.exists() else []
@@ -331,14 +334,18 @@ def safe_name(model: str) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-url", default="http://localhost:11434")
-    parser.add_argument("--models", help="lista separada por comas; por defecto, todos los instalados")
+    parser.add_argument(
+        "--models", help="lista separada por comas; por defecto, todos los instalados"
+    )
     parser.add_argument("--profile", choices=("actual", "optimizado"), default="actual")
     parser.add_argument("--runs", type=int, default=3, help="repeticiones calientes del benchmark")
     parser.add_argument("--scenarios", default="corta,programacion,contexto_largo")
     parser.add_argument("--only", help="ids o categorías de calidad separados por comas")
     parser.add_argument("--num-ctx", type=int, default=4096)
     parser.add_argument("--timeout", type=float, default=600.0)
-    parser.add_argument("--run-code", action="store_true", help="ejecuta código Python en sandbox Docker")
+    parser.add_argument(
+        "--run-code", action="store_true", help="ejecuta código Python en sandbox Docker"
+    )
     parser.add_argument("--output-dir", type=Path, default=Path("eval-results"))
     parser.add_argument("--json", type=Path, help="guarda el resultado comparativo JSON")
     parser.add_argument("--report", type=Path, help="guarda el informe Markdown")
