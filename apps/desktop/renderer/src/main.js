@@ -128,7 +128,7 @@ async function openFile(filePath) {
     activateDocument(filePath);
     setStatus("Archivo abierto");
   } catch (error) {
-    setStatus(error.message, true);
+    if (epoch === workspaceEpoch) setStatus(error.message, true);
   }
 }
 
@@ -186,6 +186,7 @@ async function renderDirectory(relativePath, parentElement, epoch = workspaceEpo
     return;
   }
   for (const entry of entries) {
+    if (epoch !== workspaceEpoch) return;
     const row = document.createElement("button");
     row.className = "tree-item";
     const icon = document.createElement("span");
