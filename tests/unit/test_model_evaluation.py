@@ -118,3 +118,12 @@ def test_resource_monitor_reports_unavailable_without_psutil(monkeypatch) -> Non
     monitor = evaluation.OllamaResourceMonitor()
     assert monitor.available is False
     assert monitor.summary()["cpu_avg_percent"] is None
+
+
+def test_run_command_reports_timeout_without_raising(monkeypatch) -> None:
+    def timeout(*args, **kwargs):
+        raise evaluation.subprocess.TimeoutExpired(args[0], kwargs["timeout"])
+
+    monkeypatch.setattr(evaluation.subprocess, "run", timeout)
+    code, detail = evaluation.run_command(["fake"], 3)
+    assert code == 124 and "3 s" in detail
