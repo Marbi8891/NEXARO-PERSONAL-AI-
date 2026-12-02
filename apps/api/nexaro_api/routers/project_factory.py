@@ -3,7 +3,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
-from nexaro_api.deps import Ctx, CurrentUser, client_ip, validate_origin
+from nexaro_api.deps import Ctx, FactoryWriter, client_ip, validate_origin
 from nexaro_api.schemas import TemplateInstantiateRequest
 from nexaro_core.audit import record_event
 from nexaro_core.database import begin_write
@@ -49,7 +49,7 @@ def instantiate_template(
     version: str,
     body: TemplateInstantiateRequest,
     request: Request,
-    user: CurrentUser,
+    user: FactoryWriter,
     ctx: Ctx,
 ) -> dict[str, Any]:
     validate_origin(request, ctx)
