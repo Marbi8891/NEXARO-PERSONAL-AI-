@@ -30,6 +30,10 @@ def _package_name(name: str) -> str:
 
 
 def _render_files(template: ProjectTemplate, project_name: str) -> list[dict[str, str]]:
+    clean_name = " ".join(project_name.split())
+    if not clean_name or len(clean_name) > 120 or not re.fullmatch(r"[\\w .-]+", clean_name):
+        raise TemplateError("El nombre del proyecto solo admite letras, números, espacios, punto y guion")
+    project_name = clean_name
     package_name = _package_name(project_name)
     rendered: list[dict[str, str]] = []
     total = 0
@@ -37,7 +41,7 @@ def _render_files(template: ProjectTemplate, project_name: str) -> list[dict[str
         raise TemplateError("La plantilla contiene demasiados archivos")
     for item in template.files:
         path = item.path.replace("{{package_name}}", package_name)
-        path = item.path.replace("{{project_name}}", project_name) if "{{project_name}}" in item.path else path
+        path = path.replace("{{project_name}}", project_name)
         content = item.content.replace("{{project_name}}", project_name)
         content = content.replace("{{package_name}}", package_name)
         try:
