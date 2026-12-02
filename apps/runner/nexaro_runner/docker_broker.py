@@ -170,6 +170,9 @@ def create_app(
             elif path == "containers/create" and method == "POST":
                 if set(params) != {"name"} or not CONTAINER_NAME.fullmatch(params["name"]):
                     raise HTTPException(422, "Container name not allowed")
+                content_length = request.headers.get("content-length")
+                if content_length and int(content_length) > MAX_BODY:
+                    raise HTTPException(413, "Request too large")
                 raw = await request.body()
                 if len(raw) > MAX_BODY:
                     raise HTTPException(413, "Request too large")
