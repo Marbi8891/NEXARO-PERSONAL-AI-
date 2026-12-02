@@ -4,7 +4,6 @@ const path = require("node:path");
 const os = require("node:os");
 const { fileURLToPath } = require("node:url");
 const { spawn } = require("node:child_process");
-const { randomUUID } = require("node:crypto");
 const { resolveExistingPath, resolveWritePath, writeWorkspaceFileSafely } = require("./workspace-security.cjs");
 const { getGitOverview } = require("./git-service.cjs");
 const { readCoreSettings, saveCoreSettings, checkCoreHealth } = require("./core-service.cjs");
