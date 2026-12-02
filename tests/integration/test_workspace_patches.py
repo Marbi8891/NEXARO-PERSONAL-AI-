@@ -169,6 +169,17 @@ def test_patch_rejects_traversal_and_protected_paths(logged_in: Any) -> None:
         "Dockerfile",
         ".github/workflows/ci.yml",
         "compose.dev.yaml",
+        ".aws/credentials",
+        ".docker/config.json",
+        ".kube/config",
+        ".terraform/terraform.tfstate",
+        ".netrc",
+        ".pypirc",
+        ".git-credentials",
+        "credentials.json",
+        "service-account.json",
+        "foo/CON.txt",
+        "foo/filename.",
     )
     for path in protected_paths:
         content = "x = 1\n"
