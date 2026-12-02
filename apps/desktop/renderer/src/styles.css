@@ -48,6 +48,9 @@ button,input { font:inherit; } button { cursor:pointer; }
 .assistant-content { padding:22px 16px; } .assistant-icon { display:grid; place-items:center; width:34px; height:34px; border-radius:10px; background:#263b2b; color:var(--accent); font-size:19px; }
 .assistant h2 { font-size:13px; margin:15px 0 8px; } .assistant p,.notice { color:var(--muted); font-size:11px; line-height:1.7; }
 .notice { margin-top:18px; padding:10px; border:1px solid var(--border); border-radius:6px; background:#18221b; }
+.git-panel { margin-top:22px; border:1px solid var(--border); border-radius:6px; overflow:hidden; background:#111814; }
+.git-panel-heading { display:flex; align-items:center; justify-content:space-between; padding:8px; border-bottom:1px solid var(--border); color:#aab8ae; font-size:10px; letter-spacing:.1em; }
+.git-panel pre { margin:0; padding:10px; max-height:250px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; color:#b8c7bc; font:10px/1.6 "Cascadia Code",Consolas,monospace; }
 .status-dot { width:7px; height:7px; border-radius:50%; background:#bd9855; }
 .statusbar { display:flex; justify-content:space-between; align-items:center; padding:0 10px; background:#315d3d; color:#eff8f0; font-size:10px; }
 .error { color:var(--danger); }
