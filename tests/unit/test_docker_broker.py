@@ -15,6 +15,7 @@ CID = "a" * 64
 class DockerFake:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str]] = []
+        self.existing: list[dict[str, str]] = []
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.calls.append((request.method, request.url.path))
@@ -24,7 +25,7 @@ class DockerFake:
             return httpx.Response(200, json={"Name": "/nexaro-sbx-0123456789ab",
                 "Config": {"Labels": {"nexaro.sandbox": "1"}}})
         if request.method == "GET" and request.url.path == "/containers/json":
-            return httpx.Response(200, json=[])
+            return httpx.Response(200, json=self.existing)
         if request.method == "POST":
             return httpx.Response(204)
         if request.method == "DELETE":
@@ -135,3 +136,17 @@ def test_container_ids_are_validated_before_inspection(
     response = client.post("/containers/../../images/create/start", headers=AUTH)
     assert response.status_code in {404, 405}
     assert docker.calls == []
+
+
+
+def test_broker_rejects_creation_when_capacity_is_full(
+    client: TestClient, settings: RunnerSettings, docker: DockerFake
+) -> None:
+    docker.existing = [{"Id": CID}]
+    response = client.post(
+        "/containers/create?name=nexaro-sbx-0123456789ab",
+        json=valid_spec(settings),
+        headers=AUTH,
+    )
+    assert response.status_code == 429
+    assert docker.calls == [("GET", "/containers/json")]
