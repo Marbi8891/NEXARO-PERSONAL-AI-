@@ -87,3 +87,55 @@ def test_high_complexity_general_request_prefers_reasoning_capable_model() -> No
 )
 def test_temperature_defaults_follow_task(task: str, temperature: float) -> None:
     assert temperature_for_task(task) == temperature
+
+
+def test_router_excludes_models_declared_as_embedding_only() -> None:
+    installed = [{"name": "qwen2.5:3b"}, {"name": "gemma3:4b"}]
+    metadata = [
+        {"name": "qwen2.5:3b", "capabilities": ["embedding"]},
+        {"name": "gemma3:4b", "capabilities": ["completion"]},
+    ]
+    routing = select_model(
+        "¿Qué modelo puede responder a esta pregunta?",
+        installed,
+        model_metadata=metadata,
+    )
+    assert routing.model == "gemma3:4b"
+    assert routing.candidates == ("gemma3:4b",)
+
+
+def test_router_uses_exact_tag_context_and_loaded_state_to_rank_candidates() -> None:
+    installed = [
+        {"name": "qwen2.5:3b"},
+        {"name": "qwen2.5:7b"},
+        {"name": "gemma3:4b"},
+    ]
+    metadata = [
+        {"name": "qwen2.5:3b", "capabilities": ["completion"], "context_length": 2048},
+        {
+            "name": "qwen2.5:7b",
+            "capabilities": ["completion"],
+            "context_length": 32768,
+            "loaded": False,
+        },
+        {
+            "name": "gemma3:4b",
+            "capabilities": ["completion"],
+            "context_length": 8192,
+            "loaded": True,
+        },
+    ]
+    routing = select_model(
+        "Explica brevemente cómo funciona una API.",
+        installed,
+        model_metadata=metadata,
+    )
+    assert routing.model == "gemma3:4b"
+    assert routing.candidates == ("gemma3:4b", "qwen2.5:7b")
+
+
+def test_router_keeps_models_when_capabilities_are_unknown() -> None:
+    installed = [{"name": "qwen2.5:3b"}, {"name": "gemma3:4b"}]
+    metadata = [{"name": "qwen2.5:3b", "capabilities": None}, {"name": "gemma3:4b"}]
+    routing = select_model("hola", installed, model_metadata=metadata)
+    assert routing.candidates == ("qwen2.5:3b", "gemma3:4b")
