@@ -7,7 +7,7 @@ function isWithinDirectory(root, candidate) {
 }
 function validateRelativePath(relativePath) {
   if (typeof relativePath !== "string" || relativePath.includes("\0")) throw new Error("Ruta no válida.");
-  if (path.isAbsolute(relativePath) || path.win32.isAbsolute(relativePath)) throw new Error("La ruta debe ser relativa al workspace.");
+  if (path.isAbsolute(relativePath) || path.win32.isAbsolute(relativePath) || path.win32.parse(relativePath).root) throw new Error("La ruta debe ser relativa al workspace.");
   if (relativePath.split(/[\\/]+/).some((segment) => segment === "..")) throw new Error("La ruta sale del workspace.");
   return relativePath;
 }
