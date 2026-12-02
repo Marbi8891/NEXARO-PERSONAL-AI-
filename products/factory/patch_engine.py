@@ -403,6 +403,8 @@ def apply_patch_set(
     if _sha(_canonical(payload).encode("utf-8")) != row["patch_hash"]:
         raise PatchError("El contenido del PatchSet ya no coincide con su hash")
     operations = _prepare_operations(workspace, payload["operations"])
+    if backup_root.is_symlink():
+        raise PatchError("El directorio de copias no puede ser un enlace simbólico")
     backup_root.mkdir(parents=True, exist_ok=True)
     if backup_root.is_symlink():
         raise PatchError("El directorio de copias no puede ser un enlace simbólico")
@@ -487,6 +489,7 @@ def recover_incomplete_patches(
                failure_reason = 'recovered_after_restart' WHERE id = ?""",
             (row["id"],),
         )
+        db.commit()
         shutil.rmtree(backup_dir, ignore_errors=True)
         recovered += 1
     return recovered
