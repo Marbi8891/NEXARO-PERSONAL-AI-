@@ -512,10 +512,7 @@ def read_workspace_file(
     record = get_workspace(db, user_id, workspace_id)
     workspace = _workspace_path(root, record["relative_path"])
     relative = _safe_relative_path(relative_path)
-    target = _file_path(workspace, relative, allow_missing=False)
-    if not target.is_file():
-        raise PatchError("La ruta no es un archivo regular")
-    data, _ = _read_regular_file(target, relative)
+    data, _ = _read_workspace_file_at(root, record["relative_path"], relative)
     try:
         content = data.decode("utf-8")
     except UnicodeDecodeError:
@@ -685,10 +682,9 @@ def patch_diff(
     chunks: list[str] = []
     for operation in patch["patch"]["operations"]:
         relative = operation["path"]
-        target = _file_path(workspace, relative, allow_missing=True)
         old: list[str] = []
-        if target.is_file():
-            data, _ = _read_regular_file(target, relative)
+        if _workspace_file_exists_at(root, workspace_record["relative_path"], relative):
+            data, _ = _read_workspace_file_at(root, workspace_record["relative_path"], relative)
             try:
                 old = data.decode("utf-8").splitlines(keepends=True)
             except UnicodeDecodeError:
