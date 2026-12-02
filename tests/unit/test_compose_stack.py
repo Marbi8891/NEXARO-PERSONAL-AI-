@@ -79,7 +79,7 @@ def test_network_and_model_are_configurable_with_the_current_defaults() -> None:
 
 def test_data_directory_belongs_to_the_app_user_before_dropping_root() -> None:
     lines = DOCKERFILE.splitlines()
-    chown = next(i for i, line in enumerate(lines) if "chown 10001:10001 /data" in line)
+    chown = next(i for i, line in enumerate(lines) if "chown 10001:10001 /data /workspaces" in line)
     user = next(i for i, line in enumerate(lines) if line.startswith("USER "))
     assert chown < user
 
