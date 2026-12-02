@@ -162,7 +162,7 @@ def test_workspace_and_patch_are_private_to_the_owner(logged_in: Any) -> None:
 def test_patch_rejects_traversal_and_protected_paths(logged_in: Any) -> None:
     ana = logged_in("patch-paths@example.com")
     workspace = create_workspace(ana)
-    for path in ("../outside.py", ".env", ".git/config", "secrets/token.txt"):
+    for path in ("../outside.py", ".env", ".git/config", "secrets/token.txt", "Dockerfile", ".github/workflows/ci.yml", "compose.dev.yaml"):
         content = "x = 1\n"
         response = ana.post(
             f"{BASE}/{workspace['id']}/patches",
