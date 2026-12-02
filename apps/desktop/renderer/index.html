@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:5173 ws://127.0.0.1:5173; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="color-scheme" content="dark">
+  <title>NEXARO IDE</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">N</span><span>NEXARO <small>IDE</small></span></div>
+      <div class="topbar-center" id="workspace-name">Sin proyecto abierto</div>
+      <div class="topbar-actions"><button id="open-workspace" class="button button-primary">Abrir proyecto</button></div>
+    </header>
+    <main class="workbench">
+      <aside class="explorer panel">
+        <div class="panel-heading"><span>EXPLORADOR</span><span><button id="new-file" class="icon-button" title="Nuevo archivo">＋</button><button id="refresh-tree" class="icon-button" title="Actualizar">↻</button></span></div>
+        <div id="file-tree" class="file-tree"><div class="empty-state">Abre una carpeta para empezar.</div></div>
+      </aside>
+      <section class="editor-area">
+        <div id="tabs" class="tabs"><div class="tab-placeholder">Editor</div></div>
+        <div id="editor" class="editor"><div class="welcome">
+          <div class="welcome-mark">N</div><h1>NEXARO IDE</h1>
+          <p>Un entorno de desarrollo conectado a tu espacio de trabajo NEXARO.</p>
+          <button id="welcome-open" class="button button-primary">Abrir carpeta de proyecto</button>
+        </div></div>
+        <section class="terminal panel">
+          <div class="panel-heading"><span>TERMINAL · POWERSHELL</span><span id="terminal-status" class="muted">Comandos manuales</span></div>
+          <div id="terminal-output" class="terminal-output" aria-live="polite">La terminal ejecuta comandos que escribas tú. No está disponible para agentes.</div>
+          <form id="terminal-form" class="terminal-form">
+            <span class="terminal-prompt">PS&gt;</span>
+            <input id="terminal-command" autocomplete="off" spellcheck="false" placeholder="Escribe un comando y pulsa Enter" aria-label="Comando PowerShell">
+            <button class="button button-small" type="submit">Ejecutar</button>
+          </form>
+        </section>
+      </section>
+      <aside class="assistant panel">
+        <div class="panel-heading"><span>NEXARO AI CORE</span><span id="core-status-dot" class="status-dot" title="Sin comprobar"></span></div>
+        <div class="assistant-content">
+          <div class="assistant-icon">✳</div><h2>Conexión local</h2>
+          <p>Configura la dirección local de NEXARO AI Core. La comprobación solo consulta el endpoint público de disponibilidad.</p>
+          <form id="core-connection-form" class="core-connection-form">
+            <label for="core-base-url">Dirección base</label>
+            <input id="core-base-url" type="url" inputmode="url" autocomplete="url" maxlength="200" value="http://127.0.0.1:8001" required>
+            <button class="button button-primary" type="submit">Guardar y comprobar</button>
+            <button id="core-check" class="button" type="button">Comprobar conexión</button>
+          </form>
+          <div id="core-connection-status" class="core-connection-status" role="status" aria-live="polite">Sin comprobar</div>
+          <section class="device-auth" aria-labelledby="device-auth-title">
+            <h3 id="device-auth-title">CUENTA NEXARO</h3>
+            <p id="device-auth-status" role="status" aria-live="polite">Comprobando almacenamiento seguro…</p>
+            <button id="device-connect" class="button button-primary" type="button" hidden>Vincular cuenta</button>
+            <div id="device-pairing" class="device-pairing" hidden>
+              <p>Se ha abierto tu navegador para identificarte y aprobar este equipo. No tienes que copiar ni introducir ningún código.</p>
+              <p id="device-pairing-expiry" class="muted"></p>
+              <button id="device-pairing-check" class="button button-primary" type="button">Comprobar aprobación</button>
+              <button id="device-pairing-cancel" class="button" type="button">Cancelar</button>
+            </div>
+            <button id="device-disconnect" class="button" type="button" hidden>Desvincular este equipo</button>
+          </section>
+          <section class="ide-chat" aria-labelledby="ide-chat-title">
+            <div class="chat-heading">
+              <h3 id="ide-chat-title">CHAT CON NEXARO</h3>
+              <button id="chat-new" class="button button-small" type="button">Nuevo</button>
+            </div>
+            <label for="chat-conversations">Conversación</label>
+            <select id="chat-conversations" aria-label="Seleccionar conversación">
+              <option value="">Nueva conversación</option>
+            </select>
+            <p id="chat-status" role="status" aria-live="polite">Vincula tu cuenta para usar el chat.</p>
+            <div id="chat-messages" class="chat-messages" role="log" aria-live="polite" aria-relevant="additions"></div>
+            <form id="chat-form" class="chat-form">
+              <textarea id="chat-input" rows="3" maxlength="20000" placeholder="Escribe tu mensaje…" aria-label="Mensaje para NEXARO" required></textarea>
+              <div class="chat-actions">
+                <button id="chat-send" class="button button-primary" type="submit" disabled>Enviar</button>
+                <button id="chat-cancel" class="button" type="button" hidden>Detener</button>
+              </div>
+            </form>
+          </section>
+          <div class="notice">La credencial solo se envía al Core local por loopback. El contenido del workspace no se envía automáticamente.</div>
+          <div class="git-panel">
+            <div class="git-panel-heading"><strong>GIT</strong><button id="git-refresh" class="button button-small" type="button">Actualizar</button></div>
+            <pre id="git-overview" aria-live="polite">Abre un repositorio Git y pulsa Actualizar.</pre>
+          </div>
+        </div>
+      </aside>
+    </main>
+    <footer class="statusbar"><span id="status-message">Listo</span><span id="active-file-status">Sin archivo</span><span>Windows · Electron</span></footer>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
