@@ -99,7 +99,10 @@ class OllamaResourceMonitor:
         self, interval: float = 1.0, docker_container: str | None = None
     ) -> None:
         self.interval = interval
+        if docker_container and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", docker_container):
+            raise ValueError("Nombre de contenedor Docker no válido")
         self.docker_container = docker_container
+        self._docker = shutil.which("docker") if docker_container else None
         self.samples: list[ResourceSample] = []
         self.available = False
         self.source: str | None = None
@@ -107,7 +110,7 @@ class OllamaResourceMonitor:
         self._thread: threading.Thread | None = None
         self._psutil = None
         if docker_container:
-            self.available = shutil.which("docker") is not None
+            self.available = self._docker is not None
             self.source = "docker_container" if self.available else None
         else:
             try:
@@ -123,9 +126,9 @@ class OllamaResourceMonitor:
         if not self.docker_container:
             return
         try:
-            proc = subprocess.run(
+            proc = subprocess.run(  # noqa: S603 - CLI fija, argumentos separados y sin shell
                 [
-                    "docker",
+                    self._docker or "docker",
                     "stats",
                     "--no-stream",
                     "--format",
