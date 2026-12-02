@@ -20,6 +20,7 @@ from nexaro_core.security.prompt_injection import (
     OUTPUT_BLOCK_MESSAGE,
     OUTPUT_GUARD_HOLDBACK_CHARS,
     inspect_output,
+    inspect_prompt,
 )
 
 from products.personal_ai import attachments as att
@@ -215,18 +216,23 @@ class PersonalAIService:
         conv_id, turn = await asyncio.to_thread(
             self._begin_turn, user_id, message, conversation_id, organization_id, project_id
         )
-        request, summary = self._build_request(
-            user_id,
-            message,
-            turn.history,
-            organization_id,
-            api_key_id,
-            hits,
-            agent,
-            profile.instructions,
-            turn.project,
-            attachments,
-        )
+        try:
+            request, summary = await asyncio.to_thread(
+                self._build_request,
+                user_id,
+                message,
+                turn.history,
+                organization_id,
+                api_key_id,
+                hits,
+                agent,
+                profile.instructions,
+                turn.project,
+                attachments,
+            )
+        except PolicyError:
+            await asyncio.to_thread(self._discard_turn, conv_id, turn)
+            raise
         override, routing = await self._resolve_model(
             _effective_model(model, turn.model, profile.model), message
         )
@@ -352,6 +358,14 @@ class PersonalAIService:
             budget = min(self._attachment_max_chars, self._input_max_chars - used - 400)
             block, summary = att.build_context(attachments, budget)
             if block:
+                # Inspecciona exactamente el texto incluido en el prompt, no los sufijos
+                # recortados ni los archivos que no caben en el contexto.
+                inspection = inspect_prompt(block, source="attachment")
+                if inspection.decision == "block":
+                    raise PolicyError(
+                        "Adjunto bloqueado por NEXARO SENTINEL: contiene instrucciones "
+                        "potencialmente maliciosas en el texto enviado al modelo."
+                    )
                 content = f"{block}\n\nMensaje del usuario: {content}"
         request = CompletionRequest(
             model=self._model,
