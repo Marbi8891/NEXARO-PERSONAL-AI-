@@ -45,9 +45,7 @@ def test_exam_score_caps_at_configured_maximum() -> None:
         ({"maximum_score": -1}, "maximum_score"),
     ],
 )
-def test_exam_score_rejects_negative_configuration(
-    kwargs: dict[str, float], message: str
-) -> None:
+def test_exam_score_rejects_negative_configuration(kwargs: dict[str, float], message: str) -> None:
     with pytest.raises(ValueError, match=message):
         calculate_exam_score([True], **kwargs)
 
@@ -86,6 +84,4 @@ def test_review_rejects_invalid_quality(quality: int) -> None:
 
 def test_review_rejects_invalid_state() -> None:
     with pytest.raises(ValueError, match="ease_factor"):
-        schedule_review(
-            ReviewState(ease_factor=1.0), quality=4, reviewed_on=date.today()
-        )
+        schedule_review(ReviewState(ease_factor=1.0), quality=4, reviewed_on=date.today())
