@@ -88,7 +88,11 @@ def get_pairing_request(db: sqlite3.Connection, approval_token: str) -> dict[str
     ).fetchone()
     if row is None:
         return None
-    return {"device_name": row["device_name"], "expires_at": row["expires_at"]}
+    return {
+        "device_name": row["device_name"],
+        "expires_at": row["expires_at"],
+        "requested_scopes": list(DEVICE_SCOPES),
+    }
 
 
 def approve_pairing(
