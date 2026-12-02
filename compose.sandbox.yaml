@@ -1,20 +1,14 @@
-# Sandbox de ejecución de código (ADR-0041). OPCIONAL: sin este archivo NEXARO valida el código
-# sin ejecutarlo y lo dice (NOT_EXECUTED). Uso:
-#   1. Imagen del sandbox (una vez y al cambiar versiones):
-#        docker build -t nexaro-sandbox-python:1 infrastructure/sandbox
-#   2. En .env: NEXARO_RUNNER_TOKEN=<32+ caracteres aleatorios>
-#        PowerShell: -join ((48..57)+(97..122) | Get-Random -Count 48 | % {[char]$_})
-#        bash:       openssl rand -hex 32
-#   3. docker compose -f compose.yaml -f compose.sandbox.yaml up -d --build
+# Sandbox de ejecución de código (ADR-0041). Opcional: sin este override el estado es NOT_EXECUTED.
+# Construye la imagen una vez: docker build -t nexaro-sandbox-python:1 infrastructure/sandbox
+# Configura NEXARO_RUNNER_TOKEN (32+ caracteres) en .env y ejecuta:
+# docker compose -f compose.yaml -f compose.sandbox.yaml up -d --build
 #
-# Solo `docker-proxy` ve el socket de Docker. El runner habla con él por una red interna y el
-# backend habla con el runner por otra; ninguno publica puertos. Cada ejecución es un contenedor
-# nuevo sin red, raíz de solo lectura, uid 65534, sin capacidades y con memoria/CPU/procesos
-# limitados, que se borra al terminar (apps/runner/nexaro_runner/docker_api.py).
-#
-# Límite conocido: quien controle el runner puede pedir a Docker un contenedor privilegiado (el
-# proxy filtra rutas de la API, no el contenido). Por eso el runner no expone nada, exige token,
-# corre sin privilegios y solo construye contenedores con opciones fijas en código.
+# El runner no accede al socket Docker. El broker es el único componente conectado al socket y
+# expone una API limitada: crea solo la imagen sandbox con opciones fijadas y gestiona únicamente
+# los contenedores etiquetados que él mismo ha creado. No reenvía rutas Docker genéricas.
+# La montura :ro del socket NO limita los métodos de la API; la seguridad depende de la allowlist
+# y validación del broker. El broker sigue siendo una frontera de alta confianza.
+
 services:
   backend:
     environment:
@@ -32,17 +26,19 @@ services:
     command: ["uvicorn", "nexaro_runner.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8100"]
     environment:
       NEXARO_RUNNER_TOKEN: "${NEXARO_RUNNER_TOKEN:?Define NEXARO_RUNNER_TOKEN (32+ caracteres) en .env}"
-      NEXARO_RUNNER_DOCKER_HOST: "tcp://docker-proxy:2375"
+      NEXARO_RUNNER_DOCKER_HOST: "tcp://docker-broker:8101"
       NEXARO_CODE_SANDBOX_IMAGE: "${NEXARO_CODE_SANDBOX_IMAGE:-nexaro-sandbox-python:1}"
       NEXARO_CODE_SANDBOX_MEMORY_LIMIT: "${NEXARO_CODE_SANDBOX_MEMORY_LIMIT:-512m}"
       NEXARO_CODE_SANDBOX_CPU_LIMIT: "${NEXARO_CODE_SANDBOX_CPU_LIMIT:-1}"
+      NEXARO_CODE_SANDBOX_PIDS_LIMIT: "${NEXARO_CODE_SANDBOX_PIDS_LIMIT:-64}"
       NEXARO_CODE_SANDBOX_NETWORK_DISABLED: "${NEXARO_CODE_SANDBOX_NETWORK_DISABLED:-true}"
       LOG_LEVEL: "${LOG_LEVEL:-INFO}"
     networks:
       - runner_net
       - docker_api
     depends_on:
-      - docker-proxy
+      docker-broker:
+        condition: service_healthy
     read_only: true
     tmpfs:
       - /tmp:size=16m,mode=1777
@@ -64,51 +60,39 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  docker-proxy:
-    # ASSUMPTION: fija una versión o digest tras la primera descarga (DOCKER_PROXY_IMAGE en .env).
-    image: "${DOCKER_PROXY_IMAGE:-tecnativa/docker-socket-proxy:latest}"
-    container_name: nexaro-docker-proxy
+  docker-broker:
+    build:
+      context: .
+      dockerfile: apps/docker_broker/Dockerfile
+    container_name: nexaro-docker-broker
     restart: unless-stopped
     environment:
-      # Solo la API de contenedores (crear, arrancar, esperar, logs, matar, borrar). Con
-      # CONTAINERS=1 pasa todo /containers/*, incluidos start y kill (ALLOW_START/ALLOW_STOP solo
-      # sirven cuando CONTAINERS=0) y la CREACIÓN de un exec; arrancarlo (/exec/*/start) sigue
-      # bloqueado por EXEC=0. Verificado con el haproxy.cfg de Tecnativa (docs/code-validation).
-      CONTAINERS: "1"
-      POST: "1"
-      # Escucha solo IPv4: por defecto usa [::]:2375 y, si el kernel o la red del contenedor no
-      # tienen IPv6, HAProxy no arranca (reinicio en bucle). Las redes internas son IPv4.
-      DISABLE_IPV6: "1"
-      # Todo lo demás cerrado de forma explícita: sin imágenes (no hay pull), exec, redes,
-      # volúmenes, build, swarm ni información del sistema.
-      IMAGES: "0"
-      EXEC: "0"
-      NETWORKS: "0"
-      VOLUMES: "0"
-      BUILD: "0"
-      COMMIT: "0"
-      SERVICES: "0"
-      SWARM: "0"
-      NODES: "0"
-      TASKS: "0"
-      SECRETS: "0"
-      CONFIGS: "0"
-      PLUGINS: "0"
-      SYSTEM: "0"
-      AUTH: "0"
-      DISTRIBUTION: "0"
-      INFO: "0"
-      EVENTS: "0"
+      NEXARO_DOCKER_BROKER_TOKEN: "${NEXARO_RUNNER_TOKEN:?Define NEXARO_RUNNER_TOKEN (32+ caracteres) en .env}"
+      NEXARO_CODE_SANDBOX_IMAGE: "${NEXARO_CODE_SANDBOX_IMAGE:-nexaro-sandbox-python:1}"
+      NEXARO_CODE_SANDBOX_MEMORY_LIMIT: "${NEXARO_CODE_SANDBOX_MEMORY_LIMIT:-512m}"
+      NEXARO_CODE_SANDBOX_CPU_LIMIT: "${NEXARO_CODE_SANDBOX_CPU_LIMIT:-1}"
+      NEXARO_CODE_SANDBOX_PIDS_LIMIT: "${NEXARO_CODE_SANDBOX_PIDS_LIMIT:-64}"
+      DOCKER_BROKER_SOCKET: "/var/run/docker.sock"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
       - docker_api
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
     cap_drop:
       - ALL
     security_opt:
       - no-new-privileges:true
     pids_limit: 64
-    mem_limit: 64m
+    mem_limit: 128m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8101/_ping', timeout=2).status == 200 else 1)"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
     logging:
       driver: json-file
       options:
@@ -116,7 +100,6 @@ services:
         max-file: "3"
 
 networks:
-  # internal: sin salida a Internet ni al anfitrión.
   runner_net:
     internal: true
   docker_api:
