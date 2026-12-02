@@ -6,6 +6,7 @@ const { fileURLToPath } = require("node:url");
 const { spawn } = require("node:child_process");
 const { createHash } = require("node:crypto");
 const { confirmPatchAndApply } = require("./patch-approval.cjs");
+const { createWorkspaceState } = require("./workspace-state.cjs");
 const { resolveExistingPath, resolveWritePath, writeWorkspaceFileSafely } = require("./workspace-security.cjs");
 const { getGitOverview } = require("./git-service.cjs");
 const { readCoreSettings, saveCoreSettings, checkCoreHealth } = require("./core-service.cjs");
@@ -27,7 +28,7 @@ const MAX_COMMAND_CHARS = 8000;
 const MAX_TERMINAL_OUTPUT = 1024 * 1024;
 const COMMAND_TIMEOUT_MS = 120000;
 let mainWindow;
-let workspaceRoot = null;
+const workspaceState = createWorkspaceState();
 let pendingDevicePairing = null;
 const activeChatStreams = new Map();
 
@@ -556,8 +557,7 @@ function cancelDeviceChatStream(event, streamId) {
 }
 
 function requireWorkspace() {
-  if (!workspaceRoot) throw new Error("Abre primero una carpeta de proyecto.");
-  return workspaceRoot;
+  return workspaceState.requireLocal();
 }
 
 function isTrustedRendererUrl(rawUrl) {
@@ -587,12 +587,21 @@ function registerWorkspaceHandlers() {
     assertTrustedSender(event);
     const result = await dialog.showOpenDialog(mainWindow, { title: "Abrir proyecto", properties: ["openDirectory"] });
     if (result.canceled || !result.filePaths[0]) return null;
-    workspaceRoot = await fs.realpath(result.filePaths[0]);
-    return { name: path.basename(workspaceRoot), root: workspaceRoot };
+    const root = await fs.realpath(result.filePaths[0]);
+    workspaceState.openLocal(root);
+    return { name: path.basename(root), root };
   });
   ipcMain.handle("workspace:get", (event) => {
     assertTrustedSender(event);
-    return workspaceRoot ? { name: path.basename(workspaceRoot), root: workspaceRoot } : null;
+    const current = workspaceState.get();
+    return current?.mode === "local" && current.root
+      ? { name: path.basename(current.root), root: current.root }
+      : null;
+  });
+  ipcMain.handle("workspace:set-remote-mode", (event) => {
+    assertTrustedSender(event);
+    workspaceState.openRemote();
+    return { mode: "remote" };
   });
   ipcMain.handle("workspace:list", async (event, relativePath = "") => {
     assertTrustedSender(event);
@@ -698,7 +707,7 @@ async function runPowerShell(event, command) {
   if (confirmation.response !== 1) return { stdout: "", stderr: "Ejecución cancelada por el usuario.", exitCode: null, timedOut: false, outputTruncated: false, cancelled: true };
   // The approval dialog is asynchronous: the user may have switched workspaces
   // while it was open. Never execute an approved command in a different folder.
-  if (workspaceRoot !== root) {
+  if (!workspaceState.isLocal(root)) {
     return { stdout: "", stderr: "El proyecto cambió durante la confirmación. Vuelve a revisar el comando.", exitCode: null, timedOut: false, outputTruncated: false, cancelled: true };
   }
 
