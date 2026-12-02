@@ -788,7 +788,11 @@ def _restore_backup(root: Path, workspace_relative: str, backup_dir: Path) -> No
             data, mode = _read_regular_file(source, relative)
             _write_workspace_file_at(root, workspace_relative, relative, data, mode)
         elif _workspace_file_exists_at(root, workspace_relative, relative):
-            _unlink_workspace_file_at(root, workspace_relative, relative)
+            expected_hash = entry.get("created_sha256")
+            if expected_hash:
+                current, _ = _read_workspace_file_at(root, workspace_relative, relative)
+                if _sha(current) == expected_hash:
+                    _unlink_workspace_file_at(root, workspace_relative, relative)
 
 
 def apply_patch_set(
@@ -848,7 +852,15 @@ def apply_patch_set(
         for operation in operations:
             relative = operation["path"]
             existed = _workspace_file_exists_at(root, workspace_record["relative_path"], relative)
-            manifest.append({"path": relative, "existed": existed})
+            manifest.append(
+                {
+                    "path": relative,
+                    "existed": existed,
+                    "created_sha256": (
+                        operation["content_sha256"] if operation["operation"] == "add" else None
+                    ),
+                }
+            )
             if existed:
                 backup = backup_dir / "files" / Path(*relative.split("/"))
                 backup.parent.mkdir(parents=True, exist_ok=True)
