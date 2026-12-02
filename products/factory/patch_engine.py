@@ -371,6 +371,7 @@ def create_patch_set(
         raise WorkspaceNotFoundError(workspace_id)
     prepared = _prepare_operations(workspace, operations)
     payload = {
+        "schema_version": 1,
         "workspace_id": workspace_id,
         "owner_user_id": user_id,
         "task_id": task_id,
