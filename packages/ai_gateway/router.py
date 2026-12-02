@@ -134,6 +134,11 @@ def _family(name: str) -> str:
     return name.lower().split(":", 1)[0]
 
 
+def _model_key(name: str) -> str:
+    normalized = name.lower()
+    return normalized if ":" in normalized else f"{normalized}:latest"
+
+
 def select_model(
     message: str,
     installed: list[dict[str, Any]],
@@ -151,13 +156,13 @@ def select_model(
     complexity = analyze_complexity(message)
     names = [str(model["name"]) for model in installed if model.get("name")]
     metadata = {
-        _family(str(item["name"])): item
+        _model_key(str(item["name"])): item
         for item in (model_metadata or installed)
         if item.get("name")
     }
 
     def supports_chat(name: str) -> bool:
-        item = metadata.get(_family(name), {})
+        item = metadata.get(_model_key(name), {})
         capabilities = item.get("capabilities")
         # Si el proveedor declara capacidades, no enviar chat a modelos solo de embeddings.
         # Si no las declara, se conserva el modelo sin atribuirle capacidades desconocidas.
@@ -198,7 +203,7 @@ def select_model(
     required_context = max(2048, (len(message) + 3) // 4 + 1024)
 
     def score(name: str) -> tuple[int, int, int]:
-        item = metadata.get(_family(name), {})
+        item = metadata.get(_model_key(name), {})
         context = item.get("context_length")
         context_fit = int(not isinstance(context, int) or context >= required_context)
         loaded = int(item.get("loaded") is True)
