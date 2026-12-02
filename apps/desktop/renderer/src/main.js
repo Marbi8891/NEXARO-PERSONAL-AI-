@@ -457,6 +457,7 @@ function setRemoteAccessEnabled(enabled) {
     "#patch-prompt",
     "#patch-allow-cloud",
     "#patch-generate",
+    "#patch-approve-apply",
   ]) {
     const element = document.querySelector(selector);
     if (element) element.disabled = !enabled;
