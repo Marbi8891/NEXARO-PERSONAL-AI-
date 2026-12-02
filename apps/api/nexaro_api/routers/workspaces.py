@@ -252,6 +252,8 @@ async def generate_patch(
         ) from None
     if not isinstance(proposal, dict) or set(proposal) != {"summary", "operations"}:
         raise HTTPException(status_code=422, detail="El formato del PatchSet no es válido")
+    if not isinstance(proposal["summary"], str) or not proposal["summary"].strip() or len(proposal["summary"]) > 500:
+        raise HTTPException(status_code=422, detail="El resumen del PatchSet no es válido")
     if not isinstance(proposal["operations"], list) or not proposal["operations"]:
         raise HTTPException(status_code=422, detail="El modelo no propuso cambios aplicables")
 
@@ -260,6 +262,12 @@ async def generate_patch(
         if not isinstance(item, dict) or set(item) != {"operation", "path", "content", "reason"}:
             raise HTTPException(status_code=422, detail="Una operación del PatchSet no es válida")
         operation = item["operation"]
+        if operation not in {"add", "modify", "delete"}:
+            raise HTTPException(status_code=422, detail="Tipo de operación no permitido")
+        if not isinstance(item["path"], str) or not isinstance(item["reason"], str):
+            raise HTTPException(status_code=422, detail="Ruta o justificación no válidas")
+        if not item["reason"].strip() or len(item["reason"]) > 500:
+            raise HTTPException(status_code=422, detail="La justificación no es válida")
         path = item["path"]
         try:
             path = engine._safe_relative_path(path)
@@ -274,10 +282,15 @@ async def generate_patch(
             raise HTTPException(status_code=422, detail="La operación add no puede reemplazar un archivo")
         content = item["content"]
         if operation == "delete":
+            if content is not None:
+                raise HTTPException(status_code=422, detail="Una operación delete no admite contenido")
             content_hash = None
             base_hash = base["sha256"] if base else None
         elif operation in {"add", "modify"} and isinstance(content, str):
-            content_hash = hashlib.sha256(content.encode("utf-8")).hexdigest()
+            try:
+                content_hash = hashlib.sha256(content.encode("utf-8")).hexdigest()
+            except UnicodeEncodeError:
+                raise HTTPException(status_code=422, detail="El contenido no es UTF-8 válido") from None
             base_hash = base["sha256"] if base else None
         else:
             raise HTTPException(status_code=422, detail="Contenido no válido en una operación")
