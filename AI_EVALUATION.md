@@ -59,13 +59,13 @@ Código de salida 1 si falla algún caso (sirve como puerta de calidad antes de 
 Desde PowerShell, en la raíz del repositorio y con Ollama accesible:
 
 ```powershell
-python scripts/model_evaluation.py --output-dir C:\Users\pc\NEXARO-eval --json C:\Users\pc\NEXARO-eval\comparativa.json --report C:\Users\pc\NEXARO-eval\comparativa.md
+python scripts/model_evaluation.py --docker-container nexaro-ollama --output-dir C:\Users\pc\NEXARO-eval --json C:\Users\pc\NEXARO-eval\comparativa.json --report C:\Users\pc\NEXARO-eval\comparativa.md
 ```
 
 Por defecto evalúa todos los modelos listados por Ollama, usa el perfil actual y ejecuta tres repeticiones calientes por escenario. `--docker-container` requiere Docker CLI y acceso al daemon. En el perfil actual, que no usa streaming, la métrica «primer token / proxy» equivale al tiempo total; para medir el primer fragmento real usa `--profile optimizado`. La batería completa puede tardar bastante en CPU. Para una primera comprobación:
 
 ```powershell
-python scripts/model_evaluation.py --models qwen2.5:3b,gemma3:4b --only tutor,documentos --scenarios corta --runs 1 --output-dir C:\Users\pc\NEXARO-eval
+python scripts/model_evaluation.py --docker-container nexaro-ollama --models qwen2.5:3b,gemma3:4b --only tutor,documentos --scenarios corta --runs 1 --output-dir C:\Users\pc\NEXARO-eval
 ```
 
 Para ejecutar también los tests del código Python generado, añadir `--run-code`. Requiere Docker y la imagen sandbox ya descargada; el código no se ejecuta en el anfitrión.
