@@ -4,6 +4,7 @@ Este módulo valida propuestas y registra aprobaciones vinculadas al SHA-256 exa
 No escribe en el filesystem ni ejecuta comandos: el repositorio todavía no dispone de un
 resolver de workspaces seguro que vincule un proyecto con un directorio autorizado.
 """
+
 import hashlib
 import json
 import re
@@ -27,9 +28,25 @@ _WINDOWS_RESERVED = {
     *(f"lpt{i}" for i in range(1, 10)),
 }
 _PROTECTED_NAMES = {
-    ".git", ".env", ".env.local", ".env.production", ".ssh", ".aws", ".azure",
-    ".gnupg", ".docker", ".kube", ".terraform", ".netrc", ".npmrc", ".pypirc",
-    ".git-credentials", "secrets", "credentials", "id_rsa", "id_ed25519",
+    ".git",
+    ".env",
+    ".env.local",
+    ".env.production",
+    ".ssh",
+    ".aws",
+    ".azure",
+    ".gnupg",
+    ".docker",
+    ".kube",
+    ".terraform",
+    ".netrc",
+    ".npmrc",
+    ".pypirc",
+    ".git-credentials",
+    "secrets",
+    "credentials",
+    "id_rsa",
+    "id_ed25519",
 }
 _PROTECTED_SUFFIXES = {".pem", ".key", ".p12", ".pfx", ".keystore", ".kdbx"}
 
@@ -146,7 +163,10 @@ def validate_patchset(
 
 
 def create_patchset(
-    db: sqlite3.Connection, owner_user_id: str, project_id: str, task_id: str,
+    db: sqlite3.Connection,
+    owner_user_id: str,
+    project_id: str,
+    task_id: str,
     operations: list[dict[str, Any]],
 ) -> dict[str, Any]:
     patchset = validate_patchset(
@@ -154,9 +174,14 @@ def create_patchset(
     )
     patchset_id = str(uuid.uuid4())
     payload = json.dumps(
-        {"version": patchset["version"], "task_id": patchset["task_id"],
-         "operations": patchset["operations"]},
-        ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+        {
+            "version": patchset["version"],
+            "task_id": patchset["task_id"],
+            "operations": patchset["operations"],
+        },
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
     )
     if len(payload.encode("utf-8")) > 1_200_000:
         raise PatchSetValidationError("La propuesta serializada supera el límite permitido")
@@ -167,14 +192,22 @@ def create_patchset(
         (patchset_id, owner_user_id, project_id, patchset["task_id"], patchset["sha256"], payload),
     )
     return {
-        "id": patchset_id, "project_id": project_id, "task_id": patchset["task_id"],
-        "sha256": patchset["sha256"], "status": "pending",
+        "id": patchset_id,
+        "project_id": project_id,
+        "task_id": patchset["task_id"],
+        "sha256": patchset["sha256"],
+        "status": "pending",
         "operations": [
-            {"operation": item["operation"], "path": item["path"],
-             "expected_sha256": item["expected_sha256"], "content": item["content"]}
+            {
+                "operation": item["operation"],
+                "path": item["path"],
+                "expected_sha256": item["expected_sha256"],
+                "content": item["content"],
+            }
             for item in patchset["operations"]
         ],
-        "application_enabled": False, "execution_enabled": False,
+        "application_enabled": False,
+        "execution_enabled": False,
     }
 
 
@@ -202,16 +235,24 @@ def get_patchset(
         raise PatchSetNotFoundError
     payload = json.loads(row["payload_json"])
     return {
-        "id": row["id"], "project_id": project_id, "task_id": row["task_id"],
-        "sha256": row["patchset_sha256"], "status": row["status"],
-        "approved_at": row["approved_at"], "operations": payload["operations"],
-        "application_enabled": False, "execution_enabled": False,
+        "id": row["id"],
+        "project_id": project_id,
+        "task_id": row["task_id"],
+        "sha256": row["patchset_sha256"],
+        "status": row["status"],
+        "approved_at": row["approved_at"],
+        "operations": payload["operations"],
+        "application_enabled": False,
+        "execution_enabled": False,
     }
 
 
 def approve_patchset(
-    db: sqlite3.Connection, owner_user_id: str, project_id: str,
-    patchset_id: str, approved_sha256: str,
+    db: sqlite3.Connection,
+    owner_user_id: str,
+    project_id: str,
+    patchset_id: str,
+    approved_sha256: str,
 ) -> dict[str, Any]:
     if not _SHA256.fullmatch(approved_sha256):
         raise PatchSetValidationError("Hash de aprobación no válido")
@@ -234,6 +275,10 @@ def approve_patchset(
     if cursor.rowcount != 1:
         raise PatchSetConflictError
     return {
-        "id": patchset_id, "sha256": approved_sha256, "status": "approved",
-        "approved_only": True, "application_enabled": False, "execution_enabled": False,
+        "id": patchset_id,
+        "sha256": approved_sha256,
+        "status": "approved",
+        "approved_only": True,
+        "application_enabled": False,
+        "execution_enabled": False,
     }
