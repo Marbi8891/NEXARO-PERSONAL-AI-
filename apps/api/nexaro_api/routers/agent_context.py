@@ -12,6 +12,15 @@ from products.agent_runtime.context import ContextKind, context_public, get_cont
 router = APIRouter(prefix="/api/agent-context", tags=["agent-runtime"])
 
 
+def _require_owned_project(db: Any, owner_user_id: str, project_id: str) -> None:
+    row = db.execute(
+        "SELECT 1 FROM projects WHERE id=? AND owner_user_id=?",
+        (project_id, owner_user_id),
+    ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+
+
 class ContextWriteRequest(BaseModel):
     project_id: str = Field(min_length=1, max_length=120)
     kind: Literal[
@@ -30,6 +39,7 @@ def write_context(
     validate_origin(request, ctx)
     try:
         with ctx.database.connect() as db:
+            _require_owned_project(db, user["id"], body.project_id)
             item = put_context(
                 db, user["id"], body.project_id, ContextKind(body.kind),
                 body.key, body.content, body.source,
@@ -49,6 +59,7 @@ def read_context(
     project_id: str, user: CurrentUser, ctx: Ctx, kind: ContextKind | None = None
 ) -> dict[str, Any]:
     with ctx.database.connect() as db:
+        _require_owned_project(db, user["id"], project_id)
         items = get_context(db, user["id"], project_id, kind)
     return {
         "project_id": project_id,
