@@ -7,7 +7,7 @@ CREATE TABLE factory_patchsets (
     patchset_sha256 char(64) NOT NULL,
     payload_json text NOT NULL CHECK (length(payload_json) <= 1200000),
     status text NOT NULL DEFAULT 'pending'
-        CHECK (status IN ('pending', 'approved', 'rejected', 'applied', 'expired')),
+        CHECK (status IN ('pending', 'approved', 'rejected', 'expired')),
     approved_sha256 char(64),
     approved_by uuid REFERENCES users(id) ON DELETE SET NULL,
     approved_at timestamptz,
@@ -43,11 +43,12 @@ BEGIN
         OR OLD.owner_user_id <> NEW.owner_user_id
         OR OLD.project_id <> NEW.project_id
         OR OLD.task_id <> NEW.task_id
+        OR (OLD.status = 'pending' AND NEW.status NOT IN ('pending', 'approved', 'rejected', 'expired'))
         OR (OLD.status <> 'pending' AND (
             NEW.status <> OLD.status
-            OR OLD.approved_sha256 <> NEW.approved_sha256
-            OR OLD.approved_by <> NEW.approved_by
-            OR OLD.approved_at <> NEW.approved_at
+            OR OLD.approved_sha256 IS DISTINCT FROM NEW.approved_sha256
+            OR OLD.approved_by IS DISTINCT FROM NEW.approved_by
+            OR OLD.approved_at IS DISTINCT FROM NEW.approved_at
         )) THEN
         RAISE EXCEPTION 'factory_patchsets: la propuesta aprobada es inmutable';
     END IF;
