@@ -4,6 +4,7 @@ const path = require("node:path");
 const os = require("node:os");
 const { fileURLToPath } = require("node:url");
 const { spawn } = require("node:child_process");
+const { createHash } = require("node:crypto");
 const { resolveExistingPath, resolveWritePath, writeWorkspaceFileSafely } = require("./workspace-security.cjs");
 const { getGitOverview } = require("./git-service.cjs");
 const { readCoreSettings, saveCoreSettings, checkCoreHealth } = require("./core-service.cjs");
@@ -30,7 +31,7 @@ let pendingDevicePairing = null;
 const activeChatStreams = new Map();
 
 async function requestCoreJson(baseUrl, endpoint, options = {}) {
-  const { maxResponseBytes = 1024 * 1024, ...fetchOptions } = options;
+  const { maxResponseBytes = 1024 * 1024, timeoutMs = 5000, ...fetchOptions } = options;
   let response;
   try {
     response = await fetch(baseUrl + endpoint, {
@@ -41,7 +42,7 @@ async function requestCoreJson(baseUrl, endpoint, options = {}) {
         ...(fetchOptions.headers ?? {}),
       },
       redirect: "error",
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch {
     throw new Error("No se pudo conectar con NEXARO AI Core.");
@@ -200,6 +201,174 @@ async function getDeviceApiContext(event) {
   if (!token) throw new Error("Vincula una cuenta NEXARO antes de usar el chat.");
   const settings = await readCoreSettings(app.getPath("userData"));
   return { token, baseUrl: settings.baseUrl };
+}
+
+async function requestDeviceApi(event, endpoint, options = {}) {
+  const { token, baseUrl } = await getDeviceApiContext(event);
+  const headers = options.headers ?? {};
+  return requestCoreJson(baseUrl, endpoint, {
+    ...options,
+    headers: {
+      ...headers,
+      Origin: baseUrl,
+      Authorization: "Bearer " + token,
+    },
+  });
+}
+
+async function listRemoteWorkspaces(event) {
+  return requestDeviceApi(event, "/api/workspaces", { method: "GET" });
+}
+
+async function createRemoteWorkspace(event, name, projectId = null) {
+  return requestDeviceApi(event, "/api/workspaces", {
+    method: "POST",
+    body: JSON.stringify({ name, project_id: projectId }),
+  });
+}
+
+async function listRemoteFiles(event, workspaceId, relativePath = "") {
+  const query = relativePath ? "?path=" + encodeURIComponent(relativePath) : "";
+  return requestDeviceApi(
+    event,
+    "/api/workspaces/" + encodeURIComponent(workspaceId) + "/files" + query,
+    { method: "GET" },
+  );
+}
+
+async function readRemoteFile(event, workspaceId, relativePath) {
+  const query = "?path=" + encodeURIComponent(relativePath);
+  return requestDeviceApi(
+    event,
+    "/api/workspaces/" + encodeURIComponent(workspaceId) + "/files/content" + query,
+    { method: "GET", maxResponseBytes: 512 * 1024 },
+  );
+}
+
+async function listProjectTemplates(event) {
+  return requestDeviceApi(event, "/api/factory/templates", { method: "GET" });
+}
+
+async function previewProjectTemplate(event, templateId, version) {
+  return requestDeviceApi(
+    event,
+    "/api/factory/templates/" + encodeURIComponent(templateId) + "/" + encodeURIComponent(version),
+    { method: "GET", maxResponseBytes: 1024 * 1024 },
+  );
+}
+
+async function instantiateProjectTemplate(event, templateId, version, name, projectId = null) {
+  return requestDeviceApi(
+    event,
+    "/api/factory/templates/" + encodeURIComponent(templateId) + "/" +
+      encodeURIComponent(version) + "/instantiate",
+    {
+      method: "POST",
+      body: JSON.stringify({ name, project_id: projectId }),
+      maxResponseBytes: 512 * 1024,
+    },
+  );
+}
+
+async function generateRemotePatch(event, workspaceId, prompt, paths = [], allowCloud = false) {
+  assertTrustedSender(event);
+  if (allowCloud) {
+    const confirmation = await dialog.showMessageBox(mainWindow, {
+      type: "warning",
+      title: "Permitir proveedor cloud",
+      message: "El contenido seleccionado del workspace puede enviarse a un proveedor cloud.",
+      detail: "NEXARO enviará el texto de los archivos seleccionados y tu instrucción para generar una propuesta. No se enviará el token de este dispositivo.",
+      buttons: ["Permitir y generar", "Cancelar"],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+    });
+    if (confirmation.response !== 0) return { cancelled: true };
+  }
+  return requestDeviceApi(
+    event,
+    "/api/workspaces/" + encodeURIComponent(workspaceId) + "/patches/generate",
+    {
+      method: "POST",
+      body: JSON.stringify({ prompt, paths, allow_cloud: allowCloud }),
+      timeoutMs: 180000,
+      maxResponseBytes: 2 * 1024 * 1024,
+    },
+  );
+}
+
+async function proposeRemotePatch(event, workspaceId, summary, operation) {
+  assertTrustedSender(event);
+  if (!operation || typeof operation.path !== "string") {
+    throw new Error("La operación del archivo no es válida.");
+  }
+  const contentHash = operation.operation === "delete"
+    ? null
+    : createHash("sha256").update(operation.content, "utf8").digest("hex");
+  const payload = {
+    summary,
+    operations: [{
+      operation: operation.operation,
+      path: operation.path,
+      content: operation.operation === "delete" ? null : operation.content,
+      content_sha256: contentHash,
+      base_sha256: operation.base_sha256 ?? null,
+      reason: operation.reason || "Edición realizada en NEXARO IDE",
+    }],
+  };
+  return requestDeviceApi(
+    event,
+    "/api/workspaces/" + encodeURIComponent(workspaceId) + "/patches",
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+      maxResponseBytes: 2 * 1024 * 1024,
+    },
+  );
+}
+
+async function getRemotePatch(event, workspaceId, patchId) {
+  return requestDeviceApi(
+    event,
+    "/api/workspaces/" + encodeURIComponent(workspaceId) + "/patches/" + encodeURIComponent(patchId),
+    { method: "GET", maxResponseBytes: 2 * 1024 * 1024 },
+  );
+}
+
+async function approveAndApplyRemotePatch(event, workspaceId, patchId, expectedHash) {
+  assertTrustedSender(event);
+  const details = await getRemotePatch(event, workspaceId, patchId);
+  if (details.patch_hash !== expectedHash || !details.patch || !Array.isArray(details.patch.operations)) {
+    throw new Error("El PatchSet ha cambiado. Vuelve a revisar la propuesta.");
+  }
+  const changes = details.patch.operations.map((item) => {
+    const verb = item.operation === "delete" ? "BORRAR" : item.operation === "add" ? "AÑADIR" : "MODIFICAR";
+    return verb + "  " + item.path;
+  }).join("\n");
+  const diff = String(details.diff || "").slice(0, 7000);
+  const confirmation = await dialog.showMessageBox(mainWindow, {
+    type: "warning",
+    title: "Aprobar cambios de código",
+    message: details.summary || "NEXARO propone cambios en el workspace.",
+    detail: changes + "\n\nSHA-256: " + details.patch_hash + "\n\n" + diff,
+    buttons: ["Aprobar y aplicar", "Cancelar"],
+    defaultId: 1,
+    cancelId: 1,
+    noLink: true,
+  });
+  if (confirmation.response !== 0) return { approved: false, cancelled: true };
+  await requestDeviceApi(
+    event,
+    "/api/workspaces/" + encodeURIComponent(workspaceId) + "/patches/" +
+      encodeURIComponent(patchId) + "/approve",
+    { method: "POST", body: JSON.stringify({ patch_hash: expectedHash }) },
+  );
+  return requestDeviceApi(
+    event,
+    "/api/workspaces/" + encodeURIComponent(workspaceId) + "/patches/" +
+      encodeURIComponent(patchId) + "/apply",
+    { method: "POST", body: JSON.stringify({ patch_hash: expectedHash }), timeoutMs: 30000 },
+  );
 }
 
 async function listDeviceConversations(event) {
@@ -461,6 +630,17 @@ function registerWorkspaceHandlers() {
   ipcMain.handle("device:poll-pairing", pollDevicePairing);
   ipcMain.handle("device:disconnect", disconnectDevice);
   ipcMain.handle("device:cancel-pairing", cancelDevicePairing);
+  ipcMain.handle("remote-workspace:list", listRemoteWorkspaces);
+  ipcMain.handle("remote-workspace:create", (event, name, projectId) => createRemoteWorkspace(event, name, projectId));
+  ipcMain.handle("remote-workspace:list-files", (event, workspaceId, relativePath) => listRemoteFiles(event, workspaceId, relativePath));
+  ipcMain.handle("remote-workspace:read-file", (event, workspaceId, relativePath) => readRemoteFile(event, workspaceId, relativePath));
+  ipcMain.handle("project-factory:list-templates", listProjectTemplates);
+  ipcMain.handle("project-factory:preview-template", (event, templateId, version) => previewProjectTemplate(event, templateId, version));
+  ipcMain.handle("project-factory:instantiate-template", (event, templateId, version, name, projectId) => instantiateProjectTemplate(event, templateId, version, name, projectId));
+  ipcMain.handle("patch:generate", (event, workspaceId, prompt, paths, allowCloud) => generateRemotePatch(event, workspaceId, prompt, paths, allowCloud));
+  ipcMain.handle("patch:propose", (event, workspaceId, summary, operation) => proposeRemotePatch(event, workspaceId, summary, operation));
+  ipcMain.handle("patch:get", (event, workspaceId, patchId) => getRemotePatch(event, workspaceId, patchId));
+  ipcMain.handle("patch:approve-apply", (event, workspaceId, patchId, patchHash) => approveAndApplyRemotePatch(event, workspaceId, patchId, patchHash));
   ipcMain.handle("chat:list-conversations", listDeviceConversations);
   ipcMain.handle("chat:get-conversation", getDeviceConversation);
   ipcMain.handle("chat:start-stream", startDeviceChatStream);
