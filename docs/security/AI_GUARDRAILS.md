@@ -66,6 +66,17 @@ El Output Guard es una barrera adicional, no un motor de políticas completo. No
 - Un resultado sin hallazgos no demuestra que el código sea seguro.
 - No se debe usar esta salida como única condición para ejecutar código.
 
+## Patch Engine: propuesta y aprobación
+
+La primera parte del Patch Engine está implementada en `products/factory/patches.py` y en las rutas `/api/factory/projects/{project_id}/patchsets`.
+
+- El contrato acepta exclusivamente `add`, `modify` y `delete`; valida rutas relativas POSIX, NFC, nombres reservados, traversal, rutas protegidas, duplicados y límites de tamaño.
+- `modify` y `delete` requieren el SHA-256 del archivo base esperado. El hash canónico de la propuesta cubre el contenido y todas las operaciones.
+- El registro queda vinculado al propietario del proyecto. El usuario revisa el contenido y aprueba el SHA-256 exacto; la base de datos impide alterar la propuesta o su aprobación.
+- Aprobar no aplica archivos ni autoriza ejecución. Las respuestas incluyen `application_enabled=false` y `execution_enabled=false`.
+
+No hay todavía una relación segura entre los proyectos personales y un directorio de workspace. Por eso no se implementa una ruta de aplicación ni de ejecución. La siguiente entrega debe resolver esa relación, verificar los hashes reales y aplicar mediante operaciones atómicas y seguras frente a symlinks y carreras de rutas. Las pruebas seguirán deshabilitadas hasta que se conecte un Sandbox Runner revisado.
+
 ## Siguientes fases
 
 1. Ampliar la batería de pruebas con casos positivos, negativos y falsos positivos, y ejecutar Ruff, Mypy, Bandit y cobertura.
