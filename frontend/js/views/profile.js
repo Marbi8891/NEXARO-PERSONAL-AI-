@@ -4,7 +4,7 @@ import { dataTable } from "../components/table.js";
 import { field } from "../components/form.js";
 import { toast } from "../components/toast.js";
 import { pageHeader } from "../components/page-header.js";
-import { h } from "../dom.js";
+import { formatDate, h } from "../dom.js";
 import { LABELS, getTheme, setTheme } from "../theme.js";
 import { getUser } from "../state.js";
 
