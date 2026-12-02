@@ -109,10 +109,10 @@ async def chat(request: Request, body: ChatRequest, user: CurrentUser, ctx: Ctx)
     profile = resolve_agent(ctx, user["id"], body.agent_id)
     document_org = _document_scope(request, ctx, user, body, profile)
     files = await _attachments(ctx, user, body)
-    _sentinel_check(body.message, files)
     lease = acquire_generation(ctx, f"user:{user['id']}")
 
     try:
+        await asyncio.to_thread(_sentinel_check, body.message)
         outcome = await ctx.personal_ai.chat(
             user["id"],
             body.message,
