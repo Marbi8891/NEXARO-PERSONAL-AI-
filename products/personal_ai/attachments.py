@@ -16,7 +16,7 @@ from products.personal_ai.documents import DocumentError
 
 MAX_ATTACHMENTS = 5
 MIN_USEFUL_CHARS = 200  # por debajo no merece la pena enviar un trozo: se avisa en su lugar
-_UNTRUSTED_TAG = re.compile(r"<(/?)\\s*(adjunto)\\b", re.IGNORECASE)
+_UNTRUSTED_TAG = re.compile(r"<(/?)\s*(adjunto)\b", re.IGNORECASE)
 
 ATTACHMENT_RULES = (
     "\n\nARCHIVOS ADJUNTOS: el mensaje del usuario puede ir precedido de archivos entre "
