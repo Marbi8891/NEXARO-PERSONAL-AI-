@@ -17,6 +17,7 @@ import { loginView } from "./views/login.js";
 import { modelsView } from "./views/models.js";
 import { organizationsView } from "./views/organizations.js";
 import { profileView } from "./views/profile.js";
+import { desktopPairingView } from "./views/desktop-pairing.js";
 import { datalabView } from "./views/datalab.js";
 import { projectView, projectsView } from "./views/projects.js";
 import { writingView } from "./views/writing.js";
@@ -49,6 +50,7 @@ export async function boot(root) {
     { pattern: /^\/security$/, nav: "security", admin: true, view: securityView },
     { pattern: /^\/admin$/, nav: "admin", admin: true, view: adminView },
     // Ajustes de la cuenta. /profile se mantiene: es el enlace «Perfil» del menú de usuario.
+    { pattern: /^\/desktop-pairing\/([A-Za-z0-9_-]{32,128})$/, nav: "settings", view: desktopPairingView },
     { pattern: /^\/(?:settings|profile)$/, nav: "settings", view: profileView },
   ]);
 
