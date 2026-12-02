@@ -71,7 +71,7 @@ def test_device_token_can_use_streaming_without_origin(settings, database) -> No
     email = "desktop-stream@example.com"
     with TestClient(app) as web:
         with database.connect() as db:
-            create_user(db, email, PASSWORD)
+            create_user(db, email, PASSWORD, approved=True)
         assert login(web, email).status_code == 200
         token, _ = pair_device(web, app)
         electron = TestClient(app)
