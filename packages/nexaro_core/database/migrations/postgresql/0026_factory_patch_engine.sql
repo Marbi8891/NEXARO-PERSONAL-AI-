@@ -33,7 +33,7 @@ CREATE INDEX idx_factory_patch_sets_workspace
 CREATE INDEX idx_factory_patch_sets_owner
     ON factory_patch_sets(owner_user_id, status, created_at);
 
-CREATE OR REPLACE FUNCTION check_factory_patch_owner() RETURNS trigger AS $
+CREATE OR REPLACE FUNCTION check_factory_patch_owner() RETURNS trigger AS $patch_owner$
 BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM factory_workspaces
@@ -43,7 +43,7 @@ BEGIN
     END IF;
     RETURN NEW;
 END;
-$ LANGUAGE plpgsql;
+$patch_owner$ LANGUAGE plpgsql;
 
 CREATE TRIGGER factory_patch_owner_insert
 BEFORE INSERT ON factory_patch_sets
