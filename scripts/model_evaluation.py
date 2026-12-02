@@ -26,7 +26,9 @@ BENCHMARK = ROOT / "scripts" / "ollama_benchmark.py"
 
 
 def get_json(base_url: str, path: str, timeout: float = 10.0) -> dict[str, Any]:
-    with urllib.request.urlopen(base_url.rstrip("/") + path, timeout=timeout) as response:
+    with urllib.request.urlopen(  # noqa: S310 - endpoint de Ollama indicado por el operador
+        base_url.rstrip("/") + path, timeout=timeout
+    ) as response:
         payload = json.load(response)
     if not isinstance(payload, dict):
         raise ValueError(f"Respuesta inesperada de {path}")
