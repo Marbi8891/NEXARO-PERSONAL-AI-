@@ -32,11 +32,16 @@ def _package_name(name: str) -> str:
 
 def _render_files(template: ProjectTemplate, project_name: str) -> list[dict[str, str]]:
     clean_name = " ".join(project_name.split())
-    if not clean_name or len(clean_name) > 120 or any(not (char.isalnum() or char in " .-_") for char in clean_name):
-        raise TemplateError("El nombre del proyecto solo admite letras, números, espacios, punto y guion")
+    if not clean_name or len(clean_name) > 120 or any(
+        not (char.isalnum() or char in " .-_") for char in clean_name
+    ):
+        raise TemplateError(
+            "El nombre del proyecto solo admite letras, números, espacios, punto y guion"
+        )
     project_name = clean_name
     package_name = _package_name(project_name)
     rendered: list[dict[str, str]] = []
+    seen_paths: set[str] = set()
     total = 0
     if not 1 <= len(template.files) <= MAX_TEMPLATE_FILES:
         raise TemplateError("La plantilla contiene demasiados archivos")
@@ -49,6 +54,9 @@ def _render_files(template: ProjectTemplate, project_name: str) -> list[dict[str
             path = patch_engine._safe_relative_path(path)
         except patch_engine.PatchError as error:
             raise TemplateError(f"Ruta de plantilla no permitida: {item.path}") from error
+        if path.casefold() in seen_paths:
+            raise TemplateError(f"La plantilla repite la ruta {path}")
+        seen_paths.add(path.casefold())
         encoded = content.encode("utf-8")
         total += len(encoded)
         if len(encoded) > patch_engine.MAX_FILE_BYTES or total > MAX_TEMPLATE_BYTES:
