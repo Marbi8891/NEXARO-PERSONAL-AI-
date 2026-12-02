@@ -301,6 +301,56 @@ async function createNewFile() {
   }
 }
 
+let coreRequestId = 0;
+
+function setCoreConnectionStatus(message, state = "idle") {
+  const status = document.querySelector("#core-connection-status");
+  const dot = document.querySelector("#core-status-dot");
+  status.textContent = message;
+  status.classList.toggle("connected", state === "connected");
+  status.classList.toggle("failed", state === "failed");
+  dot.classList.toggle("connected", state === "connected");
+  dot.classList.toggle("failed", state === "failed");
+  dot.title = state === "connected" ? "Conectado" : state === "failed" ? "Sin conexión" : "Sin comprobar";
+}
+
+async function checkCoreConnection() {
+  const requestId = ++coreRequestId;
+  setCoreConnectionStatus("Comprobando NEXARO AI Core…");
+  try {
+    const result = await desktop.checkCoreHealth();
+    if (requestId !== coreRequestId) return;
+    setCoreConnectionStatus("Conectado · " + result.baseUrl, "connected");
+  } catch (error) {
+    if (requestId !== coreRequestId) return;
+    setCoreConnectionStatus(error.message, "failed");
+  }
+}
+
+async function initializeCoreConnection() {
+  try {
+    const settings = await desktop.getCoreSettings();
+    document.querySelector("#core-base-url").value = settings.baseUrl;
+    await checkCoreConnection();
+  } catch (error) {
+    setCoreConnectionStatus(error.message, "failed");
+  }
+}
+
+document.querySelector("#core-connection-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const input = document.querySelector("#core-base-url");
+  try {
+    const settings = await desktop.setCoreBaseUrl(input.value);
+    input.value = settings.baseUrl;
+    await checkCoreConnection();
+  } catch (error) {
+    setCoreConnectionStatus(error.message, "failed");
+  }
+});
+document.querySelector("#core-check").addEventListener("click", checkCoreConnection);
+initializeCoreConnection();
+
 document.querySelector("#open-workspace").addEventListener("click", openWorkspace);
 document.querySelector("#welcome-open").addEventListener("click", openWorkspace);
 document.querySelector("#refresh-tree").addEventListener("click", refreshTree);
