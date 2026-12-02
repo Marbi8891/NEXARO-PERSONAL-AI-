@@ -5,6 +5,7 @@ const os = require("node:os");
 const { fileURLToPath } = require("node:url");
 const { spawn } = require("node:child_process");
 const { createHash } = require("node:crypto");
+const { confirmPatchAndApply } = require("./patch-approval.cjs");
 const { resolveExistingPath, resolveWritePath, writeWorkspaceFileSafely } = require("./workspace-security.cjs");
 const { getGitOverview } = require("./git-service.cjs");
 const { readCoreSettings, saveCoreSettings, checkCoreHealth } = require("./core-service.cjs");
@@ -349,37 +350,26 @@ async function getRemotePatch(event, workspaceId, patchId) {
 async function approveAndApplyRemotePatch(event, workspaceId, patchId, expectedHash) {
   assertTrustedSender(event);
   const details = await getRemotePatch(event, workspaceId, patchId);
-  if (details.patch_hash !== expectedHash || !details.patch || !Array.isArray(details.patch.operations)) {
+  if (details.patch_hash !== expectedHash) {
     throw new Error("El PatchSet ha cambiado. Vuelve a revisar la propuesta.");
   }
-  const changes = details.patch.operations.map((item) => {
-    const verb = item.operation === "delete" ? "BORRAR" : item.operation === "add" ? "AÑADIR" : "MODIFICAR";
-    return verb + "  " + item.path;
-  }).join("\n");
-  const diff = String(details.diff || "").slice(0, 7000);
-  const confirmation = await dialog.showMessageBox(mainWindow, {
-    type: "warning",
-    title: "Aprobar cambios de código",
-    message: details.summary || "NEXARO propone cambios en el workspace.",
-    detail: changes + "\n\nSHA-256: " + details.patch_hash + "\n\n" + diff,
-    buttons: ["Aprobar y aplicar", "Cancelar"],
-    defaultId: 1,
-    cancelId: 1,
-    noLink: true,
+  return confirmPatchAndApply({
+    dialog,
+    window: mainWindow,
+    patch: details,
+    approve: (patchHash) => requestDeviceApi(
+      event,
+      "/api/workspaces/" + encodeURIComponent(workspaceId) + "/patches/" +
+        encodeURIComponent(patchId) + "/approve",
+      { method: "POST", body: JSON.stringify({ patch_hash: patchHash }) },
+    ),
+    apply: (patchHash) => requestDeviceApi(
+      event,
+      "/api/workspaces/" + encodeURIComponent(workspaceId) + "/patches/" +
+        encodeURIComponent(patchId) + "/apply",
+      { method: "POST", body: JSON.stringify({ patch_hash: patchHash }), timeoutMs: 30000 },
+    ),
   });
-  if (confirmation.response !== 0) return { approved: false, cancelled: true };
-  await requestDeviceApi(
-    event,
-    "/api/workspaces/" + encodeURIComponent(workspaceId) + "/patches/" +
-      encodeURIComponent(patchId) + "/approve",
-    { method: "POST", body: JSON.stringify({ patch_hash: expectedHash }) },
-  );
-  return requestDeviceApi(
-    event,
-    "/api/workspaces/" + encodeURIComponent(workspaceId) + "/patches/" +
-      encodeURIComponent(patchId) + "/apply",
-    { method: "POST", body: JSON.stringify({ patch_hash: expectedHash }), timeoutMs: 30000 },
-  );
 }
 
 async function listDeviceConversations(event) {
