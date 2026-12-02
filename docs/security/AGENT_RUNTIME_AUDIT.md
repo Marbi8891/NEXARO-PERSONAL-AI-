@@ -32,6 +32,11 @@ Se añade el núcleo inicial de Agent Runtime: estados tipados, journal SQLite v
 - El journal registra parámetros tipados y resultados; no debe almacenar secretos ni cuerpos completos de repositorios. El output se limita.
 - No se ha ejecutado CI ni la suite desde este entorno. La creación de archivos en GitHub no equivale a validar el código.
 
+## Estado de validación (última revisión)
+- Run inicial `46932571590` sobre el commit `6436d2b`: el job `quality` falló en `ruff check` por secuencias de salto de línea escapadas y líneas demasiado largas. Se corrigieron los errores identificados.
+- Run `46933422495` quedó en estado `queued` sobre el commit `bbf89f7`; no valida los commits posteriores.
+- El HEAD actual de la rama es posterior a ese run. No hay checks completados asociados al HEAD actual, por lo que Ruff, Mypy, pruebas, Bandit, frontend y Docker siguen pendientes de validación.
+
 ## Criterio de aceptación de la fase
 
 Una operación solo llega a VERIFIED si el ejecutor backend devuelve exit code 0 y evidencia estructurada. Una respuesta del modelo, un comando propuesto o un mensaje de texto no constituyen evidencia. VERIFIED significa que la operación concreta se ejecutó y fue comprobada; no significa que la tarea global haya satisfecho todos sus criterios.
