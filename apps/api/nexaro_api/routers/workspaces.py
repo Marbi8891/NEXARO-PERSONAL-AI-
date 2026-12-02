@@ -3,7 +3,7 @@
 El backend recibe propuestas estructuradas, las guarda pendientes y aplica únicamente el hash
 que una persona ha aprobado. El renderer y los agentes no escriben directamente en disco.
 """
-from typing import Any
+from typing import Any, NoReturn
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
@@ -46,7 +46,7 @@ def _not_found() -> HTTPException:
     return HTTPException(status_code=404, detail="Workspace o PatchSet no encontrado")
 
 
-def _raise(error: engine.PatchError) -> None:
+def _raise(error: engine.PatchError) -> NoReturn:
     if isinstance(error, (engine.WorkspaceNotFoundError, engine.PatchNotFoundError)):
         raise _not_found() from None
     if isinstance(error, engine.PatchConflictError):
