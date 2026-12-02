@@ -5,6 +5,7 @@ referencias del usuario (las ajenas no existen), se extrae el texto con el mismo
 Conocimiento (`extract_text`) y se arma el bloque de contexto, acotado y como datos no confiables.
 """
 
+import re
 import sqlite3
 from dataclasses import dataclass
 from typing import Any
@@ -15,6 +16,7 @@ from products.personal_ai.documents import DocumentError
 
 MAX_ATTACHMENTS = 5
 MIN_USEFUL_CHARS = 200  # por debajo no merece la pena enviar un trozo: se avisa en su lugar
+_UNTRUSTED_TAG = re.compile(r"<(/?)\\s*(adjunto)\\b", re.IGNORECASE)
 
 ATTACHMENT_RULES = (
     "\n\nARCHIVOS ADJUNTOS: el mensaje del usuario puede ir precedido de archivos entre "
@@ -98,7 +100,7 @@ def build_context(attachments: list[Attachment], budget: int) -> tuple[str, list
             if share < MIN_USEFUL_CHARS:
                 item["note"] = "No cabe en el contexto de este mensaje"
             else:
-                text = attachment.text.replace("</adjunto", "&lt;/adjunto")
+                text = _UNTRUSTED_TAG.sub(lambda match: f"&lt;{match.group(1)}{match.group(2)}", attachment.text)
                 truncated = len(text) > share
                 body = text[:share]
                 if truncated:
