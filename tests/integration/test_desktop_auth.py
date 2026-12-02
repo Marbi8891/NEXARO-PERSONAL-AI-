@@ -124,3 +124,87 @@ def test_pairing_mutations_require_allowed_origin(logged_in: Factory, app: objec
     assert web.post(
         "/api/desktop/pairings/approve", json={"user_code": "ABCDEFGH"}
     ).status_code == 403
+
+def test_expired_pairing_cannot_be_approved_or_consumed(
+    logged_in: Factory, app: object, database: object
+) -> None:
+    web = logged_in("desktop-expired@example.com")
+    electron = TestClient(app)
+    started = electron.post(
+        "/api/desktop/pairings", json={"device_name": "IDE"}, headers=HEADERS
+    )
+    pairing = started.json()
+    with database.connect() as db:
+        db.execute(
+            "UPDATE desktop_pairings SET expires_at = '2000-01-01T00:00:00+00:00' WHERE id = ?",
+            (pairing["pairing_id"],),
+        )
+
+    assert web.post(
+        "/api/desktop/pairings/approve",
+        json={"user_code": pairing["user_code"]},
+        headers=HEADERS,
+    ).status_code == 404
+    expired = electron.post(
+        "/api/desktop/pairings/consume",
+        json={"pairing_id": pairing["pairing_id"], "verifier": pairing["verifier"]},
+        headers=HEADERS,
+    )
+    assert expired.status_code == 200
+    assert expired.json() == {"status": "expired"}
+
+
+def test_disabled_user_cannot_consume_approved_pairing(
+    logged_in: Factory, app: object, database: object
+) -> None:
+    web = logged_in("desktop-disabled@example.com")
+    electron = TestClient(app)
+    started = electron.post(
+        "/api/desktop/pairings", json={"device_name": "IDE"}, headers=HEADERS
+    )
+    pairing = started.json()
+    assert web.post(
+        "/api/desktop/pairings/approve",
+        json={"user_code": pairing["user_code"]},
+        headers=HEADERS,
+    ).status_code == 200
+    with database.connect() as db:
+        db.execute(
+            "UPDATE users SET is_active = 0 WHERE email = ?",
+            ("desktop-disabled@example.com",),
+        )
+
+    rejected = electron.post(
+        "/api/desktop/pairings/consume",
+        json={"pairing_id": pairing["pairing_id"], "verifier": pairing["verifier"]},
+        headers=HEADERS,
+    )
+    assert rejected.status_code == 200
+    assert rejected.json() == {"status": "rejected"}
+
+
+def test_user_cannot_revoke_another_users_device(
+    logged_in: Factory, app: object
+) -> None:
+    owner = logged_in("desktop-device-owner@example.com")
+    other = logged_in("desktop-device-other@example.com")
+    electron = TestClient(app)
+    started = electron.post(
+        "/api/desktop/pairings", json={"device_name": "IDE"}, headers=HEADERS
+    )
+    pairing = started.json()
+    assert owner.post(
+        "/api/desktop/pairings/approve",
+        json={"user_code": pairing["user_code"]},
+        headers=HEADERS,
+    ).status_code == 200
+    issued = electron.post(
+        "/api/desktop/pairings/consume",
+        json={"pairing_id": pairing["pairing_id"], "verifier": pairing["verifier"]},
+        headers=HEADERS,
+    ).json()
+    response = other.delete(
+        f"/api/desktop/devices/{issued['device_id']}", headers=HEADERS
+    )
+    assert response.status_code == 404
+    assert owner.get("/api/desktop/devices").json()["devices"][0]["status"] == "active"
