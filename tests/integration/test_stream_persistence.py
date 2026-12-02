@@ -76,22 +76,22 @@ def test_provider_error_after_tokens_saves_no_partial_answer(
 
     events = asyncio.run(scenario())
 
-    assert [e["event"] for e in events] == ["token", "token", "error"]
+    assert [e["event"] for e in events] == ["error"]
     assert stored(database) == []
     assert conversations(database) == 0
 
 
-def test_client_cancel_after_tokens_keeps_the_partial_answer(
+def test_client_cancel_after_inspected_output_keeps_full_answer(
     database: Database, user_id: str
 ) -> None:
     async def scenario() -> None:
         _, events = await service(database, StreamProvider()).open_stream(user_id, "hola", None)
-        assert (await events.__anext__())["event"] == "token"  # «Hola»
+        assert await events.__anext__() == {"event": "token", "content": "Hola, mundo"}
         await events.aclose()  # el cliente se va: GeneratorExit
 
     asyncio.run(scenario())
 
-    assert stored(database) == [("user", "hola"), ("assistant", "Hola")]
+    assert stored(database) == [("user", "hola"), ("assistant", "Hola, mundo")]
 
 
 def test_cancel_without_content_discards_the_turn_and_propagates(
