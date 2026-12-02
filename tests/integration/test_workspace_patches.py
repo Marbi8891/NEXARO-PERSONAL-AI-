@@ -538,3 +538,25 @@ def test_only_one_patch_can_be_applying_per_workspace(
                 "UPDATE factory_patch_sets SET status = 'applying' WHERE id = ?",
                 (patch_ids[1],),
             )
+
+
+def test_rollback_does_not_delete_a_concurrent_external_add(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "workspaces"
+    workspace = root / "owner"
+    workspace.mkdir(parents=True)
+    target = workspace / "race.py"
+    target.write_text("external = True\\n", encoding="utf-8")
+    backup_dir = tmp_path / "backups" / "patch-1"
+    (backup_dir / "files").mkdir(parents=True)
+    expected = "patch = True\\n"
+    (backup_dir / "manifest.json").write_text(
+        '[{"path":"race.py","existed":false,"created_sha256":"'
+        + sha(expected)
+        + '"}]',
+        encoding="utf-8",
+    )
+
+    patch_engine._restore_backup(root, "owner", backup_dir)
+    assert target.read_text(encoding="utf-8") == "external = True\\n"
