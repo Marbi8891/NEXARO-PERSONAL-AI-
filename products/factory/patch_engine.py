@@ -520,7 +520,7 @@ def read_workspace_file(
 
 
 def _prepare_operations(
-    workspace: Path, operations: list[dict[str, Any]]
+    root: Path, workspace_relative: str, operations: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
     if not 1 <= len(operations) <= MAX_OPERATIONS:
         raise PatchError(f"Un PatchSet debe contener entre 1 y {MAX_OPERATIONS} operaciones")
@@ -549,17 +549,16 @@ def _prepare_operations(
         base_hash = item.get("base_sha256")
         content = item.get("content")
         content_hash = item.get("content_sha256")
-        target = _file_path(workspace, relative, allow_missing=operation == "add")
-        exists = target.exists()
+        exists = _workspace_file_exists_at(root, workspace_relative, relative)
         if operation == "add":
             if exists or base_hash is not None:
                 raise PatchConflictError(f"El archivo que se quiere crear ya existe: {relative}")
         else:
-            if not exists or target.is_dir():
+            if not exists:
                 raise PatchConflictError(f"No existe un archivo regular para {relative}")
             if not isinstance(base_hash, str) or not HASH.fullmatch(base_hash):
                 raise PatchError("modify y delete requieren base_sha256")
-            current, _ = _read_regular_file(target, relative)
+            current, _ = _read_workspace_file_at(root, workspace_relative, relative)
             if _sha(current) != base_hash:
                 raise PatchConflictError(
                     f"El archivo cambió desde que se preparó el PatchSet: {relative}"
@@ -617,7 +616,7 @@ def create_patch_set(
     workspace = _workspace_path(root, workspace_record["relative_path"])
     if not workspace.is_dir():
         raise WorkspaceNotFoundError(workspace_id)
-    prepared = _prepare_operations(workspace, operations)
+    prepared = _prepare_operations(root, workspace_record["relative_path"], operations)
     payload = {
         "schema_version": 1,
         "workspace_id": workspace_id,
@@ -809,7 +808,7 @@ def apply_patch_set(
     if _sha(_canonical(payload).encode("utf-8")) != row["patch_hash"]:
         raise PatchError("El contenido del PatchSet ya no coincide con su hash")
     try:
-        operations = _prepare_operations(workspace, payload["operations"])
+        operations = _prepare_operations(root, workspace_record["relative_path"], payload["operations"])
     except PatchConflictError:
         db.execute(
             "UPDATE factory_patch_sets SET status = 'conflict' WHERE id = ?",
