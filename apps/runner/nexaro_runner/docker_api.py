@@ -127,7 +127,7 @@ class DockerSandbox:
                 "NanoCpus": int(s.cpu_limit * 1_000_000_000),
                 "PidsLimit": s.pids_limit,
                 "IpcMode": "none",
-                "Tmpfs": {"/tmp": "rw,noexec,nosuid,nodev,size=64m,mode=1777"},  # noqa: S108
+                "Tmpfs": {"/tmp": "rw,noexec,nosuid,nodev,size=64m,mode=1777"},  # noqa: S108  # nosec B108: fixed tmpfs path inside ephemeral sandbox container
                 "Binds": [],
                 "Mounts": [],
                 "Devices": [],
