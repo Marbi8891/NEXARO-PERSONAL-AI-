@@ -12,7 +12,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from ai_gateway.errors import PolicyError, ProviderError, describe_error
-from ai_gateway.router import ROUTER_MODEL, Task, select_model
+from ai_gateway.router import ROUTER_MODEL, Task, select_model, temperature_for_task
 from ai_gateway.schemas import ChatMessage, CompletionRequest
 from nexaro_api.context import AppContext
 from nexaro_api.deps import acquire_generation
@@ -112,7 +112,7 @@ async def complete_once(
                 experience=experience,
                 agent=profile.base_agent,
                 project_id=project["id"] if project else None,
-                temperature=temperature,
+                temperature=(temperature if temperature is not None or routing is None else temperature_for_task(routing["task"])),
                 max_output_tokens=max_output_tokens,
             ).model_copy(
                 update={
