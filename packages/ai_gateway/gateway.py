@@ -139,18 +139,37 @@ class Gateway:
         """Rutas de esta petición. Sin modelo elegido: la cadena configurada (con respaldo).
         Con modelo elegido: solo el proveedor principal con ese modelo, comprobado antes."""
         model = request.model_override
-        if model is None:
-            return self._routes
-        provider = self._providers[self.name]
-        lister = getattr(provider, "list_models", None)
-        if lister is None:
-            raise ModelNotAvailableError("El proveedor configurado no permite elegir modelo")
-        installed = await lister()  # ProviderError si el proveedor está caído
-        if not model_installed(model, installed):
-            raise ModelNotAvailableError(
-                f"El modelo «{model}» no está instalado. Elige otro o vuelve a «Automático»."
-            )
-        return [Route(self.name, model)]
+        if model is not None:
+            provider = self._providers[self.name]
+            lister = getattr(provider, "list_models", None)
+            if lister is None:
+                raise ModelNotAvailableError("El proveedor configurado no permite elegir modelo")
+            installed = await lister()  # ProviderError si el proveedor está caído
+            if not model_installed(model, installed):
+                raise ModelNotAvailableError(
+                    f"El modelo «{model}» no está instalado. Elige otro o vuelve a «Automático»."
+                )
+            return [Route(self.name, model)]
+
+        candidates = request.model_candidates
+        if candidates:
+            provider = self._providers[self.name]
+            lister = getattr(provider, "list_models", None)
+            if lister is None:
+                return self._routes
+            installed = await lister()
+            selected = [name for name in candidates if model_installed(name, installed)]
+            candidate_routes = [Route(self.name, name) for name in selected]
+            # Si el modelo desapareció entre la clasificación y la ejecución, se conserva
+            # la cadena configurada. También permite respaldos en otros proveedores.
+            if candidate_routes:
+                candidate_routes.extend(
+                    route
+                    for route in self._routes
+                    if route not in candidate_routes
+                )
+                return candidate_routes
+        return self._routes
 
     def protected_models(self) -> set[str]:
         """Modelos de las rutas configuradas: no se pueden borrar desde la aplicación."""

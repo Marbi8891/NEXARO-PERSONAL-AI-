@@ -21,6 +21,8 @@ class CompletionRequest(BaseModel):
     # Modelo elegido por el usuario. El gateway lo usa en el proveedor principal y nunca lo
     # cambia por otro: si no está instalado falla con ModelNotAvailableError (sin respaldo).
     model_override: str | None = Field(default=None, min_length=1, max_length=200)
+    # Candidatos del router automático. No se combinan con model_override (elección manual).
+    model_candidates: list[str] | None = Field(default=None, min_length=1, max_length=8)
     # Solo para el registro de uso; los proveedores los ignoran.
     user_id: str | None = None
     organization_id: str | None = None

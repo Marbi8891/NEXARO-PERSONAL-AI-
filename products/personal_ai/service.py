@@ -221,11 +221,15 @@ class PersonalAIService:
             turn.project,
             attachments,
         )
-        override, routing = await self._resolve_model(
+        override, candidates, routing = await self._resolve_model(
             _effective_model(model, turn.model, profile.model), message
         )
         request = request.model_copy(
-            update={"model_override": override, "temperature": temperature}
+            update={
+                "model_override": override,
+                "model_candidates": candidates,
+                "temperature": temperature,
+            }
         )
         if summary is not None:
             await asyncio.to_thread(self._link_attachments, turn.user_message_id, summary)
@@ -298,17 +302,20 @@ class PersonalAIService:
 
     async def _resolve_model(
         self, choice: str | None, message: str
-    ) -> tuple[str | None, dict[str, Any] | None]:
-        """Modelo fijado para el turno y, con «router», qué eligió NEXARO Router y por qué.
-        El router solo elige entre los modelos instalados; si no encuentra uno preferido (o el
-        proveedor no lista modelos), devuelve None: modelo configurado con sus respaldos."""
+    ) -> tuple[str | None, list[str] | None, dict[str, Any] | None]:
+        """Modelo manual o candidatos automáticos del router.
+
+        La selección manual queda fijada. En modo router, el gateway puede probar los candidatos
+        instalados antes de continuar con las rutas de respaldo configuradas.
+        """
         if choice != ROUTER_MODEL:
-            return choice, None
+            return choice, None, None
         lister = getattr(self._provider, "available_models", None)
         info: dict[str, Any] = await lister() if lister is not None else {}
         installed = info.get("models", []) if info.get("available") else []
         routing = select_model(message, installed, self._router_overrides)
-        return routing.model, routing.to_dict(self._model)
+        candidates = list(routing.candidates) or None
+        return None, candidates, routing.to_dict(self._model)
 
     def _build_request(
         self,

@@ -62,16 +62,15 @@ def _model(model: str | None) -> str | None:
 
 async def _route(
     ctx: AppContext, model: str | None, message: str, task: Task | None
-) -> tuple[str | None, dict[str, Any] | None]:
-    """«router» (ADR-0032) también en las experiencias: elige entre los modelos instalados con
-    la tarea de la experiencia. Sin modelo preferido, automático con respaldos."""
+) -> tuple[str | None, list[str] | None, dict[str, Any] | None]:
+    """«router» (ADR-0032) también en las experiencias: devuelve candidatos automáticos."""
     if model != ROUTER_MODEL:
-        return _model(model), None
+        return _model(model), None, None
     lister = getattr(ctx.provider, "available_models", None)
     info: dict[str, Any] = await lister() if lister is not None else {}
     installed = info.get("models", []) if info.get("available") else []
     routing = select_model(message, installed, ctx.personal_ai.router_overrides, task=task)
-    return routing.model, routing.to_dict(ctx.personal_ai.model)
+    return None, list(routing.candidates) or None, routing.to_dict(ctx.personal_ai.model)
 
 
 async def complete_once(
@@ -101,7 +100,7 @@ async def complete_once(
     system = build_system_prompt(profile.base_agent, profile.instructions, project) + rules
     lease = acquire_generation(ctx, f"user:{user['id']}")
     try:
-        override, routing = await _route(ctx, model or profile.model, message, task)
+        override, candidates, routing = await _route(ctx, model or profile.model, message, task)
         result = await ctx.provider.complete(
             CompletionRequest(
                 model=ctx.personal_ai.model,
@@ -115,7 +114,9 @@ async def complete_once(
                 project_id=project["id"] if project else None,
                 temperature=temperature,
                 max_output_tokens=max_output_tokens,
-            ).model_copy(update={"model_override": override})
+            ).model_copy(
+                update={"model_override": override, "model_candidates": candidates}
+            )
         )
     except PolicyError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
