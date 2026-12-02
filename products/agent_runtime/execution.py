@@ -12,11 +12,11 @@ import os
 import subprocess
 import sys
 import uuid
+import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-import sqlite3
 from typing import Any
 
 MAX_OUTPUT_CHARS = 48_000
@@ -232,7 +232,7 @@ def execute_and_record(
         (status.value, result.exit_code, _json({"output": result.output}),
          _json(list(result.evidence)), finished, operation_id, OperationStatus.RUNNING.value),
     )
-    row = db.execute("SELECT * FROM agent_operations WHERE id=?", (operation_id,)).fetchone()
+    db.commit()\n    row = db.execute("SELECT * FROM agent_operations WHERE id=?", (operation_id,)).fetchone()
     if row is None:
         raise RuntimeError("No se pudo recuperar la operación registrada")
     return _row(row)
@@ -246,3 +246,4 @@ def operation_public(operation: Operation) -> dict[str, Any]:
         "evidence": operation.evidence, "created_at": operation.created_at,
         "started_at": operation.started_at, "finished_at": operation.finished_at,
     }
+\n\ndef recover_interrupted_operations(db: sqlite3.Connection) -> int:\n    """Marca como FAILED las operaciones que seguían RUNNING tras reiniciar el backend."""\n    cursor = db.execute(\n        "UPDATE agent_operations SET status=?, result_json=?, evidence_json=?, finished_at=? "\n        "WHERE status=?",\n        (OperationStatus.FAILED.value,\n         _json({"output": "Ejecución interrumpida por el reinicio del backend; requiere revisión."}),\n         _json([{"kind": "interrupted_on_restart"}]), utc_now(), OperationStatus.RUNNING.value),\n    )\n    return cursor.rowcount\n
