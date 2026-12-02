@@ -47,7 +47,7 @@ npm run build
 - Si `safeStorage` no está disponible o usa el backend `basic_text`, no se permite iniciar el emparejamiento.
 - «Desvincular este equipo» elimina la copia local. Para invalidar también la credencial del servidor hay que revocarla desde Ajustes → Dispositivos conectados en la web.
 - La integración Git es de consulta; no permite stage, commit, checkout, push ni pull.
-- La URL de Core se guarda en el directorio de datos de Electron. Solo se admite HTTP en `127.0.0.1`, sin rutas adicionales ni credenciales. No se envían tokens ni datos del workspace.
+- La URL de Core se guarda en el directorio de datos de Electron. Solo se admite HTTP en `127.0.0.1`, sin rutas adicionales ni credenciales. La credencial de dispositivo solo se envía al Core local por loopback; el contenido del workspace no se envía.
 - No incluye LSP, DAP ni instalador.
 - La terminal ejecuta un comando por proceso; no es una PTY interactiva persistente.
 - La terminal es una herramienta manual local. No está expuesta como shell para agentes.
