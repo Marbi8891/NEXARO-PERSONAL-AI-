@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("nexaroDesktop", Object.freeze({
   openWorkspace: () => ipcRenderer.invoke("workspace:open"),
+  setRemoteWorkspaceMode: () => ipcRenderer.invoke("workspace:set-remote-mode"),
   getWorkspace: () => ipcRenderer.invoke("workspace:get"),
   listDirectory: (relativePath = "") => ipcRenderer.invoke("workspace:list", relativePath),
   readFile: (relativePath) => ipcRenderer.invoke("workspace:read", relativePath),
