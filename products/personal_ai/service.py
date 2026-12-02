@@ -22,6 +22,7 @@ from products.personal_ai import projects
 from products.personal_ai.agents import get_agent
 from products.personal_ai.custom_agents import AgentProfile
 from products.personal_ai.guard import REFUSAL, restricted_topic
+from products.personal_ai.llm_guard import inspect_model_output
 from products.personal_ai.prompts import build_system_prompt
 
 logger = logging.getLogger("nexaro.chat")
@@ -236,9 +237,16 @@ class PersonalAIService:
             self._discard_turn(conv_id, turn)
             raise
 
-        await asyncio.to_thread(self._save_answer, conv_id, result.content, record, model)
+        inspection = inspect_model_output(result.content)
+        answer = (
+            result.content
+            if inspection.allowed
+            else "He bloqueado la respuesta porque contiene contenido ejecutable de alto riesgo. "
+            "Puedo ayudarte a analizarlo de forma segura."
+        )
+        await asyncio.to_thread(self._save_answer, conv_id, answer, record, model)
         sources = None if hits is None else [_source(h) for h in hits]
-        return ChatOutcome(conv_id, result.content, sources, summary, routing)
+        return ChatOutcome(conv_id, answer, sources, summary, routing)
 
     async def open_stream(
         self,
@@ -476,6 +484,7 @@ class PersonalAIService:
         parts: list[str] = []
         completed = False  # el proveedor terminó con `chunk.done`
         cancelled = False  # el cliente cerró el flujo o la tarea se canceló
+        metrics: Any = None
         try:
             if routing is not None:  # aditivo: modelo elegido por NEXARO Router (ADR-0032)
                 yield {"event": "routing", "routing": routing}
@@ -485,30 +494,41 @@ class PersonalAIService:
                 yield {"event": "sources", "sources": sources}
             async for chunk in stream_completion(self._provider, request):
                 if chunk.content:
+                    # No se envían tokens al cliente hasta inspeccionar la respuesta completa.
+                    # Esto evita que un bloque peligroso se filtre antes de detectar el riesgo.
                     parts.append(chunk.content)
-                    yield {"event": "token", "content": chunk.content}
                 if chunk.done:
-                    completed = (
-                        True  # antes de emitir: si el cliente se va aquí, la respuesta está entera
-                    )
+                    completed = True
                     metrics = chunk.metrics
-                    yield {
-                        "event": "done",
-                        "truncated": bool(metrics and metrics.done_reason == "length"),
-                        "metrics": metrics.model_dump() if metrics else None,
-                    }
-                    if metrics:
-                        logger.info(
-                            "chat model=%s ttft_ms=%s load_ms=%s tokens=%s tps=%s total_ms=%s",
-                            request.model_override or self._model,
-                            metrics.ttft_ms,
-                            metrics.load_ms,
-                            metrics.tokens,
-                            metrics.tokens_per_second,
-                            metrics.total_ms,
-                        )
-            if not completed:
-                # El flujo se cortó sin `done`: no es una respuesta completa.
+            if completed:
+                candidate = "".join(parts)
+                inspection = inspect_model_output(candidate)
+                answer = (
+                    candidate
+                    if inspection.allowed
+                    else "He bloqueado la respuesta porque contiene contenido ejecutable de "
+                    "alto riesgo. Puedo ayudarte a analizarlo de forma segura."
+                )
+                parts = [answer]
+                if answer:
+                    yield {"event": "token", "content": answer}
+                yield {
+                    "event": "done",
+                    "truncated": bool(metrics and metrics.done_reason == "length"),
+                    "metrics": metrics.model_dump() if metrics else None,
+                }
+                if metrics:
+                    logger.info(
+                        "chat model=%s ttft_ms=%s load_ms=%s tokens=%s tps=%s total_ms=%s",
+                        request.model_override or self._model,
+                        metrics.ttft_ms,
+                        metrics.load_ms,
+                        metrics.tokens,
+                        metrics.tokens_per_second,
+                        metrics.total_ms,
+                    )
+            else:
+                # El flujo se cortó sin `done`: respuesta parcial no inspeccionada y no emitida.
                 yield {
                     "event": "error",
                     "code": "incomplete_response",
