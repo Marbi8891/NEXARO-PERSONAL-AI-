@@ -249,3 +249,33 @@ def test_router_candidates_skip_models_no_longer_installed() -> None:
     result = run(gateway, request(model_candidates=["removed", "m2"]))
     assert result.model == "m2"
     assert [item.model for item in provider.requests] == ["m2"]
+
+
+def test_router_telemetry_records_task_complexity_and_fallback_rank(caplog: pytest.LogCaptureFixture) -> None:
+    import logging
+
+    provider = ModelListingProvider("local", ProviderError("primary failed"))
+    gateway = local_gateway(provider, max_retries=0)
+    with caplog.at_level(logging.INFO, logger="ai_gateway.gateway"):
+        result = run(
+            gateway,
+            request(
+                model_candidates=["m1", "m2", "m3"],
+                router_task="coding",
+                router_complexity="high",
+                router_reason="Modelo preferido instalado para esta tarea.",
+            ),
+        )
+
+    assert result.model == "m2"
+    success = next(
+        record for record in caplog.records
+        if getattr(record, "fields", {}).get("status") == "ok"
+    )
+    fields = success.fields
+    assert fields["router_task"] == "coding"
+    assert fields["router_complexity"] == "high"
+    assert fields["router_candidate_count"] == 3
+    assert fields["router_candidate_rank"] == 2
+    assert fields["router_fallback"] is True
+    assert "prompt" not in fields
