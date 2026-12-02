@@ -46,12 +46,29 @@ function registerWorkspaceHandlers() {
     if (content.includes("\0")) throw new Error("El archivo parece binario y no se puede abrir en el editor.");
     return content;
   });
+  ipcMain.handle("workspace:create", async (_event, relativePath) => {
+    const filePath = resolveWritePath(requireWorkspace(), relativePath);
+    const handle = await fs.open(filePath, "wx", 0o600);
+    await handle.close();
+    return { created: true };
+  });
   ipcMain.handle("workspace:write", async (_event, relativePath, content) => {
     if (typeof content !== "string" || Buffer.byteLength(content, "utf8") > MAX_FILE_BYTES) throw new Error("El contenido supera el límite de 1 MB.");
     const filePath = resolveWritePath(requireWorkspace(), relativePath);
+    const stat = await fs.lstat(filePath);
+    if (!stat.isFile() || stat.isSymbolicLink()) throw new Error("Solo se pueden guardar archivos normales.");
     await fs.writeFile(filePath, content, { encoding: "utf8", mode: 0o600 });
     return { saved: true };
   });
+}
+
+function killProcessTree(child) {
+  if (process.platform === "win32" && child.pid) {
+    const killer = spawn("taskkill.exe", ["/PID", String(child.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
+    killer.on("error", () => child.kill());
+  } else {
+    child.kill();
+  }
 }
 
 function runPowerShell(command) {
@@ -72,12 +89,12 @@ function runPowerShell(command) {
       const value = chunk.toString("utf8");
       outputBytes += Buffer.byteLength(value, "utf8");
       if (outputBytes > MAX_TERMINAL_OUTPUT) {
-        child.kill();
+        killProcessTree(child);
         return target;
       }
       return target + value;
     };
-    const timeout = setTimeout(() => { timedOut = true; child.kill(); }, COMMAND_TIMEOUT_MS);
+    const timeout = setTimeout(() => { timedOut = true; killProcessTree(child); }, COMMAND_TIMEOUT_MS);
     child.stdout.on("data", (chunk) => { stdout = append(stdout, chunk); });
     child.stderr.on("data", (chunk) => { stderr = append(stderr, chunk); });
     child.on("error", (error) => {
