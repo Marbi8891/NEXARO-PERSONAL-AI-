@@ -144,3 +144,17 @@ def test_operation_cannot_be_read_through_another_owner(tmp_path: Path) -> None:
         db, "user-1", ToolRequest("filesystem", "list", "."), ToolExecutionEngine(tmp_path)
     )
     assert get_operation(db, "different-user", operation.id) is None
+
+
+def test_only_one_running_operation_per_user(tmp_path: Path) -> None:
+    db = _db()
+    db.execute(
+        "INSERT INTO agent_operations("
+        "id,owner_user_id,tool,parameters_json,status,created_at) "
+        "VALUES('already-running','user-1','testing','{}','RUNNING','2026-12-02T10:00:00+00:00')"
+    )
+    operation = execute_and_record(
+        db, "user-1", ToolRequest("filesystem", "list", "."), ToolExecutionEngine(tmp_path)
+    )
+    assert operation.status == OperationStatus.BLOCKED
+    assert operation.evidence[0]["kind"] == "concurrency_limit"
