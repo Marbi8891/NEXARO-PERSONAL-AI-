@@ -1,5 +1,7 @@
 const fs = require("node:fs");
+const fsp = require("node:fs/promises");
 const path = require("node:path");
+const { randomUUID } = require("node:crypto");
 
 function isWithinDirectory(root, candidate) {
   const relative = path.relative(root, candidate);
@@ -35,4 +37,41 @@ function resolveWritePath(workspaceRoot, relativePath) {
   }
   return target;
 }
-module.exports = { isWithinDirectory, validateRelativePath, resolveExistingPath, resolveWritePath };
+
+async function writeWorkspaceFileSafely(workspaceRoot, relativePath, content) {
+  if (typeof content !== "string") throw new Error("El contenido debe ser texto.");
+  const target = resolveWritePath(workspaceRoot, relativePath);
+  const root = await fsp.realpath(workspaceRoot);
+  const parent = path.dirname(target);
+  const parentReal = await fsp.realpath(parent);
+  if (!isWithinDirectory(root, parentReal)) throw new Error("El directorio de destino sale del workspace.");
+  const tempPath = path.join(parentReal, "." + path.basename(target) + "." + randomUUID() + ".nexaro-tmp");
+  let handle;
+  try {
+    handle = await fsp.open(tempPath, "wx", 0o600);
+    await handle.writeFile(content, "utf8");
+    await handle.sync();
+    await handle.close();
+    handle = null;
+
+    const currentParent = await fsp.realpath(parent);
+    if (!isWithinDirectory(root, currentParent) || currentParent !== parentReal) {
+      throw new Error("El directorio cambió durante la escritura.");
+    }
+    try {
+      const currentTarget = await fsp.lstat(target);
+      if (!currentTarget.isFile() || currentTarget.isSymbolicLink()) {
+        throw new Error("Solo se pueden sobrescribir archivos normales.");
+      }
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+    await fsp.rename(tempPath, target);
+  } catch (error) {
+    if (handle) await handle.close().catch(() => {});
+    await fsp.rm(tempPath, { force: true }).catch(() => {});
+    throw error;
+  }
+}
+
+module.exports = { isWithinDirectory, validateRelativePath, resolveExistingPath, resolveWritePath, writeWorkspaceFileSafely };
