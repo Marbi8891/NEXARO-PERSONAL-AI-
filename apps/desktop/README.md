@@ -36,11 +36,16 @@ npm run build
 - Pestañas y guardado con Ctrl+S.
 - Panel Git de solo lectura: estado, resumen de cambios y últimos cinco commits.
 - Configuración y comprobación de salud de NEXARO AI Core en `http://127.0.0.1:8001`.
+- Emparejamiento de cuenta con aprobación desde la web de NEXARO.
+- Credencial de dispositivo cifrada desde Electron Main con `safeStorage`; en Windows se exige DPAPI.
 - Terminal PowerShell de ejecución manual, limitada a 120 segundos y 1 MB de salida.
 
 ## Límites conocidos
 
-- La conexión con NEXARO AI Core se limita a consultar `GET /api/health/live`; todavía no hay chat, streaming ni autenticación desde el IDE.
+- La autenticación de dispositivo permite emparejar y comprobar la identidad, pero todavía no hay chat ni streaming.
+- La credencial se cifra y descifra exclusivamente en Electron Main. El renderer solo recibe el estado de vinculación; nunca recibe el token ni el verificador.
+- Si `safeStorage` no está disponible o usa el backend `basic_text`, no se permite iniciar el emparejamiento.
+- «Desvincular este equipo» elimina la copia local. Para invalidar también la credencial del servidor hay que revocarla desde Ajustes → Dispositivos conectados en la web.
 - La integración Git es de consulta; no permite stage, commit, checkout, push ni pull.
 - La URL de Core se guarda en el directorio de datos de Electron. Solo se admite HTTP en `127.0.0.1`, sin rutas adicionales ni credenciales. No se envían tokens ni datos del workspace.
 - No incluye LSP, DAP ni instalador.
