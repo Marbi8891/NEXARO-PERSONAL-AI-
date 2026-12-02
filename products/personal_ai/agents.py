@@ -14,6 +14,25 @@ from products.personal_ai.prompts import AGENT_RULES, AgentId
 # Herramienta → permiso de organización que exige.
 TOOL_PERMISSIONS: dict[str, str] = {"documents": "documents:read"}
 
+
+class AgentToolPolicyError(Exception):
+    """El agente no puede usar una herramienta o la herramienta no tiene política registrada."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+def permission_for_tool(agent_tools: frozenset[str], tool: str) -> str:
+    """Política fail-closed: herramienta registrada y concedida explícitamente al agente."""
+    permission = TOOL_PERMISSIONS.get(tool)
+    if permission is None:
+        raise AgentToolPolicyError("tool_not_registered")
+    if tool not in agent_tools:
+        raise AgentToolPolicyError("agent_without_tool")
+    return permission
+
+
 DOCUMENTS = frozenset({"documents"})
 
 

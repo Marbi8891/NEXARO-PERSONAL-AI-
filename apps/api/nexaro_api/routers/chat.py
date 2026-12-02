@@ -20,8 +20,9 @@ from nexaro_api.deps import (
 from nexaro_api.schemas import ChatRequest, ConversationRenameRequest
 from nexaro_core.audit import record_event
 from nexaro_core.audit.service import Outcome
+from nexaro_core.security.prompt_injection import inspect_prompt
 from products.personal_ai import attachments, custom_agents, org_agents, projects
-from products.personal_ai.agents import TOOL_PERMISSIONS, public_agents
+from products.personal_ai.agents import AgentToolPolicyError, permission_for_tool, public_agents
 from products.personal_ai.custom_agents import AgentNotFoundError, AgentProfile
 from products.personal_ai.service import ConversationNotFoundError
 
@@ -111,6 +112,7 @@ async def chat(request: Request, body: ChatRequest, user: CurrentUser, ctx: Ctx)
     lease = acquire_generation(ctx, f"user:{user['id']}")
 
     try:
+        await asyncio.to_thread(_sentinel_check, body.message)
         outcome = await ctx.personal_ai.chat(
             user["id"],
             body.message,
@@ -147,6 +149,26 @@ async def chat(request: Request, body: ChatRequest, user: CurrentUser, ctx: Ctx)
     return response
 
 
+def _sentinel_check(message: str) -> None:
+    """Inspecciona solo el mensaje, fuera del event loop y antes de abrir el turno."""
+    result = inspect_prompt(message, source="user")
+    if result.decision == "block":
+        import logging
+
+        logging.getLogger("nexaro.sentinel").warning(
+            "prompt_injection_blocked source=user categories=%s risk=%.2f",
+            ",".join(sorted({finding.category for finding in result.findings})),
+            result.risk_score,
+        )
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Solicitud bloqueada por NEXARO SENTINEL: se ha detectado "
+                "una instrucción potencialmente maliciosa."
+            ),
+        )
+
+
 def _record_tool(
     request: Request,
     ctx: Ctx,
@@ -177,12 +199,14 @@ def _document_scope(
     miembro con el permiso que exige."""
     if body.document_organization_id is None:
         return None
-    if "documents" not in profile.tools:
-        _record_tool(request, ctx, user, body, "denied", reason="agent_without_tool")
-        raise HTTPException(status_code=403, detail="Este agente no puede consultar documentos")
-    check_org_permission(
-        ctx, request, user, body.document_organization_id, TOOL_PERMISSIONS["documents"]
-    )
+    try:
+        permission = permission_for_tool(profile.tools, "documents")
+    except AgentToolPolicyError as error:
+        _record_tool(request, ctx, user, body, "denied", reason=error.reason)
+        raise HTTPException(
+            status_code=403, detail="Este agente no puede consultar documentos"
+        ) from None
+    check_org_permission(ctx, request, user, body.document_organization_id, permission)
     return body.document_organization_id
 
 
@@ -219,6 +243,7 @@ async def chat_stream(
     files = await _attachments(ctx, user, body)
     lease = acquire_generation(ctx, f"user:{user['id']}")
     try:
+        await asyncio.to_thread(_sentinel_check, body.message)
         conversation_id, events = await ctx.personal_ai.open_stream(
             user["id"],
             body.message,

@@ -15,6 +15,12 @@ from ai_gateway.router import ROUTER_MODEL, select_model
 from ai_gateway.schemas import ChatMessage, CompletionRequest
 from ai_gateway.streaming import stream_completion
 from nexaro_core.database import Database, begin_write
+from nexaro_core.security.prompt_injection import (
+    OUTPUT_BLOCK_MESSAGE,
+    OUTPUT_GUARD_HOLDBACK_CHARS,
+    inspect_output,
+    inspect_prompt,
+)
 from nexaro_core.timeseries import fill_days, last_days
 from products.personal_ai import attachments as att
 from products.personal_ai import documents as docs
@@ -209,18 +215,23 @@ class PersonalAIService:
         conv_id, turn = await asyncio.to_thread(
             self._begin_turn, user_id, message, conversation_id, organization_id, project_id
         )
-        request, summary = self._build_request(
-            user_id,
-            message,
-            turn.history,
-            organization_id,
-            api_key_id,
-            hits,
-            agent,
-            profile.instructions,
-            turn.project,
-            attachments,
-        )
+        try:
+            request, summary = await asyncio.to_thread(
+                self._build_request,
+                user_id,
+                message,
+                turn.history,
+                organization_id,
+                api_key_id,
+                hits,
+                agent,
+                profile.instructions,
+                turn.project,
+                attachments,
+            )
+        except PolicyError:
+            await asyncio.to_thread(self._discard_turn, conv_id, turn)
+            raise
         override, routing = await self._resolve_model(
             _effective_model(model, turn.model, profile.model), message
         )
@@ -236,9 +247,12 @@ class PersonalAIService:
             self._discard_turn(conv_id, turn)
             raise
 
-        await asyncio.to_thread(self._save_answer, conv_id, result.content, record, model)
+        answer = result.content
+        if inspect_output(answer).decision == "block":
+            answer = OUTPUT_BLOCK_MESSAGE
+        await asyncio.to_thread(self._save_answer, conv_id, answer, record, model)
         sources = None if hits is None else [_source(h) for h in hits]
-        return ChatOutcome(conv_id, result.content, sources, summary, routing)
+        return ChatOutcome(conv_id, answer, sources, summary, routing)
 
     async def open_stream(
         self,
@@ -271,18 +285,23 @@ class PersonalAIService:
         conv_id, turn = await asyncio.to_thread(
             self._begin_turn, user_id, message, conversation_id, organization_id, project_id
         )
-        request, summary = self._build_request(
-            user_id,
-            message,
-            turn.history,
-            organization_id,
-            api_key_id,
-            hits,
-            agent,
-            profile.instructions,
-            turn.project,
-            attachments,
-        )
+        try:
+            request, summary = await asyncio.to_thread(
+                self._build_request,
+                user_id,
+                message,
+                turn.history,
+                organization_id,
+                api_key_id,
+                hits,
+                agent,
+                profile.instructions,
+                turn.project,
+                attachments,
+            )
+        except PolicyError:
+            await asyncio.to_thread(self._discard_turn, conv_id, turn)
+            raise
         override, routing = await self._resolve_model(
             _effective_model(model, turn.model, profile.model), message
         )
@@ -343,6 +362,14 @@ class PersonalAIService:
             budget = min(self._attachment_max_chars, self._input_max_chars - used - 400)
             block, summary = att.build_context(attachments, budget)
             if block:
+                # Inspecciona exactamente el texto incluido en el prompt, no los sufijos
+                # recortados ni los archivos que no caben en el contexto.
+                inspection = inspect_prompt(block, source="attachment")
+                if inspection.decision == "block":
+                    raise PolicyError(
+                        "Adjunto bloqueado por NEXARO SENTINEL: contiene instrucciones "
+                        "potencialmente maliciosas en el texto enviado al modelo."
+                    )
                 content = f"{block}\n\nMensaje del usuario: {content}"
         request = CompletionRequest(
             model=self._model,
@@ -473,42 +500,67 @@ class PersonalAIService:
         attachments: list[dict[str, Any]] | None = None,
         routing: dict[str, Any] | None = None,
     ) -> AsyncIterator[dict[str, Any]]:
-        parts: list[str] = []
-        completed = False  # el proveedor terminó con `chunk.done`
-        cancelled = False  # el cliente cerró el flujo o la tarea se canceló
+        safe_parts: list[str] = []
+        pending = ""
+        pending_chunks: list[str] = []
+        completed = False
+        cancelled = False
+        blocked = False
+        metrics = None
         try:
-            if routing is not None:  # aditivo: modelo elegido por NEXARO Router (ADR-0032)
+            if routing is not None:
                 yield {"event": "routing", "routing": routing}
-            if attachments is not None:  # aditivo: qué adjuntos entraron y cuáles no (ADR-0030)
+            if attachments is not None:
                 yield {"event": "attachments", "attachments": attachments}
             if sources is not None:
                 yield {"event": "sources", "sources": sources}
             async for chunk in stream_completion(self._provider, request):
-                if chunk.content:
-                    parts.append(chunk.content)
-                    yield {"event": "token", "content": chunk.content}
+                if chunk.content and not blocked:
+                    pending += chunk.content
+                    pending_chunks.append(chunk.content)
+                    # Se retienen los últimos caracteres para inspeccionar credenciales completas
+                    # antes de enviarlas. Los patrones de salida tienen una longitud acotada.
+                    if inspect_output(pending).decision == "block":
+                        blocked = True
+                        pending = ""
+                        pending_chunks.clear()
+                    elif len(pending) > OUTPUT_GUARD_HOLDBACK_CHARS:
+                        flush_length = len(pending) - OUTPUT_GUARD_HOLDBACK_CHARS
+                        safe_prefix = pending[:flush_length]
+                        safe_parts.append(safe_prefix)
+                        yield {"event": "token", "content": safe_prefix}
+                        pending = pending[flush_length:]
+                        pending_chunks = [pending]
                 if chunk.done:
-                    completed = (
-                        True  # antes de emitir: si el cliente se va aquí, la respuesta está entera
-                    )
+                    completed = True
                     metrics = chunk.metrics
-                    yield {
-                        "event": "done",
-                        "truncated": bool(metrics and metrics.done_reason == "length"),
-                        "metrics": metrics.model_dump() if metrics else None,
-                    }
-                    if metrics:
-                        logger.info(
-                            "chat model=%s ttft_ms=%s load_ms=%s tokens=%s tps=%s total_ms=%s",
-                            request.model_override or self._model,
-                            metrics.ttft_ms,
-                            metrics.load_ms,
-                            metrics.tokens,
-                            metrics.tokens_per_second,
-                            metrics.total_ms,
-                        )
-            if not completed:
-                # El flujo se cortó sin `done`: no es una respuesta completa.
+            if completed:
+                if blocked or inspect_output(pending).decision == "block":
+                    blocked = True
+                    safe_parts.append(OUTPUT_BLOCK_MESSAGE)
+                    yield {"event": "token", "content": OUTPUT_BLOCK_MESSAGE}
+                else:
+                    # Conserva los fragmentos originales en respuestas cortas, y el resto
+                    # después de haber inspeccionado el buffer retenido.
+                    for piece in pending_chunks:
+                        safe_parts.append(piece)
+                        yield {"event": "token", "content": piece}
+                yield {
+                    "event": "done",
+                    "truncated": bool(metrics and metrics.done_reason == "length"),
+                    "metrics": metrics.model_dump() if metrics else None,
+                }
+                if metrics:
+                    logger.info(
+                        "chat model=%s ttft_ms=%s load_ms=%s tokens=%s tps=%s total_ms=%s",
+                        request.model_override or self._model,
+                        metrics.ttft_ms,
+                        metrics.load_ms,
+                        metrics.tokens,
+                        metrics.tokens_per_second,
+                        metrics.total_ms,
+                    )
+            else:
                 yield {
                     "event": "error",
                     "code": "incomplete_response",
@@ -516,20 +568,15 @@ class PersonalAIService:
                 }
         except (asyncio.CancelledError, GeneratorExit):
             cancelled = True
-            raise  # la cancelación se propaga siempre
+            raise
         except (PolicyError, ProviderError) as exc:
-            # Causa sin detalles internos (URLs, texto del proveedor): eso queda en los logs.
             info = describe_error(exc)
             yield {"event": "error", "code": info.code, "message": info.message}
         finally:
-            # Escritura SÍNCRONA a propósito: durante una cancelación, el ámbito cancelado de
-            # anyio vuelve a interrumpir cada `await`, y `asyncio.to_thread` dejaría el hilo
-            # escribiendo sin que nadie lo espere (escritura huérfana). Es una operación breve.
-            if parts and (completed or cancelled):
-                # Completa, o parcial por cancelación del cliente («Detener», desconexión).
-                self._save_answer(conversation_id, "".join(parts), agent, model)
+            # Solo se persiste texto que ya pasó el control de salida y pudo enviarse al cliente.
+            if safe_parts and (completed or cancelled):
+                self._save_answer(conversation_id, "".join(safe_parts), agent, model)
             else:
-                # Fallo del proveedor, flujo sin `done` o cancelación sin contenido.
                 self._discard_turn(conversation_id, turn)
 
     @staticmethod
