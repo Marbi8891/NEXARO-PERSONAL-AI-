@@ -284,6 +284,10 @@ export const api = {
   adminStatus: () => request("/api/admin/status"),
   changePassword: (current_password, new_password) => request("/api/auth/password", { method: "POST", body: { current_password, new_password } }),
 
+  desktopDevices: () => request("/api/desktop/devices"),
+  approveDesktopPairing: (userCode) => request("/api/desktop/pairings/approve", { method: "POST", body: { user_code: userCode } }),
+  revokeDesktopDevice: (deviceId) => request(`/api/desktop/devices/${id(deviceId)}`, { method: "DELETE" }),
+
   apiKeys: (orgId) => request(`/api/organizations/${id(orgId)}/api-keys`),
   createApiKey: (orgId, name, expiresInDays, scopes) => request(`/api/organizations/${id(orgId)}/api-keys`, { method: "POST", body: { name, expires_in_days: expiresInDays, scopes } }),
   revokeApiKey: (orgId, keyId) => request(`/api/organizations/${id(orgId)}/api-keys/${id(keyId)}`, { method: "DELETE" }),
