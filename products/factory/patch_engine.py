@@ -260,6 +260,8 @@ def create_workspace(
     created_directory = False
     if relative_path:
         relative = _safe_relative_path(relative_path)
+        if not relative.isascii():
+            raise PatchError("La ruta del workspace debe usar caracteres ASCII")
         path = _workspace_path(root, relative)
         if not path.exists() or not path.is_dir():
             raise PatchError("El directorio seleccionado no existe dentro de NEXARO_WORKSPACE_ROOT")
