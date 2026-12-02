@@ -1,8 +1,28 @@
+ALTER TABLE factory_workspaces ADD COLUMN relative_path_key TEXT NOT NULL DEFAULT '';
+UPDATE factory_workspaces SET relative_path_key = lower(relative_path) WHERE relative_path_key = '';
+CREATE INDEX idx_factory_workspaces_path_key ON factory_workspaces(relative_path_key);
+
+CREATE TRIGGER factory_workspace_path_overlap_insert
+BEFORE INSERT ON factory_workspaces
+WHEN NEW.relative_path_key = ''
+    OR EXISTS (
+        SELECT 1 FROM factory_workspaces
+        WHERE relative_path_key = NEW.relative_path_key
+            OR substr(NEW.relative_path_key, 1, length(relative_path_key) + 1)
+                = relative_path_key || '/'
+            OR substr(relative_path_key, 1, length(NEW.relative_path_key) + 1)
+                = NEW.relative_path_key || '/'
+    )
+BEGIN
+    SELECT RAISE(ABORT, 'factory_workspaces: los workspaces no pueden solaparse');
+END;
+
 -- Inmutabilidad de PatchSets y transiciones supervisadas (ADR-0043).
 CREATE TRIGGER factory_workspace_owner_update
-BEFORE UPDATE OF owner_user_id, relative_path, project_id ON factory_workspaces
+BEFORE UPDATE OF owner_user_id, relative_path, relative_path_key, project_id ON factory_workspaces
 WHEN NEW.owner_user_id IS NOT OLD.owner_user_id
     OR NEW.relative_path IS NOT OLD.relative_path
+    OR NEW.relative_path_key IS NOT OLD.relative_path_key
     OR (
         NEW.project_id IS NOT NULL
         AND NOT EXISTS (
