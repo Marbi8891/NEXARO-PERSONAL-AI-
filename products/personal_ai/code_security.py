@@ -20,7 +20,7 @@ _DESTRUCTIVE = re.compile(
     r"\bremove-item\b.*\b-recurse\b.*\-force)",
     re.IGNORECASE,
 )
-_BASE64 = re.compile(r"^[A-Za-z0-9+/]{12,}={0,2}$")
+_BASE64 = re.compile(r"^[A-Za-z0-9+/]{8,}={0,2}$")
 
 
 def _finding(
