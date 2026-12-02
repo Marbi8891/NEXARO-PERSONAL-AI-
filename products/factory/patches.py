@@ -91,7 +91,10 @@ def _validate_path(value: Any) -> str:
 
 
 def validate_patchset(
-    task_id: Any, operations: Any, *, owner_user_id: str | None = None,
+    task_id: Any,
+    operations: Any,
+    *,
+    owner_user_id: str | None = None,
     project_id: str | None = None,
 ) -> dict[str, Any]:
     """Valida estructura y calcula un hash canónico; no accede al workspace."""
@@ -141,12 +144,14 @@ def validate_patchset(
             if total > MAX_TOTAL_CHARS:
                 raise PatchSetValidationError("La propuesta supera el tamaño total permitido")
 
-        clean.append({
-            "operation": operation,
-            "path": path,
-            "expected_sha256": expected,
-            "content": text,
-        })
+        clean.append(
+            {
+                "operation": operation,
+                "path": path,
+                "expected_sha256": expected,
+                "content": text,
+            }
+        )
 
     canonical = {
         "version": 1,
