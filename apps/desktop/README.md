@@ -39,6 +39,9 @@ npm run build
 - Emparejamiento de cuenta con aprobación desde la web de NEXARO.
 - Credencial de dispositivo cifrada desde Electron Main con `safeStorage`; en Windows se exige DPAPI.
 - Chat con NEXARO AI Core mediante streaming SSE, con historial de conversaciones.
+- Workspaces remotos persistentes gestionados por el backend y creación desde plantillas de Project Factory.
+- Generación de PatchSets desde el backend mediante NEXARO Router, diff visible y aplicación tras aprobación nativa de Electron Main.
+- Guardado de cambios en workspaces remotos mediante Patch Engine; el renderer no escribe directamente en el volumen del backend.
 - Terminal PowerShell de ejecución manual, limitada a 120 segundos y 1 MB de salida.
 
 ## Vincular la cuenta
@@ -54,14 +57,16 @@ El enlace de aprobación caduca a los cinco minutos. La credencial de dispositiv
 ## Límites conocidos
 
 - El chat integrado usa el agente Tutor y transmite las respuestas por SSE. La credencial permanece en Electron Main; el renderer solo recibe eventos y texto.
-- Los dispositivos solo pueden usar el agente predefinido Tutor y no pueden acceder a proyectos, documentos ni adjuntos. Tampoco pueden renombrar ni borrar conversaciones ni ejecutar herramientas.
+- Los dispositivos emparejados pueden usar chat, workspaces propios, Project Factory y Patch Engine según scopes. Los dispositivos ya emparejados con scopes antiguos deben desvincularse y volver a emparejarse.
+- El token de dispositivo permanece en Electron Main. El renderer no recibe el token. La aplicación de PatchSets requiere un diálogo nativo que muestra resumen, archivos, diff y hash; cancelar no llama a la API de aprobación ni aplica cambios.
 - Cuando la credencial caduque o sea revocada, habrá que repetir el emparejamiento.
 - La credencial se cifra y descifra exclusivamente en Electron Main. El renderer solo recibe el estado de vinculación; nunca recibe el token ni el verificador.
 - Si `safeStorage` no está disponible o usa el backend `basic_text`, no se permite iniciar el emparejamiento.
 - «Desvincular este equipo» elimina la copia local. Para invalidar también la credencial del servidor hay que revocarla desde Ajustes → Dispositivos conectados en la web.
 - La integración Git es de consulta; no permite stage, commit, checkout, push ni pull.
-- La URL de Core se guarda en el directorio de datos de Electron. Solo se admite HTTP en `127.0.0.1`, sin rutas adicionales ni credenciales. La credencial de dispositivo solo se envía al Core local por loopback; el contenido del workspace no se envía.
+- La URL de Core se guarda en el directorio de datos de Electron. Solo se admite HTTP en `127.0.0.1`, sin rutas adicionales ni credenciales. La credencial solo se envía al Core local por loopback. El código se envía al modelo cuando el usuario pide generar una propuesta; el uso de proveedores cloud requiere activar la casilla y confirmar un diálogo nativo.
 - No incluye LSP, DAP ni instalador.
+- El workspace remoto no dispone de terminal ni ejecución de comandos. La ejecución de código por agentes permanece deshabilitada hasta verificar el Docker Broker y el sandbox.
 - La terminal ejecuta un comando por proceso; no es una PTY interactiva persistente.
 - La terminal es una herramienta manual local. No está expuesta como shell para agentes.
 - Los archivos mayores de 1 MB no se abren en el editor.
