@@ -147,9 +147,7 @@ def test_device_cannot_use_custom_agents_projects_documents_or_attachments(
         assert response.status_code == 403, (body, response.text)
 
 
-def test_device_cannot_read_another_users_conversation(
-    logged_in: Factory, app: object
-) -> None:
+def test_device_cannot_read_another_users_conversation(logged_in: Factory, app: object) -> None:
     alice = logged_in("desktop-isolation-alice@example.com")
     bob = logged_in("desktop-isolation-bob@example.com")
     token, _ = pair_device(alice, app)
@@ -177,9 +175,7 @@ def test_browser_session_chat_still_requires_origin(
     assert response.status_code == 403
 
 
-def test_device_cannot_rename_or_delete_conversations(
-    logged_in: Factory, app: object
-) -> None:
+def test_device_cannot_rename_or_delete_conversations(logged_in: Factory, app: object) -> None:
     web = logged_in("desktop-mutations@example.com")
     token, _ = pair_device(web, app)
     electron = TestClient(app)
@@ -199,7 +195,5 @@ def test_device_cannot_rename_or_delete_conversations(
         headers=browser_headers,
     )
     assert renamed.status_code == 401
-    deleted = electron.delete(
-        f"/api/conversations/{conversation_id}", headers=browser_headers
-    )
+    deleted = electron.delete(f"/api/conversations/{conversation_id}", headers=browser_headers)
     assert deleted.status_code == 401
