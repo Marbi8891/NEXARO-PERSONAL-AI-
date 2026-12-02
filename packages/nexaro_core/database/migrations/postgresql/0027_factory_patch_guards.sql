@@ -5,7 +5,9 @@ CREATE INDEX idx_factory_workspaces_path_key ON factory_workspaces(relative_path
 CREATE OR REPLACE FUNCTION guard_factory_workspace_path_overlap() RETURNS trigger AS $workspace_overlap$
 BEGIN
     PERFORM pg_advisory_xact_lock(72419384021);
-    IF NEW.relative_path_key = '' OR EXISTS (
+    IF NEW.relative_path_key = ''
+        OR NEW.relative_path_key <> lower(NEW.relative_path)
+        OR EXISTS (
         SELECT 1 FROM factory_workspaces
         WHERE relative_path_key = NEW.relative_path_key
             OR left(NEW.relative_path_key, length(relative_path_key) + 1)
