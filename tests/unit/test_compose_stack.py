@@ -56,7 +56,8 @@ def test_ollama_has_a_real_healthcheck_and_persistent_models() -> None:
     assert 'test: ["CMD", "ollama", "list"]' in OLLAMA  # consulta la API del servidor
     assert "start_period:" in OLLAMA
     assert "- ollama_models:/root/.ollama" in OLLAMA
-    assert re.search(r"^volumes:\n  nexaro_data:\n  nexaro_workspaces:\n  ollama_models:$", COMPOSE, re.MULTILINE)
+    volumes_pattern = r"^volumes:\n  nexaro_data:\n  nexaro_workspaces:\n  ollama_models:$"
+    assert re.search(volumes_pattern, COMPOSE, re.MULTILINE)
     assert "restart: unless-stopped" in OLLAMA
 
 
