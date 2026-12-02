@@ -40,7 +40,7 @@ def test_delete_rejects_content_and_text_rejects_nul() -> None:
     with pytest.raises(PatchSetValidationError):
         validate_patchset("task-1", [{"operation": "delete", "path": "src/a.py", "expected_sha256": "a" * 64, "content": ""}])
     with pytest.raises(PatchSetValidationError):
-        validate_patchset("task-1", [{"operation": "add", "path": "src/a.py", "content": "a\\x00b"}])
+        validate_patchset("task-1", [{"operation": "add", "path": "src/a.py", "content": "a\x00b"}])
 
 
 def test_duplicate_paths_are_case_insensitive() -> None:
