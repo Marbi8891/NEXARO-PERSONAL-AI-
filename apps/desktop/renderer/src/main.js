@@ -354,7 +354,6 @@ initializeCoreConnection();
 const deviceStatus = document.querySelector("#device-auth-status");
 const deviceConnectButton = document.querySelector("#device-connect");
 const devicePairingPanel = document.querySelector("#device-pairing");
-const devicePairingCode = document.querySelector("#device-pairing-code");
 const devicePairingExpiry = document.querySelector("#device-pairing-expiry");
 const devicePairingCheck = document.querySelector("#device-pairing-check");
 const devicePairingCancel = document.querySelector("#device-pairing-cancel");
@@ -368,6 +367,8 @@ const chatCancelButton = document.querySelector("#chat-cancel");
 const chatNewButton = document.querySelector("#chat-new");
 const chatConversations = document.querySelector("#chat-conversations");
 
+let pairingPollTimer = null;
+let pairingPollBusy = false;
 let chatAvailable = false;
 let activeChatStreamId = null;
 let activeAssistantMessage = null;
@@ -382,9 +383,17 @@ function setChatAvailability(available, message) {
   chatConversations.disabled = !available || Boolean(activeChatStreamId);
 }
 
+function stopDevicePairingPolling() {
+  if (pairingPollTimer !== null) {
+    window.clearInterval(pairingPollTimer);
+    pairingPollTimer = null;
+  }
+}
+
 function showDevicePairing(visible) {
   devicePairingPanel.hidden = !visible;
   deviceConnectButton.hidden = visible;
+  if (!visible) stopDevicePairingPolling();
 }
 
 async function refreshDeviceStatus() {
@@ -431,16 +440,50 @@ async function refreshDeviceStatus() {
   }
 }
 
+async function checkDevicePairing() {
+  if (pairingPollBusy) return;
+  pairingPollBusy = true;
+  devicePairingCheck.disabled = true;
+  try {
+    const result = await desktop.pollDevicePairing();
+    if (result.status === "authorized") {
+      showDevicePairing(false);
+      deviceStatus.textContent = "Dispositivo autorizado. Guardando credencial cifrada…";
+      await refreshDeviceStatus();
+    } else if (result.status === "pending") {
+      deviceStatus.textContent = "Esperando a que confirmes la solicitud en el navegador…";
+    } else if (result.status === "expired") {
+      showDevicePairing(false);
+      deviceStatus.textContent = "La solicitud ha caducado. Inicia una nueva vinculación.";
+      deviceConnectButton.hidden = false;
+    } else if (result.status === "rejected") {
+      showDevicePairing(false);
+      deviceStatus.textContent = "La solicitud ha sido rechazada. Puedes iniciar otra vinculación.";
+      deviceConnectButton.hidden = false;
+    } else {
+      showDevicePairing(false);
+      deviceStatus.textContent = "La solicitud ya no está disponible. Inicia una nueva vinculación.";
+      deviceConnectButton.hidden = false;
+    }
+  } catch (error) {
+    deviceStatus.textContent = "No se pudo consultar la autorización: " + error.message;
+  } finally {
+    pairingPollBusy = false;
+    devicePairingCheck.disabled = false;
+  }
+}
+
 deviceConnectButton.addEventListener("click", async () => {
   deviceConnectButton.disabled = true;
-  deviceStatus.textContent = "Iniciando emparejamiento…";
+  deviceStatus.textContent = "Solicitando autorización al backend…";
   try {
     const result = await desktop.startDevicePairing();
-    devicePairingCode.textContent = result.userCode;
     const expiry = new Date(result.expiresAt);
-    devicePairingExpiry.textContent = "Caduca a las " + expiry.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) + ".";
-    deviceStatus.textContent = "Solicitud pendiente de aprobación desde la web de NEXARO.";
+    devicePairingExpiry.textContent = "El enlace caduca a las " + expiry.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) + ".";
+    deviceStatus.textContent = "Se ha abierto el navegador. Inicia sesión si hace falta y aprueba el dispositivo.";
     showDevicePairing(true);
+    pairingPollTimer = window.setInterval(checkDevicePairing, 2500);
+    void checkDevicePairing();
   } catch (error) {
     deviceStatus.textContent = error.message;
   } finally {
@@ -448,37 +491,10 @@ deviceConnectButton.addEventListener("click", async () => {
   }
 });
 
-devicePairingCheck.addEventListener("click", async () => {
-  devicePairingCheck.disabled = true;
-  deviceStatus.textContent = "Comprobando aprobación…";
-  try {
-    const result = await desktop.pollDevicePairing();
-    if (result.status === "authorized") {
-      showDevicePairing(false);
-      await refreshDeviceStatus();
-    } else if (result.status === "pending") {
-      deviceStatus.textContent = "La solicitud sigue pendiente. Aprueba el código desde Ajustes → Dispositivos conectados en la web.";
-    } else if (result.status === "expired") {
-      showDevicePairing(false);
-      deviceStatus.textContent = "El código ha caducado. Inicia un nuevo emparejamiento.";
-      deviceConnectButton.hidden = false;
-    } else if (result.status === "rejected") {
-      showDevicePairing(false);
-      deviceStatus.textContent = "La solicitud ha sido rechazada. Puedes iniciar otro emparejamiento.";
-      deviceConnectButton.hidden = false;
-    } else {
-      showDevicePairing(false);
-      deviceStatus.textContent = "La solicitud ya no está disponible. Inicia un nuevo emparejamiento.";
-      deviceConnectButton.hidden = false;
-    }
-  } catch (error) {
-    deviceStatus.textContent = error.message;
-  } finally {
-    devicePairingCheck.disabled = false;
-  }
-});
+devicePairingCheck.addEventListener("click", checkDevicePairing);
 
 devicePairingCancel.addEventListener("click", async () => {
+  stopDevicePairingPolling();
   try {
     await desktop.cancelDevicePairing();
   } catch (error) {
@@ -487,6 +503,7 @@ devicePairingCancel.addEventListener("click", async () => {
   showDevicePairing(false);
   await refreshDeviceStatus();
 });
+
 
 deviceDisconnectButton.addEventListener("click", async () => {
   const confirmed = window.confirm(

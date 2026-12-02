@@ -12,7 +12,7 @@ El backend actual usa sesiones opacas de 256 bits en cookies `HttpOnly; SameSite
 
 ## Decisión propuesta
 
-Añadir un mecanismo de emparejamiento de dispositivo aprobado desde una sesión web ya autenticada. Cada instalación de NEXARO IDE tendrá una credencial propia, con identidad y revocación independientes.
+Añadir un mecanismo de emparejamiento de dispositivo aprobado desde una sesión web ya autenticada. Cada instalación de NEXARO IDE tendrá una credencial propia, con identidad y revocación independientes. El backend genera un token opaco de un solo uso y el IDE abre automáticamente la página de aprobación en el navegador. El usuario confirma el nombre del equipo y pulsa «Aprobar dispositivo»; no introduce códigos.
 
 No se reutilizarán:
 - La cookie de sesión web ni su almacén del navegador.
@@ -23,15 +23,15 @@ No se reutilizarán:
 ### Flujo de emparejamiento
 
 1. El usuario abre «Conectar cuenta» en NEXARO IDE. Electron Main solicita al Core local iniciar un emparejamiento.
-2. El Core crea una solicitud pendiente con identificador aleatorio, código de aprobación de un solo uso y secreto de verificación del dispositivo. Solo almacena hashes de los secretos.
-3. IDE muestra el código y una caducidad breve (objetivo: 5 minutos).
-4. El usuario abre la interfaz web de NEXARO en el navegador, con su sesión habitual, entra en «Dispositivos» e introduce el código. La página muestra nombre del dispositivo y fecha; requiere una acción explícita de aprobación.
+2. El Core crea una solicitud pendiente con identificador aleatorio, token de aprobación de un solo uso y secreto de verificación del dispositivo. Solo almacena hashes de ambos secretos.
+3. Electron abre automáticamente el navegador mediante una ruta local que contiene el token en el fragmento URL. La aplicación elimina el token de la barra de direcciones al cargar la vista.
+4. Si hace falta, el usuario inicia sesión. La página muestra el nombre del dispositivo y la cuenta activa; requiere una acción explícita de aprobación. No se introduce ningún código.
 5. El backend valida sesión, CSRF/Origin, caducidad, intentos y estado. Registra la aprobación y la identidad del usuario. La solicitud queda vinculada al usuario aprobador.
 6. Electron Main consulta el estado usando el identificador y el secreto de verificación. Solo tras la aprobación recibe una credencial opaca de dispositivo, una sola vez.
 7. Electron guarda la credencial mediante `safeStorage` de Electron (Windows DPAPI en Windows). Si el almacén seguro no está disponible o no está cifrado, no se permite persistirla; la interfaz explica cómo resolverlo.
 8. El IDE usa la credencial únicamente desde Electron Main. El renderer no recibe el secreto. Logout elimina la credencial local y la revocación desde web invalida la credencial en servidor.
 
-El código de aprobación debe tener entropía suficiente para no ser adivinable, limitar intentos por IP y por solicitud, invalidarse tras aprobación/caducidad y no aparecer en logs. El secreto de verificación debe ser independiente del código visible.
+El token de aprobación debe tener al menos 256 bits de entropía, almacenarse como hash, limitar intentos por IP y por solicitud, invalidarse tras aprobación/caducidad y no aparecer en logs. El secreto de verificación debe ser independiente del token de aprobación.
 
 ### Credencial y autorización
 
@@ -51,7 +51,7 @@ El código de aprobación debe tener entropía suficiente para no ser adivinable
 - El token solo se transmite por loopback al proceso Core local. Si se plantea Core remoto en el futuro, exigir HTTPS y una revisión de amenazas independiente.
 - Electron Main valida la URL, el timeout y la estructura JSON de las respuestas. El renderer accede a operaciones IPC concretas, no a `fetch`, Node ni al token.
 - No habilitar CORS general para el IDE. El inicio/consumo de pairing solo acepta peticiones sin Origin y con `X-NEXARO-Desktop: 1`; cualquier Origin en esas rutas se rechaza. Chat Bearer puede llegar sin Origin solo con un token `nxr_d_`; si incluye Origin, debe estar en la allowlist. La aprobación web, la revocación y el chat con cookie de sesión mantienen la validación Origin.
-- Aplicar rate limits al inicio, consulta y aprobación del emparejamiento, así como a chat y streaming. Respuestas de error no deben revelar si un código o token existe.
+- Aplicar rate limits al inicio, consulta y aprobación del emparejamiento, así como a chat y streaming. Respuestas de error no deben revelar si un token de aprobación o credencial existe.
 - Registrar eventos de creación, aprobación, rechazo, expiración, uso relevante y revocación sin registrar secretos, mensajes ni contenido del workspace.
 
 ## Alternativas descartadas
@@ -66,6 +66,7 @@ El código de aprobación debe tener entropía suficiente para no ser adivinable
 El trabajo está dividido en PRs apiladas y sigue en revisión:
 
 - PR #72: migraciones, servicio de emparejamiento, credenciales hash, expiración, revocación, auditoría y rate limits.
+- PR #77: enlace opaco de aprobación generado por el backend, apertura automática del navegador, confirmación web sin introducir códigos y consulta automática desde el IDE.
 - PR #73: interfaz web para aprobar, listar y revocar dispositivos.
 - PR #74: flujo Electron Main, almacenamiento cifrado con `safeStorage` y DPAPI en Windows. El renderer no recibe el token ni el verificador.
 - PR #75: autenticación Bearer con scopes para chat y lectura de conversaciones; aislamiento por propietario y límites de acceso para dispositivos.
@@ -76,7 +77,8 @@ El IDE usa el agente Tutor. No habilita herramientas de agente, archivos, proyec
 ## Criterios de aceptación
 
 - Una instalación no puede autenticarse hasta que el usuario apruebe explícitamente el emparejamiento en la web.
-- Un código no puede aprobarse dos veces ni después de caducar.
+- La aprobación usa un token aleatorio de un solo uso; no requiere introducir códigos manualmente y el token solo se almacena como hash en la base de datos.
+- Un token de aprobación no puede reutilizarse ni aceptarse después de caducar.
 - La credencial no se almacena en claro en disco, renderer, logs ni base de datos.
 - Revocar un dispositivo invalida su siguiente petición.
 - Una cuenta suspendida o sin aprobación pierde acceso.

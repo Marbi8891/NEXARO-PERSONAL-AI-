@@ -10,7 +10,6 @@ from typing import Any
 from nexaro_core.database import begin_write
 
 CREDENTIAL_MARKER = "nxr_d_"
-PAIRING_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 PAIRING_TTL = timedelta(minutes=5)
 DEVICE_TTL = timedelta(days=30)
 DEVICE_SCOPES = ("chat:write", "conversations:read")
@@ -29,43 +28,82 @@ def _hash(value: str) -> str:
 
 
 def start_pairing(db: sqlite3.Connection, device_name: str) -> dict[str, Any]:
-    """Crea un pairing; el verificador solo se entrega al proceso Electron que lo inició."""
+    """Crea un pairing y devuelve a Electron un token de aprobación y un verificador separados."""
     name = " ".join(device_name.split())[:80]
     if not name:
         raise ValueError("El nombre del dispositivo es obligatorio")
     pairing_id = str(uuid.uuid4())
-    code = "".join(secrets.choice(PAIRING_ALPHABET) for _ in range(8))
+    approval_token = secrets.token_urlsafe(32)
     verifier = secrets.token_urlsafe(32)
     now = _now()
     db.execute(
         """
         INSERT INTO desktop_pairings
-            (id, device_name, user_code_hash, verifier_hash, status, created_at, expires_at)
+            (id, device_name, approval_token_hash, verifier_hash, status, created_at, expires_at)
         VALUES (?, ?, ?, ?, 'pending', ?, ?)
         """,
-        (pairing_id, name, _hash(code), _hash(verifier), _iso(now), _iso(now + PAIRING_TTL)),
+        (
+            pairing_id,
+            name,
+            _hash(approval_token),
+            _hash(verifier),
+            _iso(now),
+            _iso(now + PAIRING_TTL),
+        ),
     )
     return {
         "pairing_id": pairing_id,
-        "user_code": code,
+        "approval_token": approval_token,
         "verifier": verifier,
         "expires_at": _iso(now + PAIRING_TTL),
     }
 
 
-def approve_pairing(db: sqlite3.Connection, user_id: str, user_code: str) -> dict[str, Any] | None:
-    """Aprueba una solicitud pendiente. El código solo puede consumirse una vez."""
+def get_pairing_request(db: sqlite3.Connection, approval_token: str) -> dict[str, Any] | None:
+    """Devuelve los datos mínimos de una solicitud vinculada a un token opaco."""
+    if (
+        not isinstance(approval_token, str)
+        or not 32 <= len(approval_token) <= 128
+        or any(
+            char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+            for char in approval_token
+        )
+    ):
+        return None
+    now = _iso(_now())
+    row = db.execute(
+        """
+        SELECT device_name, expires_at FROM desktop_pairings
+        WHERE approval_token_hash = ? AND status = 'pending' AND expires_at > ?
+        """,
+        (_hash(approval_token), now),
+    ).fetchone()
+    if row is None:
+        return None
+    return {"device_name": row["device_name"], "expires_at": row["expires_at"]}
+
+
+def approve_pairing(
+    db: sqlite3.Connection, user_id: str, approval_token: str
+) -> dict[str, Any] | None:
+    """Aprueba una solicitud usando el token opaco de un solo uso."""
     begin_write(db)
-    normalized = "".join(user_code.upper().split())
-    if len(normalized) != 8 or any(char not in PAIRING_ALPHABET for char in normalized):
+    if (
+        not isinstance(approval_token, str)
+        or not 32 <= len(approval_token) <= 128
+        or any(
+            char not in "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"
+            for char in approval_token
+        )
+    ):
         return None
     now = _iso(_now())
     row = db.execute(
         """
         SELECT id, device_name FROM desktop_pairings
-        WHERE user_code_hash = ? AND status = 'pending' AND expires_at > ?
+        WHERE approval_token_hash = ? AND status = 'pending' AND expires_at > ?
         """,
-        (_hash(normalized), now),
+        (_hash(approval_token), now),
     ).fetchone()
     if row is None:
         return None

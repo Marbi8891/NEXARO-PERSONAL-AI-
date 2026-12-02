@@ -106,6 +106,11 @@ def platform_migrations() -> list[Migration]:
         sql_migration(
             23, "desktop_devices", MIGRATIONS_DIR / "sqlite" / "0023_desktop_devices.sql"
         ),
+        sql_migration(
+            24,
+            "desktop_approval_tokens",
+            MIGRATIONS_DIR / "sqlite" / "0024_desktop_approval_tokens.sql",
+        ),
     ]
 
 

@@ -11,6 +11,7 @@ from nexaro_core.device_auth import (
     approve_pairing,
     authenticate_device,
     consume_pairing,
+    get_pairing_request,
     list_devices,
     revoke_device,
     start_pairing,
@@ -32,8 +33,12 @@ class PairingStartRequest(BaseModel):
     device_name: str = Field(min_length=1, max_length=80)
 
 
+class PairingInspectRequest(BaseModel):
+    approval_token: str = Field(min_length=32, max_length=128)
+
+
 class PairingApproveRequest(BaseModel):
-    user_code: str = Field(min_length=8, max_length=16)
+    approval_token: str = Field(min_length=32, max_length=128)
 
 
 class PairingConsumeRequest(BaseModel):
@@ -105,6 +110,23 @@ def poll_pairing(body: PairingConsumeRequest, request: Request, ctx: Ctx) -> dic
     return result
 
 
+@router.post("/pairings/inspect")
+def inspect_pairing(
+    body: PairingInspectRequest, request: Request, user: CurrentUser, ctx: Ctx
+) -> dict[str, Any]:
+    validate_origin(request, ctx)
+    key = f"desktop-pairing-inspect:{user['id']}:{client_ip(request)}"
+    if ctx.ip_limiter.is_limited(key):
+        raise HTTPException(status_code=429, detail="Demasiadas solicitudes. Inténtalo más tarde.")
+    with ctx.database.connect() as db:
+        result = get_pairing_request(db, body.approval_token)
+    if result is None:
+        ctx.ip_limiter.record(key)
+        raise HTTPException(status_code=404, detail="Solicitud no válida o caducada")
+    ctx.ip_limiter.record(key)
+    return result
+
+
 @router.post("/pairings/approve")
 def approve(
     body: PairingApproveRequest, request: Request, user: CurrentUser, ctx: Ctx
@@ -115,7 +137,7 @@ def approve(
         raise HTTPException(status_code=429, detail="Demasiados intentos. Inténtalo más tarde.")
     result = None
     with ctx.database.connect() as db:
-        result = approve_pairing(db, user["id"], body.user_code)
+        result = approve_pairing(db, user["id"], body.approval_token)
         if result is None:
             record_event(
                 db,
@@ -137,7 +159,7 @@ def approve(
             )
     if result is None:
         ctx.ip_limiter.record(key)
-        raise HTTPException(status_code=404, detail="Código no válido o caducado")
+        raise HTTPException(status_code=404, detail="Solicitud no válida o caducada")
     return result
 
 
