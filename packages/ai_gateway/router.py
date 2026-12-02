@@ -28,6 +28,7 @@ def temperature_for_task(task: Task) -> float:
     """Temperatura predeterminada del router; una elección manual siempre tiene prioridad."""
     return TEMPERATURE_BY_TASK[task]
 
+
 _PATTERNS: tuple[tuple[Task, re.Pattern[str]], ...] = (
     (
         "coding",
