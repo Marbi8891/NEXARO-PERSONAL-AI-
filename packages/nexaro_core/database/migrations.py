@@ -114,6 +114,11 @@ def platform_migrations() -> list[Migration]:
             "desktop_approval_tokens",
             MIGRATIONS_DIR / "sqlite" / "0025_desktop_approval_tokens.sql",
         ),
+        sql_migration(
+            26,
+            "factory_patch_engine",
+            MIGRATIONS_DIR / "sqlite" / "0026_factory_patch_engine.sql",
+        ),
     ]
 
 
