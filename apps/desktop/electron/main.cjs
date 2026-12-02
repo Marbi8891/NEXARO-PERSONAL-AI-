@@ -29,14 +29,15 @@ let pendingDevicePairing = null;
 const activeChatStreams = new Map();
 
 async function requestCoreJson(baseUrl, endpoint, options = {}) {
+  const { maxResponseBytes = 1024 * 1024, ...fetchOptions } = options;
   let response;
   try {
     response = await fetch(baseUrl + endpoint, {
-      ...options,
+      ...fetchOptions,
       headers: {
         Accept: "application/json",
-        ...(options.body ? { "Content-Type": "application/json" } : {}),
-        ...(options.headers ?? {}),
+        ...(fetchOptions.body ? { "Content-Type": "application/json" } : {}),
+        ...(fetchOptions.headers ?? {}),
       },
       redirect: "error",
       signal: AbortSignal.timeout(5000),
@@ -49,9 +50,18 @@ async function requestCoreJson(baseUrl, endpoint, options = {}) {
     if (response.status === 403) throw new Error("NEXARO AI Core rechazó el origen de la aplicación.");
     throw new Error("NEXARO AI Core respondió con HTTP " + response.status + ".");
   }
+  const declaredLength = Number(response.headers.get("content-length") || 0);
+  if (declaredLength > maxResponseBytes) {
+    throw new Error("La respuesta de NEXARO AI Core supera el tamaño permitido.");
+  }
   try {
-    return await response.json();
-  } catch {
+    const bytes = await response.arrayBuffer();
+    if (bytes.byteLength > maxResponseBytes) {
+      throw new Error("La respuesta de NEXARO AI Core supera el tamaño permitido.");
+    }
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch (error) {
+    if (error.message.includes("supera el tamaño permitido")) throw error;
     throw new Error("NEXARO AI Core devolvió una respuesta no válida.");
   }
 }
@@ -187,6 +197,7 @@ async function listDeviceConversations(event) {
   return requestCoreJson(baseUrl, "/api/conversations", {
     method: "GET",
     headers: { Authorization: "Bearer " + token },
+    maxResponseBytes: 256 * 1024,
   });
 }
 
@@ -201,6 +212,7 @@ async function getDeviceConversation(event, conversationId) {
   return requestCoreJson(baseUrl, "/api/conversations/" + encodeURIComponent(conversationId), {
     method: "GET",
     headers: { Authorization: "Bearer " + token },
+    maxResponseBytes: 2 * 1024 * 1024,
   });
 }
 
