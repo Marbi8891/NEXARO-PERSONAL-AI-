@@ -78,7 +78,9 @@ def test_pairing_code_is_single_use_and_verifier_is_required(
 ) -> None:
     web = logged_in("desktop-once@example.com")
     electron = TestClient(app)
-    started = electron.post("/api/desktop/pairings", json={"device_name": "IDE"}, headers=DESKTOP_HEADERS)
+    started = electron.post(
+        "/api/desktop/pairings", json={"device_name": "IDE"}, headers=DESKTOP_HEADERS
+    )
     pairing = started.json()
 
     wrong_verifier = "wrong-verifier-value-that-is-long-enough-12345"
@@ -147,7 +149,9 @@ def test_expired_pairing_cannot_be_approved_or_consumed(
 ) -> None:
     web = logged_in("desktop-expired@example.com")
     electron = TestClient(app)
-    started = electron.post("/api/desktop/pairings", json={"device_name": "IDE"}, headers=DESKTOP_HEADERS)
+    started = electron.post(
+        "/api/desktop/pairings", json={"device_name": "IDE"}, headers=DESKTOP_HEADERS
+    )
     pairing = started.json()
     with database.connect() as db:
         db.execute(
@@ -177,7 +181,9 @@ def test_disabled_user_cannot_consume_approved_pairing(
 ) -> None:
     web = logged_in("desktop-disabled@example.com")
     electron = TestClient(app)
-    started = electron.post("/api/desktop/pairings", json={"device_name": "IDE"}, headers=DESKTOP_HEADERS)
+    started = electron.post(
+        "/api/desktop/pairings", json={"device_name": "IDE"}, headers=DESKTOP_HEADERS
+    )
     pairing = started.json()
     assert (
         web.post(
@@ -206,7 +212,9 @@ def test_user_cannot_revoke_another_users_device(logged_in: Factory, app: object
     owner = logged_in("desktop-device-owner@example.com")
     other = logged_in("desktop-device-other@example.com")
     electron = TestClient(app)
-    started = electron.post("/api/desktop/pairings", json={"device_name": "IDE"}, headers=DESKTOP_HEADERS)
+    started = electron.post(
+        "/api/desktop/pairings", json={"device_name": "IDE"}, headers=DESKTOP_HEADERS
+    )
     pairing = started.json()
     assert (
         owner.post(
