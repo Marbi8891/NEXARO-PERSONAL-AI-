@@ -9,7 +9,7 @@
     "build": "vite build",
     "start": "electron .",
     "test": "node --test",
-    "check": "node --check electron/main.cjs && node --check electron/preload.cjs && node --check electron/workspace-security.cjs && node --check electron/git-service.cjs && node --check electron/core-service.cjs && node --check electron/device-credential.cjs && node --check electron/chat-service.cjs && node --check electron/device-approval.cjs"
+    "check": "node --check electron/main.cjs && node --check electron/preload.cjs && node --check electron/workspace-security.cjs && node --check electron/git-service.cjs && node --check electron/core-service.cjs && node --check electron/device-credential.cjs && node --check electron/chat-service.cjs && node --check electron/device-approval.cjs && node --check electron/patch-approval.cjs"
   },
   "devDependencies": {
     "concurrently": "^9.2.1",
