@@ -5,6 +5,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 
 from ai_gateway.errors import PolicyError, ProviderError
 from ai_gateway.router import ROUTER_TASKS
@@ -22,12 +23,52 @@ from nexaro_core.audit import record_event
 from nexaro_core.audit.service import Outcome
 from products.personal_ai import attachments, custom_agents, org_agents, projects
 from products.personal_ai.agents import TOOL_PERMISSIONS, public_agents
+from products.personal_ai.code_security import MAX_SOURCE_CHARS, analyze_code
 from products.personal_ai.custom_agents import AgentNotFoundError, AgentProfile
 from products.personal_ai.service import ConversationNotFoundError
 
 router = APIRouter(prefix="/api", tags=["personal-ai"])
 
 NOT_FOUND = HTTPException(status_code=404, detail="Conversación no encontrada")
+
+
+class CodeAnalysisRequest(BaseModel):
+    code: str = Field(min_length=1, max_length=MAX_SOURCE_CHARS)
+    language: str = Field(default="python", pattern=r"^(python|shell|bash|powershell|text)$")
+
+
+@router.post("/security/code/analyze")
+async def analyze_code_endpoint(
+    request: Request, body: CodeAnalysisRequest, user: CurrentUser, ctx: Ctx
+) -> dict[str, Any]:
+    """Análisis estático autenticado. Nunca ejecuta código ni llama al modelo."""
+    validate_origin(request, ctx)
+    lease = acquire_generation(ctx, f"user:{user['id']}")
+    try:
+        try:
+            result = await asyncio.to_thread(analyze_code, body.code, body.language)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        lease.release()
+
+    # Solo metadatos: nunca se registra el código ni el payload recibido.
+    with ctx.database.connect() as db:
+        record_event(
+            db,
+            "security.code_analyze",
+            "success",
+            actor_user_id=user["id"],
+            target_type="user",
+            target_id=user["id"],
+            ip=client_ip(request),
+            details={
+                "language": result["language"],
+                "risk_level": result["risk_level"],
+                "finding_count": len(result["findings"]),
+            },
+        )
+    return result
 
 
 @router.get("/agents")
