@@ -143,7 +143,7 @@ export function profileView({ container, shell }) {
     h(
       "div",
       { class: "page-body stack profile-page" },
-      pageHeader({ description: "Cuenta, tema, contraseña y dispositivos conectados." }),
+      pageHeader({ description: "Cuenta, apariencia, contraseña y dispositivos conectados." }),
       h("section", { class: "card" }, h("h2", {}, "Cuenta"), h("dl", { class: "details" }, h("dt", {}, "Correo"), h("dd", {}, user.email), h("dt", {}, "Rol"), h("dd", {}, user.role === "admin" ? "Administrador de la plataforma" : "Usuario"))),
       h("section", { class: "card" }, h("h2", {}, "Apariencia"), h("fieldset", { class: "choices" }, h("legend", {}, "Tema de color"), themes), h("p", { class: "hint" }, "«Sistema» sigue la preferencia de tu dispositivo. Se guarda solo en este navegador.")),
       h("section", { class: "card" }, h("h2", {}, "Contraseña"), pwForm),
