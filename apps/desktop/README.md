@@ -33,12 +33,12 @@ npm run build
 - Abrir una carpeta local como workspace.
 - Explorador de directorios y archivos.
 - Editor CodeMirror 6 con Python, JavaScript/TypeScript, HTML, CSS, JSON y Markdown.
-- Pestañas y guardado con Ctrl+S.
+- Pestañas y guardado con Ctrl+S.\n- Panel Git de solo lectura: estado, resumen de cambios y últimos cinco commits.
 - Terminal PowerShell de ejecución manual, limitada a 120 segundos y 1 MB de salida.
 
 ## Límites conocidos
 
-- No incluye conexión a NEXARO AI Core todavía.
+- No incluye conexión a NEXARO AI Core todavía.\n- La integración Git es de consulta; no permite stage, commit, checkout, push ni pull.
 - No incluye Git UI, LSP, DAP ni instalador.
 - La terminal ejecuta un comando por proceso; no es una PTY interactiva persistente.
 - La terminal es una herramienta manual local. No está expuesta como shell para agentes.
