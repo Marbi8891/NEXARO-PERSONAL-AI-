@@ -38,9 +38,11 @@ El código de aprobación debe tener entropía suficiente para no ser adivinable
 - Token opaco aleatorio de al menos 256 bits; en servidor se guarda solo SHA-256.
 - Una credencial por instalación/dispositivo, con identificador no secreto, nombre, propietario, fechas de creación/último uso, expiración y revocación.
 - Duración inicial propuesta: 30 días, sin renovación silenciosa en la primera versión. Al caducar, repetir emparejamiento.
-- Scopes iniciales mínimos: `chat:write` y `conversations:read`, únicamente si se habilitan las funciones correspondientes. No conceder acceso a administración, API keys, organizaciones, archivos privados, terminal ni ejecución de herramientas.
-- Cada endpoint declara el scope requerido. La autorización del usuario se vuelve a comprobar en cada petición; una cuenta desactivada, pendiente o eliminada no puede seguir usando el dispositivo.
-- La conversación y el contexto se limitan al usuario autenticado. No se infiere que el contenido del workspace pueda enviarse al Core: cada envío de archivos o contexto requerirá una acción visible y consentimiento separado.
+- Scopes iniciales: `chat:write` y `conversations:read`. Ambos se comprueban en cada petición.
+- La identidad de dispositivo puede crear mensajes en chat y leer sus propias conversaciones. Puede usar agentes predefinidos, pero no agentes personalizados, proyectos, documentos ni adjuntos. No puede renombrar ni borrar conversaciones.
+- No concede acceso a administración, API keys, organizaciones, archivos privados, terminal ni ejecución de herramientas.
+- La autorización del usuario se comprueba en cada petición; una cuenta desactivada, pendiente o eliminada no puede seguir usando el dispositivo.
+- La conversación y el contexto se limitan al usuario autenticado. El contenido del workspace no se envía al Core.
 - Las credenciales se envían en `Authorization: Bearer`; nunca en query string ni URL.
 
 ### Transporte y límites
@@ -48,7 +50,7 @@ El código de aprobación debe tener entropía suficiente para no ser adivinable
 - En esta fase solo se permite Core en `http://127.0.0.1`; rechazar LAN, DNS, dominios externos y redirecciones.
 - El token solo se transmite por loopback al proceso Core local. Si se plantea Core remoto en el futuro, exigir HTTPS y una revisión de amenazas independiente.
 - Electron Main valida la URL, timeout, tamaño y tipo de respuesta. El renderer accede a operaciones IPC concretas, no a `fetch`, Node ni al token.
-- No habilitar CORS general para el IDE ni eximir endpoints nuevos de CSRF por comodidad. El emparejamiento web conserva la protección de sesión y Origin existente; las rutas Bearer no dependen de cookies.
+- No habilitar CORS general para el IDE. Las llamadas Electron de inicio/consumo de pairing y chat Bearer pueden llegar sin Origin; el pairing exige `X-NEXARO-Desktop: 1` y, si llega un Origin, se valida contra la allowlist. La aprobación web y la revocación mantienen la validación Origin de sesión. El chat con cookie de sesión también valida Origin en el router.
 - Aplicar rate limits al inicio, consulta y aprobación del emparejamiento, así como a chat y streaming. Respuestas de error no deben revelar si un código o token existe.
 - Registrar eventos de creación, aprobación, rechazo, expiración, uso relevante y revocación sin registrar secretos, mensajes ni contenido del workspace.
 
@@ -59,16 +61,18 @@ El código de aprobación debe tener entropía suficiente para no ser adivinable
 3. **Contraseña en el IDE:** crea un segundo flujo de login, aumenta la exposición de credenciales y exige replicar controles de fuerza bruta. No se acepta.
 4. **Token fijo en `.env` o código:** no es revocable por dispositivo y puede filtrarse por repositorios, logs o copias. No se acepta.
 
-## Cambios de backend previstos (no incluidos en esta propuesta)
+## Implementación actual
 
-- Migración para tabla de dispositivos y solicitudes de emparejamiento; hashes de códigos y tokens, expiración y revocación.
-- Servicio aislado para generar, validar, aprobar, consumir y revocar emparejamientos.
-- Rutas de emparejamiento para Electron y rutas web autenticadas para aprobar/listar/revocar dispositivos.
-- Dependencia FastAPI específica para autenticar credenciales de dispositivo y comprobar scopes/estado del usuario.
-- Eventos de auditoría y rate limits.
-- Pruebas de expiración, replay, brute force, revocación inmediata, aislamiento entre usuarios, token no persistido en claro y rechazo de solicitudes sin Origin válido en el flujo web.
+El trabajo está dividido en PRs apiladas y sigue en revisión:
 
-## Criterios de aceptación antes de implementar chat
+- PR #72: migraciones, servicio de emparejamiento, credenciales hash, expiración, revocación, auditoría y rate limits.
+- PR #73: interfaz web para aprobar, listar y revocar dispositivos.
+- PR #74: flujo Electron Main, almacenamiento cifrado con `safeStorage` y DPAPI en Windows. El renderer no recibe el token ni el verificador.
+- PR #75: autenticación Bearer con scopes para chat y lectura de conversaciones; aislamiento por propietario y límites de acceso para dispositivos.
+
+La implementación permite chat normal y SSE. No habilita herramientas de agente, archivos, proyectos, terminal ni operaciones de escritura sobre conversaciones.
+
+## Criterios de aceptación
 
 - Una instalación no puede autenticarse hasta que el usuario apruebe explícitamente el emparejamiento en la web.
 - Un código no puede aprobarse dos veces ni después de caducar.
@@ -85,7 +89,7 @@ El código de aprobación debe tener entropía suficiente para no ser adivinable
 - Core remoto o multi-host.
 - Renovación automática de credenciales.
 - Sincronización de archivos del workspace.
-- Streaming, agentes, ejecución de comandos o herramientas. Se diseñarán después de validar esta autenticación.
+- Ejecución de herramientas de agente, terminal, comandos y operaciones Git de escritura.
 - Distribución/firmado del instalador de Windows.
 
 ## Referencias internas
@@ -93,6 +97,6 @@ El código de aprobación debe tener entropía suficiente para no ser adivinable
 - ADR-0003 — Autenticación por sesiones con cookie.
 - ADR-0009 — Claves de API por organización.
 - ADR-0011 — Scopes de claves y API de lectura.
-- `apps/api/nexaro_api/deps.py` — `CurrentUser`, `get_api_key_identity` y scopes actuales.
+- `apps/api/nexaro_api/deps.py` — `CurrentUser`, `ChatUser`, `ConversationUser` y scopes de dispositivo.
 - `packages/nexaro_core/api_keys/service.py` — generación, hash, expiración y revocación de claves.
 - `docs/security/THREAT_MODEL.md` — fronteras de confianza y controles actuales.
