@@ -1,6 +1,6 @@
 # ADR-0042: AI Engineering — generación de cambios, aplicación controlada y sandbox
 
-- **Estado:** Propuesta
+- **Estado:** Aceptada para el ciclo de propuesta y aprobación; aplicación en workspace y sandbox pendientes
 - **Fecha:** 2026-12-02
 - **Relacionada con:** ADR-0004 (AI Gateway), ADR-0022 (Agentes especializados), ADR-0036 (Fábrica de software), ADR-0041 (Project Factory)
 
@@ -93,6 +93,20 @@ La aprobación debe mostrar el diff completo, archivos afectados, comandos que s
 - El agente no tendrá permisos para hacer push, merge, cambiar protecciones ni desplegar.
 - El backend podrá preparar cambios locales y mostrar estado/diff; commit, push y merge requerirán acciones aprobadas por separado.
 - La auditoría conservará actor, tarea, workspace, hash del PatchSet, aprobaciones, comandos ejecutados, resultados y referencias Git, evitando almacenar secretos.
+
+## Primera implementación: PatchSet y aprobación
+
+La primera entrega añade el control de propuestas sin habilitar escrituras ni ejecución:
+
+- El backend acepta operaciones estructuradas `add`, `modify` y `delete`; no interpreta Markdown ni texto libre como instrucciones de escritura.
+- Cada ruta debe ser relativa, POSIX y normalizada en Unicode NFC. Se rechazan traversal, rutas absolutas, separadores Windows, nombres reservados, rutas duplicadas sin distinguir mayúsculas, `.git`, variantes `.env.*`, directorios de secretos y extensiones de claves/credenciales.
+- Las operaciones `modify` y `delete` requieren el SHA-256 esperado del archivo base. `add` no admite hash base.
+- Se limitan a 25 operaciones, 100.000 caracteres por archivo y 1 MB de contenido total; el JSON serializado también tiene límite.
+- El backend calcula un SHA-256 canónico sobre tarea, operaciones, rutas, hashes base y contenido. La propuesta queda almacenada como inmutable.
+- El propietario del proyecto puede consultar el contenido propuesto y aprobar enviando el hash exacto. Una aprobación repetida, con hash distinto o sobre una propuesta no pendiente se rechaza.
+- La base de datos comprueba que el proyecto pertenece al mismo propietario y protege la propuesta y los metadatos de aprobación frente a cambios posteriores.
+
+**Límite actual:** no existe todavía un resolver de proyectos a directorios de workspace seguro. Por eso esta entrega no aplica PatchSets, no comprueba aún hashes contra archivos reales, no crea directorios, no sigue symlinks y no ejecuta pruebas. La API devuelve explícitamente `application_enabled=false` y `execution_enabled=false`. La siguiente fase debe incorporar el resolver y la aplicación atómica con descriptores de directorio, comprobación de symlinks y rollback antes de habilitar escritura.
 
 ## Alternativas descartadas
 
