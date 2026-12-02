@@ -47,10 +47,13 @@ def test_discovers_installed_models_from_ollama_tags(tags_server: str) -> None:
 
 def test_quality_summary_counts_only_completed_checks() -> None:
     results = [
-        {"error": None, "checks": [{"passed": True}, {"passed": True}], "total_ms": 100,
-         "tokens_per_second": 10},
-        {"error": None, "checks": [{"passed": False}], "total_ms": 300,
-         "tokens_per_second": 20},
+        {
+            "error": None,
+            "checks": [{"passed": True}, {"passed": True}],
+            "total_ms": 100,
+            "tokens_per_second": 10,
+        },
+        {"error": None, "checks": [{"passed": False}], "total_ms": 300, "tokens_per_second": 20},
         {"error": "timeout", "checks": [], "total_ms": None, "tokens_per_second": None},
     ]
     summary = evaluation.quality_summary(results)
@@ -67,10 +70,24 @@ def test_quality_summary_counts_only_completed_checks() -> None:
 def test_benchmark_summary_separates_cold_and_warm_samples() -> None:
     samples = [
         {"state": "frio", "total_ms": 5000, "load_ms": 4000, "error": None},
-        {"state": "caliente", "total_ms": 1000, "ttft_ms": 100, "tokens_per_second": 12,
-         "prompt_tokens": 20, "tokens": 50, "error": None},
-        {"state": "caliente", "total_ms": 1200, "ttft_ms": 120, "tokens_per_second": 10,
-         "prompt_tokens": 22, "tokens": 48, "error": None},
+        {
+            "state": "caliente",
+            "total_ms": 1000,
+            "ttft_ms": 100,
+            "tokens_per_second": 12,
+            "prompt_tokens": 20,
+            "tokens": 50,
+            "error": None,
+        },
+        {
+            "state": "caliente",
+            "total_ms": 1200,
+            "ttft_ms": 120,
+            "tokens_per_second": 10,
+            "prompt_tokens": 22,
+            "tokens": 48,
+            "error": None,
+        },
         {"state": "caliente", "total_ms": None, "error": "timeout"},
     ]
     summary = evaluation.benchmark_summary(samples)
@@ -86,13 +103,15 @@ def test_report_marks_missing_metrics_as_unavailable() -> None:
     report = {
         "base_url": "http://localhost:11434",
         "profile": "actual",
-        "models": [{
-            "model": "qwen2.5:3b",
-            "quality": {"cases": 42, "passed": 34, "pass_rate": 81.0},
-            "benchmark": {},
-            "resources": {"available": False, "note": "psutil ausente"},
-            "execution_errors": [],
-        }],
+        "models": [
+            {
+                "model": "qwen2.5:3b",
+                "quality": {"cases": 42, "passed": 34, "pass_rate": 81.0},
+                "benchmark": {},
+                "resources": {"available": False, "note": "psutil ausente"},
+                "execution_errors": [],
+            }
+        ],
     }
     text = evaluation.render_report(report)
     assert "81.0%" in text
