@@ -1,8 +1,11 @@
 """API de propuestas y aprobaciones de PatchSets."""
 from collections.abc import Callable
 
+import pytest
+
 from fastapi.testclient import TestClient
 
+from nexaro_core.database import Database
 from tests.conftest import HEADERS
 
 Factory = Callable[..., TestClient]
@@ -95,3 +98,33 @@ def test_patchset_endpoint_rejects_path_traversal(logged_in: Factory) -> None:
         headers=HEADERS,
     )
     assert response.status_code == 422
+
+
+def test_approved_patchset_is_immutable_in_database(
+    logged_in: Factory, database: "Database"
+) -> None:
+    import sqlite3
+
+    user = logged_in("patch-immutable@example.com")
+    project_id = _project(user)
+    base = f"/api/factory/projects/{project_id}/patchsets"
+    created = user.post(
+        base,
+        json={
+            "task_id": "task-immutable",
+            "operations": [{"operation": "add", "path": "main.py", "content": "print(1)"}],
+        },
+        headers=HEADERS,
+    ).json()
+    approved = user.post(
+        f"{base}/{created['id']}/approve",
+        json={"sha256": created["sha256"]},
+        headers=HEADERS,
+    )
+    assert approved.status_code == 200
+    with database.connect() as db:
+        with pytest.raises(sqlite3.IntegrityError, match="inmutable"):
+            db.execute(
+                "UPDATE factory_patchsets SET payload_json = ? WHERE id = ?",
+                ('{"tampered":true}', created["id"]),
+            )
