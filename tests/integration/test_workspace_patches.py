@@ -2,6 +2,7 @@
 import hashlib
 import os
 import sqlite3
+import sqlite3
 from pathlib import Path
 from typing import Any
 
@@ -384,3 +385,28 @@ def test_workspaces_cannot_overlap_between_users(
     assert nested.status_code == 422
     assert parent_claim.status_code == 422
     assert bob.get(f"{BASE}/{owned.json()['id']}").status_code == 404
+
+
+def test_database_rejects_overlapping_workspace_registration(
+    logged_in: Any, database: Any
+) -> None:
+    ana = logged_in("workspace-overlap-db@example.com")
+    workspace = create_workspace(ana)
+    with database.connect() as db:
+        owner = db.execute(
+            "SELECT owner_user_id FROM factory_workspaces WHERE id = ?",
+            (workspace["id"],),
+        ).fetchone()["owner_user_id"]
+        with pytest.raises(sqlite3.IntegrityError, match="solaparse"):
+            db.execute(
+                "INSERT INTO factory_workspaces "
+                "(id, owner_user_id, project_id, relative_path, relative_path_key, name) "
+                "VALUES (?, ?, NULL, ?, ?, ?)",
+                (
+                    "workspace-overlap-test-id",
+                    owner,
+                    workspace["relative_path"] + "/nested",
+                    (workspace["relative_path"] + "/nested").casefold(),
+                    "Workspace solapado",
+                ),
+            )
