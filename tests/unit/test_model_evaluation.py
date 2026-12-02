@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -14,6 +15,7 @@ SPEC = importlib.util.spec_from_file_location(
 )
 assert SPEC and SPEC.loader
 evaluation = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = evaluation
 SPEC.loader.exec_module(evaluation)
 
 
