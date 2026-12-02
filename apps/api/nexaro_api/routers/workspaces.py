@@ -10,7 +10,17 @@ from typing import Any, NoReturn
 from ai_gateway.errors import PolicyError, ProviderError
 from fastapi import APIRouter, HTTPException, Query, Request
 
-from nexaro_api.deps import Ctx, CurrentUser, client_ip, validate_origin
+from nexaro_api.assist import ai_http_error
+from nexaro_api.deps import (
+    Ctx,
+    PatchApprover,
+    PatchProposer,
+    WorkspaceReader,
+    WorkspaceWriter,
+    acquire_generation,
+    client_ip,
+    validate_origin,
+)
 from nexaro_api.schemas import (
     PatchApprovalRequest,
     PatchGenerateRequest,
