@@ -7,6 +7,7 @@ const {
   validateRelativePath,
   resolveExistingPath,
   resolveWritePath,
+  writeWorkspaceFileSafely,
 } = require("../../electron/workspace-security.cjs");
 
 test("rejects parent traversal and absolute paths", () => {
@@ -61,5 +62,62 @@ test("rejects writes through symlinked directories that leave the workspace", (c
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
     fs.rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+test("writes and atomically replaces a normal workspace file", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "nexaro-ide-atomic-"));
+  try {
+    fs.mkdirSync(path.join(root, "src"));
+    fs.writeFileSync(path.join(root, "src", "app.py"), "old");
+    await writeWorkspaceFileSafely(root, "src/app.py", "new content");
+    assert.equal(fs.readFileSync(path.join(root, "src", "app.py"), "utf8"), "new content");
+    await writeWorkspaceFileSafely(root, "src/new.py", "created");
+    assert.equal(fs.readFileSync(path.join(root, "src", "new.py"), "utf8"), "created");
+    assert.deepEqual(fs.readdirSync(path.join(root, "src")).sort(), ["app.py", "new.py"]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("does not follow a final symlink and preserves the external target", async (context) => {
+  if (process.platform === "win32") {
+    context.skip("Creating symlinks may require elevated privileges on Windows.");
+    return;
+  }
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "nexaro-ide-atomic-link-"));
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "nexaro-ide-atomic-out-"));
+  try {
+    const externalFile = path.join(outside, "secret.txt");
+    fs.writeFileSync(externalFile, "secret");
+    fs.symlinkSync(externalFile, path.join(root, "linked.txt"));
+    await assert.rejects(writeWorkspaceFileSafely(root, "linked.txt", "overwritten"), /sobrescribir archivos normales/);
+    assert.equal(fs.readFileSync(externalFile, "utf8"), "secret");
+    assert.equal(fs.lstatSync(path.join(root, "linked.txt")).isSymbolicLink(), true);
+    assert.deepEqual(fs.readdirSync(root), ["linked.txt"]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
+  }
+});
+
+test("rejects directory targets without leaving temporary files", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "nexaro-ide-atomic-dir-"));
+  try {
+    fs.mkdirSync(path.join(root, "folder"));
+    await assert.rejects(writeWorkspaceFileSafely(root, "folder", "invalid"), /sobrescribir archivos normales/);
+    assert.deepEqual(fs.readdirSync(root), ["folder"]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("cleans up the temporary file when the destination parent is missing", async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "nexaro-ide-atomic-error-"));
+  try {
+    await assert.rejects(writeWorkspaceFileSafely(root, "missing/file.txt", "content"));
+    assert.deepEqual(fs.readdirSync(root), []);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
   }
 });
