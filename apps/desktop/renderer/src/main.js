@@ -640,6 +640,7 @@ desktop.onChatStreamEvent(({ streamId, event, payload }) => {
       activeAssistantMessage.classList.add("error");
     }
     setChatAvailability(chatAvailable, message);
+    if (payload.status === 401) void refreshDeviceStatus();
   }
 });
 
