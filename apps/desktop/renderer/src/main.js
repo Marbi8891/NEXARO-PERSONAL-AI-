@@ -426,6 +426,267 @@ let activeChatStreamId = null;
 let activeAssistantMessage = null;
 let currentConversationId = null;
 
+const remoteWorkspaceSelect = document.querySelector("#remote-workspace-select");
+const remoteWorkspaceStatus = document.querySelector("#workspace-backend-status");
+const templateSelect = document.querySelector("#template-select");
+const templatePreviewContent = document.querySelector("#template-preview-content");
+const patchPrompt = document.querySelector("#patch-prompt");
+const patchAllowCloud = document.querySelector("#patch-allow-cloud");
+const patchReview = document.querySelector("#patch-review");
+const patchSummary = document.querySelector("#patch-summary");
+const patchDiff = document.querySelector("#patch-diff");
+const patchApproveButton = document.querySelector("#patch-approve-apply");
+let remoteWorkspaces = [];
+
+function setRemoteAccessEnabled(enabled) {
+  for (const selector of [
+    "#remote-workspace-select",
+    "#remote-workspace-refresh",
+    "#remote-workspace-create",
+    "#template-select",
+    "#template-preview",
+    "#template-create",
+    "#patch-prompt",
+    "#patch-allow-cloud",
+    "#patch-generate",
+  ]) {
+    const element = document.querySelector(selector);
+    if (element) element.disabled = !enabled;
+  }
+}
+
+function showPatchReview(patch) {
+  pendingPatch = patch;
+  patchReview.hidden = false;
+  patchSummary.textContent = patch.summary || "Propuesta de cambios";
+  patchDiff.textContent = patch.diff || "No hay diff disponible.";
+  patchApproveButton.disabled = patch.status !== "pending_approval";
+}
+
+function closePatchReview() {
+  pendingPatch = null;
+  patchReview.hidden = true;
+  patchSummary.textContent = "";
+  patchDiff.textContent = "";
+}
+
+async function loadRemoteWorkspaces(selectedId = null) {
+  const result = await desktop.listRemoteWorkspaces();
+  remoteWorkspaces = Array.isArray(result.workspaces) ? result.workspaces : [];
+  remoteWorkspaceSelect.replaceChildren();
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = "Selecciona un workspace";
+  remoteWorkspaceSelect.append(placeholder);
+  for (const item of remoteWorkspaces) {
+    const option = document.createElement("option");
+    option.value = item.id;
+    option.textContent = item.name;
+    remoteWorkspaceSelect.append(option);
+  }
+  const wanted = selectedId || (workspace?.remote ? workspace.id : "");
+  remoteWorkspaceSelect.value = remoteWorkspaces.some((item) => item.id === wanted) ? wanted : "";
+}
+
+async function openSelectedRemoteWorkspace() {
+  const selected = remoteWorkspaces.find((item) => item.id === remoteWorkspaceSelect.value);
+  if (!selected) return;
+  if ([...documents.keys()].some(isDirty) && !window.confirm("Hay archivos sin guardar. ¿Cambiar de workspace y descartar esos cambios?")) {
+    remoteWorkspaceSelect.value = workspace?.remote ? workspace.id : "";
+    return;
+  }
+  workspaceEpoch += 1;
+  workspace = { ...selected, remote: true };
+  closePatchReview();
+  documents.clear();
+  activePath = null;
+  if (editor) editor.destroy();
+  editor = null;
+  editorElement.replaceChildren();
+  const empty = document.createElement("div");
+  empty.className = "welcome";
+  empty.textContent = "Abre un archivo desde el workspace NEXARO.";
+  editorElement.append(empty);
+  renderTabs();
+  activeFileStatus.textContent = "Sin archivo";
+  workspaceName.textContent = selected.name + " · NEXARO";
+  expandedDirectories.clear();
+  expandedDirectories.add("");
+  document.querySelector("#terminal-command").disabled = true;
+  document.querySelector("#terminal-form button").disabled = true;
+  document.querySelector("#git-refresh").disabled = true;
+  await refreshTree();
+  remoteWorkspaceStatus.textContent = "Workspace remoto abierto. Guardar crea una propuesta; el backend escribe solo tras aprobación.";
+  setStatus("Workspace NEXARO abierto: " + selected.name);
+}
+
+async function createRemoteWorkspace() {
+  const name = window.prompt("Nombre del nuevo workspace:");
+  if (!name) return;
+  try {
+    const created = await desktop.createRemoteWorkspace(name);
+    await loadRemoteWorkspaces(created.id);
+    await openSelectedRemoteWorkspace();
+    remoteWorkspaceStatus.textContent = "Workspace creado por el backend.";
+  } catch (error) {
+    remoteWorkspaceStatus.textContent = error.message;
+    setStatus(error.message, true);
+  }
+}
+
+async function loadProjectTemplates() {
+  const result = await desktop.listProjectTemplates();
+  const templates = Array.isArray(result.templates) ? result.templates : [];
+  templateSelect.replaceChildren();
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = "Selecciona una plantilla";
+  templateSelect.append(placeholder);
+  for (const template of templates) {
+    const option = document.createElement("option");
+    option.value = template.id + "@" + template.version;
+    option.textContent = template.title + " · " + template.version;
+    templateSelect.append(option);
+  }
+}
+
+function selectedTemplate() {
+  const [templateId, version] = templateSelect.value.split("@");
+  return templateId && version ? { templateId, version } : null;
+}
+
+async function previewSelectedTemplate() {
+  const selected = selectedTemplate();
+  if (!selected) {
+    remoteWorkspaceStatus.textContent = "Selecciona una plantilla.";
+    return;
+  }
+  try {
+    const template = await desktop.previewProjectTemplate(selected.templateId, selected.version);
+    templatePreviewContent.textContent = [
+      template.title + " · " + template.version,
+      template.description,
+      "",
+      "Archivos:",
+      ...(template.files || []).map((item) => "• " + item.path),
+      "",
+      "SHA-256: " + template.checksum,
+    ].join("\n");
+    templatePreviewContent.hidden = false;
+    remoteWorkspaceStatus.textContent = "Vista previa cargada. No se ha creado ningún archivo.";
+  } catch (error) {
+    remoteWorkspaceStatus.textContent = error.message;
+  }
+}
+
+async function instantiateSelectedTemplate() {
+  const selected = selectedTemplate();
+  if (!selected) {
+    remoteWorkspaceStatus.textContent = "Selecciona una plantilla.";
+    return;
+  }
+  const name = window.prompt("Nombre del proyecto:");
+  if (!name) return;
+  try {
+    const result = await desktop.instantiateProjectTemplate(
+      selected.templateId,
+      selected.version,
+      name,
+    );
+    await loadRemoteWorkspaces(result.workspace.id);
+    await openSelectedRemoteWorkspace();
+    remoteWorkspaceStatus.textContent =
+      "Proyecto creado desde " + result.template.id + "@" + result.template.version + ".";
+  } catch (error) {
+    remoteWorkspaceStatus.textContent = error.message;
+    setStatus(error.message, true);
+  }
+}
+
+async function generatePatchFromPrompt(event) {
+  event.preventDefault();
+  if (!workspace?.remote) {
+    remoteWorkspaceStatus.textContent = "Abre un workspace NEXARO antes de generar cambios.";
+    return;
+  }
+  const prompt = patchPrompt.value.trim();
+  if (!prompt) return;
+  const paths = activePath ? [activePath] : [];
+  const button = document.querySelector("#patch-generate");
+  button.disabled = true;
+  remoteWorkspaceStatus.textContent = "NEXARO está preparando una propuesta. No se han modificado archivos.";
+  try {
+    const patch = await desktop.generatePatch(
+      workspace.id,
+      prompt,
+      paths,
+      patchAllowCloud.checked,
+    );
+    if (patch.cancelled) {
+      remoteWorkspaceStatus.textContent = "Generación cancelada.";
+      return;
+    }
+    showPatchReview(patch);
+    remoteWorkspaceStatus.textContent = "Propuesta pendiente. Revisa el diff antes de aprobar.";
+    patchPrompt.value = "";
+  } catch (error) {
+    remoteWorkspaceStatus.textContent = error.message;
+    setStatus(error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function approvePendingPatch() {
+  if (!pendingPatch || !workspace?.remote) return;
+  patchApproveButton.disabled = true;
+  remoteWorkspaceStatus.textContent = "Esperando tu aprobación en el cuadro de confirmación del sistema…";
+  try {
+    const result = await desktop.approveAndApplyPatch(
+      workspace.id,
+      pendingPatch.id,
+      pendingPatch.patch_hash,
+    );
+    if (!result.approved && result.cancelled) {
+      remoteWorkspaceStatus.textContent = "No se han aplicado cambios.";
+      patchApproveButton.disabled = false;
+      return;
+    }
+    if (result.status !== "applied") {
+      throw new Error("El backend no confirmó la aplicación del PatchSet.");
+    }
+    for (const operation of pendingPatch.patch.operations) {
+      if (operation.operation === "delete") {
+        documents.delete(operation.path);
+        if (activePath === operation.path) activePath = null;
+      } else if (documents.has(operation.path)) {
+        const saved = await desktop.readRemoteFile(workspace.id, operation.path);
+        const doc = documents.get(operation.path);
+        doc.content = saved.content;
+        doc.savedContent = saved.content;
+        doc.baseSha256 = saved.sha256;
+        doc.isNew = false;
+      }
+    }
+    if (activePath && documents.has(activePath)) activateDocument(activePath);
+    else if (editor) {
+      editor.destroy();
+      editor = null;
+      editorElement.replaceChildren();
+      activeFileStatus.textContent = "Sin archivo";
+    }
+    closePatchReview();
+    await refreshTree();
+    renderTabs();
+    remoteWorkspaceStatus.textContent = "Cambios aplicados por el backend.";
+    setStatus("PatchSet aplicado");
+  } catch (error) {
+    remoteWorkspaceStatus.textContent = error.message;
+    setStatus(error.message, true);
+    patchApproveButton.disabled = false;
+  }
+}
+
 function setChatAvailability(available, message) {
   chatAvailable = available;
   chatStatus.textContent = message;
