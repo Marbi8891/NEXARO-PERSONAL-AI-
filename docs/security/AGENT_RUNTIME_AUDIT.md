@@ -15,11 +15,11 @@ Rama de trabajo: `security/agent-runtime-audit`
 
 ## Primer cambio de esta rama
 
-Se añade el núcleo inicial de Agent Runtime: estados tipados, journal SQLite versionado, ejecutores backend cerrados para lectura de workspace, git status/diff y pytest/ruff. Los tests requieren aprobación explícita antes de ejecutar pytest. Los comandos se invocan como argv con `shell=False`, timeout y entorno mínimo. Las operaciones no configuradas (GitHub, Docker, terminal genérica y escritura) quedan BLOCKED; no se simulan.
+Se añade el núcleo inicial de Agent Runtime: estados tipados, journal SQLite versionado, endpoint autenticado y ejecutores backend cerrados para lectura de workspace, git status/diff y pytest/ruff. Los tests requieren aprobación explícita antes de ejecutar pytest. Los comandos se invocan como argv con `shell=False`, timeout y entorno mínimo. Las operaciones no configuradas (GitHub, Docker, terminal genérica y escritura) quedan BLOCKED; no se simulan. El workspace se configura con `NEXARO_AGENT_WORKSPACE_ROOT` apuntando a un directorio absoluto.
 
 ## Límites de esta entrega
 
-- El motor no se ha conectado todavía al endpoint de chat ni al ciclo de vida de tareas APEX.
+- El endpoint autenticado `POST /api/agent-operations` y `GET /api/agent-operations/{id}` ya llama al motor backend. El motor todavía no está conectado al endpoint de chat ni al ciclo de vida de tareas APEX.
 - GitHub y Docker necesitan adaptadores reales, gestión de credenciales y permisos explícitos.
 - La lectura filesystem usa validación de ruta y rechazo de symlinks; para escrituras concurrentes se requerirán operaciones por descriptor de directorio y aprobación ligada al hash.
 - El journal registra parámetros tipados y resultados; no debe almacenar secretos ni cuerpos completos de repositorios. El output se limita.
