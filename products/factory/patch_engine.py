@@ -693,9 +693,18 @@ def apply_patch_set(
                 backup = backup_dir / "files" / Path(*relative.split("/"))
                 backup.parent.mkdir(parents=True, exist_ok=True)
                 data, mode = _read_regular_file(target, relative)
-                backup.write_bytes(data)
+                with backup.open("wb") as stream:
+                    stream.write(data)
+                    stream.flush()
+                    os.fsync(stream.fileno())
                 os.chmod(backup, mode)
-        (backup_dir / "manifest.json").write_text(_canonical(manifest), encoding="utf-8")
+                _fsync_directory(backup.parent)
+        manifest_path = backup_dir / "manifest.json"
+        with manifest_path.open("w", encoding="utf-8") as stream:
+            stream.write(_canonical(manifest))
+            stream.flush()
+            os.fsync(stream.fileno())
+        _fsync_directory(backup_dir)
         db.execute(
             "UPDATE factory_patch_sets SET status = 'applying' "
             "WHERE id = ? AND status = 'approved'",
