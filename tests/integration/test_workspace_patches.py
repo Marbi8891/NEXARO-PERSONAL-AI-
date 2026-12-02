@@ -362,6 +362,8 @@ def test_workspaces_cannot_overlap_between_users(
     child = parent / "child"
     child.mkdir(parents=True, exist_ok=True)
 
+    nested_dir = child / "subdir"
+    nested_dir.mkdir()
     owned = ana.post(
         BASE,
         json={"name": "Workspace hijo", "relative_path": "shared-parent/child"},
