@@ -296,6 +296,7 @@ async function consumeDeviceChatStream(streamId, state, baseUrl, token, body) {
     sendChatStreamEvent(state, streamId, { event: "error", message });
   } finally {
     clearTimeout(timeout);
+    state.sender.removeListener("destroyed", state.onDestroyed);
     activeChatStreams.delete(streamId);
   }
 }
@@ -310,8 +311,13 @@ async function startDeviceChatStream(event, payload) {
     throw new Error("Ya hay una generación activa en este IDE.");
   }
   const { token, baseUrl } = await getDeviceApiContext(event);
-  const state = { sender: event.sender, controller: new AbortController() };
-  event.sender.once("destroyed", () => state.controller.abort());
+  const state = {
+    sender: event.sender,
+    controller: new AbortController(),
+    onDestroyed: null,
+  };
+  state.onDestroyed = () => state.controller.abort();
+  event.sender.once("destroyed", state.onDestroyed);
   activeChatStreams.set(validated.streamId, state);
   void consumeDeviceChatStream(validated.streamId, state, baseUrl, token, validated.body);
   return { started: true, streamId: validated.streamId };
