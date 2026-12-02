@@ -56,7 +56,7 @@ def test_ollama_has_a_real_healthcheck_and_persistent_models() -> None:
     assert 'test: ["CMD", "ollama", "list"]' in OLLAMA  # consulta la API del servidor
     assert "start_period:" in OLLAMA
     assert "- ollama_models:/root/.ollama" in OLLAMA
-    assert re.search(r"^volumes:\n  nexaro_data:\n  ollama_models:$", COMPOSE, re.MULTILINE)
+    assert re.search(r"^volumes:\n  nexaro_data:\n  nexaro_agent_workspaces:\n  ollama_models:$", COMPOSE, re.MULTILINE)
     assert "restart: unless-stopped" in OLLAMA
 
 
@@ -217,3 +217,8 @@ def test_security_settings_from_env_reach_the_backend_with_the_same_defaults() -
 def test_cloud_settings_never_reach_the_local_container() -> None:
     for name in CLOUD_VARIABLES:
         assert f"{name}:" not in BACKEND, name
+
+
+def test_agent_runtime_uses_a_separate_persistent_workspace_volume() -> None:
+    assert 'NEXARO_AGENT_WORKSPACE_ROOT: "/workspaces"' in BACKEND
+    assert "- nexaro_agent_workspaces:/workspaces" in BACKEND
