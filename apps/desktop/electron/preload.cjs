@@ -15,5 +15,15 @@ contextBridge.exposeInMainWorld("nexaroDesktop", Object.freeze({
   pollDevicePairing: () => ipcRenderer.invoke("device:poll-pairing"),
   disconnectDevice: () => ipcRenderer.invoke("device:disconnect"),
   cancelDevicePairing: () => ipcRenderer.invoke("device:cancel-pairing"),
+  listConversations: () => ipcRenderer.invoke("chat:list-conversations"),
+  getConversation: (conversationId) => ipcRenderer.invoke("chat:get-conversation", conversationId),
+  startChatStream: (payload) => ipcRenderer.invoke("chat:start-stream", payload),
+  cancelChatStream: (streamId) => ipcRenderer.invoke("chat:cancel-stream", streamId),
+  onChatStreamEvent: (callback) => {
+    if (typeof callback !== "function") throw new TypeError("callback must be a function");
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("chat:stream:event", listener);
+    return () => ipcRenderer.removeListener("chat:stream:event", listener);
+  },
   runPowerShell: (command) => ipcRenderer.invoke("terminal:run", command),
 }));
