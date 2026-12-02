@@ -16,6 +16,18 @@ ROUTER_MODEL = "router"
 ROUTER_TASKS: tuple[Task, ...] = ("coding", "writing", "reasoning", "general")
 ROUTER_COMPLEXITIES: tuple[Complexity, ...] = ("low", "medium", "high", "very_high")
 
+TEMPERATURE_BY_TASK: Mapping[Task, float] = {
+    "coding": 0.2,
+    "writing": 0.7,
+    "reasoning": 0.3,
+    "general": 0.5,
+}
+
+
+def temperature_for_task(task: Task) -> float:
+    """Temperatura predeterminada del router; una elección manual siempre tiene prioridad."""
+    return TEMPERATURE_BY_TASK[task]
+
 _PATTERNS: tuple[tuple[Task, re.Pattern[str]], ...] = (
     (
         "coding",
