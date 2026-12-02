@@ -1,8 +1,33 @@
+ALTER TABLE factory_workspaces ADD COLUMN relative_path_key TEXT NOT NULL DEFAULT '';
+UPDATE factory_workspaces SET relative_path_key = lower(relative_path) WHERE relative_path_key = '';
+CREATE INDEX idx_factory_workspaces_path_key ON factory_workspaces(relative_path_key);
+
+CREATE OR REPLACE FUNCTION guard_factory_workspace_path_overlap() RETURNS trigger AS $workspace_overlap$
+BEGIN
+    IF NEW.relative_path_key = '' OR EXISTS (
+        SELECT 1 FROM factory_workspaces
+        WHERE relative_path_key = NEW.relative_path_key
+            OR left(NEW.relative_path_key, length(relative_path_key) + 1)
+                = relative_path_key || '/'
+            OR left(relative_path_key, length(NEW.relative_path_key) + 1)
+                = NEW.relative_path_key || '/'
+    ) THEN
+        RAISE EXCEPTION 'factory_workspaces: los workspaces no pueden solaparse';
+    END IF;
+    RETURN NEW;
+END;
+$workspace_overlap$ LANGUAGE plpgsql;
+
+CREATE TRIGGER factory_workspace_path_overlap_insert
+BEFORE INSERT ON factory_workspaces
+FOR EACH ROW EXECUTE FUNCTION guard_factory_workspace_path_overlap();
+
 -- Inmutabilidad de PatchSets y transiciones supervisadas (ADR-0043).
 CREATE OR REPLACE FUNCTION guard_factory_workspace_update() RETURNS trigger AS $workspace_guard$
 BEGIN
     IF NEW.owner_user_id IS DISTINCT FROM OLD.owner_user_id
         OR NEW.relative_path IS DISTINCT FROM OLD.relative_path
+        OR NEW.relative_path_key IS DISTINCT FROM OLD.relative_path_key
         OR (
             NEW.project_id IS NOT NULL
             AND NOT EXISTS (
@@ -17,7 +42,7 @@ END;
 $workspace_guard$ LANGUAGE plpgsql;
 
 CREATE TRIGGER factory_workspace_owner_update
-BEFORE UPDATE OF owner_user_id, relative_path, project_id ON factory_workspaces
+BEFORE UPDATE OF owner_user_id, relative_path, relative_path_key, project_id ON factory_workspaces
 FOR EACH ROW EXECUTE FUNCTION guard_factory_workspace_update();
 
 CREATE OR REPLACE FUNCTION require_factory_patch_pending_insert() RETURNS trigger AS $pending_patch$
