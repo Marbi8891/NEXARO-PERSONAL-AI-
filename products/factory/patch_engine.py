@@ -30,6 +30,11 @@ BLOCKED_COMPONENTS = {
     ".git", ".nexaro", ".ssh", ".venv", "venv", "node_modules", "__pycache__",
     "secrets", "credentials",
 }
+BLOCKED_FILES = {
+    "dockerfile", "docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml",
+    "pyproject.toml", "package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock",
+    ".npmrc", "requirements.txt", "requirements-dev.txt",
+}
 
 
 class PatchError(Exception):
@@ -74,8 +79,10 @@ def _safe_relative_path(value: Any) -> str:
         lower = part.casefold()
         if lower in BLOCKED_COMPONENTS or lower.startswith(".env"):
             raise PatchError("La ruta apunta a un archivo o directorio protegido")
-        if lower in {"id_rsa", "id_ed25519", "credentials.json"}:
-            raise PatchError("La ruta apunta a credenciales")
+        if lower in BLOCKED_FILES or lower in {"id_rsa", "id_ed25519", "credentials.json"}:
+            raise PatchError("La ruta apunta a configuración protegida o credenciales")
+        if lower.startswith(("id_rsa.", "id_ed25519.")):
+            raise PatchError("La ruta apunta a una clave SSH")
         if lower.endswith((".pem", ".key", ".p12", ".pfx", ".db", ".sqlite", ".sqlite3")):
             raise PatchError("No se permiten secretos, claves ni bases de datos")
     return str(PurePosixPath(*parts))
