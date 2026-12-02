@@ -41,7 +41,7 @@ npm run build
 
 - No incluye conexión a NEXARO AI Core todavía.
 - La integración Git es de consulta; no permite stage, commit, checkout, push ni pull.
-- No incluye operaciones Git de escritura, LSP, DAP ni instalador.
+- No incluye LSP, DAP ni instalador.
 - La terminal ejecuta un comando por proceso; no es una PTY interactiva persistente.
 - La terminal es una herramienta manual local. No está expuesta como shell para agentes.
 - Los archivos mayores de 1 MB no se abren en el editor.
