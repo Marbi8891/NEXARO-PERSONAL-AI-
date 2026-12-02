@@ -42,7 +42,8 @@ services:
       - runner_net
       - docker_api
     depends_on:
-      - docker-broker
+      docker-broker:
+        condition: service_healthy
     read_only: true
     tmpfs:
       - /tmp:size=16m,mode=1777
