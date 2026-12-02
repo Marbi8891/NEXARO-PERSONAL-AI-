@@ -19,9 +19,12 @@ from nexaro_core.device_auth import (
 router = APIRouter(prefix="/api/desktop", tags=["desktop-auth"])
 
 
-def _validate_desktop_client(request: Request) -> None:
+def _validate_desktop_client(request: Request, ctx: Ctx) -> None:
     """Solo Electron Main puede iniciar o consumir pairing: sin Origin y con marcador propio."""
-    if request.headers.get("origin") is not None or request.headers.get("x-nexaro-desktop") != "1":
+    if request.headers.get("origin") is not None:
+        validate_origin(request, ctx)
+        raise HTTPException(status_code=403, detail="El pairing solo admite llamadas sin Origin")
+    if request.headers.get("x-nexaro-desktop") != "1":
         raise HTTPException(status_code=403, detail="Cliente de escritorio no válido")
 
 
@@ -55,7 +58,7 @@ def _device_identity(request: Request, ctx: Any) -> dict[str, Any]:
 
 @router.post("/pairings", status_code=201)
 def begin_pairing(body: PairingStartRequest, request: Request, ctx: Ctx) -> dict[str, Any]:
-    _validate_desktop_client(request)
+    _validate_desktop_client(request, ctx)
     key = f"desktop-pairing-start:{client_ip(request)}"
     if ctx.ip_limiter.is_limited(key):
         raise HTTPException(status_code=429, detail="Demasiadas solicitudes. Inténtalo más tarde.")
