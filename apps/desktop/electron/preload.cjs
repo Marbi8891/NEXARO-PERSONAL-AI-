@@ -6,5 +6,6 @@ contextBridge.exposeInMainWorld("nexaroDesktop", Object.freeze({
   readFile: (relativePath) => ipcRenderer.invoke("workspace:read", relativePath),
   createFile: (relativePath) => ipcRenderer.invoke("workspace:create", relativePath),
   writeFile: (relativePath, content) => ipcRenderer.invoke("workspace:write", relativePath, content),
+  getGitOverview: () => ipcRenderer.invoke("git:overview"),
   runPowerShell: (command) => ipcRenderer.invoke("terminal:run", command),
 }));
