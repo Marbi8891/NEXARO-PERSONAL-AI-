@@ -1,6 +1,6 @@
 # ADR-IDE-001 — Autenticación de NEXARO IDE con NEXARO AI Core
 
-- **Estado:** En revisión; ampliación de permisos de workspace y Patch Engine en PR #87.
+- **Estado:** En revisión; ampliación de permisos de workspace y Patch Engine en PR #92.
 - **Fecha:** 2026-12-02.
 - **Ámbito:** Aplicación Electron local y API FastAPI.
 
@@ -71,7 +71,7 @@ El trabajo está dividido en PRs apiladas y sigue en revisión:
 - PR #74: flujo Electron Main, almacenamiento cifrado con `safeStorage` y DPAPI en Windows. El renderer no recibe el token ni el verificador.
 - PR #75: autenticación Bearer con scopes para chat y lectura de conversaciones; aislamiento por propietario y límites de acceso para dispositivos.
 - PR #76: interfaz de chat en el IDE, historial y streaming SSE a través de Electron Main. El token nunca llega al renderer.
-- PR #87: acceso de dispositivo a workspaces, Project Factory y Patch Engine; generación de PatchSets desde el backend, revisión de diff y aprobación nativa antes de aplicar. El runner y la ejecución de agentes siguen deshabilitados hasta verificar el Docker Broker.
+- PR #92: acceso de dispositivo a workspaces, Project Factory y Patch Engine; generación de PatchSets desde el backend, revisión de diff y aprobación nativa antes de aplicar. El runner y la ejecución de agentes siguen deshabilitados hasta verificar el Docker Broker.
 
 El IDE usa el agente Tutor. No habilita herramientas de agente, archivos, proyectos, terminal ni operaciones de escritura sobre conversaciones.
 
