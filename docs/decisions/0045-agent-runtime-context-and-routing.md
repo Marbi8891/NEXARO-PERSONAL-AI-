@@ -15,4 +15,4 @@ El Router existente selecciona un modelo según la tarea, pero no despacha agent
 - Marcar el contenido recuperado como no confiable; nunca puede modificar políticas ni instrucciones del sistema.
 
 ## Límites de la primera implementación
-GitHub, Docker, escritura de archivos, commits y PR todavía no tienen adaptadores en Agent Runtime. pytest requiere aprobación explícita. El router de roles es determinista y aún no orquesta conversaciones multiagente ni ejecuta una tarea completa.
+GitHub, Docker, escritura de archivos, commits y PR todavía no tienen adaptadores en Agent Runtime. pytest permanece bloqueado hasta disponer de un sandbox separado del backend. El router de roles es determinista y aún no orquesta conversaciones multiagente ni ejecuta una tarea completa.
