@@ -44,7 +44,9 @@ def run_operation(
             db, user["id"], ToolRequest(body.tool, body.action, body.path, body.approved), engine
         )
         record_event(
-            db, "agent.operation",\n            "success" if operation.status.value == "VERIFIED" else\n            "failure" if operation.status.value == "FAILED" else "denied",
+            db, "agent.operation",
+            "success" if operation.status.value == "VERIFIED" else
+            "failure" if operation.status.value == "FAILED" else "denied",
             actor_user_id=user["id"], target_type="agent_operation", target_id=operation.id,
             ip=client_ip(request),
             details={"tool": body.tool, "action": body.action},
