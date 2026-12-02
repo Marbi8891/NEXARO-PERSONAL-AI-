@@ -207,7 +207,6 @@ class PersonalAIService:
         return result.content, routing
 
     @property
-    @property
     def model(self) -> str:
         return self._model
 
