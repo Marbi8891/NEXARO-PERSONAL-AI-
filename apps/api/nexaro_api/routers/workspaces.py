@@ -164,7 +164,7 @@ async def generate_patch(
     workspace_id: str,
     body: PatchGenerateRequest,
     request: Request,
-    user: PatchGenerateUser,
+    user: PatchProposer,
     ctx: Ctx,
 ) -> dict[str, Any]:
     validate_origin(request, ctx)
