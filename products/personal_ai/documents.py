@@ -343,7 +343,6 @@ def build_context(hits: list[Hit]) -> str:
             risk = f' sentinel="{inspection.decision}" risk="{inspection.risk_score}"'
             risk += f' categories="{_neutralize(categories)}"'
         blocks.append(
-            f'<fragmento n="{i}" documento="{title}"{risk}>\n'
-            f'{_neutralize(h.content)}\n</fragmento>'
+            f'<fragmento n="{i}" documento="{title}"{risk}>\n{_neutralize(h.content)}\n</fragmento>'
         )
     return "\n\n".join(blocks)
