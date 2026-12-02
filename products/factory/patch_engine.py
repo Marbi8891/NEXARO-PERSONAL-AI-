@@ -463,12 +463,15 @@ def approve_patch_set(
 ) -> dict[str, Any]:
     row = _patch_row(db, user_id, workspace_id, patch_id)
     payload = json.loads(row["patch_json"])
+    if payload.get("schema_version") != 1:
+        raise PatchError("Versión de PatchSet no compatible")
     if _sha(_canonical(payload).encode("utf-8")) != row["patch_hash"]:
         raise PatchError("El contenido del PatchSet ya no coincide con su hash")
     if row["status"] != "pending_approval":
         raise PatchError("El PatchSet ya no está pendiente de aprobación")
     if row["expires_at"] < _now():
         db.execute("UPDATE factory_patch_sets SET status = 'expired' WHERE id = ?", (patch_id,))
+        db.commit()
         raise PatchError("La propuesta ha caducado; genera un PatchSet nuevo")
     if not HASH.fullmatch(patch_hash) or patch_hash != row["patch_hash"]:
         raise PatchError("El hash aprobado no coincide con la propuesta")
@@ -557,6 +560,8 @@ def apply_patch_set(
     workspace_record = get_workspace(db, user_id, workspace_id)
     workspace = _workspace_path(root, workspace_record["relative_path"])
     payload = json.loads(row["patch_json"])
+    if payload.get("schema_version") != 1:
+        raise PatchError("Versión de PatchSet no compatible")
     if _sha(_canonical(payload).encode("utf-8")) != row["patch_hash"]:
         raise PatchError("El contenido del PatchSet ya no coincide con su hash")
     try:
