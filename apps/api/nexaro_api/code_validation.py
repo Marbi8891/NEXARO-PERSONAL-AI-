@@ -226,7 +226,7 @@ def _finish(ctx: AppContext, job_id: str, started: float, **values: Any) -> None
     columns = ", ".join(f"{name} = ?" for name in values)
     with ctx.database.connect() as db:
         db.execute(
-            f"UPDATE code_validations SET {columns}, finished_at = CURRENT_TIMESTAMP "  # noqa: S608 - nombres de columna fijos en este módulo
+            f"UPDATE code_validations SET {columns}, finished_at = CURRENT_TIMESTAMP "  # noqa: S608  # nosec B608: nombres de columna fijos en este módulo
             "WHERE id = ?",
             (*values.values(), job_id),
         )

@@ -36,12 +36,14 @@ from nexaro_api.routers import (
     projects,
     prompts,
     reasoning,
+    workspaces,
     writing,
 )
 from nexaro_core.config import Settings, get_settings
 from nexaro_core.database import Database
 from nexaro_core.observability import RequestMetrics, configure_logging, request_id_var
 from nexaro_core.security import ConcurrencyGuard, RateLimiter
+from products.factory.patch_engine import recover_incomplete_patches
 from products.personal_ai.service import PersonalAIService
 
 logger = logging.getLogger("nexaro")
@@ -155,6 +157,12 @@ def create_app(
         interrupted = recover_interrupted(database)
         if interrupted:
             logger.warning("Validaciones de código interrumpidas por el reinicio: %d", interrupted)
+        with database.connect() as db:
+            recovered_patches = recover_incomplete_patches(
+                db, settings.workspace_root, database.path.parent / "patch_backups"
+            )
+        if recovered_patches:
+            logger.warning("PatchSets recuperados tras el reinicio: %d", recovered_patches)
         yield
         await ctx.code_jobs.shutdown()
         close = getattr(provider, "aclose", None)
@@ -261,6 +269,7 @@ def create_app(
         factory,
         career,
         code_validation,
+        workspaces,
     ):
         app.include_router(module.router)
     app.include_router(prompts.catalogue_router)
