@@ -8,6 +8,7 @@ from nexaro_api.context import AppContext
 from nexaro_core.api_keys import ApiKeyIdentity, authenticate_api_key
 from nexaro_core.audit import record_event
 from nexaro_core.identity import get_session_user
+from nexaro_core.device_auth import authenticate_device
 from nexaro_core.organizations import Membership, get_membership, has_permission
 from nexaro_core.security import Lease, TooBusy
 
@@ -72,6 +73,63 @@ def get_current_user(request: Request, ctx: Ctx) -> dict[str, Any]:
 
 
 CurrentUser = Annotated[dict[str, Any], Depends(get_current_user)]
+
+
+def _get_scoped_user(request: Request, ctx: AppContext, required_scope: str) -> dict[str, Any]:
+    """Sesión web o credencial de dispositivo con el scope mínimo para la ruta."""
+    session_token = request.cookies.get(ctx.settings.cookie_name)
+    if session_token:
+        with ctx.database.connect() as db:
+            session_user = get_session_user(db, session_token)
+        if session_user is not None:
+            return {
+                "id": session_user["id"],
+                "email": session_user["email"],
+                "role": session_user["role"],
+                "auth_type": "session",
+            }
+
+    scheme, _, secret = request.headers.get("authorization", "").partition(" ")
+    if scheme.lower() != "bearer" or not secret:
+        raise HTTPException(status_code=401, detail="Autenticación requerida")
+
+    ip_key = f"desktop-device-ip:{client_ip(request)}"
+    if ctx.ip_limiter.is_limited(ip_key):
+        raise HTTPException(status_code=429, detail="Demasiados intentos. Inténtalo más tarde.")
+
+    with ctx.database.connect() as db:
+        identity = authenticate_device(db, secret.strip())
+
+    if identity is None:
+        ctx.ip_limiter.record(ip_key)
+        raise HTTPException(
+            status_code=401,
+            detail="Credencial de dispositivo no válida",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    if required_scope not in identity["scopes"]:
+        raise HTTPException(status_code=403, detail="La credencial no tiene el permiso requerido")
+
+    return {
+        **identity["user"],
+        "auth_type": "device",
+        "device_id": identity["device_id"],
+        "device_scopes": identity["scopes"],
+    }
+
+
+def get_chat_user(request: Request, ctx: Ctx) -> dict[str, Any]:
+    return _get_scoped_user(request, ctx, "chat:write")
+
+
+ChatUser = Annotated[dict[str, Any], Depends(get_chat_user)]
+
+
+def get_conversation_user(request: Request, ctx: Ctx) -> dict[str, Any]:
+    return _get_scoped_user(request, ctx, "conversations:read")
+
+
+ConversationUser = Annotated[dict[str, Any], Depends(get_conversation_user)]
 
 
 def get_admin_user(request: Request, ctx: Ctx, user: CurrentUser) -> dict[str, Any]:
