@@ -486,3 +486,45 @@ def test_descriptor_add_is_exclusive_and_never_recreates_missing_workspace(
             root, "missing", "nested/new.txt", b"must not create workspace", 0o644
         )
     assert not missing_workspace.exists()
+
+
+def test_only_one_patch_can_be_applying_per_workspace(
+    logged_in: Any, database: Any
+) -> None:
+    ana = logged_in("patch-serial@example.com")
+    workspace = create_workspace(ana)
+    patch_ids: list[str] = []
+    for path in ("first.py", "second.py"):
+        content = f"value = {len(patch_ids) + 1}\\n"
+        response = ana.post(
+            f"{BASE}/{workspace['id']}/patches",
+            json={
+                "summary": f"Añadir {path}",
+                "operations": [{
+                    "operation": "add", "path": path, "content": content,
+                    "content_sha256": sha(content), "base_sha256": None,
+                    "reason": "Prueba de serialización",
+                }],
+            },
+            headers=HEADERS,
+        )
+        assert response.status_code == 201, response.text
+        patch = response.json()
+        patch_ids.append(patch["id"])
+        approved = ana.post(
+            f"{BASE}/{workspace['id']}/patches/{patch['id']}/approve",
+            json={"patch_hash": patch["patch_hash"]},
+            headers=HEADERS,
+        )
+        assert approved.status_code == 200, approved.text
+
+    with database.connect() as db:
+        db.execute(
+            "UPDATE factory_patch_sets SET status = 'applying' WHERE id = ?",
+            (patch_ids[0],),
+        )
+        with pytest.raises(sqlite3.IntegrityError, match="UNIQUE"):
+            db.execute(
+                "UPDATE factory_patch_sets SET status = 'applying' WHERE id = ?",
+                (patch_ids[1],),
+            )
