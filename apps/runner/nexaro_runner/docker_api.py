@@ -58,10 +58,12 @@ def _client_args(docker_host: str, token: str) -> dict[str, Any]:
     if docker_host.startswith("unix://"):
         return {
             "transport": httpx.AsyncHTTPTransport(uds=docker_host.removeprefix("unix://")),
-            "base_url": "http://docker",\n            "headers": {"Authorization": f"Bearer {token}"},
+            "base_url": "http://docker",
+            "headers": {"Authorization": f"Bearer {token}"},
         }
     if docker_host.startswith("tcp://"):
-        return {\n            "base_url": "http://" + docker_host.removeprefix("tcp://"),\n            "headers": {"Authorization": f"Bearer {token}"},\n        }
+        return {\n            "base_url": "http://" + docker_host.removeprefix("tcp://"),
+            "headers": {"Authorization": f"Bearer {token}"},\n        }
     raise ValueError(f"NEXARO_RUNNER_DOCKER_HOST no soportado: {docker_host!r}")
 
 
