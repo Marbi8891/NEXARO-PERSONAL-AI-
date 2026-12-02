@@ -14,6 +14,17 @@ BEGIN
     SELECT RAISE(ABORT, 'factory_workspaces: owner, path o project no válido');
 END;
 
+CREATE TRIGGER factory_patch_set_pending_insert
+BEFORE INSERT ON factory_patch_sets
+WHEN NEW.status <> 'pending_approval'
+    OR NEW.approved_hash IS NOT NULL
+    OR NEW.approved_at IS NOT NULL
+    OR NEW.applied_at IS NOT NULL
+    OR NEW.failure_reason <> ''
+BEGIN
+    SELECT RAISE(ABORT, 'factory_patch_sets: la propuesta debe crearse pendiente');
+END;
+
 CREATE TRIGGER factory_patch_set_immutable
 BEFORE UPDATE ON factory_patch_sets
 WHEN OLD.id IS NOT NEW.id
@@ -24,6 +35,7 @@ WHEN OLD.id IS NOT NEW.id
     OR OLD.patch_json IS NOT NEW.patch_json
     OR OLD.patch_hash IS NOT NEW.patch_hash
     OR OLD.expires_at IS NOT NEW.expires_at
+    OR OLD.created_at IS NOT NEW.created_at
     OR (
         OLD.approved_hash IS NULL
         AND NEW.approved_hash IS NOT NULL
