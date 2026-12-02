@@ -85,9 +85,10 @@ def test_pairing_code_is_single_use_and_verifier_is_required(
     )
     pairing = started.json()
 
+    wrong_verifier = "wrong-verifier-value-that-is-long-enough-12345"
     assert electron.post(
         "/api/desktop/pairings/consume",
-        json={"pairing_id": pairing["pairing_id"], "verifier": "wrong-verifier-value-that-is-long-enough-12345"},
+        json={"pairing_id": pairing["pairing_id"], "verifier": wrong_verifier},
         headers=HEADERS,
     ).status_code == 401
 
