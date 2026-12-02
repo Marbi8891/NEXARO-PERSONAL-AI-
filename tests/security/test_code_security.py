@@ -22,18 +22,14 @@ def test_destructive_command_as_plain_string_is_not_reported_as_executed() -> No
 
 
 def test_destructive_command_passed_to_process_runner_is_critical() -> None:
-    result = analyze_code(
-        'import subprocess\nsubprocess.run(["rm", "-rf", "/"])'
-    )
+    result = analyze_code('import subprocess\nsubprocess.run(["rm", "-rf", "/"])')
     assert result["risk_level"] == "critical"
     assert result["decision"] == "block_execution"
     assert any(item["rule_id"] == "PYTHON-PROC-001" for item in result["findings"])
 
 
 def test_base64_calc_payload_is_decoded_without_being_treated_as_malware() -> None:
-    result = analyze_code(
-        'import base64\npayload = "Y2FsYy5leGU="\nbase64.b64decode(payload)'
-    )
+    result = analyze_code('import base64\npayload = "Y2FsYy5leGU="\nbase64.b64decode(payload)')
     assert result["decoded_payloads"] == [{"value": "calc.exe", "encoding": "base64"}]
     assert result["risk_level"] == "none"
     assert result["execution_performed"] is False
