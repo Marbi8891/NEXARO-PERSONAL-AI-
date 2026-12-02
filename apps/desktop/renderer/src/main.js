@@ -223,6 +223,35 @@ async function refreshTree() {
   await renderDirectory("", treeElement, epoch);
 }
 
+async function refreshGitOverview() {
+  const output = document.querySelector("#git-overview");
+  if (!workspace) {
+    output.textContent = "Abre un proyecto antes de consultar Git.";
+    return;
+  }
+  const epoch = workspaceEpoch;
+  output.textContent = "Consultando repositorio…";
+  try {
+    const result = await desktop.getGitOverview();
+    if (epoch !== workspaceEpoch) return;
+    output.textContent = [
+      "ESTADO",
+      result.status,
+      "",
+      "CAMBIOS",
+      result.diffStat || "Sin cambios en archivos versionados.",
+      "",
+      "ÚLTIMOS COMMITS",
+      result.recentCommits || "Sin commits.",
+    ].join("\\n");
+    setStatus("Estado de Git actualizado");
+  } catch (error) {
+    if (epoch !== workspaceEpoch) return;
+    output.textContent = error.message;
+    setStatus(error.message, true);
+  }
+}
+
 async function openWorkspace() {
   if ([...documents.keys()].some(isDirty) && !window.confirm("Hay archivos sin guardar. ¿Cambiar de proyecto y descartarlos?")) return;
   try {
@@ -275,6 +304,7 @@ async function createNewFile() {
 document.querySelector("#open-workspace").addEventListener("click", openWorkspace);
 document.querySelector("#welcome-open").addEventListener("click", openWorkspace);
 document.querySelector("#refresh-tree").addEventListener("click", refreshTree);
+document.querySelector("#git-refresh").addEventListener("click", refreshGitOverview);
 document.querySelector("#new-file").addEventListener("click", createNewFile);
 document.addEventListener("keydown", (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
