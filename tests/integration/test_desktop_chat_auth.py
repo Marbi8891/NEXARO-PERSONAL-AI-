@@ -81,7 +81,8 @@ def test_device_token_can_use_streaming_without_origin(settings, database) -> No
     events = events_of(response)
     assert events[0]["event"] == "start"
     assert [event["event"] for event in events][-1] == "done"
-    assert "".join(event["content"] for event in events if event["event"] == "token") == "Hola, mundo"
+    answer = "".join(event["content"] for event in events if event["event"] == "token")
+    assert answer == "Hola, mundo"
 
 
 def test_device_scope_is_checked_for_each_chat_capability(
