@@ -84,7 +84,6 @@ def instantiate_template(
     workspace = patch_engine.create_workspace(
         db, user_id, root, name, project_id=project_id
     )
-    workspace_path = root / workspace["relative_path"]
     try:
         for item in rendered:
             relative = patch_engine._safe_relative_path(item["path"])
