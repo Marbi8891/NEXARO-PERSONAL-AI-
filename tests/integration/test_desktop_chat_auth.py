@@ -164,11 +164,19 @@ def test_device_cannot_read_another_users_conversation(logged_in: Factory, app: 
     conversation_id = created.json()["conversation_id"]
 
     electron = TestClient(app)
-    response = electron.get(
-        f"/api/conversations/{conversation_id}",
-        headers={"Authorization": f"Bearer {token}"},
-    )
+    auth = {"Authorization": f"Bearer {token}"}
+    response = electron.get(f"/api/conversations/{conversation_id}", headers=auth)
     assert response.status_code == 404
+    continued = electron.post(
+        "/api/chat",
+        json={
+            "message": "intento acceder a la conversación ajena",
+            "agent": "tutor",
+            "conversation_id": conversation_id,
+        },
+        headers=auth,
+    )
+    assert continued.status_code == 404
 
 
 def test_browser_session_chat_still_requires_origin(
