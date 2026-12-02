@@ -600,7 +600,7 @@ chatForm.addEventListener("submit", async (event) => {
       activeAssistantMessage.classList.add("error");
     }
     chatCancelButton.hidden = true;
-    setChatAvailability(true, "No se pudo iniciar la respuesta.");
+    setChatAvailability(chatAvailable, "No se pudo iniciar la respuesta.");
   }
 });
 
@@ -629,7 +629,7 @@ desktop.onChatStreamEvent(({ streamId, event, payload }) => {
   } else if (event === "done") {
     activeChatStreamId = null;
     chatCancelButton.hidden = true;
-    setChatAvailability(true, "Respuesta completada.");
+    setChatAvailability(chatAvailable, "Respuesta completada.");
     loadChatConversations();
   } else if (event === "error") {
     activeChatStreamId = null;
@@ -639,7 +639,7 @@ desktop.onChatStreamEvent(({ streamId, event, payload }) => {
       activeAssistantMessage.textContent = message;
       activeAssistantMessage.classList.add("error");
     }
-    setChatAvailability(true, message);
+    setChatAvailability(chatAvailable, message);
   }
 });
 
