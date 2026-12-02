@@ -1,6 +1,7 @@
 """Workspace Broker y Patch Engine: aprobación ligada al hash y aplicación desde el backend."""
 import hashlib
 import os
+import sqlite3
 from pathlib import Path
 from typing import Any
 
@@ -270,3 +271,47 @@ def test_workspace_broker_rejects_symlink_targets(
     )
     assert response.status_code == 422
     assert outside.read_text(encoding="utf-8") == "secret = True\\n"
+
+def test_database_keeps_patch_content_immutable_and_requires_approval(
+    logged_in: Any, database: Any
+) -> None:
+    ana = logged_in("patch-db-guards@example.com")
+    workspace = create_workspace(ana)
+    content = "x = 1\n"
+    response = ana.post(
+        f"{BASE}/{workspace['id']}/patches",
+        json={
+            "summary": "Añadir archivo",
+            "operations": [{
+                "operation": "add",
+                "path": "main.py",
+                "content": content,
+                "content_sha256": sha(content),
+                "base_sha256": None,
+                "reason": "Prueba de invariantes",
+            }],
+        },
+        headers=HEADERS,
+    )
+    assert response.status_code == 201, response.text
+    patch = response.json()
+    with database.connect() as db:
+        with pytest.raises(sqlite3.IntegrityError, match="contenido"):
+            db.execute(
+                "UPDATE factory_patch_sets SET patch_json = ? WHERE id = ?",
+                ('{"tampered":true}', patch["id"]),
+            )
+        with pytest.raises(sqlite3.IntegrityError, match="contenido"):
+            db.execute(
+                "UPDATE factory_patch_sets SET status = 'applied' WHERE id = ?",
+                (patch["id"],),
+            )
+        with pytest.raises(sqlite3.IntegrityError, match="contenido"):
+            db.execute(
+                "UPDATE factory_patch_sets SET approved_hash = patch_hash, "
+                "approved_at = CURRENT_TIMESTAMP WHERE id = ?",
+                (patch["id"],),
+            )
+    details = ana.get(f"{BASE}/{workspace['id']}/patches/{patch['id']}")
+    assert details.status_code == 200
+    assert details.json()["status"] == "pending_approval"
