@@ -82,14 +82,10 @@ def approve_pairing(db: sqlite3.Connection, user_id: str, user_code: str) -> dic
     return {"pairing_id": row["id"], "device_name": row["device_name"], "approved": True}
 
 
-def consume_pairing(
-    db: sqlite3.Connection, pairing_id: str, verifier: str
-) -> dict[str, Any]:
+def consume_pairing(db: sqlite3.Connection, pairing_id: str, verifier: str) -> dict[str, Any]:
     """Consulta estado y, tras aprobación, emite una credencial de dispositivo una sola vez."""
     begin_write(db)
-    row = db.execute(
-        "SELECT * FROM desktop_pairings WHERE id = ?", (pairing_id,)
-    ).fetchone()
+    row = db.execute("SELECT * FROM desktop_pairings WHERE id = ?", (pairing_id,)).fetchone()
     if row is None or not secrets.compare_digest(row["verifier_hash"], _hash(verifier)):
         return {"status": "invalid"}
     now = _now()
@@ -126,8 +122,14 @@ def consume_pairing(
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
-            device_id, row["user_id"], row["device_name"], _hash(token),
-            token[:12], ",".join(DEVICE_SCOPES), now_text, expires_at,
+            device_id,
+            row["user_id"],
+            row["device_name"],
+            _hash(token),
+            token[:12],
+            ",".join(DEVICE_SCOPES),
+            now_text,
+            expires_at,
         ),
     )
     changed = db.execute(
@@ -189,9 +191,9 @@ def list_devices(db: sqlite3.Connection, user_id: str) -> list[dict[str, Any]]:
         {
             **dict(row),
             "scopes": row["scopes"].split(","),
-            "status": "revoked" if row["revoked_at"] else (
-                "expired" if row["expires_at"] <= _iso(_now()) else "active"
-            ),
+            "status": "revoked"
+            if row["revoked_at"]
+            else ("expired" if row["expires_at"] <= _iso(_now()) else "active"),
         }
         for row in rows
     ]
