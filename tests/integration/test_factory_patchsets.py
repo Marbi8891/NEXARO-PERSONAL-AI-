@@ -1,4 +1,5 @@
 """API de propuestas y aprobaciones de PatchSets."""
+
 from collections.abc import Callable
 
 import pytest
@@ -78,11 +79,14 @@ def test_patchsets_are_isolated_by_project_owner(logged_in: Factory) -> None:
     patchset_id = created.json()["id"]
     assert other.get(base).status_code == 404
     assert other.get(f"{base}/{patchset_id}").status_code == 404
-    assert other.post(
-        f"{base}/{patchset_id}/approve",
-        json={"sha256": created.json()["sha256"]},
-        headers=HEADERS,
-    ).status_code == 404
+    assert (
+        other.post(
+            f"{base}/{patchset_id}/approve",
+            json={"sha256": created.json()["sha256"]},
+            headers=HEADERS,
+        ).status_code
+        == 404
+    )
 
 
 def test_patchset_endpoint_rejects_path_traversal(logged_in: Factory) -> None:
