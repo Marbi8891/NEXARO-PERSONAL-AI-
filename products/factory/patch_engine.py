@@ -924,7 +924,6 @@ def recover_incomplete_patches(
     ).fetchall()
     recovered = 0
     for row in rows:
-        workspace = _workspace_path(root, row["relative_path"])
         backup_dir = backup_root / row["id"]
         _restore_backup(root, row["relative_path"], backup_dir)
         db.execute(
