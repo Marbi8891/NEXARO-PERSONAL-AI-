@@ -94,7 +94,7 @@ def encode_payload(files: list[dict[str, str]]) -> str:
 class DockerSandbox:
     def __init__(self, settings: RunnerSettings, transport: httpx.AsyncBaseTransport | None = None):
         self._settings = settings
-        args = _client_args(settings.docker_host, settings.token)
+        args = _client_args(settings.docker_host, settings.broker_token or settings.token)
         if transport is not None:  # pruebas
             args["transport"] = transport
         self._args = args
