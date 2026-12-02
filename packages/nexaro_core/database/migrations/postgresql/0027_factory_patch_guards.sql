@@ -69,6 +69,17 @@ BEGIN
             NEW.failure_reason <> ''
             AND NEW.status <> 'failed'
         )
+        OR (
+            NEW.status IN ('approved', 'applying', 'applied', 'conflict', 'failed')
+            AND (NEW.approved_hash IS DISTINCT FROM NEW.patch_hash OR NEW.approved_at IS NULL)
+        )
+        OR (NEW.status = 'pending_approval' AND (
+            NEW.approved_hash IS NOT NULL OR NEW.approved_at IS NOT NULL
+        ))
+        OR (NEW.status = 'applied' AND NEW.applied_at IS NULL)
+        OR (NEW.status <> 'applied' AND NEW.applied_at IS NOT NULL)
+        OR (NEW.status = 'failed' AND NEW.failure_reason = '')
+        OR (NEW.status <> 'failed' AND NEW.failure_reason <> '')
         OR NOT (
             OLD.status = NEW.status
             OR (OLD.status = 'pending_approval' AND NEW.status IN ('approved', 'rejected', 'expired'))
