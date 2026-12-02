@@ -173,6 +173,40 @@ class PersonalAIService:
         self._attachment_max_chars = attachment_max_chars
         self._router_overrides = dict(router_overrides or {})
 
+    async def complete_once(
+        self,
+        user_id: str,
+        system_prompt: str,
+        user_message: str,
+        *,
+        agent: str = "coder",
+        project_id: str | None = None,
+        temperature: float | None = 0.1,
+    ) -> tuple[str, dict[str, Any] | None]:
+        """Generación puntual sin conversación: para propuestas estructuradas del backend."""
+        if _is_restricted(user_message):
+            raise PolicyError("La petición no se puede procesar")
+        if len(system_prompt) + len(user_message) > self._input_max_chars:
+            raise PolicyError("El contexto de generación supera el límite de entrada")
+        override, routing = await self._resolve_model(
+            ROUTER_MODEL, "Tarea de programación y modificación de código. " + user_message, []
+        )
+        request = CompletionRequest(
+            model=self._model,
+            messages=[
+                ChatMessage(role="system", content=system_prompt),
+                ChatMessage(role="user", content=user_message),
+            ],
+            max_output_tokens=self._output_tokens.get("code"),
+            user_id=user_id,
+            experience="chat",
+            agent=agent,
+            project_id=project_id,
+        ).model_copy(update={"model_override": override, "temperature": temperature})
+        result = await self._provider.complete(request)
+        return result.content, routing
+
+    @property
     @property
     def model(self) -> str:
         return self._model
