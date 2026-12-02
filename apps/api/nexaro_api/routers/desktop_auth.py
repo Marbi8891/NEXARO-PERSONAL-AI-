@@ -50,6 +50,9 @@ def _device_identity(request: Request, ctx: Any) -> dict[str, Any]:
 @router.post("/pairings", status_code=201)
 def begin_pairing(body: PairingStartRequest, request: Request, ctx: Ctx) -> dict[str, Any]:
     validate_origin(request, ctx)
+    key = f"desktop-pairing-start:{client_ip(request)}"
+    if ctx.ip_limiter.is_limited(key):
+        raise HTTPException(status_code=429, detail="Demasiadas solicitudes. Inténtalo más tarde.")
     with ctx.database.connect() as db:
         pairing = start_pairing(db, body.device_name)
         record_event(
@@ -57,6 +60,7 @@ def begin_pairing(body: PairingStartRequest, request: Request, ctx: Ctx) -> dict
             target_type="desktop_pairing", target_id=pairing["pairing_id"],
             details={"device_name": body.device_name},
         )
+    ctx.ip_limiter.record(key)
     return pairing
 
 
