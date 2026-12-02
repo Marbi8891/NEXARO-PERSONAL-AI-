@@ -22,8 +22,8 @@ from nexaro_api.schemas import ChatRequest, ConversationRenameRequest
 from nexaro_core.audit import record_event
 from nexaro_core.audit.service import Outcome
 from products.personal_ai import attachments, custom_agents, org_agents, projects
-from products.personal_ai.code_security import MAX_SOURCE_CHARS, analyze_code
 from products.personal_ai.agents import TOOL_PERMISSIONS, public_agents
+from products.personal_ai.code_security import MAX_SOURCE_CHARS, analyze_code
 from products.personal_ai.custom_agents import AgentNotFoundError, AgentProfile
 from products.personal_ai.service import ConversationNotFoundError
 
