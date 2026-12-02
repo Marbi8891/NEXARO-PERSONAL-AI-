@@ -76,7 +76,9 @@ def test_provider_error_after_tokens_saves_no_partial_answer(
 
     events = asyncio.run(scenario())
 
-    assert [e["event"] for e in events] == ["token", "token", "error"]
+    # El Output Guard retiene respuestas cortas hasta poder inspeccionar el buffer completo.
+    # Si el proveedor falla antes de completar, no se emite ni se persiste ese contenido.
+    assert [e["event"] for e in events] == ["error"]
     assert stored(database) == []
     assert conversations(database) == 0
 
