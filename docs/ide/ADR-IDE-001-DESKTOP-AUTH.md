@@ -70,7 +70,7 @@ El trabajo está dividido en PRs apiladas y sigue en revisión:
 - PR #74: flujo Electron Main, almacenamiento cifrado con `safeStorage` y DPAPI en Windows. El renderer no recibe el token ni el verificador.
 - PR #75: autenticación Bearer con scopes para chat y lectura de conversaciones; aislamiento por propietario y límites de acceso para dispositivos.
 
-La implementación permite chat normal y SSE. No habilita herramientas de agente, archivos, proyectos, terminal ni operaciones de escritura sobre conversaciones.
+El backend autoriza chat normal y SSE con credenciales de dispositivo. La interfaz de chat dentro del IDE queda pendiente. No habilita herramientas de agente, archivos, proyectos, terminal ni operaciones de escritura sobre conversaciones.
 
 ## Criterios de aceptación
 
