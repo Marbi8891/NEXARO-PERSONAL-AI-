@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import stat
 import subprocess
 import sys
 import uuid
@@ -117,22 +118,32 @@ def get_operation(db: sqlite3.Connection, owner_user_id: str, operation_id: str)
     return _row(row) if row else None
 
 
-def _safe_path(root: Path, relative: str | None, *, must_exist: bool) -> Path:
-    if not relative or "\\" in relative or "\x00" in relative:
+def _relative_parts(relative: str | None) -> tuple[str, ...]:
+    if relative is None or "\\" in relative or ":" in relative or "\x00" in relative:
         raise ValueError("Ruta relativa no válida")
-    candidate = Path(relative)
-    if candidate.is_absolute() or any(part in ("", ".", "..") for part in candidate.parts):
+    if relative in ("", "."):
+        return ()
+    parts = relative.split("/")
+    if any(part in ("", ".", "..") for part in parts):
         raise ValueError("La ruta debe ser relativa y no puede contener traversal")
-    root_real = root.resolve(strict=True)
-    current = root_real
-    for part in candidate.parts:
-        current = current / part
-        if current.is_symlink():
-            raise ValueError("No se permiten enlaces simbólicos en rutas de workspace")
-    resolved = current.resolve(strict=must_exist)
-    if not resolved.is_relative_to(root_real):
-        raise ValueError("La ruta queda fuera del workspace")
-    return resolved
+    return tuple(parts)
+
+
+def _open_directory(root: Path, parts: tuple[str, ...]) -> int:
+    nofollow = getattr(os, "O_NOFOLLOW", 0)
+    directory = getattr(os, "O_DIRECTORY", 0)
+    if not nofollow or not directory:
+        raise OSError("El sistema no ofrece apertura segura de directorios; operación bloqueada")
+    fd = os.open(root, os.O_RDONLY | directory | nofollow)
+    try:
+        for part in parts:
+            child = os.open(part, os.O_RDONLY | directory | nofollow, dir_fd=fd)
+            os.close(fd)
+            fd = child
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
 
 
 class ToolExecutionEngine:
@@ -144,19 +155,54 @@ class ToolExecutionEngine:
             raise ValueError("El workspace debe ser un directorio")
 
     def _filesystem(self, request: ToolRequest) -> ToolResult:
-        path = _safe_path(self.workspace_root, request.path, must_exist=True)
+        parts = _relative_parts(request.path)
         if request.action == "list":
-            if not path.is_dir():
-                raise ValueError("La ruta no es un directorio")
-            entries = sorted(p.name for p in path.iterdir())[:200]
-            return ToolResult(OperationStatus.SUCCEEDED, "\n".join(entries), 0,
-                ({"kind": "directory_listing", "path": request.path, "entries": len(entries)},))
+            fd = _open_directory(self.workspace_root, parts)
+            try:
+                entries = sorted(os.listdir(fd))[:200]
+            finally:
+                os.close(fd)
+            return ToolResult(
+                OperationStatus.SUCCEEDED,
+                "\n".join(entries),
+                0,
+                ({"kind": "directory_listing", "path": request.path, "entries": len(entries)},),
+            )
         if request.action == "read":
-            if not path.is_file() or path.stat().st_size > MAX_FILE_BYTES:
-                raise ValueError("El archivo no existe, no es regular o supera el límite")
-            content = path.read_text(encoding="utf-8")
-            return ToolResult(OperationStatus.SUCCEEDED, content[:MAX_OUTPUT_CHARS], 0,
-                ({"kind": "file_read", "path": request.path, "bytes": path.stat().st_size},))
+            if not parts:
+                raise ValueError("Indica un archivo dentro del workspace")
+            parent_fd = _open_directory(self.workspace_root, parts[:-1])
+            try:
+                nofollow = getattr(os, "O_NOFOLLOW", 0)
+                if not nofollow:
+                    raise OSError("El sistema no ofrece O_NOFOLLOW; lectura bloqueada")
+                file_fd = os.open(parts[-1], os.O_RDONLY | nofollow, dir_fd=parent_fd)
+                try:
+                    metadata = os.fstat(file_fd)
+                    if not stat.S_ISREG(metadata.st_mode) or metadata.st_size > MAX_FILE_BYTES:
+                        raise ValueError("El archivo no es regular o supera el límite")
+                    chunks: list[bytes] = []
+                    remaining = MAX_FILE_BYTES + 1
+                    while remaining:
+                        chunk = os.read(file_fd, min(65536, remaining))
+                        if not chunk:
+                            break
+                        chunks.append(chunk)
+                        remaining -= len(chunk)
+                    raw = b"".join(chunks)
+                    if len(raw) > MAX_FILE_BYTES:
+                        raise ValueError("El archivo supera el límite")
+                    content = raw.decode("utf-8")
+                finally:
+                    os.close(file_fd)
+            finally:
+                os.close(parent_fd)
+            return ToolResult(
+                OperationStatus.SUCCEEDED,
+                content[:MAX_OUTPUT_CHARS],
+                0,
+                ({"kind": "file_read", "path": request.path, "bytes": len(raw)},),
+            )
         raise ValueError("Acción filesystem no permitida")
 
     def _command(self, argv: list[str], action: str) -> ToolResult:
