@@ -12,6 +12,7 @@ import os
 import re
 import shutil
 import sqlite3
+import stat
 import tempfile
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -419,6 +420,32 @@ def approve_patch_set(
     return get_patch_set(db, user_id, workspace_id, patch_id)
 
 
+
+def _assert_current(workspace: Path, operation: dict[str, Any]) -> Path:
+    target = _file_path(workspace, operation["path"], allow_missing=True)
+    if operation["operation"] == "add":
+        if target.exists():
+            raise PatchConflictError(f"El archivo apareció después de la aprobación: {operation['path']}")
+        return target
+    if not target.is_file():
+        raise PatchConflictError(f"El archivo base ya no existe: {operation['path']}")
+    if _sha(target.read_bytes()) != operation["base_sha256"]:
+        raise PatchConflictError(f"El archivo cambió después de la aprobación: {operation['path']}")
+    return target
+
+
+def _fsync_directory(path: Path) -> None:
+    try:
+        descriptor = os.open(path, os.O_RDONLY)
+        try:
+            os.fsync(descriptor)
+        finally:
+            os.close(descriptor)
+    except OSError:
+        # Windows y algunos sistemas de archivos no permiten fsync sobre directorios.
+        return
+
+
 def _restore_backup(workspace: Path, backup_dir: Path) -> None:
     manifest_path = backup_dir / "manifest.json"
     if not manifest_path.is_file():
@@ -437,7 +464,9 @@ def _restore_backup(workspace: Path, backup_dir: Path) -> None:
                 tmp.flush()
                 os.fsync(tmp.fileno())
                 temporary = Path(tmp.name)
+            os.chmod(temporary, stat.S_IMODE(source.stat().st_mode))
             os.replace(temporary, target)
+            _fsync_directory(target.parent)
         elif target.exists():
             target.unlink()
 
@@ -499,11 +528,13 @@ def apply_patch_set(
         db.commit()
         try:
             for operation in operations:
-                target = _file_path(workspace, operation["path"], allow_missing=True)
+                target = _assert_current(workspace, operation)
                 if operation["operation"] == "delete":
                     target.unlink()
+                    _fsync_directory(target.parent)
                     continue
                 target.parent.mkdir(parents=True, exist_ok=True)
+                mode = stat.S_IMODE(target.stat().st_mode) if target.exists() else 0o644
                 with tempfile.NamedTemporaryFile(
                     dir=target.parent, prefix=".nexaro-patch-", delete=False
                 ) as tmp:
@@ -511,7 +542,11 @@ def apply_patch_set(
                     tmp.flush()
                     os.fsync(tmp.fileno())
                     temporary = Path(tmp.name)
+                os.chmod(temporary, mode)
                 os.replace(temporary, target)
+                _fsync_directory(target.parent)
+                if _sha(target.read_bytes()) != operation["content_sha256"]:
+                    raise PatchError(f"No se pudo verificar el archivo aplicado: {operation['path']}")
             db.execute(
                 """UPDATE factory_patch_sets SET status = 'applied', applied_at = CURRENT_TIMESTAMP
                    WHERE id = ? AND status = 'applying'""",
