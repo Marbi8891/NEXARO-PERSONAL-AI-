@@ -4,7 +4,7 @@ function approvalOptions(patch) {
   if (
     !patch ||
     typeof patch.patch_hash !== "string" ||
-    !patch.patch_hash ||
+    !/^[a-f0-9]{64}$/.test(patch.patch_hash) ||
     !patch.patch ||
     !Array.isArray(patch.patch.operations)
   ) {
