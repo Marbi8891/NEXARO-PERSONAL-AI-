@@ -4,6 +4,7 @@ const path = require("node:path");
 const os = require("node:os");
 const { fileURLToPath } = require("node:url");
 const { spawn } = require("node:child_process");
+const { randomUUID } = require("node:crypto");
 const { resolveExistingPath, resolveWritePath, writeWorkspaceFileSafely } = require("./workspace-security.cjs");
 const { getGitOverview } = require("./git-service.cjs");
 const { readCoreSettings, saveCoreSettings, checkCoreHealth } = require("./core-service.cjs");
@@ -13,6 +14,11 @@ const {
   readDeviceCredential,
   clearDeviceCredential,
 } = require("./device-credential.cjs");
+const {
+  MAX_CHAT_STREAM_BYTES,
+  validateChatRequest,
+  parseSseFrame,
+} = require("./chat-service.cjs");
 
 const MAX_FILE_BYTES = 1024 * 1024;
 const MAX_COMMAND_CHARS = 8000;
@@ -21,6 +27,7 @@ const COMMAND_TIMEOUT_MS = 120000;
 let mainWindow;
 let workspaceRoot = null;
 let pendingDevicePairing = null;
+const activeChatStreams = new Map();
 
 async function requestCoreJson(baseUrl, endpoint, options = {}) {
   let response;
@@ -157,6 +164,7 @@ async function getDeviceStatus(event) {
 async function disconnectDevice(event) {
   assertTrustedSender(event);
   pendingDevicePairing = null;
+  for (const stream of activeChatStreams.values()) stream.controller.abort();
   await clearDeviceCredential(app.getPath("userData"));
   return { disconnected: true };
 }
@@ -164,6 +172,154 @@ async function disconnectDevice(event) {
 async function cancelDevicePairing(event) {
   assertTrustedSender(event);
   pendingDevicePairing = null;
+  return { cancelled: true };
+}
+
+async function getDeviceApiContext(event) {
+  assertTrustedSender(event);
+  const token = await readDeviceCredential(app.getPath("userData"), safeStorage);
+  if (!token) throw new Error("Vincula una cuenta NEXARO antes de usar el chat.");
+  const settings = await readCoreSettings(app.getPath("userData"));
+  return { token, baseUrl: settings.baseUrl };
+}
+
+async function listDeviceConversations(event) {
+  const { token, baseUrl } = await getDeviceApiContext(event);
+  return requestCoreJson(baseUrl, "/api/conversations", {
+    method: "GET",
+    headers: { Authorization: "Bearer " + token },
+  });
+}
+
+async function getDeviceConversation(event, conversationId) {
+  if (
+    typeof conversationId !== "string" ||
+    !/^[a-zA-Z0-9_-]{1,64}$/.test(conversationId)
+  ) {
+    throw new Error("Identificador de conversación no válido.");
+  }
+  const { token, baseUrl } = await getDeviceApiContext(event);
+  return requestCoreJson(baseUrl, "/api/conversations/" + encodeURIComponent(conversationId), {
+    method: "GET",
+    headers: { Authorization: "Bearer " + token },
+  });
+}
+
+function sendChatStreamEvent(state, streamId, payload) {
+  if (!state.sender.isDestroyed()) {
+    state.sender.send("chat:stream:event", {
+      streamId,
+      event: payload.event,
+      payload,
+    });
+  }
+}
+
+async function consumeDeviceChatStream(streamId, state, baseUrl, token, body) {
+  const timeout = setTimeout(() => state.controller.abort(), 120000);
+  let completed = false;
+  try {
+    const response = await fetch(baseUrl + "/api/chat/stream", {
+      method: "POST",
+      headers: {
+        Accept: "text/event-stream",
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + token,
+      },
+      body: JSON.stringify(body),
+      redirect: "error",
+      signal: state.controller.signal,
+    });
+    if (!response.ok) {
+      let detail = "NEXARO AI Core respondió con HTTP " + response.status + ".";
+      try {
+        const payload = await response.json();
+        if (typeof payload.detail === "string") detail = payload.detail;
+      } catch {
+        // Mantener el error HTTP genérico si el Core no devuelve JSON.
+      }
+      throw new Error(detail);
+    }
+    if (!response.headers.get("content-type")?.toLowerCase().includes("text/event-stream")) {
+      throw new Error("NEXARO AI Core no devolvió un flujo SSE.");
+    }
+    if (!response.body) throw new Error("NEXARO AI Core devolvió un flujo vacío.");
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let receivedBytes = 0;
+    try {
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        receivedBytes += chunk.value.byteLength;
+        if (receivedBytes > MAX_CHAT_STREAM_BYTES) {
+          throw new Error("La respuesta superó el límite de 5 MB.");
+        }
+        buffer += decoder.decode(chunk.value, { stream: true });
+        let boundary;
+        const frameBoundary = /\r?\n\r?\n/;
+        while ((boundary = frameBoundary.exec(buffer)) !== null) {
+          const frame = buffer.slice(0, boundary.index);
+          buffer = buffer.slice(boundary.index + boundary[0].length);
+          const payload = parseSseFrame(frame);
+          if (!payload) continue;
+          sendChatStreamEvent(state, streamId, payload);
+          if (payload.event === "done" || payload.event === "error") {
+            completed = true;
+            break;
+          }
+        }
+        if (completed) {
+          await reader.cancel().catch(() => {});
+          break;
+        }
+      }
+      buffer += decoder.decode();
+      if (!completed && buffer.trim()) {
+        const payload = parseSseFrame(buffer);
+        if (payload) {
+          sendChatStreamEvent(state, streamId, payload);
+          completed = payload.event === "done" || payload.event === "error";
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    if (!completed) {
+      throw new Error("El flujo de respuesta terminó antes de recibir el evento final.");
+    }
+  } catch (error) {
+    const message = state.controller.signal.aborted
+      ? "Generación detenida o se alcanzó el tiempo máximo."
+      : error.message;
+    sendChatStreamEvent(state, streamId, { event: "error", message });
+  } finally {
+    clearTimeout(timeout);
+    activeChatStreams.delete(streamId);
+  }
+}
+
+async function startDeviceChatStream(event, payload) {
+  assertTrustedSender(event);
+  const validated = validateChatRequest(payload);
+  if (activeChatStreams.has(validated.streamId)) {
+    throw new Error("Ya existe una generación con ese identificador.");
+  }
+  const { token, baseUrl } = await getDeviceApiContext(event);
+  const state = { sender: event.sender, controller: new AbortController() };
+  activeChatStreams.set(validated.streamId, state);
+  void consumeDeviceChatStream(validated.streamId, state, baseUrl, token, validated.body);
+  return { started: true, streamId: validated.streamId };
+}
+
+function cancelDeviceChatStream(event, streamId) {
+  assertTrustedSender(event);
+  if (typeof streamId !== "string") return { cancelled: false };
+  const state = activeChatStreams.get(streamId);
+  if (!state || state.sender !== event.sender) return { cancelled: false };
+  state.controller.abort();
   return { cancelled: true };
 }
 
@@ -265,6 +421,10 @@ function registerWorkspaceHandlers() {
   ipcMain.handle("device:poll-pairing", pollDevicePairing);
   ipcMain.handle("device:disconnect", disconnectDevice);
   ipcMain.handle("device:cancel-pairing", cancelDevicePairing);
+  ipcMain.handle("chat:list-conversations", listDeviceConversations);
+  ipcMain.handle("chat:get-conversation", getDeviceConversation);
+  ipcMain.handle("chat:start-stream", startDeviceChatStream);
+  ipcMain.handle("chat:cancel-stream", cancelDeviceChatStream);
 }
 
 function killProcessTree(child) {
