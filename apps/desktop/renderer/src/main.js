@@ -20,6 +20,7 @@ const terminalOutput = document.querySelector("#terminal-output");
 let workspace = null;
 let editor = null;
 let activePath = null;
+let workspaceEpoch = 0;
 const documents = new Map();
 const expandedDirectories = new Set([""]);
 
@@ -119,8 +120,10 @@ async function openFile(filePath) {
     activateDocument(filePath);
     return;
   }
+  const epoch = workspaceEpoch;
   try {
     const content = await desktop.readFile(filePath);
+    if (epoch !== workspaceEpoch) return;
     documents.set(filePath, { content, savedContent: content });
     activateDocument(filePath);
     setStatus("Archivo abierto");
@@ -131,16 +134,23 @@ async function openFile(filePath) {
 
 async function saveActiveDocument() {
   if (!activePath || !editor) return;
-  const doc = documents.get(activePath);
-  doc.content = editor.state.doc.toString();
+  const filePath = activePath;
+  const doc = documents.get(filePath);
+  if (!doc) return;
+  const epoch = workspaceEpoch;
+  const contentSnapshot = editor.state.doc.toString();
+  doc.content = contentSnapshot;
   try {
-    await desktop.writeFile(activePath, doc.content);
-    doc.savedContent = doc.content;
+    await desktop.writeFile(filePath, contentSnapshot);
+    if (epoch !== workspaceEpoch || documents.get(filePath) !== doc) return;
+    doc.savedContent = contentSnapshot;
     renderTabs();
-    activeFileStatus.textContent = activePath;
+    if (activePath === filePath) {
+      activeFileStatus.textContent = filePath + (isDirty(filePath) ? " · Sin guardar" : "");
+    }
     setStatus("Archivo guardado");
   } catch (error) {
-    setStatus(error.message, true);
+    if (epoch === workspaceEpoch) setStatus(error.message, true);
   }
 }
 
@@ -166,12 +176,13 @@ function closeTab(filePath) {
   renderTabs();
 }
 
-async function renderDirectory(relativePath, parentElement) {
+async function renderDirectory(relativePath, parentElement, epoch = workspaceEpoch) {
   let entries;
   try {
     entries = await desktop.listDirectory(relativePath);
+    if (epoch !== workspaceEpoch) return;
   } catch (error) {
-    setStatus(error.message, true);
+    if (epoch === workspaceEpoch) setStatus(error.message, true);
     return;
   }
   for (const entry of entries) {
@@ -196,7 +207,7 @@ async function renderDirectory(relativePath, parentElement) {
         const children = document.createElement("div");
         children.className = "tree-children";
         parentElement.append(children);
-        await renderDirectory(entry.path, children);
+        await renderDirectory(entry.path, children, epoch);
       }
     } else {
       row.addEventListener("click", () => openFile(entry.path));
@@ -206,8 +217,9 @@ async function renderDirectory(relativePath, parentElement) {
 
 async function refreshTree() {
   if (!workspace) return;
+  const epoch = workspaceEpoch;
   treeElement.replaceChildren();
-  await renderDirectory("", treeElement);
+  await renderDirectory("", treeElement, epoch);
 }
 
 async function openWorkspace() {
@@ -215,6 +227,7 @@ async function openWorkspace() {
   try {
     const selected = await desktop.openWorkspace();
     if (!selected) return;
+    workspaceEpoch += 1;
     workspace = selected;
     documents.clear();
     activePath = null;
