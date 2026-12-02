@@ -1,8 +1,7 @@
-"""NEXARO Router (ADR-0032): clasificación local y elección solo entre modelos instalados."""
-
+"""NEXARO Router: clasificación local, complejidad y selección de modelos instalados."""
 import pytest
 
-from ai_gateway.router import classify_task, select_model
+from ai_gateway.router import analyze_complexity, classify_task, select_model
 
 INSTALLED = [
     {"name": "qwen2.5:3b"},
@@ -16,7 +15,7 @@ INSTALLED = [
     ("message", "task"),
     [
         ("Ayúdame a depurar este código Python", "coding"),
-        ("```\nprint(1)\n```", "coding"),
+        (chr(96) * 3 + "\\nprint(1)\\n" + chr(96) * 3, "coding"),
         ("Redacta un correo formal para pedir una entrevista", "writing"),
         ("Resume este texto en tres frases", "writing"),
         ("Analiza la arquitectura y compara las alternativas", "reasoning"),
@@ -31,20 +30,34 @@ def test_code_wins_over_writing_when_both_appear() -> None:
     assert classify_task("Redacta un script en Python que lea un CSV") == "coding"
 
 
-def test_picks_the_preferred_installed_family() -> None:
+def test_complexity_is_low_for_simple_requests() -> None:
+    assert analyze_complexity("¿Qué es una variable?") == "low"
+
+
+def test_complexity_increases_for_architecture_and_long_requests() -> None:
+    message = "Diseña la arquitectura completa y compara alternativas. " + (
+        "Explica los riesgos y los pasos de implementación. " * 45
+    )
+    assert analyze_complexity(message) in {"high", "very_high"}
+
+
+def test_picks_preferred_installed_family_and_exposes_candidates() -> None:
     routing = select_model("Corrige este script Python", INSTALLED)
-    assert (routing.task, routing.model, routing.fallback) == ("coding", "qwen2.5-coder:3b", False)
+    assert (routing.task, routing.model, routing.fallback) == (
+        "coding", "qwen2.5-coder:3b", False
+    )
+    assert routing.candidates[0] == routing.model
+    assert all(candidate in {model["name"] for model in INSTALLED} for candidate in routing.candidates)
 
 
-def test_without_a_preferred_model_it_falls_back_to_the_configured_one() -> None:
-    routing = select_model("Corrige este script Python", [{"name": "qwen2.5:3b"}])
+def test_without_preferred_model_it_falls_back_to_configured_one() -> None:
+    routing = select_model("Corrige este script Python", [{"name": "mistral:7b"}])
     assert routing.model is None and routing.fallback
-    assert routing.to_dict("qwen2.5:3b")["model"] == "qwen2.5:3b"
+    assert routing.to_dict("mistral:7b")["model"] == "mistral:7b"
 
 
 def test_override_is_used_only_if_installed() -> None:
     assert select_model("hola", INSTALLED, {"general": "gemma3:4b"}).model == "gemma3:4b"
-    # Configurado pero no instalado: se ignora y siguen las preferencias por familia.
     assert select_model("hola", INSTALLED, {"general": "mistral:7b"}).model == "qwen2.5:3b"
 
 

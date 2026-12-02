@@ -1,10 +1,7 @@
-"""Selección de modelo según la tarea (NEXARO Router, ADR-0032).
+"""Selección local de modelos y análisis de tarea para NEXARO Router (ADR-0032).
 
-Clasifica el mensaje con reglas locales (sin modelo, sin red, sin registrar el texto) y elige,
-entre los modelos INSTALADOS, uno preferido para esa tarea. Si no hay ninguno, devuelve None:
-el gateway usa entonces el modelo configurado con sus respaldos, igual que «Automático».
+La clasificación no llama a otro modelo, no usa red y no registra el texto del usuario.
 """
-
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -13,56 +10,54 @@ from typing import Any, Literal
 from ai_gateway.gateway import model_installed
 
 Task = Literal["coding", "writing", "reasoning", "general"]
-ROUTER_MODEL = "router"  # valor del selector de modelo que activa el router
+Complexity = Literal["low", "medium", "high", "very_high"]
+ROUTER_MODEL = "router"
 ROUTER_TASKS: tuple[Task, ...] = ("coding", "writing", "reasoning", "general")
+ROUTER_COMPLEXITIES: tuple[Complexity, ...] = ("low", "medium", "high", "very_high")
 
-# Orden de evaluación: un mensaje con código es «coding» aunque también pida redactar.
 _PATTERNS: tuple[tuple[Task, re.Pattern[str]], ...] = (
-    (
-        "coding",
-        re.compile(
-            r"```|\b(code|c[oó]digo|coding|program(?:a|ar|aci[oó]n|ming)?|python|javascript|"
-            r"typescript|java|sql|html|css|bug|debug|depura(?:r)?|traceback|script|"
-            r"funci[oó]n|function|api|regex|terminal|powershell|docker|git|linux)\b",
-            re.IGNORECASE,
-        ),
-    ),
-    (
-        "writing",
-        re.compile(
-            r"\b(write|rewrite|redact[ae]?|redactar|draft|borrador|email|correo|carta|letter|"
-            r"art[ií]culo|article|essay|ensayo|resume|resumir|resumen|summary|summarize|"
-            r"traduc(?:e|ir)|translate|corrige el texto|proofread|tono|tone)\b",
-            re.IGNORECASE,
-        ),
-    ),
-    (
-        "reasoning",
-        re.compile(
-            r"\b(analy[sz]e|analysis|anali[zc]a(?:r)?|an[aá]lisis|compar(?:e|a|ar)|"
-            r"eval[uú]a(?:r)?|evaluate|razona(?:r|miento)?|reason|estrategia|strategy|"
-            r"arquitectura|architecture|trade-?offs|pros y contras|pros and cons|decisi[oó]n|"
-            r"decision|investiga(?:r)?|research)\b",
-            re.IGNORECASE,
-        ),
-    ),
+    ("coding", re.compile(
+        r"\x60{3}|\b(code|c[oó]digo|coding|program(?:a|ar|aci[oó]n|ming)?|python|javascript|"
+        r"typescript|java|sql|html|css|bug|debug|depura(?:r)?|traceback|script|"
+        r"funci[oó]n|function|api|regex|terminal|powershell|docker|git|linux)\b",
+        re.IGNORECASE,
+    )),
+    ("writing", re.compile(
+        r"\b(write|rewrite|redact[ae]?|redactar|draft|borrador|email|correo|carta|letter|"
+        r"art[ií]culo|article|essay|ensayo|resume|resumir|resumen|summary|summarize|"
+        r"traduc(?:e|ir)|translate|corrige el texto|proofread|tono|tone)\b",
+        re.IGNORECASE,
+    )),
+    ("reasoning", re.compile(
+        r"\b(analy[sz]e|analysis|anali[zc]a(?:r)?|an[aá]lisis|compar(?:e|a|ar)|"
+        r"eval[uú]a(?:r)?|evaluate|razona(?:r|miento)?|reason|estrategia|strategy|"
+        r"arquitectura|architecture|trade-?offs|pros y contras|pros and cons|decisi[oó]n|"
+        r"decision|investiga(?:r)?|research|auditor[ií]a|audit|diseña(?:r)?|design)\b",
+        re.IGNORECASE,
+    )),
 )
-
-# Familias preferidas por tarea, en orden. Se comparan sin la etiqueta («qwen2.5-coder:3b» →
-# «qwen2.5-coder»). Sustituibles por tarea con NEXARO_ROUTER_MODEL_<TAREA>.
 DEFAULT_PREFERENCES: Mapping[Task, tuple[str, ...]] = {
-    "coding": ("qwen2.5-coder", "deepseek-coder", "codellama"),
+    "coding": ("qwen2.5-coder", "deepseek-coder", "codellama", "qwen2.5", "gemma3"),
     "writing": ("llama3.2", "gemma3", "qwen2.5"),
     "reasoning": ("gemma3", "qwen2.5", "llama3.2"),
     "general": ("qwen2.5", "llama3.2", "gemma3"),
 }
+_COMPLEXITY_SIGNALS = re.compile(
+    r"\b(architecture|arquitectura|refactor|migrate|migrar|audit|auditor[ií]a|"
+    r"security|seguridad|integrate|integrar|compare|comparar|trade-?offs|"
+    r"end-to-end|completo|completa|production|producci[oó]n|multi-?step|"
+    r"varios archivos|multiple files|plan de implementaci[oó]n)\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
 class Routing:
     task: Task
-    model: str | None  # None: modelo configurado (con respaldos)
+    model: str | None
     reason: str
+    complexity: Complexity = "low"
+    candidates: tuple[str, ...] = ()
 
     @property
     def fallback(self) -> bool:
@@ -74,14 +69,40 @@ class Routing:
             "model": self.model or default_model,
             "fallback": self.fallback,
             "reason": self.reason,
+            "complexity": self.complexity,
+            "candidates": list(self.candidates),
         }
 
 
 def classify_task(message: str) -> Task:
+    """Clasifica por reglas; el código tiene prioridad sobre redacción."""
     for task, pattern in _PATTERNS:
         if pattern.search(message):
             return task
     return "general"
+
+
+def analyze_complexity(message: str) -> Complexity:
+    """Estimación heurística local; no realiza inferencia ni persiste el prompt."""
+    words = len(message.split())
+    score = 0
+    if words >= 120:
+        score += 1
+    if words >= 350:
+        score += 1
+    if len(re.findall(r"\b(and|y|además|also|then|después|luego)\b", message, re.I)) >= 3:
+        score += 1
+    if message.count(chr(96) * 3) >= 2 or len(message) >= 5000:
+        score += 1
+    if _COMPLEXITY_SIGNALS.search(message):
+        score += 1
+    if score >= 4:
+        return "very_high"
+    if score >= 2:
+        return "high"
+    if score == 1:
+        return "medium"
+    return "low"
 
 
 def _family(name: str) -> str:
@@ -95,15 +116,30 @@ def select_model(
     *,
     task: Task | None = None,
 ) -> Routing:
-    """`overrides`: modelo exacto por tarea (configuración). Solo se usa si está instalado.
-    `task`: la experiencia ya sabe la tarea (Writing: redacción); si no, se clasifica."""
+    """Devuelve candidato principal y alternativas, todos instalados.
+
+    Los overrides por tarea tienen prioridad, pero se ignoran si el modelo no está instalado.
+    La lista de candidatos permite al gateway aplicar fallback automático en una fase posterior.
+    """
     task = task or classify_task(message)
-    names = [str(m["name"]) for m in installed if m.get("name")]
+    complexity = analyze_complexity(message)
+    names = [str(model["name"]) for model in installed if model.get("name")]
     configured = (overrides or {}).get(task)
     if configured and model_installed(configured, installed):
-        return Routing(task, configured, "Modelo configurado para esta tarea.")
+        ordered = [configured, *[name for name in names if name != configured]]
+        return Routing(task, configured, "Modelo configurado para esta tarea.", complexity, tuple(ordered))
+
+    ordered: list[str] = []
     for family in DEFAULT_PREFERENCES[task]:
-        match = next((n for n in names if _family(n) == family), None)
-        if match:
-            return Routing(task, match, "Modelo instalado preferido para esta tarea.")
-    return Routing(task, None, "No hay un modelo preferido instalado: se usa el configurado.")
+        match = next((name for name in names if _family(name) == family), None)
+        if match and match not in ordered:
+            ordered.append(match)
+    if ordered:
+        return Routing(
+            task, ordered[0], "Modelo instalado preferido para esta tarea.",
+            complexity, tuple(ordered),
+        )
+    return Routing(
+        task, None, "No hay un modelo preferido instalado: se usa el configurado.",
+        complexity, (),
+    )
