@@ -48,4 +48,4 @@ Una decisión aceptada no se cambia en silencio: se propone un *DECISION REVIEW*
 | [0041](0041-code-validation-engine.md) | Code Validation & Self-Correction Engine: validación estática, estados honestos, continuidad del router, sandbox con runner | Aceptada |
 | [0042](0042-project-factory-templates.md) | Project Factory: catálogo de plantillas versionadas | Aceptada (primera entrega) |
 | [0043](0043-workspace-broker-patch-engine.md) | Workspace Broker y Patch Engine supervisado | Implementación en revisión |
-| [0044](0044-ai-engineering-patch-engine-sandbox.md) | AI Engineering: cambios controlados y sandbox | Aceptada para implementación inicial |
+| [0044](0044-ai-engineering-patch-engine-sandbox.md) | AI Engineering: cambios controlados y sandbox | Integración IDE en revisión; sandbox pendiente de verificación |
