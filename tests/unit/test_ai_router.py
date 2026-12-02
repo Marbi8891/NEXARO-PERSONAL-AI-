@@ -16,7 +16,7 @@ INSTALLED = [
     ("message", "task"),
     [
         ("Ayúdame a depurar este código Python", "coding"),
-        (chr(96) * 3 + "\\nprint(1)\\n" + chr(96) * 3, "coding"),
+        (chr(96) * 3 + "print(1)" + chr(96) * 3, "coding"),
         ("Redacta un correo formal para pedir una entrevista", "writing"),
         ("Resume este texto en tres frases", "writing"),
         ("Analiza la arquitectura y compara las alternativas", "reasoning"),
@@ -67,3 +67,9 @@ def test_override_is_used_only_if_installed() -> None:
 
 def test_no_installed_models_means_configured_model() -> None:
     assert select_model("Analiza esto", []).model is None
+
+def test_high_complexity_general_request_prefers_reasoning_capable_model() -> None:
+    message = "Please explain the options. " + ("Give detailed context. " * 120)
+    routing = select_model(message, INSTALLED)
+    assert routing.complexity in {"high", "very_high"}
+    assert routing.model == "gemma3:4b"

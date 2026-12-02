@@ -148,8 +148,17 @@ def select_model(
             tuple(ordered),
         )
 
+    preferences = DEFAULT_PREFERENCES[task]
+    if complexity in ("high", "very_high"):
+        preferences = {
+            "coding": DEFAULT_PREFERENCES["coding"],
+            "writing": ("gemma3", "llama3.2", "qwen2.5"),
+            "reasoning": DEFAULT_PREFERENCES["reasoning"],
+            "general": ("gemma3", "qwen2.5", "llama3.2"),
+        }[task]
+
     ordered: list[str] = []
-    for family in DEFAULT_PREFERENCES[task]:
+    for family in preferences:
         match = next((name for name in names if _family(name) == family), None)
         if match and match not in ordered:
             ordered.append(match)
