@@ -154,7 +154,11 @@ def _validate_create(body: Any, settings: RunnerSettings) -> None:
         "NEXARO_SANDBOX_TIMEOUT", "NEXARO_SANDBOX_LINT",
         "HOME", "PYTHONDONTWRITEBYTECODE",
     }
-    if set(values) != allowed or values["HOME"] != "/tmp" or values["PYTHONDONTWRITEBYTECODE"] != "1":
+    if (
+        set(values) != allowed
+        or values["HOME"] != "/tmp"
+        or values["PYTHONDONTWRITEBYTECODE"] != "1"
+    ):
         raise HTTPException(422, "Sandbox environment violates policy")
     if not NONCE.fullmatch(values["NEXARO_SANDBOX_NONCE"]):
         raise HTTPException(422, "Invalid sandbox nonce")
@@ -221,7 +225,9 @@ def create_app(
                 if set(params) - {"all", "filters"}:
                     raise HTTPException(400, "Query not allowed")
                 filters = json.dumps({"label": [f"{LABEL}=1"]})
-                upstream = await client.get("/containers/json", params={"all": "1", "filters": filters})
+                upstream = await client.get(
+                    "/containers/json", params={"all": "1", "filters": filters}
+                )
             elif path == "containers/create" and method == "POST":
                 if set(params) != {"name"} or not CONTAINER_NAME.fullmatch(params["name"]):
                     raise HTTPException(422, "Container name not allowed")
