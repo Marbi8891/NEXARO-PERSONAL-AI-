@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx
-from fastapi import FastAPI, Header, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
 LABEL = "nexaro.sandbox"
@@ -176,7 +176,12 @@ def create_app(
     socket_path = socket_path or os.getenv("DOCKER_BROKER_SOCKET", "/var/run/docker.sock")
     token = token or os.getenv("NEXARO_DOCKER_BROKER_TOKEN", "")
     image = image or os.getenv("NEXARO_CODE_SANDBOX_IMAGE", "nexaro-sandbox-python:1")
-    memory_bytes = memory_bytes or int(os.getenv("NEXARO_CODE_SANDBOX_MEMORY_BYTES", str(512 * 1024**2)))
+    if memory_bytes is None:
+        raw_memory = os.getenv("NEXARO_CODE_SANDBOX_MEMORY_LIMIT", "512m").strip().lower()
+        match = re.fullmatch(r"(\d+)([mg])", raw_memory)
+        if not match:
+            raise ValueError("NEXARO_CODE_SANDBOX_MEMORY_LIMIT no válido")
+        memory_bytes = int(match.group(1)) * (1024**2 if match.group(2) == "m" else 1024**3)
     cpu_nanos = cpu_nanos or int(float(os.getenv("NEXARO_CODE_SANDBOX_CPU_LIMIT", "1")) * 1_000_000_000)
     pids_limit = pids_limit or int(os.getenv("NEXARO_CODE_SANDBOX_PIDS_LIMIT", "64"))
     broker = Broker(
@@ -205,12 +210,15 @@ def create_app(
     async def ping(_: None = None):
         return {"status": "ok"}
 
-    @app.get("/containers/json", dependencies=[__import__("fastapi").Depends(authorize)])
+    @app.get("/containers/json", dependencies=[Depends(authorize)])
     async def list_containers(request: Request):
         params = dict(request.query_params)
         if set(params) - {"all", "filters"} or params.get("all") != "1":
             raise HTTPException(400, "Consulta de contenedores no permitida")
-        filters = json.loads(params.get("filters", "{}"))
+        try:
+            filters = json.loads(params.get("filters", "{}"))
+        except json.JSONDecodeError:
+            raise HTTPException(400, "Filtro no válido") from None
         if filters not in ({}, {"label": [f"{LABEL}=1"]}):
             raise HTTPException(400, "Filtro de contenedores no permitido")
         response = await broker.docker("GET", "/containers/json", params={"all": "1"})
@@ -232,7 +240,13 @@ def create_app(
         params = dict(request.query_params)
         if set(params) != {"name"}:
             raise HTTPException(400, "Parámetros de creación no permitidos")
-        body = await request.json()
+        raw_body = await request.body()
+        if len(raw_body) > 140_000:
+            raise HTTPException(413, "Solicitud demasiado grande")
+        try:
+            body = json.loads(raw_body)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            raise HTTPException(400, "JSON no válido") from None
         broker.validate_create(body, params["name"])
         response = await broker.docker("POST", "/containers/create", params=params, json=body)
         if response.is_success:
@@ -260,7 +274,7 @@ def create_app(
         response = await broker.docker("GET", f"/containers/{container_id}/json")
         if response.is_success:
             data = response.json()
-            if data.get("Image") != broker.image or (data.get("Config", {}).get("Labels") or {}).get(LABEL) != "1":
+            if data.get("Config", {}).get("Image") != broker.image or (data.get("Config", {}).get("Labels") or {}).get(LABEL) != "1":
                 broker.managed.discard(container_id)
                 raise HTTPException(404, "Contenedor no gestionado")
         return await broker.close_response(response)
