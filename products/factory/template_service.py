@@ -1,6 +1,7 @@
 """Instanciación segura de plantillas declarativas de Project Factory."""
 from __future__ import annotations
 
+import keyword
 import os
 import re
 import shutil
@@ -27,6 +28,8 @@ def _package_name(name: str) -> str:
         slug = "new_project"
     if not slug[0].isalpha():
         slug = f"project_{slug}"
+    if keyword.iskeyword(slug):
+        slug = f"{slug}_project"
     return slug
 
 
