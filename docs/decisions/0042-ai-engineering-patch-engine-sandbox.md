@@ -102,7 +102,7 @@ La primera entrega añade el control de propuestas sin habilitar escrituras ni e
 - Cada ruta debe ser relativa, POSIX y normalizada en Unicode NFC. Se rechazan traversal, rutas absolutas, separadores Windows, nombres reservados, rutas duplicadas sin distinguir mayúsculas, `.git`, variantes `.env.*`, directorios de secretos y extensiones de claves/credenciales.
 - Las operaciones `modify` y `delete` requieren el SHA-256 esperado del archivo base. `add` no admite hash base.
 - Se limitan a 25 operaciones, 100.000 caracteres por archivo y 1 MB de contenido total; el JSON serializado también tiene límite.
-- El backend calcula un SHA-256 canónico sobre tarea, operaciones, rutas, hashes base y contenido. La propuesta queda almacenada como inmutable.
+- El backend calcula un SHA-256 canónico ligado al propietario y al proyecto, que cubre tarea, operaciones, rutas, hashes base y contenido. La propuesta queda almacenada como inmutable.
 - El propietario del proyecto puede consultar el contenido propuesto y aprobar enviando el hash exacto. Una aprobación repetida, con hash distinto o sobre una propuesta no pendiente se rechaza.
 - La base de datos comprueba que el proyecto pertenece al mismo propietario y protege la propuesta y los metadatos de aprobación frente a cambios posteriores.
 
