@@ -76,7 +76,7 @@ def begin_pairing(body: PairingStartRequest, request: Request, ctx: Ctx) -> dict
 
 @router.post("/pairings/consume")
 def poll_pairing(body: PairingConsumeRequest, request: Request, ctx: Ctx) -> dict[str, Any]:
-    _validate_desktop_client(request, ctx)
+    _validate_desktop_client(request)
     key = f"desktop-pairing:{client_ip(request)}"
     if ctx.ip_limiter.is_limited(key):
         raise HTTPException(status_code=429, detail="Demasiados intentos. Inténtalo más tarde.")
