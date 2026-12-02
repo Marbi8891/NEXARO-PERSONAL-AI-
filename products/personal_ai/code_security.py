@@ -255,7 +255,11 @@ def analyze_code(source: str, language: str = "python") -> dict[str, Any]:
             seen.add(key)
             unique.append(item)
 
-    risk = max((str(item["severity"]) for item in unique), key=lambda x: _SEVERITY[x], default="none")
+    risk = max(
+        (str(item["severity"]) for item in unique),
+        key=lambda severity: _SEVERITY[severity],
+        default="none",
+    )
     decision = (
         "block_execution"
         if risk in {"critical", "high"}
