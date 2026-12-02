@@ -14,7 +14,9 @@ class FakeDocker:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str]] = []
         self.list_items: list[dict] = []
-        self.inspect_data: dict = {}
+        self.inspect_data: dict = {
+            "Config": {"Image": IMAGE, "Labels": {"nexaro.sandbox": "1"}}
+        }
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.calls.append((request.method, request.url.path))
@@ -155,6 +157,7 @@ def test_rejects_unmanaged_container_id(client, docker):
     )
     assert response.status_code == 404
     assert not any(method == "DELETE" for method, _ in docker.calls)
+
 
 def test_broker_adopts_only_revalidated_sandbox_containers(docker: FakeDocker):
     docker.list_items = [{
