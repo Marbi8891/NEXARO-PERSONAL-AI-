@@ -87,7 +87,11 @@ def _validate_payload(encoded: str) -> None:
         if not path or len(path) > MAX_PATH_CHARS or "\\" in path or "\x00" in path:
             raise HTTPException(422, "Invalid sandbox file path")
         parsed = PurePosixPath(path)
-        if parsed.is_absolute() or any(part in {"", ".", ".."} for part in parsed.parts):
+        if (
+            parsed.is_absolute()
+            or parsed.as_posix() != path
+            or any(part in {"", ".", ".."} for part in parsed.parts)
+        ):
             raise HTTPException(422, "Sandbox paths must be relative and normalized")
         normalized = parsed.as_posix().casefold()
         if normalized in seen:
@@ -95,7 +99,10 @@ def _validate_payload(encoded: str) -> None:
         seen.add(normalized)
         if "\x00" in content:
             raise HTTPException(422, "Sandbox file content contains a NUL byte")
-        size = len(content.encode("utf-8"))
+        try:
+            size = len(content.encode("utf-8"))
+        except UnicodeEncodeError:
+            raise HTTPException(422, "Sandbox file content is not valid UTF-8") from None
         if size > MAX_FILE_BYTES:
             raise HTTPException(413, "Sandbox file exceeds policy")
         total_bytes += size
