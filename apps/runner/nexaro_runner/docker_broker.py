@@ -13,6 +13,7 @@ import json
 import re
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import PurePosixPath
 from typing import Any
 
 import httpx
@@ -26,6 +27,10 @@ CONTAINER_NAME = re.compile(r"^nexaro-sbx-[0-9a-f]{12}$")
 NONCE = re.compile(r"^[0-9a-f]{32}$")
 MAX_BODY = 180_000
 MAX_PAYLOAD = 120_000
+MAX_FILES = 50
+MAX_FILE_BYTES = 80_000
+MAX_TOTAL_FILE_BYTES = 90_000
+MAX_PATH_CHARS = 240
 FIXED_CMD = ["python", "-I", "-B", "/opt/nexaro/run.py"]
 FIXED_USER = "65534:65534"
 FIXED_HOST_CONFIG = {
@@ -59,6 +64,43 @@ def _docker_client(transport: httpx.AsyncBaseTransport | None = None) -> httpx.A
         transport=transport or httpx.AsyncHTTPTransport(uds="/var/run/docker.sock"),
         timeout=30,
     )
+
+
+def _validate_payload(encoded: str) -> None:
+    if not isinstance(encoded, str) or len(encoded) > MAX_PAYLOAD:
+        raise HTTPException(422, "Sandbox payload exceeds policy")
+    try:
+        decoded = base64.b64decode(encoded, validate=True)
+        files = json.loads(decoded)
+    except (ValueError, TypeError, binascii.Error):
+        raise HTTPException(422, "Invalid sandbox payload") from None
+    if not isinstance(files, list) or not 1 <= len(files) <= MAX_FILES:
+        raise HTTPException(422, "Sandbox payload must contain 1..50 files")
+    seen: set[str] = set()
+    total_bytes = 0
+    for item in files:
+        if not isinstance(item, dict) or set(item) != {"path", "content"}:
+            raise HTTPException(422, "Invalid sandbox file entry")
+        path, content = item["path"], item["content"]
+        if not isinstance(path, str) or not isinstance(content, str):
+            raise HTTPException(422, "Sandbox paths and contents must be text")
+        if not path or len(path) > MAX_PATH_CHARS or "\\" in path or "\x00" in path:
+            raise HTTPException(422, "Invalid sandbox file path")
+        parsed = PurePosixPath(path)
+        if parsed.is_absolute() or any(part in {"", ".", ".."} for part in parsed.parts):
+            raise HTTPException(422, "Sandbox paths must be relative and normalized")
+        normalized = parsed.as_posix().casefold()
+        if normalized in seen:
+            raise HTTPException(422, "Duplicate sandbox file path")
+        seen.add(normalized)
+        if "\x00" in content:
+            raise HTTPException(422, "Sandbox file content contains a NUL byte")
+        size = len(content.encode("utf-8"))
+        if size > MAX_FILE_BYTES:
+            raise HTTPException(413, "Sandbox file exceeds policy")
+        total_bytes += size
+        if total_bytes > MAX_TOTAL_FILE_BYTES:
+            raise HTTPException(413, "Sandbox files exceed total size policy")
 
 
 def _validate_create(body: Any, settings: RunnerSettings) -> None:
@@ -110,15 +152,13 @@ def _validate_create(body: Any, settings: RunnerSettings) -> None:
         raise HTTPException(422, "Invalid sandbox nonce")
     if values["NEXARO_SANDBOX_LINT"] not in {"0", "1"}:
         raise HTTPException(422, "Invalid lint flag")
-    try:
-        timeout = int(values["NEXARO_SANDBOX_TIMEOUT"])
-        payload = values["NEXARO_SANDBOX_PAYLOAD"]
-        decoded = base64.b64decode(payload, validate=True)
-        json.loads(decoded)
-    except (ValueError, TypeError, binascii.Error):
-        raise HTTPException(422, "Invalid sandbox payload or timeout") from None
-    if not 1 <= timeout <= settings.max_timeout_seconds or len(payload) > MAX_PAYLOAD:
-        raise HTTPException(422, "Sandbox payload or timeout exceeds policy")
+    timeout_text = values["NEXARO_SANDBOX_TIMEOUT"]
+    if not timeout_text.isascii() or not timeout_text.isdigit():
+        raise HTTPException(422, "Invalid sandbox timeout")
+    timeout = int(timeout_text)
+    _validate_payload(values["NEXARO_SANDBOX_PAYLOAD"])
+    if not 1 <= timeout <= settings.max_timeout_seconds:
+        raise HTTPException(422, "Sandbox timeout exceeds policy")
 
 
 def create_app(
@@ -166,6 +206,8 @@ def create_app(
         parts = path.split("/")
         method = request.method
         params = dict(request.query_params)
+        if len(request.query_params.multi_items()) != len(params):
+            raise HTTPException(400, "Duplicate query parameters are not allowed")
         async with _docker_client(transport) as client:
             if path == "containers/json" and method == "GET":
                 if set(params) - {"all", "filters"}:
