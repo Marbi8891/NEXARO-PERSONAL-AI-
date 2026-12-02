@@ -48,9 +48,7 @@ async def collect(ctx: AppContext, days: int) -> dict[str, Any]:
     # None: no se sabe (el proveedor no informa o no respondió), no «no está cargado».
     loaded: set[str] | None = None
     if capability_inventory is not None and capability_inventory.get("loaded_available"):
-        loaded = {
-            name for name, model in capability_models.items() if model.get("loaded") is True
-        }
+        loaded = {name for name, model in capability_models.items() if model.get("loaded") is True}
     elif capability_inventory is None:
         lister = getattr(provider, "loaded_models", None)
         if lister is not None:
@@ -69,8 +67,10 @@ async def collect(ctx: AppContext, days: int) -> dict[str, Any]:
     models = []
     for name in names:
         meta = installed.get(name, {})
-        found = capability_models.get(name) if capability_inventory is not None else (
-            details.get(name) if details else None
+        found = (
+            capability_models.get(name)
+            if capability_inventory is not None
+            else (details.get(name) if details else None)
         )
         declared: dict[str, Any] = found if isinstance(found, dict) else {}
         configs = configured.get(name, [])
