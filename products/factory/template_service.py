@@ -6,6 +6,7 @@ import re
 import shutil
 import sqlite3
 import tempfile
+import uuid
 from pathlib import Path
 from typing import Any
 
@@ -92,8 +93,9 @@ def instantiate_template(
         db.execute(
             """INSERT INTO factory_template_instantiations
                (id, workspace_id, owner_user_id, template_id, template_version, template_checksum)
-               VALUES (lower(hex(randomblob(16))), ?, ?, ?, ?, ?)""",
+               VALUES (?, ?, ?, ?, ?, ?)""",
             (
+                str(uuid.uuid4()),
                 workspace["id"],
                 user_id,
                 template.template_id,
