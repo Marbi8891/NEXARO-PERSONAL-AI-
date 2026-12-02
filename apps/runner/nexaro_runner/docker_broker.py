@@ -5,6 +5,7 @@ valida la especificación completa antes de permitir crear un contenedor.
 """
 from __future__ import annotations
 
+import asyncio
 import base64
 import binascii
 import hmac
@@ -114,7 +115,7 @@ def _validate_create(body: Any, settings: RunnerSettings) -> None:
         payload = values["NEXARO_SANDBOX_PAYLOAD"]
         decoded = base64.b64decode(payload, validate=True)
         json.loads(decoded)
-    except (ValueError, TypeError, binascii.Error, json.JSONDecodeError):
+    except (ValueError, TypeError, binascii.Error):
         raise HTTPException(422, "Invalid sandbox payload or timeout") from None
     if not 1 <= timeout <= settings.max_timeout_seconds or len(payload) > MAX_PAYLOAD:
         raise HTTPException(422, "Sandbox payload or timeout exceeds policy")
@@ -130,6 +131,8 @@ def create_app(
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
 
+    create_lock = asyncio.Lock()
+
     app = FastAPI(title="nexaro-docker-broker", docs_url=None, redoc_url=None,
                   openapi_url=None, lifespan=lifespan)
 
@@ -144,8 +147,10 @@ def create_app(
         response = await client.get(f"/containers/{container_id}/json")
         if response.status_code != 200:
             raise HTTPException(404, "Container not found")
-        labels = (response.json().get("Config") or {}).get("Labels") or {}
-        if labels.get(LABEL) != "1":
+        details = response.json()
+        labels = (details.get("Config") or {}).get("Labels") or {}
+        name = str(details.get("Name") or "").lstrip("/")
+        if labels.get(LABEL) != "1" or not CONTAINER_NAME.fullmatch(name):
             raise HTTPException(404, "Container not found")
 
     @app.get("/health")
@@ -171,8 +176,13 @@ def create_app(
                 if set(params) != {"name"} or not CONTAINER_NAME.fullmatch(params["name"]):
                     raise HTTPException(422, "Container name not allowed")
                 content_length = request.headers.get("content-length")
-                if content_length and int(content_length) > MAX_BODY:
-                    raise HTTPException(413, "Request too large")
+                if content_length:
+                    try:
+                        declared_length = int(content_length)
+                    except ValueError:
+                        raise HTTPException(400, "Invalid Content-Length") from None
+                    if declared_length < 0 or declared_length > MAX_BODY:
+                        raise HTTPException(413, "Request too large")
                 raw = await request.body()
                 if len(raw) > MAX_BODY:
                     raise HTTPException(413, "Request too large")
@@ -181,7 +191,17 @@ def create_app(
                 except ValueError:
                     raise HTTPException(400, "Invalid JSON") from None
                 _validate_create(body, config)
-                upstream = await client.post("/containers/create", params={"name": params["name"]}, json=body)
+                async with create_lock:
+                    filters = json.dumps({"label": [f"{LABEL}=1"]})
+                    existing = await client.get(
+                        "/containers/json", params={"all": "1", "filters": filters}
+                    )
+                    existing.raise_for_status()
+                    if len(existing.json()) >= config.max_concurrent:
+                        raise HTTPException(429, "Sandbox capacity reached")
+                    upstream = await client.post(
+                        "/containers/create", params={"name": params["name"]}, json=body
+                    )
             elif len(parts) == 3 and parts[0] == "containers":
                 container_id, action = parts[1], parts[2]
                 await owned(client, container_id)
