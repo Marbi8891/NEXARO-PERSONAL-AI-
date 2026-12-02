@@ -41,6 +41,7 @@ from nexaro_core.config import Settings, get_settings
 from nexaro_core.database import Database
 from nexaro_core.observability import RequestMetrics, configure_logging, request_id_var
 from nexaro_core.security import ConcurrencyGuard, RateLimiter
+from products.agent_runtime.execution import recover_interrupted_operations
 from products.personal_ai.service import PersonalAIService
 
 logger = logging.getLogger("nexaro")
@@ -146,6 +147,10 @@ def create_app(
         database.ensure_parent()
         try:
             migrate(database)
+            with database.connect() as db:
+                recovered = recover_interrupted_operations(db)
+                if recovered:
+                    logger.warning("agent_operations_interrupted recovered=%s", recovered)
         except Exception:
             # No se arranca con un esquema a medias ni se silencia el fallo.
             logger.exception("Fallo en la migración; se aborta el arranque")
