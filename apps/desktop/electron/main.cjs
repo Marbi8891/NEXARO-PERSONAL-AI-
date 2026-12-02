@@ -322,10 +322,13 @@ async function proposeRemotePatch(event, workspaceId, summary, operation) {
     throw new Error("El contenido del archivo no es válido.");
   }
   if (
-    operation.operation === "modify" &&
+    ["modify", "delete"].includes(operation.operation) &&
     !/^[a-f0-9]{64}$/.test(operation.base_sha256 || "")
   ) {
     throw new Error("Falta el hash del archivo original.");
+  }
+  if (operation.operation === "add" && operation.base_sha256 != null) {
+    throw new Error("Un archivo nuevo no puede tener hash base.");
   }
   const contentHash = operation.operation === "delete"
     ? null
