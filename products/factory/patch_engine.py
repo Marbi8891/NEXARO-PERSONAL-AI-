@@ -131,6 +131,12 @@ def _canonical(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
+def _workspace_paths_overlap(first: str, second: str) -> bool:
+    left = unicodedata.normalize("NFC", first).casefold().rstrip("/")
+    right = unicodedata.normalize("NFC", second).casefold().rstrip("/")
+    return left == right or left.startswith(right + "/") or right.startswith(left + "/")
+
+
 def _safe_relative_path(value: Any) -> str:
     if not isinstance(value, str) or not value or len(value) > 240:
         raise PatchError("Ruta no válida")
@@ -262,12 +268,13 @@ def create_workspace(
         path = _workspace_path(root, relative)
         path.mkdir(parents=False, exist_ok=False)
         created_directory = True
-    if db.execute(
-        "SELECT 1 FROM factory_workspaces WHERE relative_path = ?", (relative,)
-    ).fetchone():
+    registered_paths = db.execute(
+        "SELECT relative_path FROM factory_workspaces"
+    ).fetchall()
+    if any(_workspace_paths_overlap(relative, row["relative_path"]) for row in registered_paths):
         if created_directory:
             path.rmdir()
-        raise PatchError("El directorio ya está registrado como workspace")
+        raise PatchError("El directorio se solapa con otro workspace registrado")
     try:
         db.execute(
             """INSERT INTO factory_workspaces
