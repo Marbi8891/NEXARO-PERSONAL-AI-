@@ -438,3 +438,27 @@ def test_descriptor_writes_reject_symlink_parent_and_create_nested_directories(
     written, mode = patch_engine._read_workspace_file_at(root, "owner", "src/main.py")
     assert written == b"safe = True\\n"
     assert mode == 0o644
+
+
+def test_workspace_listing_uses_no_follow_directory_descriptors(
+    logged_in: Any, settings: Any
+) -> None:
+    ana = logged_in("patch-listing-symlink@example.com")
+    workspace = create_workspace(ana)
+    workspace_path = settings.workspace_root / workspace["relative_path"]
+    outside = settings.workspace_root.parent / "outside-listing"
+    outside.mkdir(exist_ok=True)
+    (outside / "private.txt").write_text("private", encoding="utf-8")
+    link = workspace_path / "linked"
+    try:
+        link.symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("el sistema no permite crear enlaces simbólicos en esta ejecución")
+
+    listing = ana.get(f"{BASE}/{workspace['id']}/files")
+    assert listing.status_code == 200, listing.text
+    assert all(item["path"] != "linked" for item in listing.json()["files"])
+    nested = ana.get(
+        f"{BASE}/{workspace['id']}/files", params={"path": "linked"}
+    )
+    assert nested.status_code == 422
