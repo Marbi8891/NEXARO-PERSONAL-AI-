@@ -176,8 +176,8 @@ def select_model(
         if match and match not in ordered:
             ordered.append(match)
 
-    # Conserva el orden por tarea y añade el resto de modelos instalados como respaldo.
-    ordered.extend(name for name in names if name not in ordered)
+    # Solo se enrutan automáticamente familias preferidas. Si ninguna está instalada,
+    # el gateway conserva su cadena configurada en lugar de elegir por descarte.
     if ordered:
         return Routing(
             task,
