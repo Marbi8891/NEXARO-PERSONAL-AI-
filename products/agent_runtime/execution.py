@@ -341,13 +341,19 @@ class ToolExecutionEngine:
                 )
             if request.tool == "testing" and request.action == "pytest":
                 if not request.approved:
-                    return ToolResult(
-                        OperationStatus.BLOCKED,
-                        "La ejecución de pruebas requiere aprobación explícita.",
-                        None,
-                        ({"kind": "approval_required", "action": "pytest"},),
+                    reason = "La ejecución de pruebas requiere aprobación explícita."
+                    evidence = {"kind": "approval_required", "action": "pytest"}
+                else:
+                    reason = (
+                        "pytest está bloqueado hasta disponer de un sandbox aislado del backend."
                     )
-                return self._command([sys.executable, "-m", "pytest", "-q"], request.action)
+                    evidence = {"kind": "sandbox_not_configured", "action": "pytest"}
+                return ToolResult(
+                    OperationStatus.BLOCKED,
+                    reason,
+                    None,
+                    (evidence,),
+                )
             if request.tool == "testing" and request.action == "ruff":
                 return self._command([sys.executable, "-m", "ruff", "check", "."], request.action)
             # GitHub, Docker, escritura de archivos y terminal genérica no se simulan.
