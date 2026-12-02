@@ -271,9 +271,9 @@ def test_backend_generates_patch_without_writing_until_approval(
     root = settings.workspace_root / workspace_id
     root.mkdir(parents=True, exist_ok=True)
     source = root / "hello.py"
-    source.write_text("print('antes')\n", encoding="utf-8")
+    source.write_text("print('antes')\\n", encoding="utf-8")
 
-    proposed_content = "print('después')\n"
+    proposed_content = "print('después')\\n"
     provider.response_content = (
         '{"summary":"Actualizar saludo","operations":['
         '{"operation":"modify","path":"hello.py","content":'
@@ -289,7 +289,7 @@ def test_backend_generates_patch_without_writing_until_approval(
     patch = response.json()
     assert patch["status"] == "pending_approval"
     assert patch["patch"]["schema_version"] == 1
-    assert source.read_text(encoding="utf-8") == "print('antes')\n"
+    assert source.read_text(encoding="utf-8") == "print('antes')\\n"
     assert provider.requests[-1].agent == "coder"
 
     approved = ana.post(
