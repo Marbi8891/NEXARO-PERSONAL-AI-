@@ -25,7 +25,11 @@ from nexaro_core.database import begin_write
 from products.factory import assist, patches
 from products.factory import service as svc
 from products.factory.service import EngagementNotFoundError, FactoryValidationError
-from products.factory.patches import PatchSetConflictError, PatchSetNotFoundError, PatchSetValidationError
+from products.factory.patches import (
+    PatchSetConflictError,
+    PatchSetNotFoundError,
+    PatchSetValidationError,
+)
 from products.personal_ai import projects
 from products.personal_ai.projects import ProjectNotFoundError, ProjectValidationError
 from products.writing import documents as writing
