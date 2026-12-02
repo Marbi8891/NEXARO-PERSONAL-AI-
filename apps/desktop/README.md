@@ -52,7 +52,8 @@ El código de emparejamiento caduca a los cinco minutos. La credencial de dispos
 
 ## Límites conocidos
 
-- La autenticación de dispositivo permite emparejar y comprobar la identidad, pero todavía no hay chat ni streaming. Cuando la credencial caduque o sea revocada, habrá que repetir el emparejamiento.
+- La interfaz de chat y streaming dentro del IDE aún no está implementada. El backend ya acepta credenciales de dispositivo en esas rutas con los scopes `chat:write` y `conversations:read`. Cuando la credencial caduque o sea revocada, habrá que repetir el emparejamiento.
+- Los dispositivos solo pueden usar agentes predefinidos y no pueden acceder a proyectos, documentos ni adjuntos. Tampoco pueden renombrar ni borrar conversaciones.
 - La credencial se cifra y descifra exclusivamente en Electron Main. El renderer solo recibe el estado de vinculación; nunca recibe el token ni el verificador.
 - Si `safeStorage` no está disponible o usa el backend `basic_text`, no se permite iniciar el emparejamiento.
 - «Desvincular este equipo» elimina la copia local. Para invalidar también la credencial del servidor hay que revocarla desde Ajustes → Dispositivos conectados en la web.
