@@ -1,8 +1,13 @@
 """Workspace Broker y Patch Engine: aprobación ligada al hash y aplicación desde el backend."""
 import hashlib
+import os
+from pathlib import Path
 from typing import Any
 
 from fastapi.testclient import TestClient
+import pytest
+
+from products.factory import patch_engine
 
 from tests.conftest import HEADERS
 
@@ -171,3 +176,80 @@ def test_patch_rejects_traversal_and_protected_paths(logged_in: Any) -> None:
             headers=HEADERS,
         )
         assert response.status_code == 422, (path, response.text)
+
+
+def test_apply_failure_restores_every_file(
+    logged_in: Any, settings: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ana = logged_in("patch-rollback@example.com")
+    workspace = create_workspace(ana)
+    target = settings.workspace_root / workspace["relative_path"] / "main.py"
+    target.write_text("value = 1\\n", encoding="utf-8")
+    proposed = "value = 2\\n"
+    response = ana.post(
+        f"{BASE}/{workspace['id']}/patches",
+        json={
+            "summary": "Modificar valor",
+            "operations": [{
+                "operation": "modify", "path": "main.py", "content": proposed,
+                "content_sha256": sha(proposed), "base_sha256": sha("value = 1\\n"),
+                "reason": "Prueba de rollback",
+            }],
+        },
+        headers=HEADERS,
+    )
+    patch = response.json()
+    ana.post(
+        f"{BASE}/{workspace['id']}/patches/{patch['id']}/approve",
+        json={"patch_hash": patch["patch_hash"]},
+        headers=HEADERS,
+    )
+    original_replace = os.replace
+    failed = False
+
+    def fail_patch_write(source: Any, destination: Any) -> None:
+        nonlocal failed
+        if Path(source).name.startswith(".nexaro-patch-") and not failed:
+            failed = True
+            raise OSError("simulated disk failure")
+        original_replace(source, destination)
+
+    monkeypatch.setattr(patch_engine.os, "replace", fail_patch_write)
+    applied = ana.post(
+        f"{BASE}/{workspace['id']}/patches/{patch['id']}/apply",
+        json={"patch_hash": patch["patch_hash"]},
+        headers=HEADERS,
+    )
+    assert applied.status_code == 422
+    assert target.read_text(encoding="utf-8") == "value = 1\\n"
+    assert ana.get(f"{BASE}/{workspace['id']}/patches/{patch['id']}").json()["status"] == "failed"
+
+
+def test_workspace_broker_rejects_symlink_targets(
+    logged_in: Any, settings: Any
+) -> None:
+    ana = logged_in("patch-symlink@example.com")
+    workspace = create_workspace(ana)
+    workspace_path = settings.workspace_root / workspace["relative_path"]
+    outside = settings.workspace_root.parent / "outside-secret.txt"
+    outside.write_text("secret = True\\n", encoding="utf-8")
+    link = workspace_path / "linked.py"
+    try:
+        link.symlink_to(outside)
+    except OSError:
+        pytest.skip("el sistema no permite crear enlaces simbólicos en esta ejecución")
+    content = "secret = False\\n"
+    response = ana.post(
+        f"{BASE}/{workspace['id']}/patches",
+        json={
+            "summary": "No debe seguir enlaces",
+            "operations": [{
+                "operation": "modify", "path": "linked.py", "content": content,
+                "content_sha256": sha(content), "base_sha256": sha("secret = True\\n"),
+                "reason": "Prueba de enlace simbólico",
+            }],
+        },
+        headers=HEADERS,
+    )
+    assert response.status_code == 422
+    assert outside.read_text(encoding="utf-8") == "secret = True\\n"
