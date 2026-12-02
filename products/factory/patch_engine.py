@@ -728,22 +728,6 @@ def approve_patch_set(
 
 
 
-def _assert_current(workspace: Path, operation: dict[str, Any]) -> Path:
-    target = _file_path(workspace, operation["path"], allow_missing=True)
-    if operation["operation"] == "add":
-        if target.exists():
-            raise PatchConflictError(
-                f"El archivo apareció después de la aprobación: {operation['path']}"
-            )
-        return target
-    if not target.is_file():
-        raise PatchConflictError(f"El archivo base ya no existe: {operation['path']}")
-    data, _ = _read_regular_file(target, operation["path"])
-    if _sha(data) != operation["base_sha256"]:
-        raise PatchConflictError(f"El archivo cambió después de la aprobación: {operation['path']}")
-    return target
-
-
 def _fsync_directory(path: Path) -> None:
     try:
         descriptor = os.open(path, os.O_RDONLY)
@@ -801,7 +785,6 @@ def apply_patch_set(
         db.commit()
         raise PatchError("La aprobación ha caducado")
     workspace_record = get_workspace(db, user_id, workspace_id)
-    workspace = _workspace_path(root, workspace_record["relative_path"])
     payload = json.loads(row["patch_json"])
     if payload.get("schema_version") != 1:
         raise PatchError("Versión de PatchSet no compatible")
