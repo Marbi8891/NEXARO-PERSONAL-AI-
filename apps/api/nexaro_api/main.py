@@ -67,10 +67,20 @@ CONTENT_SECURITY_POLICY = (
 # Swagger UI necesita recursos externos y scripts en línea: solo fuera de producción.
 CSP_EXEMPT_PATHS = ("/docs", "/redoc", "/openapi.json")
 # CSRF (ADR-0040): las rutas con sesión web exigen Origin permitido también en el router.
-# /api/v1 usa Bearer; el flujo de pairing permite llamadas Electron sin Origin con marcador
-# propio. Aprobación del pairing sigue validando Origin en router; otras rutas desktop no se eximen.
+# /api/v1 usa Bearer. Solo el inicio/consumo de pairing admite Electron sin Origin y con marcador.
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
-ORIGIN_EXEMPT_PREFIXES = ("/api/v1/", "/api/desktop/pairings")
+ORIGIN_EXEMPT_PREFIXES = ("/api/v1/",)
+ORIGINLESS_DESKTOP_PAIRING_PATHS = frozenset(
+    {"/api/desktop/pairings", "/api/desktop/pairings/consume"}
+)
+
+
+def _is_originless_desktop_pairing(request: Request) -> bool:
+    return (
+        request.url.path in ORIGINLESS_DESKTOP_PAIRING_PATHS
+        and request.headers.get("origin") is None
+        and request.headers.get("x-nexaro-desktop") == "1"
+    )
 
 
 def create_app(
@@ -181,6 +191,7 @@ def create_app(
             and path.startswith("/api/")
             and not path.startswith(ORIGIN_EXEMPT_PREFIXES)
             and request.headers.get("origin") not in settings.allowed_origins
+            and not _is_originless_desktop_pairing(request)
         ):
             return JSONResponse({"detail": "Origen no permitido"}, status_code=403)
         return await call_next(request)
