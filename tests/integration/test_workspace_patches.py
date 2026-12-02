@@ -317,3 +317,37 @@ def test_database_keeps_patch_content_immutable_and_requires_approval(
     details = ana.get(f"{BASE}/{workspace['id']}/patches/{patch['id']}")
     assert details.status_code == 200
     assert details.json()["status"] == "pending_approval"
+
+
+def test_workspace_broker_rejects_symlink_parent_directories(
+    logged_in: Any, settings: Any
+) -> None:
+    ana = logged_in("patch-parent-symlink@example.com")
+    workspace = create_workspace(ana)
+    workspace_path = settings.workspace_root / workspace["relative_path"]
+    outside = settings.workspace_root.parent / "outside-workspace"
+    outside.mkdir(exist_ok=True)
+    target = outside / "should-not-exist.py"
+    link = workspace_path / "linked-dir"
+    try:
+        link.symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("el sistema no permite crear enlaces simbólicos en esta ejecución")
+    content = "value = 1\n"
+    response = ana.post(
+        f"{BASE}/{workspace['id']}/patches",
+        json={
+            "summary": "No debe atravesar directorios enlazados",
+            "operations": [{
+                "operation": "add",
+                "path": "linked-dir/should-not-exist.py",
+                "content": content,
+                "content_sha256": sha(content),
+                "base_sha256": None,
+                "reason": "Prueba de enlace en directorio padre",
+            }],
+        },
+        headers=HEADERS,
+    )
+    assert response.status_code == 422
+    assert not target.exists()
