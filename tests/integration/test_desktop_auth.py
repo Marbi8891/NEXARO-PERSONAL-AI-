@@ -35,6 +35,15 @@ def test_device_pairing_requires_explicit_web_approval_and_is_revocable(
     )
     assert inspected.status_code == 200, inspected.text
     assert inspected.json()["device_name"] == "ThinkPad T490"
+    assert set(inspected.json()["requested_scopes"]) == {
+        "chat:write",
+        "conversations:read",
+        "workspaces:read",
+        "workspaces:write",
+        "patches:propose",
+        "patches:apply",
+        "factory:instantiate",
+    }
 
     pending = electron.post(
         "/api/desktop/pairings/consume",
@@ -74,6 +83,7 @@ def test_device_pairing_requires_explicit_web_approval_and_is_revocable(
     identity = electron.get("/api/desktop/me", headers={"Authorization": f"Bearer {token}"})
     assert identity.status_code == 200
     assert identity.json()["user"]["email"] == "desktop-owner@example.com"
+    assert set(identity.json()["scopes"]) == set(inspected.json()["requested_scopes"])
 
     listed = web.get("/api/desktop/devices")
     assert listed.status_code == 200
