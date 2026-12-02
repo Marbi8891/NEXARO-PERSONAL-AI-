@@ -40,6 +40,16 @@ npm run build
 - Credencial de dispositivo cifrada desde Electron Main con `safeStorage`; en Windows se exige DPAPI.
 - Terminal PowerShell de ejecución manual, limitada a 120 segundos y 1 MB de salida.
 
+## Vincular la cuenta
+
+1. Inicia NEXARO AI Core en el equipo y comprueba que la URL local configurada en el panel responde.
+2. En NEXARO IDE, pulsa «Vincular cuenta».
+3. En la web de NEXARO, abre Ajustes → Dispositivos conectados, introduce el código que muestra el IDE y aprueba el dispositivo.
+4. Vuelve al IDE y pulsa «Comprobar aprobación». El IDE guardará la credencial cifrada y comprobará la identidad.
+5. Para revocar el acceso al servidor, utiliza «Revocar» en Ajustes web. «Desvincular este equipo» solo borra la copia local.
+
+El código de emparejamiento caduca a los cinco minutos. La credencial de dispositivo caduca a los 30 días; no se renueva automáticamente.
+
 ## Límites conocidos
 
 - La autenticación de dispositivo permite emparejar y comprobar la identidad, pero todavía no hay chat ni streaming. Cuando la credencial caduque o sea revocada, habrá que repetir el emparejamiento.
