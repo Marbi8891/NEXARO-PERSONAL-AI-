@@ -23,6 +23,10 @@ class CompletionRequest(BaseModel):
     model_override: str | None = Field(default=None, min_length=1, max_length=200)
     # Candidatos del router automático. No se combinan con model_override (elección manual).
     model_candidates: list[str] | None = Field(default=None, min_length=1, max_length=8)
+    # Contexto de enrutamiento para telemetría estructurada. Nunca contiene el prompt.
+    router_task: str | None = Field(default=None, max_length=20)
+    router_complexity: str | None = Field(default=None, max_length=20)
+    router_reason: str | None = Field(default=None, max_length=200)
     # Solo para el registro de uso; los proveedores los ignoran.
     user_id: str | None = None
     organization_id: str | None = None
