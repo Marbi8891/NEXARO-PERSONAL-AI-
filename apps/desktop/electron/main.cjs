@@ -5,6 +5,7 @@ const { fileURLToPath } = require("node:url");
 const { spawn } = require("node:child_process");
 const { resolveExistingPath, resolveWritePath, writeWorkspaceFileSafely } = require("./workspace-security.cjs");
 const { getGitOverview } = require("./git-service.cjs");
+const { readCoreSettings, saveCoreSettings, checkCoreHealth } = require("./core-service.cjs");
 
 const MAX_FILE_BYTES = 1024 * 1024;
 const MAX_COMMAND_CHARS = 8000;
@@ -92,6 +93,19 @@ function registerWorkspaceHandlers() {
   ipcMain.handle("git:overview", async (event) => {
     assertTrustedSender(event);
     return getGitOverview(requireWorkspace());
+  });
+  ipcMain.handle("core:get-settings", (event) => {
+    assertTrustedSender(event);
+    return readCoreSettings(app.getPath("userData"));
+  });
+  ipcMain.handle("core:set-base-url", async (event, baseUrl) => {
+    assertTrustedSender(event);
+    return saveCoreSettings(app.getPath("userData"), baseUrl);
+  });
+  ipcMain.handle("core:check-health", async (event) => {
+    assertTrustedSender(event);
+    const settings = await readCoreSettings(app.getPath("userData"));
+    return checkCoreHealth(settings.baseUrl);
   });
 }
 
