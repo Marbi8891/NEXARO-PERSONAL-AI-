@@ -86,8 +86,10 @@ def _is_originless_device_request(request: Request) -> bool:
     ):
         return True
     scheme, _, secret = request.headers.get("authorization", "").partition(" ")
-    return path in ORIGINLESS_DEVICE_CHAT_PATHS and scheme.lower() == "bearer" and secret.startswith(
-        "nxr_d_"
+    return (
+        path in ORIGINLESS_DEVICE_CHAT_PATHS
+        and scheme.lower() == "bearer"
+        and secret.startswith("nxr_d_")
     )
 
 
