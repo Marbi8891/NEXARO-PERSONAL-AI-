@@ -245,7 +245,7 @@ def execute_and_record(
          _json(list(result.evidence)), finished, operation_id,
          OperationStatus.RUNNING.value, OperationStatus.SUCCEEDED.value),
     )
-    db.commit()\n    db.commit()
+    db.commit()
     row = db.execute("SELECT * FROM agent_operations WHERE id=?", (operation_id,)).fetchone()
     if row is None:
         raise RuntimeError("No se pudo recuperar la operación registrada")
