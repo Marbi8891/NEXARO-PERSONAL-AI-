@@ -231,7 +231,11 @@ class PersonalAIService:
                 "router_task": routing.get("task") if routing else None,
                 "router_complexity": routing.get("complexity") if routing else None,
                 "router_reason": routing.get("reason") if routing else None,
-                "temperature": temperature if temperature is not None or routing is None else temperature_for_task(routing["task"]),
+                "temperature": (
+                    temperature
+                    if temperature is not None or routing is None
+                    else temperature_for_task(routing["task"])
+                ),
             }
         )
         if summary is not None:
@@ -300,7 +304,11 @@ class PersonalAIService:
                 "router_task": routing.get("task") if routing else None,
                 "router_complexity": routing.get("complexity") if routing else None,
                 "router_reason": routing.get("reason") if routing else None,
-                "temperature": temperature if temperature is not None or routing is None else temperature_for_task(routing["task"]),
+                "temperature": (
+                    temperature
+                    if temperature is not None or routing is None
+                    else temperature_for_task(routing["task"])
+                ),
             }
         )
         if summary is not None:
