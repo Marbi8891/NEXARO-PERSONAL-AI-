@@ -562,3 +562,9 @@ class PatchSetCreateRequest(BaseModel):
 class PatchApprovalRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     patch_hash: str = Field(min_length=64, max_length=64, pattern="^[0-9a-f]{64}$")
+
+
+class TemplateInstantiateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=120)
+    project_id: str | None = Field(default=None, max_length=64)
