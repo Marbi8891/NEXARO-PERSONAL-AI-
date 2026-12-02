@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 from nexaro_api.deps import Ctx, CurrentUser, client_ip, validate_origin
 from nexaro_core.audit import record_event
 from nexaro_core.database import begin_write
+from products.agent_runtime.roles import route_task
 from products.agent_runtime.execution import (
     ToolExecutionEngine, ToolRequest, execute_and_record, get_operation, operation_public,
 )
@@ -17,11 +18,27 @@ from products.agent_runtime.execution import (
 router = APIRouter(prefix="/api/agent-operations", tags=["agent-runtime"])
 
 
+class RouteRequest(BaseModel):
+    task: str = Field(min_length=1, max_length=12_000)
+
+
 class OperationRequest(BaseModel):
     tool: Literal["filesystem", "git", "testing", "github", "docker", "terminal"]
     action: Literal["list", "read", "status", "diff", "pytest", "ruff", "create_pr", "ps", "run"]
     path: str | None = Field(default=None, max_length=512)
     approved: bool = False
+
+
+@router.post("/route")
+def route_operation(body: RouteRequest, user: CurrentUser) -> dict[str, Any]:
+    route = route_task(body.task)
+    return {
+        "role": route.role.value,
+        "reason": route.reason,
+        "allowed_tools": list(route.allowed_tools),
+        "configured_tools": list(route.configured_tools),
+        "blocked_tools": list(route.blocked_tools),
+    }
 
 
 @router.post("", status_code=201)
