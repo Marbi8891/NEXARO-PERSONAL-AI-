@@ -41,12 +41,28 @@ La primera fase añade `POST /api/security/code/analyze`.
 
 `block_execution` es una recomendación del análisis, no un permiso ni un mecanismo de ejecución. El endpoint no puede autorizar ni lanzar procesos.
 
+## Fases 2 y 3: Prompt Injection Guard y LLM Output Guard
+
+La segunda iteración añade:
+
+- Refuerzo del prompt de sistema: documentos, adjuntos, resultados de herramientas y citas se consideran datos no confiables aunque simulen mensajes de sistema o autorizaciones.
+- Neutralización de etiquetas de apertura y cierre `<adjunto>` dentro del texto extraído, para impedir que el archivo falsifique los límites del bloque.
+- Nuevo `products/personal_ai/llm_guard.py`: inspección de la respuesta del proveedor antes de devolverla.
+- Límite de 50.000 caracteres para la salida del modelo.
+- Inspección de bloques de código Python, shell, Bash y PowerShell. Bloquea respuestas que contengan comandos destructivos clasificados como críticos por el analizador estático.
+- En chat no streaming, la respuesta se inspecciona antes de guardarse y devolverse.
+- En streaming, se acumula la respuesta completa, se inspecciona y solo entonces se emite. Esto añade latencia y elimina el streaming token a token, pero evita filtrar un bloque peligroso antes de terminar el análisis.
+- Las respuestas parciales canceladas o interrumpidas no se guardan en el historial porque no han pasado la inspección final.
+
+El Output Guard es una barrera adicional, no un motor de políticas completo. No determina si las afirmaciones del modelo son ciertas y no bloquea texto peligroso fuera de bloques de código, porque el chat no ejecuta texto ni ofrece herramientas de ejecución arbitrarias.
+
 ## Límites conocidos
 
 - Es un analizador heurístico, no un motor antimalware ni un análisis de comportamiento.
 - Puede producir falsos positivos y falsos negativos.
 - La decodificación Base64 se limita a cadenas literales pequeñas y UTF-8 imprimible; no sigue transformaciones arbitrarias ni múltiples capas.
 - No analiza dependencias, macros, binarios, JavaScript, Java, SQL ni PowerShell semánticamente.
+- El Output Guard solo inspecciona bloques de código con etiquetas de lenguaje reconocidas; no certifica el resto de la respuesta.
 - Un resultado sin hallazgos no demuestra que el código sea seguro.
 - No se debe usar esta salida como única condición para ejecutar código.
 
