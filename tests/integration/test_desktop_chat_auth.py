@@ -81,6 +81,28 @@ def test_device_scope_is_checked_for_each_chat_capability(
     assert electron.get("/api/conversations", headers=auth).status_code == 200
 
 
+def test_device_cannot_read_conversations_without_read_scope(
+    logged_in: Factory, app: object, database
+) -> None:
+    web = logged_in("desktop-read-scope@example.com")
+    token, device_id = pair_device(web, app)
+    with database.connect() as db:
+        db.execute(
+            "UPDATE desktop_devices SET scopes = 'chat:write' WHERE id = ?",
+            (device_id,),
+        )
+
+    electron = TestClient(app)
+    auth = {"Authorization": f"Bearer {token}"}
+    created = electron.post(
+        "/api/chat",
+        json={"message": "hola", "agent": "tutor"},
+        headers=auth,
+    )
+    assert created.status_code == 200
+    assert electron.get("/api/conversations", headers=auth).status_code == 403
+
+
 def test_device_cannot_use_custom_agents_projects_documents_or_attachments(
     logged_in: Factory, app: object
 ) -> None:
