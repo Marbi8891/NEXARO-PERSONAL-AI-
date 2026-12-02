@@ -5,6 +5,7 @@ from collections.abc import Callable
 from fastapi.testclient import TestClient
 
 from nexaro_core.database import Database
+from nexaro_core.security.prompt_injection import OUTPUT_BLOCK_MESSAGE
 from products.personal_ai import documents as docs
 from tests.conftest import ORIGIN, FakeProvider, audit_actions
 
@@ -223,3 +224,21 @@ def test_roles_read_but_only_writers_change_documents(
         member.post(path, json={"title": "x", "content": "y"}, headers=HEADERS).status_code == 201
     )
     assert outsider.get(path).status_code == 404  # no revela que existe
+
+
+def test_document_ask_blocks_generated_secret_output(
+    logged_in: Factory, provider: FakeProvider
+) -> None:
+    admin, org = setup_org(logged_in)
+    upload(admin, org, "Notas", "La clave del sistema debe mantenerse privada.")
+    provider.content = "Credencial detectada: sk-" + "A" * 32
+
+    response = admin.post(
+        f"/api/organizations/{org}/documents/ask",
+        json={"question": "¿Cuál es la clave del sistema?"},
+        headers=HEADERS,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["answer"] == OUTPUT_BLOCK_MESSAGE
+    assert "sk-" not in response.text

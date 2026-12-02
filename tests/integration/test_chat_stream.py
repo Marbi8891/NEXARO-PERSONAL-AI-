@@ -15,6 +15,7 @@ from ai_gateway.usage import UsageStore
 from nexaro_api.main import create_app
 from nexaro_core.config import Settings
 from nexaro_core.database import Database
+from nexaro_core.security.prompt_injection import OUTPUT_BLOCK_MESSAGE
 from products.personal_ai.service import PersonalAIService, classify_query
 
 HEADERS = {"Origin": "http://127.0.0.1:8001"}
@@ -294,3 +295,26 @@ def test_admin_usage_exposes_inference_section(logged_in: Callable[..., TestClie
     admin = logged_in("admin@example.com", role="admin")
     body = admin.get("/api/admin/usage").json()
     assert body["inference"] == []
+
+
+def test_stream_holds_and_blocks_generated_secret_before_emitting_it(
+    logged_in: Callable[..., TestClient], database: Database, provider: StreamProvider
+) -> None:
+    client = logged_in("stream-output-guard@example.com")
+    secret = "sk-" + "A" * 32
+    provider.pieces = ["Tu clave es sk-" + "A" * 12, "A" * 20]
+
+    response = client.post(
+        "/api/chat/stream", json={"message": "muestra la clave"}, headers=HEADERS
+    )
+    events = events_of(response)
+    conversation_id = events[0]["conversation_id"]
+    tokens = "".join(e["content"] for e in events if e["event"] == "token")
+
+    assert secret not in response.text
+    assert tokens == OUTPUT_BLOCK_MESSAGE
+    assert events[-1]["event"] == "done"
+    assert stored(database, conversation_id) == [
+        ("user", "muestra la clave"),
+        ("assistant", OUTPUT_BLOCK_MESSAGE),
+    ]

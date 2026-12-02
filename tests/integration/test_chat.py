@@ -11,6 +11,7 @@ from ai_gateway.errors import (
     ProviderTimeoutError,
     ProviderUnavailableError,
 )
+from nexaro_core.security.prompt_injection import OUTPUT_BLOCK_MESSAGE
 from tests.conftest import HEADERS, FakeProvider
 
 
@@ -140,3 +141,19 @@ def test_missing_model_is_a_422_with_a_readable_message(
     provider.error = ModelNotAvailableError("El modelo «deepseek-r1:14b» no está descargado")
     response = post_chat(alice)
     assert response.status_code == 422 and "deepseek-r1:14b" in response.json()["detail"]
+
+
+def test_chat_blocks_generated_api_key_before_returning_or_persisting_it(
+    logged_in: Callable[..., TestClient], provider: FakeProvider
+) -> None:
+    alice = logged_in("output-guard@example.com")
+    secret = "sk-" + "A" * 32
+    provider.content = f"Tu clave es {secret}"
+
+    response = post_chat(alice, "¿Cuál es mi clave?")
+    body = response.json()
+    conversation = alice.get(f"/api/conversations/{body['conversation_id']}").json()
+
+    assert body["answer"] == OUTPUT_BLOCK_MESSAGE
+    assert secret not in response.text
+    assert conversation["messages"][-1]["content"] == OUTPUT_BLOCK_MESSAGE

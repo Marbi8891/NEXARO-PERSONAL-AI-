@@ -18,10 +18,11 @@ from nexaro_api.deps import (
     validate_origin,
 )
 from nexaro_api.schemas import ChatRequest, ConversationRenameRequest
+from nexaro_core.security.prompt_injection import inspect_prompt
 from nexaro_core.audit import record_event
 from nexaro_core.audit.service import Outcome
 from products.personal_ai import attachments, custom_agents, org_agents, projects
-from products.personal_ai.agents import TOOL_PERMISSIONS, public_agents
+from products.personal_ai.agents import AgentToolPolicyError, permission_for_tool, public_agents
 from products.personal_ai.custom_agents import AgentNotFoundError, AgentProfile
 from products.personal_ai.service import ConversationNotFoundError
 
@@ -108,6 +109,7 @@ async def chat(request: Request, body: ChatRequest, user: CurrentUser, ctx: Ctx)
     profile = resolve_agent(ctx, user["id"], body.agent_id)
     document_org = _document_scope(request, ctx, user, body, profile)
     files = await _attachments(ctx, user, body)
+    _sentinel_check(body.message, files)
     lease = acquire_generation(ctx, f"user:{user['id']}")
 
     try:
@@ -147,6 +149,31 @@ async def chat(request: Request, body: ChatRequest, user: CurrentUser, ctx: Ctx)
     return response
 
 
+def _sentinel_check(message: str, files: list[attachments.Attachment] | None) -> None:
+    """Bloquea instrucciones de inyección de alta confianza antes de abrir un turno."""
+    sources = [("user", message)]
+    sources.extend((f"attachment:{item.name}", item.text) for item in (files or []) if item.text)
+    for source, content in sources:
+        result = inspect_prompt(content or "", source=source)
+        if result.decision == "block":
+            # No se registra el contenido ni el fragmento coincidente.
+            import logging
+
+            logging.getLogger("nexaro.sentinel").warning(
+                "prompt_injection_blocked source=%s categories=%s risk=%.2f",
+                "attachment" if source.startswith("attachment:") else source,
+                ",".join(sorted({finding.category for finding in result.findings})),
+                result.risk_score,
+            )
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "Solicitud bloqueada por NEXARO SENTINEL: se ha detectado "
+                    "una instrucción potencialmente maliciosa."
+                ),
+            )
+
+
 def _record_tool(
     request: Request,
     ctx: Ctx,
@@ -177,12 +204,14 @@ def _document_scope(
     miembro con el permiso que exige."""
     if body.document_organization_id is None:
         return None
-    if "documents" not in profile.tools:
-        _record_tool(request, ctx, user, body, "denied", reason="agent_without_tool")
-        raise HTTPException(status_code=403, detail="Este agente no puede consultar documentos")
-    check_org_permission(
-        ctx, request, user, body.document_organization_id, TOOL_PERMISSIONS["documents"]
-    )
+    try:
+        permission = permission_for_tool(profile.tools, "documents")
+    except AgentToolPolicyError as error:
+        _record_tool(request, ctx, user, body, "denied", reason=error.reason)
+        raise HTTPException(
+            status_code=403, detail="Este agente no puede consultar documentos"
+        ) from None
+    check_org_permission(ctx, request, user, body.document_organization_id, permission)
     return body.document_organization_id
 
 
@@ -217,6 +246,7 @@ async def chat_stream(
     profile = resolve_agent(ctx, user["id"], body.agent_id)
     document_org = _document_scope(request, ctx, user, body, profile)
     files = await _attachments(ctx, user, body)
+    _sentinel_check(body.message, files)
     lease = acquire_generation(ctx, f"user:{user['id']}")
     try:
         conversation_id, events = await ctx.personal_ai.open_stream(

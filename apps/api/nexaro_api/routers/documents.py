@@ -20,6 +20,7 @@ from nexaro_api.schemas import DocumentAskRequest, DocumentCreateRequest
 from nexaro_core import files
 from nexaro_core.audit import record_event
 from nexaro_core.database import begin_write
+from nexaro_core.security.prompt_injection import OUTPUT_BLOCK_MESSAGE, inspect_output
 from products.personal_ai import attachments, pdf
 from products.personal_ai import documents as docs
 from products.personal_ai.guard import REFUSAL, restricted_topic
@@ -270,4 +271,9 @@ async def ask(
         raise ai_http_error(exc) from exc
     finally:
         lease.release()
-    return {"answer": result.content, "sources": [_hit(h) for h in hits]}
+    answer = (
+        OUTPUT_BLOCK_MESSAGE
+        if inspect_output(result.content).decision == "block"
+        else result.content
+    )
+    return {"answer": answer, "sources": [_hit(h) for h in hits]}

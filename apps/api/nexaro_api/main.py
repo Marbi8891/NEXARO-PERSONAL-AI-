@@ -34,6 +34,7 @@ from nexaro_api.routers import (
     projects,
     prompts,
     reasoning,
+    security,
     writing,
 )
 from nexaro_core.config import Settings, get_settings
@@ -251,6 +252,7 @@ def create_app(
         writing,
         learning,
         reasoning,
+        security,
         factory,
         career,
     ):
