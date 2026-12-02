@@ -172,7 +172,7 @@ def select_model(
     configured = (overrides or {}).get(task)
 
     if configured and model_installed(configured, installed) and supports_chat(configured):
-        override_order = [configured, *[name for name in names if name != configured]]
+        override_order = [configured, *[name for name in chat_names if name != configured]]
         return Routing(
             task,
             configured,
