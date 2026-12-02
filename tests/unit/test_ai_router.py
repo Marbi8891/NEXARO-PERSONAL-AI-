@@ -68,6 +68,7 @@ def test_override_is_used_only_if_installed() -> None:
 def test_no_installed_models_means_configured_model() -> None:
     assert select_model("Analiza esto", []).model is None
 
+
 def test_high_complexity_general_request_prefers_reasoning_capable_model() -> None:
     message = "Please explain the options. " + ("Give detailed context. " * 120)
     routing = select_model(message, INSTALLED)

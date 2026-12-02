@@ -114,9 +114,7 @@ async def complete_once(
                 project_id=project["id"] if project else None,
                 temperature=temperature,
                 max_output_tokens=max_output_tokens,
-            ).model_copy(
-                update={"model_override": override, "model_candidates": candidates}
-            )
+            ).model_copy(update={"model_override": override, "model_candidates": candidates})
         )
     except PolicyError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -219,7 +219,6 @@ def test_gateway_validates_its_routes() -> None:
         Gateway({"a": StubProvider("a")}, [Route("b", "m")])
 
 
-
 class ModelListingProvider(StubProvider):
     async def list_models(self) -> list[dict[str, str]]:
         return [{"name": "m1"}, {"name": "m2"}, {"name": "m3"}]

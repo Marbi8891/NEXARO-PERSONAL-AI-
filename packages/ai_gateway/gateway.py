@@ -164,9 +164,7 @@ class Gateway:
             # la cadena configurada. También permite respaldos en otros proveedores.
             if candidate_routes:
                 candidate_routes.extend(
-                    route
-                    for route in self._routes
-                    if route not in candidate_routes
+                    route for route in self._routes if route not in candidate_routes
                 )
                 return candidate_routes
         return self._routes

@@ -287,11 +287,15 @@ class PersonalAIService:
             turn.project,
             attachments,
         )
-        override, routing = await self._resolve_model(
+        override, candidates, routing = await self._resolve_model(
             _effective_model(model, turn.model, profile.model), message
         )
         request = request.model_copy(
-            update={"model_override": override, "temperature": temperature}
+            update={
+                "model_override": override,
+                "model_candidates": candidates,
+                "temperature": temperature,
+            }
         )
         if summary is not None:
             await asyncio.to_thread(self._link_attachments, turn.user_message_id, summary)
