@@ -483,7 +483,6 @@ class PersonalAIService:
     ) -> AsyncIterator[dict[str, Any]]:
         parts: list[str] = []
         completed = False  # el proveedor terminó con `chunk.done`
-        cancelled = False  # el cliente cerró el flujo o la tarea se canceló
         metrics: Any = None
         try:
             if routing is not None:  # aditivo: modelo elegido por NEXARO Router (ADR-0032)
@@ -535,7 +534,6 @@ class PersonalAIService:
                     "message": "El modelo cortó la respuesta antes de terminar. Reinténtalo.",
                 }
         except (asyncio.CancelledError, GeneratorExit):
-            cancelled = True
             raise  # la cancelación se propaga siempre
         except (PolicyError, ProviderError) as exc:
             # Causa sin detalles internos (URLs, texto del proveedor): eso queda en los logs.
@@ -545,11 +543,11 @@ class PersonalAIService:
             # Escritura SÍNCRONA a propósito: durante una cancelación, el ámbito cancelado de
             # anyio vuelve a interrumpir cada `await`, y `asyncio.to_thread` dejaría el hilo
             # escribiendo sin que nadie lo espere (escritura huérfana). Es una operación breve.
-            if parts and (completed or cancelled):
-                # Completa, o parcial por cancelación del cliente («Detener», desconexión).
+            if parts and completed:
+                # Solo se guarda la respuesta completa y ya inspeccionada antes de emitirla.
                 self._save_answer(conversation_id, "".join(parts), agent, model)
             else:
-                # Fallo del proveedor, flujo sin `done` o cancelación sin contenido.
+                # Fallo, respuesta incompleta o cancelación: no persistir contenido no inspeccionado.
                 self._discard_turn(conversation_id, turn)
 
     @staticmethod
