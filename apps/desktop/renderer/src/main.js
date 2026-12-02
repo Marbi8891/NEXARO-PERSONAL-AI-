@@ -351,6 +351,132 @@ document.querySelector("#core-connection-form").addEventListener("submit", async
 document.querySelector("#core-check").addEventListener("click", checkCoreConnection);
 initializeCoreConnection();
 
+const deviceStatus = document.querySelector("#device-auth-status");
+const deviceConnectButton = document.querySelector("#device-connect");
+const devicePairingPanel = document.querySelector("#device-pairing");
+const devicePairingCode = document.querySelector("#device-pairing-code");
+const devicePairingExpiry = document.querySelector("#device-pairing-expiry");
+const devicePairingCheck = document.querySelector("#device-pairing-check");
+const devicePairingCancel = document.querySelector("#device-pairing-cancel");
+const deviceDisconnectButton = document.querySelector("#device-disconnect");
+
+function showDevicePairing(visible) {
+  devicePairingPanel.hidden = !visible;
+  deviceConnectButton.hidden = visible;
+}
+
+async function refreshDeviceStatus() {
+  deviceStatus.textContent = "Comprobando cuenta…";
+  deviceConnectButton.hidden = true;
+  deviceDisconnectButton.hidden = true;
+  try {
+    const result = await desktop.getDeviceStatus();
+    if (!result.storageAvailable) {
+      deviceStatus.textContent = result.error || "El almacén seguro del sistema no está disponible.";
+      deviceConnectButton.hidden = true;
+      return;
+    }
+    if (!result.paired) {
+      deviceStatus.textContent = "No hay una cuenta vinculada. La credencial se guardará cifrada con el almacén del sistema.";
+      deviceConnectButton.hidden = false;
+      return;
+    }
+    if (result.authenticated === true) {
+      deviceStatus.textContent = result.email ? "Cuenta vinculada: " + result.email : "Cuenta vinculada y autenticada.";
+      deviceDisconnectButton.hidden = false;
+      return;
+    }
+    if (result.authenticated === false) {
+      deviceStatus.textContent = "La credencial ha caducado o se ha revocado. Vuelve a vincular la cuenta.";
+      deviceConnectButton.hidden = false;
+      deviceDisconnectButton.hidden = false;
+      return;
+    }
+    deviceStatus.textContent = "Credencial guardada. No se pudo comprobar el Core: " + (result.error || "sin conexión");
+    deviceDisconnectButton.hidden = false;
+  } catch (error) {
+    deviceStatus.textContent = error.message;
+    deviceConnectButton.hidden = false;
+    deviceDisconnectButton.hidden = false;
+  }
+}
+
+deviceConnectButton.addEventListener("click", async () => {
+  deviceConnectButton.disabled = true;
+  deviceStatus.textContent = "Iniciando emparejamiento…";
+  try {
+    const result = await desktop.startDevicePairing();
+    devicePairingCode.textContent = result.userCode;
+    const expiry = new Date(result.expiresAt);
+    devicePairingExpiry.textContent = "Caduca a las " + expiry.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) + ".";
+    deviceStatus.textContent = "Solicitud pendiente de aprobación desde la web de NEXARO.";
+    showDevicePairing(true);
+  } catch (error) {
+    deviceStatus.textContent = error.message;
+  } finally {
+    deviceConnectButton.disabled = false;
+  }
+});
+
+devicePairingCheck.addEventListener("click", async () => {
+  devicePairingCheck.disabled = true;
+  deviceStatus.textContent = "Comprobando aprobación…";
+  try {
+    const result = await desktop.pollDevicePairing();
+    if (result.status === "authorized") {
+      showDevicePairing(false);
+      await refreshDeviceStatus();
+    } else if (result.status === "pending") {
+      deviceStatus.textContent = "La solicitud sigue pendiente. Aprueba el código desde Ajustes → Dispositivos conectados en la web.";
+    } else if (result.status === "expired") {
+      showDevicePairing(false);
+      deviceStatus.textContent = "El código ha caducado. Inicia un nuevo emparejamiento.";
+      deviceConnectButton.hidden = false;
+    } else if (result.status === "rejected") {
+      showDevicePairing(false);
+      deviceStatus.textContent = "La solicitud ha sido rechazada. Puedes iniciar otro emparejamiento.";
+      deviceConnectButton.hidden = false;
+    } else {
+      showDevicePairing(false);
+      deviceStatus.textContent = "La solicitud ya no está disponible. Inicia un nuevo emparejamiento.";
+      deviceConnectButton.hidden = false;
+    }
+  } catch (error) {
+    deviceStatus.textContent = error.message;
+  } finally {
+    devicePairingCheck.disabled = false;
+  }
+});
+
+devicePairingCancel.addEventListener("click", async () => {
+  try {
+    await desktop.cancelDevicePairing();
+  } catch (error) {
+    deviceStatus.textContent = error.message;
+  }
+  showDevicePairing(false);
+  await refreshDeviceStatus();
+});
+
+deviceDisconnectButton.addEventListener("click", async () => {
+  const confirmed = window.confirm(
+    "Se eliminará la credencial cifrada de este equipo. La credencial seguirá activa en el servidor hasta que la revoques desde Ajustes → Dispositivos conectados en la web. ¿Continuar?",
+  );
+  if (!confirmed) return;
+  deviceDisconnectButton.disabled = true;
+  try {
+    await desktop.disconnectDevice();
+    showDevicePairing(false);
+    await refreshDeviceStatus();
+  } catch (error) {
+    deviceStatus.textContent = error.message;
+  } finally {
+    deviceDisconnectButton.disabled = false;
+  }
+});
+
+refreshDeviceStatus();
+
 document.querySelector("#open-workspace").addEventListener("click", openWorkspace);
 document.querySelector("#welcome-open").addEventListener("click", openWorkspace);
 document.querySelector("#refresh-tree").addEventListener("click", refreshTree);
