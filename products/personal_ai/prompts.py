@@ -3,7 +3,7 @@
 No contiene el proveedor, el modelo ni la infraestructura: si una pregunta esquiva el filtro de
 `guard`, el modelo no tiene esos datos que revelar."""
 
-from typing import Literal
+from typing import Any, Literal
 
 from products.personal_ai.guard import REFUSAL
 
@@ -119,7 +119,7 @@ SYSTEM_PROMPT = SYSTEM_PROMPT_TEMPLATE.format(refusal=REFUSAL)
 
 
 def build_system_prompt(
-    agent: str = "general", instructions: str = "", project: dict[str, str] | None = None
+    agent: str = "general", instructions: str = "", project: dict[str, Any] | None = None
 ) -> str:
     """Cada agente añade sus reglas al prompt general: identidad, seguridad y confidencialidad
     son las mismas para todos (ADR-0022). Un agente personal añade al final las instrucciones de
