@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sqlite3
 import stat
 import subprocess
@@ -23,6 +24,35 @@ from typing import Any
 MAX_OUTPUT_CHARS = 48_000
 MAX_FILE_BYTES = 256 * 1024
 COMMAND_TIMEOUT_SECONDS = 300
+
+SENSITIVE_PARTS = frozenset(
+    {".aws", ".azure", ".docker", ".gnupg", ".kube", ".ssh", ".terraform"}
+)
+SENSITIVE_NAMES = frozenset(
+    {
+        ".env",
+        ".netrc",
+        ".pypirc",
+        "credentials.json",
+        "secrets.json",
+        "service-account.json",
+        "service_account.json",
+        "token.json",
+        "id_rsa",
+        "id_ed25519",
+        "terraform.tfstate",
+    }
+)
+SENSITIVE_SUFFIXES = (".pem", ".key", ".p12", ".pfx", ".tfstate", ".kdbx", ".jks", ".keystore")
+_SECRET_ASSIGNMENT = re.compile(
+    r"(?i)(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret|authorization)"
+    r"(\s*[:=]\s*)([\"']?)([^\s,;\"']+)"
+)
+_BEARER = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/-]+=*")
+_PRIVATE_KEY = re.compile(
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----",
+    re.DOTALL,
+)
 
 
 class OperationStatus(str, Enum):
@@ -73,7 +103,7 @@ def utc_now() -> str:
 
 
 def init_schema(db: sqlite3.Connection) -> None:
-    """Se invoca desde la migración versionada, no desde cada petición."""
+    """Esquema equivalente a la migración versionada, usado por pruebas unitarias."""
     db.execute(
         """CREATE TABLE agent_operations (
             id TEXT PRIMARY KEY,
@@ -100,17 +130,32 @@ def _json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
+def _redact_output(value: str) -> str:
+    value = _PRIVATE_KEY.sub("[PRIVATE KEY REDACTED]", value)
+    value = _BEARER.sub("Bearer [REDACTED]", value)
+    value = _SECRET_ASSIGNMENT.sub(r"\1\2[REDACTED]", value)
+    return value[:MAX_OUTPUT_CHARS]
+
+
 def _row(row: sqlite3.Row) -> Operation:
     return Operation(
-        id=row["id"], owner_user_id=row["owner_user_id"], tool=row["tool"],
-        parameters=json.loads(row["parameters_json"]), status=OperationStatus(row["status"]),
-        exit_code=row["exit_code"], result=json.loads(row["result_json"]),
-        evidence=json.loads(row["evidence_json"]), created_at=row["created_at"],
-        started_at=row["started_at"], finished_at=row["finished_at"],
+        id=row["id"],
+        owner_user_id=row["owner_user_id"],
+        tool=row["tool"],
+        parameters=json.loads(row["parameters_json"]),
+        status=OperationStatus(row["status"]),
+        exit_code=row["exit_code"],
+        result=json.loads(row["result_json"]),
+        evidence=json.loads(row["evidence_json"]),
+        created_at=row["created_at"],
+        started_at=row["started_at"],
+        finished_at=row["finished_at"],
     )
 
 
-def get_operation(db: sqlite3.Connection, owner_user_id: str, operation_id: str) -> Operation | None:
+def get_operation(
+    db: sqlite3.Connection, owner_user_id: str, operation_id: str
+) -> Operation | None:
     row = db.execute(
         "SELECT * FROM agent_operations WHERE id=? AND owner_user_id=?",
         (operation_id, owner_user_id),
@@ -126,6 +171,13 @@ def _relative_parts(relative: str | None) -> tuple[str, ...]:
     parts = relative.split("/")
     if any(part in ("", ".", "..") for part in parts):
         raise ValueError("La ruta debe ser relativa y no puede contener traversal")
+    if any(
+        part.casefold() in SENSITIVE_PARTS
+        or part.casefold() in SENSITIVE_NAMES
+        or part.casefold().endswith(SENSITIVE_SUFFIXES)
+        for part in parts
+    ):
+        raise ValueError("La ruta apunta a un almacén de secretos o archivo sensible")
     return tuple(parts)
 
 
@@ -199,7 +251,7 @@ class ToolExecutionEngine:
                 os.close(parent_fd)
             return ToolResult(
                 OperationStatus.SUCCEEDED,
-                content[:MAX_OUTPUT_CHARS],
+                _redact_output(content),
                 0,
                 ({"kind": "file_read", "path": request.path, "bytes": len(raw)},),
             )
@@ -207,8 +259,14 @@ class ToolExecutionEngine:
 
     def _command(self, argv: list[str], action: str) -> ToolResult:
         completed = subprocess.run(
-            argv, cwd=self.workspace_root, shell=False, capture_output=True, text=True,
-            encoding="utf-8", errors="replace", timeout=COMMAND_TIMEOUT_SECONDS,
+            argv,
+            cwd=self.workspace_root,
+            shell=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=COMMAND_TIMEOUT_SECONDS,
             env={
                 "PATH": os.environ.get("PATH", ""),
                 "LANG": "C.UTF-8",
@@ -222,12 +280,20 @@ class ToolExecutionEngine:
             },
             check=False,
         )
-        output = (completed.stdout + completed.stderr)[:MAX_OUTPUT_CHARS]
-        evidence = ({"kind": "process", "argv": argv, "cwd": str(self.workspace_root),
-                     "exit_code": completed.returncode},)
+        output = _redact_output(completed.stdout + completed.stderr)
+        evidence = (
+            {
+                "kind": "process",
+                "argv": argv,
+                "cwd": str(self.workspace_root),
+                "exit_code": completed.returncode,
+            },
+        )
         return ToolResult(
             OperationStatus.SUCCEEDED if completed.returncode == 0 else OperationStatus.FAILED,
-            output, completed.returncode, evidence,
+            output,
+            completed.returncode,
+            evidence,
         )
 
     def execute(self, request: ToolRequest) -> ToolResult:
@@ -236,40 +302,70 @@ class ToolExecutionEngine:
                 return self._filesystem(request)
             if request.tool == "git" and request.action == "status":
                 return self._command(
-                    ["git", "-c", "core.fsmonitor=false", "--no-pager", "status", "--short", "--branch"],
+                    [
+                        "git",
+                        "-c",
+                        "core.fsmonitor=false",
+                        "--no-pager",
+                        "status",
+                        "--short",
+                        "--branch",
+                    ],
                     request.action,
                 )
             if request.tool == "git" and request.action == "diff":
                 return self._command(
                     [
-                        "git", "-c", "core.fsmonitor=false", "--no-pager", "diff",
-                        "--no-ext-diff", "--no-textconv", "--",
+                        "git",
+                        "-c",
+                        "core.fsmonitor=false",
+                        "--no-pager",
+                        "diff",
+                        "--no-ext-diff",
+                        "--no-textconv",
+                        "--",
                     ],
                     request.action,
                 )
             if request.tool == "testing" and request.action == "pytest":
                 if not request.approved:
-                    return ToolResult(OperationStatus.BLOCKED,
-                        "La ejecución de pruebas requiere aprobación explícita.", None,
-                        ({"kind": "approval_required", "action": "pytest"},))
+                    return ToolResult(
+                        OperationStatus.BLOCKED,
+                        "La ejecución de pruebas requiere aprobación explícita.",
+                        None,
+                        ({"kind": "approval_required", "action": "pytest"},),
+                    )
                 return self._command([sys.executable, "-m", "pytest", "-q"], request.action)
             if request.tool == "testing" and request.action == "ruff":
                 return self._command([sys.executable, "-m", "ruff", "check", "."], request.action)
             # GitHub, Docker, escritura de archivos y terminal genérica no se simulan.
-            return ToolResult(OperationStatus.BLOCKED,
-                "Herramienta o acción no habilitada en este runtime.", None,
-                ({"kind": "tool_not_configured", "tool": request.tool, "action": request.action},))
+            return ToolResult(
+                OperationStatus.BLOCKED,
+                "Herramienta o acción no habilitada en este runtime.",
+                None,
+                ({"kind": "tool_not_configured", "tool": request.tool, "action": request.action},),
+            )
         except subprocess.TimeoutExpired as exc:
-            output = (str(exc.stdout or "") + str(exc.stderr or ""))[:MAX_OUTPUT_CHARS]
-            return ToolResult(OperationStatus.FAILED, output or "Tiempo de ejecución agotado.",
-                None, ({"kind": "timeout", "seconds": COMMAND_TIMEOUT_SECONDS},))
+            output = _redact_output(str(exc.stdout or "") + str(exc.stderr or ""))
+            return ToolResult(
+                OperationStatus.FAILED,
+                output or "Tiempo de ejecución agotado.",
+                None,
+                ({"kind": "timeout", "seconds": COMMAND_TIMEOUT_SECONDS},),
+            )
         except (OSError, UnicodeError, ValueError) as exc:
-            return ToolResult(OperationStatus.FAILED, str(exc)[:2000], None,
-                ({"kind": "execution_error", "error_type": type(exc).__name__},))
+            return ToolResult(
+                OperationStatus.FAILED,
+                str(exc)[:2000],
+                None,
+                ({"kind": "execution_error", "error_type": type(exc).__name__},),
+            )
 
 
 def execute_and_record(
-    db: sqlite3.Connection, owner_user_id: str, request: ToolRequest,
+    db: sqlite3.Connection,
+    owner_user_id: str,
+    request: ToolRequest,
     engine: ToolExecutionEngine,
 ) -> Operation:
     """Registra antes de ejecutar; el éxito solo se verifica con salida y evidencia reales."""
@@ -278,13 +374,21 @@ def execute_and_record(
     db.execute(
         "INSERT INTO agent_operations(id,owner_user_id,tool,parameters_json,status,created_at) "
         "VALUES(?,?,?,?,?,?)",
-        (operation_id, owner_user_id, request.tool, _json(request.parameters()),
-         OperationStatus.PLANNED.value, created),
+        (
+            operation_id,
+            owner_user_id,
+            request.tool,
+            _json(request.parameters()),
+            OperationStatus.PLANNED.value,
+            created,
+        ),
     )
     db.commit()  # PLANNED sobrevive a una caída antes de iniciar el ejecutor.
     started = utc_now()
-    db.execute("UPDATE agent_operations SET status=?, started_at=? WHERE id=? AND status=?",
-        (OperationStatus.RUNNING.value, started, operation_id, OperationStatus.PLANNED.value))
+    db.execute(
+        "UPDATE agent_operations SET status=?, started_at=? WHERE id=? AND status=?",
+        (OperationStatus.RUNNING.value, started, operation_id, OperationStatus.PLANNED.value),
+    )
     db.commit()  # RUNNING queda durable mientras la herramienta está trabajando.
     result = engine.execute(request)
     finished = utc_now()
@@ -293,8 +397,14 @@ def execute_and_record(
         db.execute(
             "UPDATE agent_operations SET status=?, exit_code=?, result_json=?, evidence_json=? "
             "WHERE id=? AND status=?",
-            (OperationStatus.SUCCEEDED.value, result.exit_code, _json({"output": result.output}),
-             _json(list(result.evidence)), operation_id, OperationStatus.RUNNING.value),
+            (
+                OperationStatus.SUCCEEDED.value,
+                result.exit_code,
+                _json({"output": result.output, "content_trust": "untrusted"}),
+                _json(list(result.evidence)),
+                operation_id,
+                OperationStatus.RUNNING.value,
+            ),
         )
         db.commit()
         # No output text alone can verify an operation: require exit code and structured evidence.
@@ -306,9 +416,16 @@ def execute_and_record(
     db.execute(
         "UPDATE agent_operations SET status=?, exit_code=?, result_json=?, evidence_json=?, "
         "finished_at=? WHERE id=? AND status IN (?,?)",
-        (status.value, result.exit_code, _json({"output": result.output}),
-         _json(list(result.evidence)), finished, operation_id,
-         OperationStatus.RUNNING.value, OperationStatus.SUCCEEDED.value),
+        (
+            status.value,
+            result.exit_code,
+            _json({"output": result.output, "content_trust": "untrusted"}),
+            _json(list(result.evidence)),
+            finished,
+            operation_id,
+            OperationStatus.RUNNING.value,
+            OperationStatus.SUCCEEDED.value,
+        ),
     )
     db.commit()
     row = db.execute("SELECT * FROM agent_operations WHERE id=?", (operation_id,)).fetchone()
@@ -319,24 +436,35 @@ def execute_and_record(
 
 def operation_public(operation: Operation) -> dict[str, Any]:
     return {
-        "operation_id": operation.id, "tool": operation.tool,
-        "parameters": operation.parameters, "status": operation.status.value,
-        "exit_code": operation.exit_code, "result": operation.result,
-        "evidence": operation.evidence, "created_at": operation.created_at,
-        "started_at": operation.started_at, "finished_at": operation.finished_at,
+        "operation_id": operation.id,
+        "tool": operation.tool,
+        "parameters": operation.parameters,
+        "status": operation.status.value,
+        "exit_code": operation.exit_code,
+        "result": operation.result,
+        "evidence": operation.evidence,
+        "created_at": operation.created_at,
+        "started_at": operation.started_at,
+        "finished_at": operation.finished_at,
     }
 
- 
+
 def recover_interrupted_operations(db: sqlite3.Connection) -> int:
-    """Marca como FAILED las operaciones que seguían RUNNING tras reiniciar el backend."""
+    """Marca como FAILED las operaciones que seguían PLANNED/RUNNING tras reiniciar."""
     cursor = db.execute(
         "UPDATE agent_operations SET status=?, result_json=?, evidence_json=?, finished_at=? "
-        "WHERE status=?",
+        "WHERE status IN (?,?)",
         (
             OperationStatus.FAILED.value,
-            _json({"output": "Ejecución interrumpida por el reinicio del backend; requiere revisión."}),
+            _json(
+                {
+                    "output": "Ejecución interrumpida por el reinicio del backend; requiere revisión.",
+                    "content_trust": "untrusted",
+                }
+            ),
             _json([{"kind": "interrupted_on_restart"}]),
             utc_now(),
+            OperationStatus.PLANNED.value,
             OperationStatus.RUNNING.value,
         ),
     )
