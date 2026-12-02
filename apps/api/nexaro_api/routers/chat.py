@@ -80,11 +80,17 @@ def _enforce_device_chat_limits(user: dict[str, Any], body: ChatRequest) -> None
     if user.get("auth_type") != "device":
         return
     if body.agent_id not in AGENTS:
-        raise HTTPException(status_code=403, detail="Las credenciales de escritorio solo pueden usar agentes predefinidos")
+        raise HTTPException(
+            status_code=403,
+            detail="Las credenciales de escritorio solo pueden usar agentes predefinidos",
+        )
     if body.project_id or body.document_organization_id or body.file_ids:
         raise HTTPException(
             status_code=403,
-            detail="Las credenciales de escritorio no pueden acceder a proyectos, documentos ni archivos adjuntos",
+            detail=(
+                "Las credenciales de escritorio no pueden acceder a proyectos, documentos ni "
+                "archivos adjuntos"
+            ),
         )
 
 
