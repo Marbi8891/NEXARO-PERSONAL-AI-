@@ -45,6 +45,33 @@ python C:\Users\pc\NEXARO-PERSONAL-AI-\scripts\quality_eval.py --grade-only C:\U
 Comparar modelos: `--models qwen2.5:3b,llama3.2:3b,gemma3:4b`. Un subconjunto: `--only tutor,documentos`.
 Código de salida 1 si falla algún caso (sirve como puerta de calidad antes de cambiar de modelo).
 
+## Ejecución comparativa unificada
+
+`scripts/model_evaluation.py` combina las dos herramientas anteriores por modelo:
+
+- Descubre los modelos instalados mediante `/api/tags`, salvo que se indiquen con `--models`.
+- Ejecuta los 42 casos de calidad de `quality_eval.py` y el benchmark frío/caliente de `ollama_benchmark.py`.
+- Resume porcentaje de aprobados, latencia, TTFT, tokens/s y carga en frío.
+- Si `psutil` está instalado y el proceso es visible, muestrea CPU y memoria RSS agregadas de los procesos Ollama. Si no puede medirlas, muestra «—».
+- Guarda el detalle original de calidad y benchmark junto con el resumen JSON y el informe Markdown.
+- No cambia el router ni ajusta automáticamente sus preferencias. Los resultados sirven para tomar esa decisión después de revisar las mediciones.
+
+Desde PowerShell, en la raíz del repositorio y con Ollama accesible:
+
+```powershell
+python scripts/model_evaluation.py --output-dir C:\Users\pc\NEXARO-eval --json C:\Users\pc\NEXARO-eval\comparativa.json --report C:\Users\pc\NEXARO-eval\comparativa.md
+```
+
+Por defecto evalúa todos los modelos listados por Ollama, usa el perfil actual y ejecuta tres repeticiones calientes por escenario. La batería completa puede tardar bastante en CPU. Para una primera comprobación:
+
+```powershell
+python scripts/model_evaluation.py --models qwen2.5:3b,gemma3:4b --only tutor,documentos --scenarios corta --runs 1 --output-dir C:\Users\pc\NEXARO-eval
+```
+
+Para ejecutar también los tests del código Python generado, añadir `--run-code`. Requiere Docker y la imagen sandbox ya descargada; el código no se ejecuta en el anfitrión.
+
+La medición de CPU y RAM es observacional y depende de permisos y visibilidad del proceso. RSS no equivale a memoria total del equipo ni a VRAM. Los datos no disponibles se dejan vacíos. El benchmark descarga el modelo de memoria entre las muestras frías y calientes, pero no desinstala ni modifica modelos.
+
 ## Resultados — 2026-11-23, `qwen2.5:3b` en CPU (ThinkPad, Ollama `ollama-local`)
 
 | Métrica | Valor |
