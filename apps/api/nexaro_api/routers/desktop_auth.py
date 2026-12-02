@@ -19,6 +19,17 @@ from nexaro_core.device_auth import (
 router = APIRouter(prefix="/api/desktop", tags=["desktop-auth"])
 
 
+def _validate_desktop_client(request: Request, ctx: Any) -> None:
+    """Acepta llamadas de Electron Main sin Origin, pero exige marcador propio.
+
+    Si el navegador envía Origin, se aplica la allowlist habitual. Las peticiones
+    web de aprobación y revocación siguen usando validate_origin directamente.
+    """
+    if request.headers.get("origin") is None and request.headers.get("x-nexaro-desktop") == "1":
+        return
+    validate_origin(request, ctx)
+
+
 class PairingStartRequest(BaseModel):
     device_name: str = Field(min_length=1, max_length=80)
 
@@ -49,7 +60,7 @@ def _device_identity(request: Request, ctx: Any) -> dict[str, Any]:
 
 @router.post("/pairings", status_code=201)
 def begin_pairing(body: PairingStartRequest, request: Request, ctx: Ctx) -> dict[str, Any]:
-    validate_origin(request, ctx)
+    _validate_desktop_client(request, ctx)
     key = f"desktop-pairing-start:{client_ip(request)}"
     if ctx.ip_limiter.is_limited(key):
         raise HTTPException(status_code=429, detail="Demasiadas solicitudes. Inténtalo más tarde.")
@@ -70,7 +81,7 @@ def begin_pairing(body: PairingStartRequest, request: Request, ctx: Ctx) -> dict
 
 @router.post("/pairings/consume")
 def poll_pairing(body: PairingConsumeRequest, request: Request, ctx: Ctx) -> dict[str, Any]:
-    validate_origin(request, ctx)
+    _validate_desktop_client(request, ctx)
     key = f"desktop-pairing:{client_ip(request)}"
     if ctx.ip_limiter.is_limited(key):
         raise HTTPException(status_code=429, detail="Demasiados intentos. Inténtalo más tarde.")
