@@ -7,8 +7,8 @@ from fastapi import Depends, HTTPException, Request
 from nexaro_api.context import AppContext
 from nexaro_core.api_keys import ApiKeyIdentity, authenticate_api_key
 from nexaro_core.audit import record_event
-from nexaro_core.identity import get_session_user
 from nexaro_core.device_auth import authenticate_device
+from nexaro_core.identity import get_session_user
 from nexaro_core.organizations import Membership, get_membership, has_permission
 from nexaro_core.security import Lease, TooBusy
 
