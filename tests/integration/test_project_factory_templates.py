@@ -8,9 +8,12 @@ from tests.conftest import HEADERS
 BASE = "/api/factory/templates"
 
 
-def test_catalog_is_versioned_and_exposes_a_preview() -> None:
-    templates = TestClient  # keeps this test independent of a logged-in user
-    del templates
+def test_catalog_is_versioned_and_exposes_a_preview(client: TestClient) -> None:
+    response = client.get(BASE)
+    assert response.status_code == 200
+    entries = response.json()["templates"]
+    assert {item["id"] for item in entries} >= {"python-library", "python-cli", "web-static"}
+    assert all(item["version"] == "1.0.0" for item in entries)
 
 
 def test_template_preview_and_instantiation_create_a_workspace(
