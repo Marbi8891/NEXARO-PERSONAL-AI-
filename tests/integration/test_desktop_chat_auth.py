@@ -2,7 +2,10 @@ from collections.abc import Callable
 
 from fastapi.testclient import TestClient
 
-from tests.conftest import HEADERS
+from nexaro_api.main import create_app
+from nexaro_core.identity import create_user
+from tests.conftest import HEADERS, PASSWORD, login
+from tests.integration.test_chat_stream import StreamProvider, events_of
 
 Factory = Callable[..., TestClient]
 DESKTOP_HEADERS = {"X-NEXARO-Desktop": "1"}
@@ -57,6 +60,28 @@ def test_device_can_chat_and_read_its_own_conversations_without_origin(
     detail = electron.get(f"/api/conversations/{conversation_id}", headers=auth)
     assert detail.status_code == 200
     assert [item["role"] for item in detail.json()["messages"]] == ["user", "assistant"]
+
+
+def test_device_token_can_use_streaming_without_origin(settings, database) -> None:
+    app = create_app(settings, chat_provider=StreamProvider())
+    email = "desktop-stream@example.com"
+    with TestClient(app) as web:
+        with database.connect() as db:
+            create_user(db, email, PASSWORD)
+        assert login(web, email).status_code == 200
+        token, _ = pair_device(web, app)
+        electron = TestClient(app)
+        response = electron.post(
+            "/api/chat/stream",
+            json={"message": "hola", "agent": "tutor"},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+
+    assert response.status_code == 200, response.text
+    events = events_of(response)
+    assert events[0]["event"] == "start"
+    assert [event["event"] for event in events][-1] == "done"
+    assert "".join(event["content"] for event in events if event["event"] == "token") == "Hola, mundo"
 
 
 def test_device_scope_is_checked_for_each_chat_capability(
