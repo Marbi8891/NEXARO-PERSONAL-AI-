@@ -119,6 +119,11 @@ def platform_migrations() -> list[Migration]:
             "factory_patch_engine",
             MIGRATIONS_DIR / "sqlite" / "0026_factory_patch_engine.sql",
         ),
+        sql_migration(
+            27,
+            "project_factory_templates",
+            MIGRATIONS_DIR / "sqlite" / "0027_project_factory_templates.sql",
+        ),
     ]
 
 
