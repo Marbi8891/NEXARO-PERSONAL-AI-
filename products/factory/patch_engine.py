@@ -507,6 +507,7 @@ def apply_patch_set(
         raise PatchError("El hash solicitado no coincide con el aprobado")
     if row["expires_at"] < _now():
         db.execute("UPDATE factory_patch_sets SET status = 'expired' WHERE id = ?", (patch_id,))
+        db.commit()
         raise PatchError("La aprobación ha caducado")
     workspace_record = get_workspace(db, user_id, workspace_id)
     workspace = _workspace_path(root, workspace_record["relative_path"])
@@ -520,6 +521,7 @@ def apply_patch_set(
             "UPDATE factory_patch_sets SET status = 'conflict' WHERE id = ?",
             (patch_id,),
         )
+        db.commit()
         raise
     if backup_root.is_symlink():
         raise PatchError("El directorio de copias no puede ser un enlace simbólico")
