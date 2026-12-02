@@ -127,6 +127,31 @@ def _read_regular_file(path: Path, relative: str) -> tuple[bytes, int]:
         os.close(descriptor)
 
 
+def _open_workspace_directory(
+    root: Path, workspace_relative: str, relative_directory: str = ""
+) -> int:
+    """Abre un directorio de workspace sin seguir symlinks en ningún componente."""
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    root.mkdir(parents=True, exist_ok=True)
+    try:
+        current_fd = os.open(root, flags)
+    except OSError as error:
+        raise PatchError("No se pudo abrir de forma segura la raíz de workspaces") from error
+    try:
+        parts = (*workspace_relative.split("/"), *relative_directory.split("/") if relative_directory else ())
+        for part in parts:
+            try:
+                next_fd = os.open(part, flags, dir_fd=current_fd)
+            except OSError as error:
+                raise PatchError("El directorio solicitado no existe o no es seguro") from error
+            os.close(current_fd)
+            current_fd = next_fd
+        return current_fd
+    except Exception:
+        os.close(current_fd)
+        raise
+
+
 def _open_workspace_parent(
     root: Path, workspace_relative: str, relative: str, *, create: bool = False
 ) -> tuple[int, str]:
@@ -362,25 +387,6 @@ def _workspace_path(root: Path, relative: str) -> Path:
     return resolved
 
 
-def _file_path(workspace: Path, relative: str, *, allow_missing: bool) -> Path:
-    current = workspace
-    parts = relative.split("/")
-    for index, part in enumerate(parts):
-        current = current / part
-        if current.is_symlink():
-            raise PatchError("No se permiten enlaces simbólicos en el workspace")
-        if current.exists() and index < len(parts) - 1 and not current.is_dir():
-            raise PatchError("Un componente de la ruta no es un directorio")
-        if not current.exists() and not allow_missing and index == len(parts) - 1:
-            raise PatchConflictError(f"No existe el archivo base: {relative}")
-    resolved = current.resolve(strict=False)
-    try:
-        resolved.relative_to(workspace.resolve(strict=True))
-    except ValueError:
-        raise PatchError("La ruta sale del workspace") from None
-    return resolved
-
-
 def create_workspace(
     db: sqlite3.Connection,
     user_id: str,
@@ -469,36 +475,31 @@ def list_workspace_files(
     relative_directory: str = "",
 ) -> list[dict[str, Any]]:
     record = get_workspace(db, user_id, workspace_id)
-    workspace = _workspace_path(root, record["relative_path"])
-    directory = (
-        workspace
-        if not relative_directory
-        else _file_path(workspace, _safe_relative_path(relative_directory), allow_missing=False)
-    )
-    if not directory.is_dir():
-        raise PatchError("La ruta solicitada no es un directorio")
+    directory_relative = _safe_relative_path(relative_directory) if relative_directory else ""
+    directory_fd = _open_workspace_directory(root, record["relative_path"], directory_relative)
     items: list[dict[str, Any]] = []
-    for child in sorted(
-        directory.iterdir(), key=lambda item: (not item.is_dir(), item.name.casefold())
-    ):
-        if (
-            child.is_symlink()
-            or child.name.casefold() in BLOCKED_COMPONENTS
-            or child.name.casefold().startswith(".env")
-        ):
-            continue
-        relative = child.relative_to(workspace).as_posix()
-        try:
-            _safe_relative_path(relative)
-        except PatchError:
-            continue
-        if child.is_dir():
-            items.append({"path": relative, "kind": "directory"})
-        elif child.is_file():
-            stat = child.stat()
-            items.append({"path": relative, "kind": "file", "size_bytes": stat.st_size})
-        if len(items) >= 500:
-            break
+    try:
+        names = sorted(os.listdir(directory_fd), key=str.casefold)
+        for name in names:
+            if (
+                name.casefold() in BLOCKED_COMPONENTS
+                or name.casefold().startswith(".env")
+            ):
+                continue
+            relative = f"{directory_relative}/{name}" if directory_relative else name
+            try:
+                _safe_relative_path(relative)
+                metadata = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+            except (PatchError, OSError):
+                continue
+            if stat.S_ISDIR(metadata.st_mode):
+                items.append({"path": relative, "kind": "directory"})
+            elif stat.S_ISREG(metadata.st_mode):
+                items.append({"path": relative, "kind": "file", "size_bytes": metadata.st_size})
+            if len(items) >= 500:
+                break
+    finally:
+        os.close(directory_fd)
     return items
 
 
