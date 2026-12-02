@@ -112,7 +112,11 @@ async def complete_once(
                 experience=experience,
                 agent=profile.base_agent,
                 project_id=project["id"] if project else None,
-                temperature=(temperature if temperature is not None or routing is None else temperature_for_task(routing["task"])),
+                temperature=(
+                    temperature
+                    if temperature is not None or routing is None
+                    else temperature_for_task(routing["task"])
+                ),
                 max_output_tokens=max_output_tokens,
             ).model_copy(
                 update={
