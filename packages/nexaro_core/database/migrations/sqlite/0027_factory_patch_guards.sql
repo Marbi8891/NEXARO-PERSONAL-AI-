@@ -1,0 +1,74 @@
+-- Inmutabilidad de PatchSets y transiciones supervisadas (ADR-0043).
+CREATE TRIGGER factory_workspace_owner_update
+BEFORE UPDATE OF owner_user_id, relative_path, project_id ON factory_workspaces
+WHEN NEW.owner_user_id IS NOT OLD.owner_user_id
+    OR NEW.relative_path IS NOT OLD.relative_path
+    OR (
+        NEW.project_id IS NOT NULL
+        AND NOT EXISTS (
+            SELECT 1 FROM projects
+            WHERE id = NEW.project_id AND owner_user_id = NEW.owner_user_id
+        )
+    )
+BEGIN
+    SELECT RAISE(ABORT, 'factory_workspaces: owner, path o project no válido');
+END;
+
+CREATE TRIGGER factory_patch_set_immutable
+BEFORE UPDATE ON factory_patch_sets
+WHEN OLD.id IS NOT NEW.id
+    OR OLD.workspace_id IS NOT NEW.workspace_id
+    OR OLD.owner_user_id IS NOT NEW.owner_user_id
+    OR OLD.task_id IS NOT NEW.task_id
+    OR OLD.summary IS NOT NEW.summary
+    OR OLD.patch_json IS NOT NEW.patch_json
+    OR OLD.patch_hash IS NOT NEW.patch_hash
+    OR OLD.expires_at IS NOT NEW.expires_at
+    OR (
+        OLD.approved_hash IS NULL
+        AND NEW.approved_hash IS NOT NULL
+        AND NOT (
+            OLD.status = 'pending_approval'
+            AND NEW.status = 'approved'
+            AND NEW.approved_hash = NEW.patch_hash
+        )
+    )
+    OR (
+        OLD.approved_hash IS NOT NULL
+        AND NEW.approved_hash IS NOT OLD.approved_hash
+    )
+    OR (
+        OLD.approved_at IS NULL
+        AND NEW.approved_at IS NOT NULL
+        AND NOT (OLD.status = 'pending_approval' AND NEW.status = 'approved')
+    )
+    OR (
+        OLD.approved_at IS NOT NULL
+        AND NEW.approved_at IS NOT OLD.approved_at
+    )
+    OR (
+        OLD.applied_at IS NULL
+        AND NEW.applied_at IS NOT NULL
+        AND NEW.status <> 'applied'
+    )
+    OR (
+        OLD.applied_at IS NOT NULL
+        AND NEW.applied_at IS NOT OLD.applied_at
+    )
+    OR (
+        OLD.failure_reason <> ''
+        AND NEW.failure_reason IS NOT OLD.failure_reason
+    )
+    OR (
+        NEW.failure_reason <> ''
+        AND NEW.status <> 'failed'
+    )
+    OR NOT (
+        OLD.status = NEW.status
+        OR (OLD.status = 'pending_approval' AND NEW.status IN ('approved', 'rejected', 'expired'))
+        OR (OLD.status = 'approved' AND NEW.status IN ('applying', 'conflict', 'expired'))
+        OR (OLD.status = 'applying' AND NEW.status IN ('applied', 'failed'))
+    )
+BEGIN
+    SELECT RAISE(ABORT, 'factory_patch_sets: contenido, aprobación o transición no válida');
+END;
