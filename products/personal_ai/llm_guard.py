@@ -37,7 +37,9 @@ def inspect_model_output(output: str) -> OutputInspection:
     Los ejemplos de comandos en texto normal no se ejecutan y no se bloquean por sí solos.
     """
     if len(output) > MAX_MODEL_OUTPUT_CHARS:
-        return OutputInspection(False, "La respuesta supera el límite de salida.", "OUTPUT-LIMIT-001")
+        return OutputInspection(
+            False, "La respuesta supera el límite de salida.", "OUTPUT-LIMIT-001"
+        )
 
     for match in _FENCE.finditer(output):
         language = _LANGUAGE_MAP.get(match.group(1).lower())
