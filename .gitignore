@@ -65,3 +65,6 @@ coverage/
 
 # Vault de Obsidian por defecto de compose.yaml (notas personales: nunca al repositorio)
 obsidian-vault/
+
+# Workspaces locales (contienen código de proyectos, no versionar por defecto).
+workspaces/
