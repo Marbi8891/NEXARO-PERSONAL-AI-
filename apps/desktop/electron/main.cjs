@@ -4,6 +4,7 @@ const path = require("node:path");
 const { fileURLToPath } = require("node:url");
 const { spawn } = require("node:child_process");
 const { resolveExistingPath, resolveWritePath, writeWorkspaceFileSafely } = require("./workspace-security.cjs");
+const { getGitOverview } = require("./git-service.cjs");
 
 const MAX_FILE_BYTES = 1024 * 1024;
 const MAX_COMMAND_CHARS = 8000;
@@ -87,6 +88,10 @@ function registerWorkspaceHandlers() {
     if (typeof content !== "string" || Buffer.byteLength(content, "utf8") > MAX_FILE_BYTES) throw new Error("El contenido supera el límite de 1 MB.");
     await writeWorkspaceFileSafely(requireWorkspace(), relativePath, content);
     return { saved: true };
+  });
+  ipcMain.handle("git:overview", async (event) => {
+    assertTrustedSender(event);
+    return getGitOverview(requireWorkspace());
   });
 }
 
