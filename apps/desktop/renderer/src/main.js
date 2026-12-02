@@ -614,6 +614,10 @@ async function generatePatchFromPrompt(event) {
   }
   const prompt = patchPrompt.value.trim();
   if (!prompt) return;
+  if ([...documents.keys()].some(isDirty)) {
+    remoteWorkspaceStatus.textContent = "Primero guarda y aprueba los cambios del editor. La IA leerá la versión que está en el backend.";
+    return;
+  }
   const paths = activePath ? [activePath] : [];
   const button = document.querySelector("#patch-generate");
   button.disabled = true;
