@@ -7,6 +7,8 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from nexaro_core.database import begin_write
+
 TOKEN_PREFIX = "nxr_d_"
 PAIRING_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 PAIRING_TTL = timedelta(minutes=5)
@@ -54,6 +56,7 @@ def start_pairing(db: sqlite3.Connection, device_name: str) -> dict[str, Any]:
 
 def approve_pairing(db: sqlite3.Connection, user_id: str, user_code: str) -> dict[str, Any] | None:
     """Aprueba una solicitud pendiente. El código solo puede consumirse una vez."""
+    begin_write(db)
     normalized = "".join(user_code.upper().split())
     if len(normalized) != 8 or any(char not in PAIRING_ALPHABET for char in normalized):
         return None
@@ -84,6 +87,7 @@ def consume_pairing(
     db: sqlite3.Connection, pairing_id: str, verifier: str
 ) -> dict[str, Any]:
     """Consulta estado y, tras aprobación, emite una credencial de dispositivo una sola vez."""
+    begin_write(db)
     row = db.execute(
         "SELECT * FROM desktop_pairings WHERE id = ?", (pairing_id,)
     ).fetchone()
