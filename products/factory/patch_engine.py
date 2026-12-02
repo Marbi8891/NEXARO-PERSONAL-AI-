@@ -198,7 +198,12 @@ def _read_workspace_file_at(
 
 
 def _workspace_file_exists_at(root: Path, workspace_relative: str, relative: str) -> bool:
-    parent_fd, name = _open_workspace_parent(root, workspace_relative, relative)
+    try:
+        parent_fd, name = _open_workspace_parent(root, workspace_relative, relative)
+    except PatchConflictError:
+        # Un padre inexistente equivale a un destino aún no creado. Los symlinks y
+        # otros errores de apertura siguen siendo rechazados por _open_workspace_parent.
+        return False
     try:
         try:
             metadata = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
