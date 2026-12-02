@@ -36,13 +36,28 @@ npm run build
 - Pestañas y guardado con Ctrl+S.
 - Panel Git de solo lectura: estado, resumen de cambios y últimos cinco commits.
 - Configuración y comprobación de salud de NEXARO AI Core en `http://127.0.0.1:8001`.
+- Emparejamiento de cuenta con aprobación desde la web de NEXARO.
+- Credencial de dispositivo cifrada desde Electron Main con `safeStorage`; en Windows se exige DPAPI.
 - Terminal PowerShell de ejecución manual, limitada a 120 segundos y 1 MB de salida.
+
+## Vincular la cuenta
+
+1. Inicia NEXARO AI Core en el equipo y comprueba que la URL local configurada en el panel responde.
+2. En NEXARO IDE, pulsa «Vincular cuenta».
+3. En la web de NEXARO, abre Ajustes → Dispositivos conectados, introduce el código que muestra el IDE y aprueba el dispositivo.
+4. Vuelve al IDE y pulsa «Comprobar aprobación». El IDE guardará la credencial cifrada y comprobará la identidad.
+5. Para revocar el acceso al servidor, utiliza «Revocar» en Ajustes web. «Desvincular este equipo» solo borra la copia local.
+
+El código de emparejamiento caduca a los cinco minutos. La credencial de dispositivo caduca a los 30 días; no se renueva automáticamente.
 
 ## Límites conocidos
 
-- La conexión con NEXARO AI Core se limita a consultar `GET /api/health/live`; todavía no hay chat, streaming ni autenticación desde el IDE.
+- La autenticación de dispositivo permite emparejar y comprobar la identidad, pero todavía no hay chat ni streaming. Cuando la credencial caduque o sea revocada, habrá que repetir el emparejamiento.
+- La credencial se cifra y descifra exclusivamente en Electron Main. El renderer solo recibe el estado de vinculación; nunca recibe el token ni el verificador.
+- Si `safeStorage` no está disponible o usa el backend `basic_text`, no se permite iniciar el emparejamiento.
+- «Desvincular este equipo» elimina la copia local. Para invalidar también la credencial del servidor hay que revocarla desde Ajustes → Dispositivos conectados en la web.
 - La integración Git es de consulta; no permite stage, commit, checkout, push ni pull.
-- La URL de Core se guarda en el directorio de datos de Electron. Solo se admite HTTP en `127.0.0.1`, sin rutas adicionales ni credenciales. No se envían tokens ni datos del workspace.
+- La URL de Core se guarda en el directorio de datos de Electron. Solo se admite HTTP en `127.0.0.1`, sin rutas adicionales ni credenciales. La credencial de dispositivo solo se envía al Core local por loopback; el contenido del workspace no se envía.
 - No incluye LSP, DAP ni instalador.
 - La terminal ejecuta un comando por proceso; no es una PTY interactiva persistente.
 - La terminal es una herramienta manual local. No está expuesta como shell para agentes.
