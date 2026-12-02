@@ -71,7 +71,7 @@ El Output Guard es una barrera adicional, no un motor de políticas completo. No
 La primera parte del Patch Engine está implementada en `products/factory/patches.py` y en las rutas `/api/factory/projects/{project_id}/patchsets`.
 
 - El contrato acepta exclusivamente `add`, `modify` y `delete`; valida rutas relativas POSIX, NFC, nombres reservados, traversal, rutas protegidas, duplicados y límites de tamaño.
-- `modify` y `delete` requieren el SHA-256 del archivo base esperado. El hash canónico de la propuesta cubre el contenido y todas las operaciones.
+- `modify` y `delete` requieren el SHA-256 del archivo base esperado. El hash canónico de la propuesta queda ligado al propietario y al proyecto, y cubre el contenido y todas las operaciones.
 - El registro queda vinculado al propietario del proyecto. El usuario revisa el contenido y aprueba el SHA-256 exacto; la base de datos impide alterar la propuesta o su aprobación.
 - Aprobar no aplica archivos ni autoriza ejecución. Las respuestas incluyen `application_enabled=false` y `execution_enabled=false`.
 
