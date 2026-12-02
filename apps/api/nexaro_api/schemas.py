@@ -361,6 +361,22 @@ class FactorySuggestRequest(BaseModel):
     temperature: float | None = Field(default=None, ge=0.0, le=2.0)
 
 
+class PatchOperationRequest(BaseModel):
+    operation: Literal["add", "modify", "delete"]
+    path: str = Field(min_length=1, max_length=240)
+    expected_sha256: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
+    content: str | None = Field(default=None, max_length=100_000)
+
+
+class PatchSetCreateRequest(BaseModel):
+    task_id: str = Field(min_length=1, max_length=100)
+    operations: list[PatchOperationRequest] = Field(min_length=1, max_length=25)
+
+
+class PatchSetApproveRequest(BaseModel):
+    sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
 # ---------------------------------------------------------------- Career Assistant (ADR-0037)
 # Formas y límites gruesos aquí; normalización, reglas por tipo y propietario en products/career.
 
