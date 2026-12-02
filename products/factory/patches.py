@@ -58,7 +58,11 @@ def _validate_path(value: Any) -> str:
         stem = part.split(".", 1)[0].casefold()
         if stem in _WINDOWS_RESERVED:
             raise PatchSetValidationError("La ruta contiene un nombre reservado")
-        if part.casefold() in _PROTECTED_NAMES or part.casefold().endswith(tuple(_PROTECTED_SUFFIXES)):
+        if (
+            part.casefold() in _PROTECTED_NAMES
+            or part.casefold().startswith(".env.")
+            or part.casefold().endswith(tuple(_PROTECTED_SUFFIXES))
+        ):
             raise PatchSetValidationError("La ruta apunta a un archivo o directorio protegido")
     return str(PurePosixPath(*parts))
 
