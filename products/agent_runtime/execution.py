@@ -430,7 +430,15 @@ def execute_and_record(
         if row is None:
             raise RuntimeError("No se pudo recuperar la operación bloqueada")
         return _row(row)
-    result = engine.execute(request)
+    try:
+        result = engine.execute(request)
+    except Exception as exc:
+        result = ToolResult(
+            OperationStatus.FAILED,
+            "El ejecutor produjo un error interno; consulta el registro del servidor.",
+            None,
+            ({"kind": "unexpected_executor_error", "error_type": type(exc).__name__},),
+        )
     finished = utc_now()
     status = result.status
     if status == OperationStatus.SUCCEEDED:
