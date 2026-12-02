@@ -18,8 +18,8 @@ from nexaro_core.database import Database, begin_write
 from nexaro_core.timeseries import fill_days, last_days
 from products.personal_ai import attachments as att
 from products.personal_ai import documents as docs
-from products.personal_ai import projects
 from products.agent_runtime.context import get_context
+from products.personal_ai import projects
 from products.personal_ai.agents import get_agent
 from products.personal_ai.custom_agents import AgentProfile
 from products.personal_ai.guard import REFUSAL, restricted_topic
