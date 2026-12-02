@@ -623,8 +623,15 @@ def _fsync_directory(path: Path) -> None:
 
 
 def _restore_backup(workspace: Path, backup_dir: Path) -> None:
-    if backup_dir.is_symlink() or not backup_dir.is_dir():
+    if (
+        backup_dir.is_symlink()
+        or backup_dir.parent.is_symlink()
+        or not backup_dir.is_dir()
+    ):
         raise PatchError("El directorio de recuperación no es seguro")
+    files_root = backup_dir / "files"
+    if files_root.is_symlink() or not files_root.is_dir():
+        raise PatchError("El contenido de la copia de recuperación no es seguro")
     manifest_path = backup_dir / "manifest.json"
     if manifest_path.is_symlink() or not manifest_path.is_file():
         raise PatchError("No existe el manifiesto de recuperación del PatchSet")
