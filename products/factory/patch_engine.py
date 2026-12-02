@@ -75,11 +75,13 @@ def _safe_relative_path(value: Any) -> str:
     parts = value.split("/")
     if any(part in {"", ".", ".."} for part in parts):
         raise PatchError("La ruta contiene componentes no permitidos")
-    for part in parts:
+    for index, part in enumerate(parts):
         lower = part.casefold()
+        if lower == ".github" and index + 1 < len(parts) and parts[index + 1].casefold() in {"workflows", "actions"}:
+            raise PatchError("Los workflows y acciones CI están protegidos")
         if lower in BLOCKED_COMPONENTS or lower.startswith(".env"):
             raise PatchError("La ruta apunta a un archivo o directorio protegido")
-        if lower in BLOCKED_FILES or lower in {"id_rsa", "id_ed25519", "credentials.json"}:
+        if lower in BLOCKED_FILES or lower.startswith(("dockerfile.", "compose.", "docker-compose.", "requirements-")) or lower in {"id_rsa", "id_ed25519", "credentials.json"}:
             raise PatchError("La ruta apunta a configuración protegida o credenciales")
         if lower.startswith(("id_rsa.", "id_ed25519.")):
             raise PatchError("La ruta apunta a una clave SSH")
