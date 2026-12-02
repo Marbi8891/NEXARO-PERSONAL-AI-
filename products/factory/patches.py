@@ -97,7 +97,7 @@ def validate_patchset(task_id: Any, operations: Any) -> dict[str, Any]:
             if text is not None:
                 raise PatchSetValidationError("delete no admite contenido")
         else:
-            if not isinstance(text, str) or "\\x00" in text:
+            if not isinstance(text, str) or "\x00" in text:
                 raise PatchSetValidationError("El contenido debe ser texto UTF-8 sin bytes NUL")
             if len(text) > MAX_FILE_CHARS:
                 raise PatchSetValidationError("El contenido de un archivo supera el límite")
