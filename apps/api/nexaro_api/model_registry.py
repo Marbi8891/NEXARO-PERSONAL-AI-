@@ -24,24 +24,40 @@ async def collect(ctx: AppContext, days: int) -> dict[str, Any]:
     for route in routes:
         for model in route.get("installed_models") or []:
             installed.setdefault(_canonical_model(str(model["name"])), model)
+    # Reutiliza la caché TTL del gateway y evita repetir /api/show y /api/ps.
+    capability_loader = getattr(provider, "model_capabilities", None)
+    capability_inventory = await capability_loader() if capability_loader is not None else None
+    capability_models = {
+        _canonical_model(str(model["name"])): model
+        for model in (capability_inventory or {}).get("models", [])
+        if model.get("name")
+    }
+    for name, model in capability_models.items():
+        installed.setdefault(name, model)
+
     # Un mismo modelo puede estar en varias rutas (proveedores distintos): se guardan todas.
     configured: dict[str, list[dict[str, Any]]] = {}
     for route in routes:
         configured.setdefault(_canonical_model(route["model"]), []).append(route)
 
-    details_of = getattr(provider, "model_details", None)
-    details = await details_of(list(installed)) if details_of and installed else None
+    details: dict[str, dict[str, Any] | None] | None = None
+    if capability_inventory is None:
+        details_of = getattr(provider, "model_details", None)
+        details = await details_of(list(installed)) if details_of and installed else None
 
     # None: no se sabe (el proveedor no informa o no respondió), no «no está cargado».
     loaded: set[str] | None = None
-    lister = getattr(provider, "loaded_models", None)
-    if lister is not None:
-        try:
-            found_loaded = await lister()
-        except ProviderError:
-            found_loaded = None
-        if found_loaded is not None:
-            loaded = {_canonical_model(m["name"]) for m in found_loaded}
+    if capability_inventory is not None and capability_inventory.get("loaded_available"):
+        loaded = {name for name, model in capability_models.items() if model.get("loaded") is True}
+    elif capability_inventory is None:
+        lister = getattr(provider, "loaded_models", None)
+        if lister is not None:
+            try:
+                found_loaded = await lister()
+            except ProviderError:
+                found_loaded = None
+            if found_loaded is not None:
+                loaded = {_canonical_model(m["name"]) for m in found_loaded}
 
     usage_by_model: dict[str, list[dict[str, Any]]] = {}
     for row in UsageStore(ctx.database).per_model(days):
@@ -51,7 +67,11 @@ async def collect(ctx: AppContext, days: int) -> dict[str, Any]:
     models = []
     for name in names:
         meta = installed.get(name, {})
-        found = details.get(name) if details else None
+        found = (
+            capability_models.get(name)
+            if capability_inventory is not None
+            else (details.get(name) if details else None)
+        )
         declared: dict[str, Any] = found if isinstance(found, dict) else {}
         configs = configured.get(name, [])
         providers = {r["provider"] for r in usage_by_model.get(name, [])}
@@ -79,4 +99,9 @@ async def collect(ctx: AppContext, days: int) -> dict[str, Any]:
                 "usage": usage_by_model.get(name, []),
             }
         )
-    return {"days": days, "details_available": details is not None, "models": models}
+    details_available = (
+        bool(capability_inventory and capability_inventory.get("details_available"))
+        if capability_inventory is not None
+        else details is not None
+    )
+    return {"days": days, "details_available": details_available, "models": models}

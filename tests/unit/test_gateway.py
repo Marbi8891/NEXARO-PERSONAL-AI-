@@ -217,3 +217,120 @@ def test_gateway_validates_its_routes() -> None:
         Gateway({}, [])
     with pytest.raises(ValueError, match="no registrados"):
         Gateway({"a": StubProvider("a")}, [Route("b", "m")])
+
+
+class ModelListingProvider(StubProvider):
+    async def list_models(self) -> list[dict[str, str]]:
+        return [{"name": "m1"}, {"name": "m2"}, {"name": "m3"}]
+
+
+def test_automatic_router_candidates_fall_back_in_order() -> None:
+    provider = ModelListingProvider("local", ProviderError("m1 failed"))
+    gateway = local_gateway(provider, max_retries=0)
+    result = run(gateway, request(model_candidates=["m1", "m2", "m3"]))
+    assert result.model == "m2"
+    assert [item.model for item in provider.requests] == ["m1", "m2"]
+
+
+def test_manual_model_override_does_not_use_automatic_fallback() -> None:
+    provider = ModelListingProvider("local", ProviderError("manual model failed"))
+    gateway = local_gateway(provider, max_retries=0)
+    with pytest.raises(ProviderError):
+        run(
+            gateway,
+            request(model_override="m2", model_candidates=["m1", "m2", "m3"]),
+        )
+    assert [item.model for item in provider.requests] == ["m2"]
+
+
+def test_router_candidates_skip_models_no_longer_installed() -> None:
+    provider = ModelListingProvider("local")
+    gateway = local_gateway(provider, max_retries=0)
+    result = run(gateway, request(model_candidates=["removed", "m2"]))
+    assert result.model == "m2"
+    assert [item.model for item in provider.requests] == ["m2"]
+
+
+def test_router_telemetry_records_task_complexity_and_fallback_rank(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import logging
+
+    provider = ModelListingProvider("local", ProviderError("primary failed"))
+    gateway = local_gateway(provider, max_retries=0)
+    with caplog.at_level(logging.INFO, logger="ai_gateway.gateway"):
+        result = run(
+            gateway,
+            request(
+                model_candidates=["m1", "m2", "m3"],
+                router_task="coding",
+                router_complexity="high",
+                router_reason="Modelo preferido instalado para esta tarea.",
+            ),
+        )
+
+    assert result.model == "m2"
+    success = next(
+        record for record in caplog.records if getattr(record, "fields", {}).get("status") == "ok"
+    )
+    fields = success.fields
+    assert fields["router_task"] == "coding"
+    assert fields["router_complexity"] == "high"
+    assert fields["router_candidate_count"] == 3
+    assert fields["router_candidate_rank"] == 2
+    assert fields["router_fallback"] is True
+    assert "prompt" not in fields
+
+
+def test_model_capability_inventory_combines_declared_and_loaded_metadata() -> None:
+    class CapabilityProvider(StubProvider):
+        def __init__(self) -> None:
+            super().__init__("local")
+            self.calls = {"list": 0, "show": 0, "loaded": 0}
+
+        async def list_models(self) -> list[dict]:
+            self.calls["list"] += 1
+            return [
+                {
+                    "name": "qwen2.5:3b",
+                    "size_bytes": 1_900,
+                    "parameter_size": "3B",
+                    "quantization": "Q4",
+                }
+            ]
+
+        async def show_model(self, model: str) -> dict:
+            self.calls["show"] += 1
+            assert model == "qwen2.5:3b"
+            return {
+                "context_length": 32768,
+                "capabilities": ["completion", "tools"],
+                "family": "qwen2",
+            }
+
+        async def loaded_models(self) -> list[dict]:
+            self.calls["loaded"] += 1
+            return [{"name": "qwen2.5:3b", "vram_bytes": 0, "expires_at": "never"}]
+
+    provider = CapabilityProvider()
+    gateway = local_gateway(provider)
+
+    async def collect() -> tuple[dict, dict]:
+        first = await gateway.model_capabilities()
+        first["models"][0]["capabilities"].append("mutated")
+        second = await gateway.model_capabilities()
+        return first, second
+
+    first, second = asyncio.run(collect())
+    model = second["models"][0]
+    assert model["context_length"] == 32768
+    assert model["capabilities"] == ["completion", "tools"]
+    assert model["family"] == "qwen2"
+    assert model["loaded"] is True and model["vram_bytes"] == 0
+    assert model["expires_at"] == "never"
+    assert "mutated" in first["models"][0]["capabilities"]
+    assert provider.calls == {"list": 1, "show": 1, "loaded": 1}
+
+    refreshed = asyncio.run(gateway.model_capabilities(refresh=True))
+    assert refreshed["models"][0]["capabilities"] == ["completion", "tools"]
+    assert provider.calls == {"list": 2, "show": 2, "loaded": 2}

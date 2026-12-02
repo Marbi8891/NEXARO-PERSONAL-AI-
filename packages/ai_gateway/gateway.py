@@ -5,6 +5,7 @@ no saben si hablan con un modelo local, con Bedrock o con una cadena de respaldo
 """
 
 import asyncio
+import copy
 import logging
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
@@ -79,6 +80,9 @@ class Gateway:
             name: CircuitBreaker(policy.breaker_threshold, policy.breaker_cooldown_seconds, clock)
             for name in providers
         }
+        self._capabilities_cache: tuple[float, dict[str, Any]] | None = None
+        self._capabilities_lock = asyncio.Lock()
+        self._capabilities_ttl_seconds = 30.0
 
     @property
     def name(self) -> str:
@@ -139,18 +143,35 @@ class Gateway:
         """Rutas de esta petición. Sin modelo elegido: la cadena configurada (con respaldo).
         Con modelo elegido: solo el proveedor principal con ese modelo, comprobado antes."""
         model = request.model_override
-        if model is None:
-            return self._routes
-        provider = self._providers[self.name]
-        lister = getattr(provider, "list_models", None)
-        if lister is None:
-            raise ModelNotAvailableError("El proveedor configurado no permite elegir modelo")
-        installed = await lister()  # ProviderError si el proveedor está caído
-        if not model_installed(model, installed):
-            raise ModelNotAvailableError(
-                f"El modelo «{model}» no está instalado. Elige otro o vuelve a «Automático»."
-            )
-        return [Route(self.name, model)]
+        if model is not None:
+            provider = self._providers[self.name]
+            lister = getattr(provider, "list_models", None)
+            if lister is None:
+                raise ModelNotAvailableError("El proveedor configurado no permite elegir modelo")
+            installed = await lister()  # ProviderError si el proveedor está caído
+            if not model_installed(model, installed):
+                raise ModelNotAvailableError(
+                    f"El modelo «{model}» no está instalado. Elige otro o vuelve a «Automático»."
+                )
+            return [Route(self.name, model)]
+
+        candidates = request.model_candidates
+        if candidates:
+            provider = self._providers[self.name]
+            lister = getattr(provider, "list_models", None)
+            if lister is None:
+                return self._routes
+            installed = await lister()
+            selected = [name for name in candidates if model_installed(name, installed)]
+            candidate_routes = [Route(self.name, name) for name in selected]
+            # Si el modelo desapareció entre la clasificación y la ejecución, se conserva
+            # la cadena configurada. También permite respaldos en otros proveedores.
+            if candidate_routes:
+                candidate_routes.extend(
+                    route for route in self._routes if route not in candidate_routes
+                )
+                return candidate_routes
+        return self._routes
 
     def protected_models(self) -> set[str]:
         """Modelos de las rutas configuradas: no se pueden borrar desde la aplicación."""
@@ -189,14 +210,85 @@ class Gateway:
         models: list[dict[str, Any]] = await handler()
         return models
 
+    async def model_capabilities(self, *, refresh: bool = False) -> dict[str, Any]:
+        """Inventario combinado de modelos y capacidades declaradas por el proveedor.
+
+        Cache TTL de 30 s para evitar /api/tags, /api/show y /api/ps en cada petición.
+        Los campos no declarados por el proveedor permanecen en None.
+        """
+        async with self._capabilities_lock:
+            now = time.monotonic()
+            cached = self._capabilities_cache
+            if not refresh and cached is not None and cached[0] > now:
+                return copy.deepcopy(cached[1])
+
+            inventory = await self.available_models()
+            installed = inventory.get("models", []) if inventory.get("available") else []
+            names = [str(item["name"]) for item in installed if item.get("name")]
+            details = await self.model_details(names) if names else {}
+            try:
+                loaded = await self.loaded_models()
+            except ProviderError:
+                loaded = None
+            loaded_by_name = {
+                _canonical_model(str(item["name"])): item
+                for item in (loaded or [])
+                if item.get("name")
+            }
+
+            models: list[dict[str, Any]] = []
+            for item in installed:
+                name = str(item["name"])
+                declared = (details or {}).get(name)
+                active = loaded_by_name.get(_canonical_model(name))
+                models.append(
+                    {
+                        **item,
+                        "context_length": declared.get("context_length") if declared else None,
+                        "capabilities": declared.get("capabilities") if declared else None,
+                        "family": declared.get("family") if declared else None,
+                        "loaded": active is not None if loaded is not None else None,
+                        "vram_bytes": active.get("vram_bytes") if active else None,
+                        "expires_at": active.get("expires_at") if active else None,
+                    }
+                )
+
+            result = {
+                "provider": inventory["provider"],
+                "available": inventory["available"],
+                "selectable": inventory["selectable"],
+                "default_model": inventory["default_model"],
+                "default_installed": inventory["default_installed"],
+                "fallback": inventory["fallback"],
+                "loaded_available": loaded is not None,
+                "details_available": details is not None,
+                "models": models,
+            }
+            self._capabilities_cache = (now + self._capabilities_ttl_seconds, result)
+            return copy.deepcopy(result)
+
+    def invalidate_model_capabilities(self) -> None:
+        """Invalida el inventario tras cambios de modelos o una actualización explícita."""
+        self._capabilities_cache = None
+
     def pull_model(self, model: str) -> AsyncIterator[dict[str, Any]]:
         stream: AsyncIterator[dict[str, Any]] = self._manager("pull_model")(model)
-        return stream
+        self.invalidate_model_capabilities()
+
+        async def tracked() -> AsyncIterator[dict[str, Any]]:
+            async for item in stream:
+                yield item
+                if item.get("status") == "success":
+                    self.invalidate_model_capabilities()
+
+        return tracked()
 
     async def delete_model(self, model: str) -> bool:
         if _canonical_model(model) in self.protected_models():
             raise PolicyError("Ese modelo lo usa la configuración: cámbiala antes de borrarlo")
         deleted: bool = await self._manager("delete_model")(model)
+        if deleted:
+            self.invalidate_model_capabilities()
         return deleted
 
     async def aclose(self) -> None:
@@ -460,6 +552,22 @@ class Gateway:
         }
         if error_kind:
             fields["error_kind"] = error_kind
+        if request.router_task is not None:
+            fields["router_task"] = request.router_task
+            fields["router_complexity"] = request.router_complexity
+            fields["router_reason"] = request.router_reason
+            candidates = request.model_candidates or []
+            selected = next(
+                (
+                    index
+                    for index, candidate in enumerate(candidates)
+                    if _canonical_model(candidate) == _canonical_model(route.model)
+                ),
+                None,
+            )
+            fields["router_candidate_count"] = len(candidates)
+            fields["router_candidate_rank"] = selected + 1 if selected is not None else None
+            fields["router_fallback"] = selected != 0
         if error is not None:
             fields["detail"] = str(error)[:300]
             http_status = getattr(error, "status", None)
