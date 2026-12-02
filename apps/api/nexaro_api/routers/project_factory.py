@@ -7,7 +7,7 @@ from nexaro_api.deps import Ctx, CurrentUser, client_ip, validate_origin
 from nexaro_api.schemas import TemplateInstantiateRequest
 from nexaro_core.audit import record_event
 from nexaro_core.database import begin_write
-from products.factory import template_catalog, template_service
+from products.factory import patch_engine, template_catalog, template_service
 from products.personal_ai import projects
 from products.personal_ai.projects import ProjectNotFoundError
 
@@ -71,7 +71,7 @@ def instantiate_template(
         raise HTTPException(status_code=404, detail="Proyecto no encontrado") from None
     except template_service.TemplateError as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
-    except template_service.patch_engine.PatchError as error:
+    except patch_engine.PatchError as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
     _audit(ctx, request, user, "factory.template.instantiate", result["workspace"]["id"])
     return result
