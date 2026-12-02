@@ -47,7 +47,7 @@ async function requestCoreJson(baseUrl, endpoint, options = {}) {
   }
   if (!response.ok) {
     if (response.status === 401) throw new Error("La solicitud de dispositivo no es válida o ha caducado.");
-    if (response.status === 403) throw new Error("NEXARO AI Core rechazó el origen de la aplicación.");
+    if (response.status === 403) throw new Error("NEXARO AI Core rechazó la solicitud por origen o permisos.");
     throw new Error("NEXARO AI Core respondió con HTTP " + response.status + ".");
   }
   const declaredLength = Number(response.headers.get("content-length") || 0);
