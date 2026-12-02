@@ -13,7 +13,6 @@ import re
 import shutil
 import sqlite3
 import stat
-import tempfile
 import unicodedata
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -138,7 +137,9 @@ def _open_workspace_directory(
     except OSError as error:
         raise PatchError("No se pudo abrir de forma segura la raíz de workspaces") from error
     try:
-        parts = tuple(workspace_relative.split("/")) + (tuple(relative_directory.split("/")) if relative_directory else ())
+        parts = tuple(workspace_relative.split("/")) + (
+            tuple(relative_directory.split("/")) if relative_directory else ()
+        )
         for part in parts:
             try:
                 next_fd = os.open(part, flags, dir_fd=current_fd)
@@ -815,7 +816,9 @@ def apply_patch_set(
     if _sha(_canonical(payload).encode("utf-8")) != row["patch_hash"]:
         raise PatchError("El contenido del PatchSet ya no coincide con su hash")
     try:
-        operations = _prepare_operations(root, workspace_record["relative_path"], payload["operations"])
+        operations = _prepare_operations(
+            root, workspace_record["relative_path"], payload["operations"]
+        )
     except PatchConflictError:
         db.execute(
             "UPDATE factory_patch_sets SET status = 'conflict' WHERE id = ?",
@@ -845,7 +848,9 @@ def apply_patch_set(
             if existed:
                 backup = backup_dir / "files" / Path(*relative.split("/"))
                 backup.parent.mkdir(parents=True, exist_ok=True)
-                data, mode = _read_workspace_file_at(root, workspace_record["relative_path"], relative)
+                data, mode = _read_workspace_file_at(
+                    root, workspace_record["relative_path"], relative
+                )
                 with backup.open("wb") as stream:
                     stream.write(data)
                     stream.flush()
@@ -870,17 +875,25 @@ def apply_patch_set(
         try:
             for operation in operations:
                 relative = operation["path"]
-                existed = _workspace_file_exists_at(root, workspace_record["relative_path"], relative)
+                existed = _workspace_file_exists_at(
+                    root, workspace_record["relative_path"], relative
+                )
                 if operation["operation"] == "add":
                     if existed:
-                        raise PatchConflictError(f"El archivo apareció después de la aprobación: {relative}")
+                        raise PatchConflictError(
+                            f"El archivo apareció después de la aprobación: {relative}"
+                        )
                     mode = 0o644
                 else:
                     if not existed:
                         raise PatchConflictError(f"El archivo base ya no existe: {relative}")
-                    current, mode = _read_workspace_file_at(root, workspace_record["relative_path"], relative)
+                    current, mode = _read_workspace_file_at(
+                        root, workspace_record["relative_path"], relative
+                    )
                     if _sha(current) != operation["base_sha256"]:
-                        raise PatchConflictError(f"El archivo cambió después de la aprobación: {relative}")
+                        raise PatchConflictError(
+                            f"El archivo cambió después de la aprobación: {relative}"
+                        )
                 if operation["operation"] == "delete":
                     _unlink_workspace_file_at(root, workspace_record["relative_path"], relative)
                     continue
@@ -889,7 +902,9 @@ def apply_patch_set(
                     root, workspace_record["relative_path"], relative, encoded, mode,
                     exclusive=operation["operation"] == "add",
                 )
-                written, _ = _read_workspace_file_at(root, workspace_record["relative_path"], relative)
+                written, _ = _read_workspace_file_at(
+                    root, workspace_record["relative_path"], relative
+                )
                 if _sha(written) != operation["content_sha256"]:
                     raise PatchError(
                         f"No se pudo verificar el archivo aplicado: {operation['path']}"
