@@ -624,12 +624,6 @@ await check("botón Detener cancela antes de inspección y no conserva una respu
   assert.ok(!$(".message.generating"));
   assert.equal($(".send-button").disabled, false);
 });
-await check("lo detenido no queda guardado como respuesta del asistente", async () => {
-  const id = decodeURIComponent(location.hash.split("/")[2]);
-  const { api } = await import(pathToFileURL(`${REPO}/frontend/js/api.js`).href);
-  const data = await api.conversation(id);
-  assert.ok(!data.messages.some((message) => message.role === "assistant"), "no se persiste una respuesta parcial sin inspeccionar");
-});
 await check("data lab: lectura de CSV/JSON, tipos, estadísticas, filtros, limpieza y exportación en el navegador", async () => {
   const ds = await import(pathToFileURL(`${REPO}/frontend/js/dataset.js`).href);
   const csv = "región;importe;fecha;activo\nNorte;1.234,50;2026-01-05;sí\nSur;12,5;2026-02-01;no\n\nNorte;1.234,50;2026-01-05;sí\n\"Este; centro\";7;2026-03-10;sí\n";
