@@ -634,7 +634,7 @@ desktop.onChatStreamEvent(({ streamId, event, payload }) => {
   } else if (event === "error") {
     activeChatStreamId = null;
     chatCancelButton.hidden = true;
-    const message = payload.message || payload.detail || "Error al generar la respuesta.";
+    const message = payload.message || payload.error || payload.detail || "Error al generar la respuesta.";
     if (activeAssistantMessage) {
       activeAssistantMessage.textContent = message;
       activeAssistantMessage.classList.add("error");
