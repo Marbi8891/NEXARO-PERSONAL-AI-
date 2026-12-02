@@ -9,24 +9,22 @@ from __future__ import annotations
 
 import json
 import os
-import shlex
 import subprocess
 import sys
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from enum import StrEnum
+from enum import Enum
 from pathlib import Path
-from typing import Any
-
 import sqlite3
+from typing import Any
 
 MAX_OUTPUT_CHARS = 48_000
 MAX_FILE_BYTES = 256 * 1024
 COMMAND_TIMEOUT_SECONDS = 300
 
 
-class OperationStatus(StrEnum):
+class OperationStatus(str, Enum):
     PLANNED = "PLANNED"
     RUNNING = "RUNNING"
     SUCCEEDED = "SUCCEEDED"
