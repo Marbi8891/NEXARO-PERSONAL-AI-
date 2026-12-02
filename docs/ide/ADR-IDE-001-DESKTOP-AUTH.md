@@ -1,0 +1,98 @@
+# ADR-IDE-001 — Autenticación de NEXARO IDE con NEXARO AI Core
+
+- **Estado:** Propuesta; pendiente de revisión.
+- **Fecha:** 2026-12-02.
+- **Ámbito:** Aplicación Electron local y API FastAPI.
+
+## Contexto
+
+NEXARO IDE consulta actualmente `GET /api/health/live` sin credenciales. Para habilitar chat y streaming necesita una identidad revocable que no dependa de la sesión web.
+
+El backend actual usa sesiones opacas de 256 bits en cookies `HttpOnly; SameSite=Strict`, valida `Origin` en operaciones web y consulta la base de datos en cada petición (ADR-0003). La API pública usa claves Bearer `nxr_` asociadas a una organización y a scopes `chat:write` y `conversations:read`. Las claves se muestran una sola vez, se almacenan como SHA-256 y se revocan por organización. No son credenciales específicas de un dispositivo.
+
+## Decisión propuesta
+
+Añadir un mecanismo de emparejamiento de dispositivo aprobado desde una sesión web ya autenticada. Cada instalación de NEXARO IDE tendrá una credencial propia, con identidad y revocación independientes.
+
+No se reutilizarán:
+- La cookie de sesión web ni su almacén del navegador.
+- Una clave de API personal o de organización.
+- Contraseñas del usuario.
+- Tokens incluidos en archivos de configuración, variables de entorno, logs o argumentos de proceso.
+
+### Flujo de emparejamiento
+
+1. El usuario abre «Conectar cuenta» en NEXARO IDE. Electron Main solicita al Core local iniciar un emparejamiento.
+2. El Core crea una solicitud pendiente con identificador aleatorio, código de aprobación de un solo uso y secreto de verificación del dispositivo. Solo almacena hashes de los secretos.
+3. IDE muestra el código y una caducidad breve (objetivo: 5 minutos).
+4. El usuario abre la interfaz web de NEXARO en el navegador, con su sesión habitual, entra en «Dispositivos» e introduce el código. La página muestra nombre del dispositivo y fecha; requiere una acción explícita de aprobación.
+5. El backend valida sesión, CSRF/Origin, caducidad, intentos y estado. Registra la aprobación y la identidad del usuario. La solicitud queda vinculada al usuario aprobador.
+6. Electron Main consulta el estado usando el identificador y el secreto de verificación. Solo tras la aprobación recibe una credencial opaca de dispositivo, una sola vez.
+7. Electron guarda la credencial mediante `safeStorage` de Electron (Windows DPAPI en Windows). Si el almacén seguro no está disponible o no está cifrado, no se permite persistirla; la interfaz explica cómo resolverlo.
+8. El IDE usa la credencial únicamente desde Electron Main. El renderer no recibe el secreto. Logout elimina la credencial local y la revocación desde web invalida la credencial en servidor.
+
+El código de aprobación debe tener entropía suficiente para no ser adivinable, limitar intentos por IP y por solicitud, invalidarse tras aprobación/caducidad y no aparecer en logs. El secreto de verificación debe ser independiente del código visible.
+
+### Credencial y autorización
+
+- Token opaco aleatorio de al menos 256 bits; en servidor se guarda solo SHA-256.
+- Una credencial por instalación/dispositivo, con identificador no secreto, nombre, propietario, fechas de creación/último uso, expiración y revocación.
+- Duración inicial propuesta: 30 días, sin renovación silenciosa en la primera versión. Al caducar, repetir emparejamiento.
+- Scopes iniciales mínimos: `chat:write` y `conversations:read`, únicamente si se habilitan las funciones correspondientes. No conceder acceso a administración, API keys, organizaciones, archivos privados, terminal ni ejecución de herramientas.
+- Cada endpoint declara el scope requerido. La autorización del usuario se vuelve a comprobar en cada petición; una cuenta desactivada, pendiente o eliminada no puede seguir usando el dispositivo.
+- La conversación y el contexto se limitan al usuario autenticado. No se infiere que el contenido del workspace pueda enviarse al Core: cada envío de archivos o contexto requerirá una acción visible y consentimiento separado.
+- Las credenciales se envían en `Authorization: Bearer`; nunca en query string ni URL.
+
+### Transporte y límites
+
+- En esta fase solo se permite Core en `http://127.0.0.1`; rechazar LAN, DNS, dominios externos y redirecciones.
+- El token solo se transmite por loopback al proceso Core local. Si se plantea Core remoto en el futuro, exigir HTTPS y una revisión de amenazas independiente.
+- Electron Main valida la URL, timeout, tamaño y tipo de respuesta. El renderer accede a operaciones IPC concretas, no a `fetch`, Node ni al token.
+- No habilitar CORS general para el IDE ni eximir endpoints nuevos de CSRF por comodidad. El emparejamiento web conserva la protección de sesión y Origin existente; las rutas Bearer no dependen de cookies.
+- Aplicar rate limits al inicio, consulta y aprobación del emparejamiento, así como a chat y streaming. Respuestas de error no deben revelar si un código o token existe.
+- Registrar eventos de creación, aprobación, rechazo, expiración, uso relevante y revocación sin registrar secretos, mensajes ni contenido del workspace.
+
+## Alternativas descartadas
+
+1. **Reutilizar la cookie web:** acopla Electron al navegador, amplía el riesgo CSRF y complica logout/revocación. No se acepta.
+2. **Guardar una API key `nxr_` en configuración:** las claves actuales pertenecen a una organización, requieren permisos de gestión y no identifican una instalación. Su ciclo de vida y scopes no están diseñados para dispositivos personales. No se acepta como solución por defecto.
+3. **Contraseña en el IDE:** crea un segundo flujo de login, aumenta la exposición de credenciales y exige replicar controles de fuerza bruta. No se acepta.
+4. **Token fijo en `.env` o código:** no es revocable por dispositivo y puede filtrarse por repositorios, logs o copias. No se acepta.
+
+## Cambios de backend previstos (no incluidos en esta propuesta)
+
+- Migración para tabla de dispositivos y solicitudes de emparejamiento; hashes de códigos y tokens, expiración y revocación.
+- Servicio aislado para generar, validar, aprobar, consumir y revocar emparejamientos.
+- Rutas de emparejamiento para Electron y rutas web autenticadas para aprobar/listar/revocar dispositivos.
+- Dependencia FastAPI específica para autenticar credenciales de dispositivo y comprobar scopes/estado del usuario.
+- Eventos de auditoría y rate limits.
+- Pruebas de expiración, replay, brute force, revocación inmediata, aislamiento entre usuarios, token no persistido en claro y rechazo de solicitudes sin Origin válido en el flujo web.
+
+## Criterios de aceptación antes de implementar chat
+
+- Una instalación no puede autenticarse hasta que el usuario apruebe explícitamente el emparejamiento en la web.
+- Un código no puede aprobarse dos veces ni después de caducar.
+- La credencial no se almacena en claro en disco, renderer, logs ni base de datos.
+- Revocar un dispositivo invalida su siguiente petición.
+- Una cuenta suspendida o sin aprobación pierde acceso.
+- Una credencial no puede leer conversaciones de otro usuario ni acceder a endpoints administrativos.
+- No se puede invocar terminal, Git de escritura ni herramientas de agente mediante esta identidad.
+- Las pruebas cubren ataques de replay, fuerza bruta, IDOR y revocación.
+- La conexión y el chat siguen funcionando sin modificar la autenticación web existente.
+
+## Fuera de alcance
+
+- Core remoto o multi-host.
+- Renovación automática de credenciales.
+- Sincronización de archivos del workspace.
+- Streaming, agentes, ejecución de comandos o herramientas. Se diseñarán después de validar esta autenticación.
+- Distribución/firmado del instalador de Windows.
+
+## Referencias internas
+
+- ADR-0003 — Autenticación por sesiones con cookie.
+- ADR-0009 — Claves de API por organización.
+- ADR-0011 — Scopes de claves y API de lectura.
+- `apps/api/nexaro_api/deps.py` — `CurrentUser`, `get_api_key_identity` y scopes actuales.
+- `packages/nexaro_core/api_keys/service.py` — generación, hash, expiración y revocación de claves.
+- `docs/security/THREAT_MODEL.md` — fronteras de confianza y controles actuales.
