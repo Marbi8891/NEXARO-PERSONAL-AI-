@@ -1,6 +1,8 @@
 """Agent Runtime: journal, allowlist y verificación basada en evidencia."""
 
 import sqlite3
+
+import pytest
 from pathlib import Path
 
 from products.agent_runtime.execution import (
@@ -173,7 +175,5 @@ def test_repository_metadata_and_env_variants_are_blocked(tmp_path: Path) -> Non
 
 
 def test_filesystem_root_cannot_be_used_as_workspace() -> None:
-    import pytest
-
     with pytest.raises(ValueError, match="raíz del sistema"):
         ToolExecutionEngine(Path("/"))
