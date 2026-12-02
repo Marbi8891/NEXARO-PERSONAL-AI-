@@ -1,9 +1,9 @@
 """Agent Runtime: journal, allowlist y verificación basada en evidencia."""
 
 import sqlite3
+from pathlib import Path
 
 import pytest
-from pathlib import Path
 
 from products.agent_runtime.execution import (
     OperationStatus,
