@@ -40,7 +40,7 @@ límites de archivos y timeout. Se borra al terminar; los huérfanos se revisan 
 Construye la imagen sandbox con:
 docker build -t nexaro-sandbox-python:1 infrastructure/sandbox
 
-Define NEXARO_RUNNER_TOKEN con al menos 32 caracteres aleatorios en .env. Después valida y levanta:
+Define dos secretos distintos, NEXARO_RUNNER_TOKEN y NEXARO_DOCKER_BROKER_TOKEN, ambos con al menos 32 caracteres aleatorios, en .env. Después valida y levanta:
 docker compose -f compose.yaml -f compose.sandbox.yaml config
 docker compose -f compose.yaml -f compose.sandbox.yaml up -d --build
 docker compose -f compose.yaml -f compose.sandbox.yaml ps
