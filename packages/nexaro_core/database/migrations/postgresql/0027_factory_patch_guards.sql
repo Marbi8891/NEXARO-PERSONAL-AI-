@@ -1,0 +1,86 @@
+-- Inmutabilidad de PatchSets y transiciones supervisadas (ADR-0043).
+CREATE OR REPLACE FUNCTION guard_factory_workspace_update() RETURNS trigger AS $workspace_guard$
+BEGIN
+    IF NEW.owner_user_id IS DISTINCT FROM OLD.owner_user_id
+        OR NEW.relative_path IS DISTINCT FROM OLD.relative_path
+        OR (
+            NEW.project_id IS NOT NULL
+            AND NOT EXISTS (
+                SELECT 1 FROM projects
+                WHERE id = NEW.project_id AND owner_user_id = NEW.owner_user_id
+            )
+        ) THEN
+        RAISE EXCEPTION 'factory_workspaces: owner, path o project no válido';
+    END IF;
+    RETURN NEW;
+END;
+$workspace_guard$ LANGUAGE plpgsql;
+
+CREATE TRIGGER factory_workspace_owner_update
+BEFORE UPDATE OF owner_user_id, relative_path, project_id ON factory_workspaces
+FOR EACH ROW EXECUTE FUNCTION guard_factory_workspace_update();
+
+CREATE OR REPLACE FUNCTION guard_factory_patch_set_update() RETURNS trigger AS $patch_guard$
+BEGIN
+    IF NEW.id IS DISTINCT FROM OLD.id
+        OR NEW.workspace_id IS DISTINCT FROM OLD.workspace_id
+        OR NEW.owner_user_id IS DISTINCT FROM OLD.owner_user_id
+        OR NEW.task_id IS DISTINCT FROM OLD.task_id
+        OR NEW.summary IS DISTINCT FROM OLD.summary
+        OR NEW.patch_json IS DISTINCT FROM OLD.patch_json
+        OR NEW.patch_hash IS DISTINCT FROM OLD.patch_hash
+        OR NEW.expires_at IS DISTINCT FROM OLD.expires_at
+        OR (
+            OLD.approved_hash IS NULL
+            AND NEW.approved_hash IS NOT NULL
+            AND NOT (
+                OLD.status = 'pending_approval'
+                AND NEW.status = 'approved'
+                AND NEW.approved_hash = NEW.patch_hash
+            )
+        )
+        OR (
+            OLD.approved_hash IS NOT NULL
+            AND NEW.approved_hash IS DISTINCT FROM OLD.approved_hash
+        )
+        OR (
+            OLD.approved_at IS NULL
+            AND NEW.approved_at IS NOT NULL
+            AND NOT (OLD.status = 'pending_approval' AND NEW.status = 'approved')
+        )
+        OR (
+            OLD.approved_at IS NOT NULL
+            AND NEW.approved_at IS DISTINCT FROM OLD.approved_at
+        )
+        OR (
+            OLD.applied_at IS NULL
+            AND NEW.applied_at IS NOT NULL
+            AND NEW.status <> 'applied'
+        )
+        OR (
+            OLD.applied_at IS NOT NULL
+            AND NEW.applied_at IS DISTINCT FROM OLD.applied_at
+        )
+        OR (
+            OLD.failure_reason <> ''
+            AND NEW.failure_reason IS DISTINCT FROM OLD.failure_reason
+        )
+        OR (
+            NEW.failure_reason <> ''
+            AND NEW.status <> 'failed'
+        )
+        OR NOT (
+            OLD.status = NEW.status
+            OR (OLD.status = 'pending_approval' AND NEW.status IN ('approved', 'rejected', 'expired'))
+            OR (OLD.status = 'approved' AND NEW.status IN ('applying', 'conflict', 'expired'))
+            OR (OLD.status = 'applying' AND NEW.status IN ('applied', 'failed'))
+        ) THEN
+        RAISE EXCEPTION 'factory_patch_sets: contenido, aprobación o transición no válida';
+    END IF;
+    RETURN NEW;
+END;
+$patch_guard$ LANGUAGE plpgsql;
+
+CREATE TRIGGER factory_patch_set_immutable
+BEFORE UPDATE ON factory_patch_sets
+FOR EACH ROW EXECUTE FUNCTION guard_factory_patch_set_update();
