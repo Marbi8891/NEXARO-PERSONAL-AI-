@@ -712,6 +712,8 @@ function showDevicePairing(visible) {
 async function refreshDeviceStatus() {
   deviceStatus.textContent = "Comprobando cuenta…";
   setChatAvailability(false, "Comprobando la cuenta vinculada…");
+  setRemoteAccessEnabled(false);
+  deviceScopes = [];
   deviceConnectButton.hidden = true;
   deviceDisconnectButton.hidden = true;
   try {
@@ -725,29 +727,52 @@ async function refreshDeviceStatus() {
     if (!result.paired) {
       deviceStatus.textContent = "No hay una cuenta vinculada. La credencial se guardará cifrada con el almacén del sistema.";
       setChatAvailability(false, "Vincula tu cuenta NEXARO para utilizar el chat.");
+      remoteWorkspaceStatus.textContent = "Vincula tu cuenta para acceder a workspaces.";
       deviceConnectButton.hidden = false;
       return;
     }
     if (result.authenticated === true) {
-      deviceStatus.textContent = result.email ? "Cuenta vinculada: " + result.email : "Cuenta vinculada y autenticada.";
+      deviceScopes = Array.isArray(result.scopes) ? result.scopes : [];
+      const missingScopes = requiredWorkspaceScopes.filter((scope) => !deviceScopes.includes(scope));
       deviceDisconnectButton.hidden = false;
       setChatAvailability(true, "Conectado al Core local. Las conversaciones se guardan en tu cuenta.");
       await loadChatConversations();
+      if (missingScopes.length) {
+        deviceStatus.textContent = "Cuenta vinculada: " + (result.email || "autenticada") +
+          ". Para usar workspaces y PatchSets, desvincula y vuelve a vincular este equipo.";
+        remoteWorkspaceStatus.textContent = "Faltan permisos: " + missingScopes.join(", ") + ". Desvincula y vuelve a vincular el dispositivo.";
+        setRemoteAccessEnabled(false);
+        return;
+      }
+      deviceStatus.textContent = result.email ? "Cuenta vinculada: " + result.email : "Cuenta vinculada y autenticada.";
+      setRemoteAccessEnabled(true);
+      try {
+        await Promise.all([loadRemoteWorkspaces(), loadProjectTemplates()]);
+        remoteWorkspaceStatus.textContent = "Conectado. Los cambios se aplican desde el backend tras tu aprobación.";
+      } catch (error) {
+        remoteWorkspaceStatus.textContent = error.message;
+      }
       return;
     }
     if (result.authenticated === false) {
       deviceStatus.textContent = "La credencial ha caducado o se ha revocado. Vuelve a vincular la cuenta.";
+      remoteWorkspaceStatus.textContent = "Vuelve a vincular la cuenta para acceder a workspaces.";
       setChatAvailability(false, "La credencial ha caducado o se ha revocado.");
+      setRemoteAccessEnabled(false);
       deviceConnectButton.hidden = false;
       deviceDisconnectButton.hidden = false;
       return;
     }
     deviceStatus.textContent = "Credencial guardada. No se pudo comprobar el Core: " + (result.error || "sin conexión");
+    remoteWorkspaceStatus.textContent = "No se puede conectar con NEXARO AI Core.";
     setChatAvailability(false, "No se puede conectar con NEXARO AI Core.");
+    setRemoteAccessEnabled(false);
     deviceDisconnectButton.hidden = false;
   } catch (error) {
     deviceStatus.textContent = error.message;
+    remoteWorkspaceStatus.textContent = error.message;
     setChatAvailability(false, "No se ha podido comprobar la cuenta.");
+    setRemoteAccessEnabled(false);
     deviceConnectButton.hidden = false;
     deviceDisconnectButton.hidden = false;
   }
