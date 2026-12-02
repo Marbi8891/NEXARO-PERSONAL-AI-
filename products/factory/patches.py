@@ -143,6 +143,8 @@ def create_patchset(
          "operations": patchset["operations"]},
         ensure_ascii=False, sort_keys=True, separators=(",", ":"),
     )
+    if len(payload.encode("utf-8")) > 1_200_000:
+        raise PatchSetValidationError("La propuesta serializada supera el límite permitido")
     db.execute(
         "INSERT INTO factory_patchsets "
         "(id, owner_user_id, project_id, task_id, patchset_sha256, payload_json) "
