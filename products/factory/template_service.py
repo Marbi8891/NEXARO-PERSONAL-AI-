@@ -31,7 +31,7 @@ def _package_name(name: str) -> str:
 
 def _render_files(template: ProjectTemplate, project_name: str) -> list[dict[str, str]]:
     clean_name = " ".join(project_name.split())
-    if not clean_name or len(clean_name) > 120 or not re.fullmatch(r"[\\w .-]+", clean_name):
+    if not clean_name or len(clean_name) > 120 or any(not (char.isalnum() or char in " .-_") for char in clean_name):
         raise TemplateError("El nombre del proyecto solo admite letras, números, espacios, punto y guion")
     project_name = clean_name
     package_name = _package_name(project_name)
