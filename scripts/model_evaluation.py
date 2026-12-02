@@ -99,7 +99,9 @@ class OllamaResourceMonitor:
         self, interval: float = 1.0, docker_container: str | None = None
     ) -> None:
         self.interval = interval
-        if docker_container and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", docker_container):
+        if docker_container and not re.fullmatch(
+            r"[A-Za-z0-9][A-Za-z0-9_.-]*", docker_container
+        ):
             raise ValueError("Nombre de contenedor Docker no válido")
         self.docker_container = docker_container
         self._docker = shutil.which("docker") if docker_container else None
