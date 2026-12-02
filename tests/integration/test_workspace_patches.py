@@ -462,3 +462,27 @@ def test_workspace_listing_uses_no_follow_directory_descriptors(
         f"{BASE}/{workspace['id']}/files", params={"path": "linked"}
     )
     assert nested.status_code == 422
+
+
+def test_descriptor_add_is_exclusive_and_never_recreates_missing_workspace(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "workspaces"
+    workspace = root / "owner"
+    workspace.mkdir(parents=True)
+    target = workspace / "existing.txt"
+    target.write_text("created concurrently", encoding="utf-8")
+
+    with pytest.raises(patch_engine.PatchConflictError):
+        patch_engine._write_workspace_file_at(
+            root, "owner", "existing.txt", b"must not overwrite", 0o644,
+            exclusive=True,
+        )
+    assert target.read_text(encoding="utf-8") == "created concurrently"
+
+    missing_workspace = root / "missing"
+    with pytest.raises(patch_engine.WorkspaceNotFoundError):
+        patch_engine._write_workspace_file_at(
+            root, "missing", "nested/new.txt", b"must not create workspace", 0o644
+        )
+    assert not missing_workspace.exists()
