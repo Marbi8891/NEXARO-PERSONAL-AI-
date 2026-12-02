@@ -13,6 +13,7 @@ export function desktopPairingView({ container, params }) {
 
   const user = getUser();
   const status = h("p", { class: "hint", role: "status", "aria-live": "polite" }, "Comprobando solicitud…");
+  const permissions = h("p", { class: "hint" }, "");
   const approveButton = h("button", { class: "button", type: "button", disabled: true }, "Aprobar dispositivo");
   const cancelButton = h("a", { class: "button secondary", href: "#/profile" }, "Cancelar");
   const card = h(
@@ -22,6 +23,7 @@ export function desktopPairingView({ container, params }) {
     h("p", { class: "hint" }, "Comprueba que reconoces el equipo antes de autorizarlo."),
     h("p", { class: "hint" }, `La vinculación se asociará a la cuenta ${user?.email || "con la que has iniciado sesión"}.`),
     status,
+    permissions,
     h("div", { class: "actions" }, approveButton, cancelButton),
   );
 
@@ -39,6 +41,17 @@ export function desktopPairingView({ container, params }) {
     try {
       requestData = await api.inspectDesktopPairing(approvalToken);
       status.textContent = `Equipo: ${requestData.device_name}. La solicitud caduca a las ${new Date(requestData.expires_at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}.`;
+      const labels = {
+        "chat:write": "usar el chat",
+        "conversations:read": "leer conversaciones",
+        "workspaces:read": "leer workspaces",
+        "workspaces:write": "crear workspaces",
+        "patches:propose": "generar propuestas de código",
+        "patches:apply": "aplicar cambios después de tu confirmación en NEXARO IDE",
+        "factory:instantiate": "crear proyectos desde plantillas",
+      };
+      permissions.textContent = "Permisos solicitados: " +
+        (requestData.requested_scopes || []).map((scope) => labels[scope] || scope).join("; ") + ".";
       approveButton.disabled = false;
     } catch (error) {
       status.textContent = error.message || "La solicitud no existe o ha caducado.";
