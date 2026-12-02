@@ -1,9 +1,9 @@
 const { app, BrowserWindow, dialog, ipcMain, shell } = require("electron");
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const { pathToFileURL, fileURLToPath } = require("node:url");
+const { fileURLToPath } = require("node:url");
 const { spawn } = require("node:child_process");
-const { resolveExistingPath, resolveWritePath } = require("./workspace-security.cjs");
+const { resolveExistingPath, resolveWritePath, writeWorkspaceFileSafely } = require("./workspace-security.cjs");
 
 const MAX_FILE_BYTES = 1024 * 1024;
 const MAX_COMMAND_CHARS = 8000;
@@ -38,43 +38,6 @@ function assertTrustedSender(event) {
   if (!isTrustedRendererUrl(event.senderFrame.url)) throw new Error("Origen IPC no autorizado.");
 }
 
-function assertWorkspacePathStillContained(root, target) {
-  const relative = path.relative(root, target);
-  if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) {
-    throw new Error("La ruta sale del workspace.");
-  }
-}
-
-async function writeWorkspaceFileSafely(root, relativePath, content) {
-  const target = resolveWritePath(root, relativePath);
-  const parent = path.dirname(target);
-  const parentReal = await fs.realpath(parent);
-  const rootReal = await fs.realpath(root);
-  assertWorkspacePathStillContained(rootReal, parentReal);
-  const tempPath = path.join(parentReal, "." + path.basename(target) + "." + require("node:crypto").randomUUID() + ".nexaro-tmp");
-  let handle;
-  try {
-    handle = await fs.open(tempPath, "wx", 0o600);
-    await handle.writeFile(content, "utf8");
-    await handle.sync();
-    await handle.close();
-    handle = null;
-    const currentParent = await fs.realpath(parent);
-    assertWorkspacePathStillContained(rootReal, currentParent);
-    if (currentParent !== parentReal) throw new Error("El directorio cambió durante la escritura.");
-    try {
-      const currentTarget = await fs.lstat(target);
-      if (!currentTarget.isFile() || currentTarget.isSymbolicLink()) throw new Error("Solo se pueden sobrescribir archivos normales.");
-    } catch (error) {
-      if (error.code !== "ENOENT") throw error;
-    }
-    await fs.rename(tempPath, target);
-  } catch (error) {
-    if (handle) await handle.close().catch(() => {});
-    await fs.rm(tempPath, { force: true }).catch(() => {});
-    throw error;
-  }
-}
 
 function registerWorkspaceHandlers() {
   ipcMain.handle("workspace:open", async (event) => {
