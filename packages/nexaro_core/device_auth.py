@@ -50,7 +50,6 @@ def start_pairing(db: sqlite3.Connection, device_name: str) -> dict[str, Any]:
         "user_code": code,
         "verifier": verifier,
         "expires_at": _iso(now + PAIRING_TTL),
-        "verification_uri": "/settings/devices",
     }
 
 
