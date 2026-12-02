@@ -16,8 +16,8 @@ from nexaro_api.request_context import RequestContextMiddleware
 from nexaro_api.routers import (
     admin,
     agents,
-    agent_operations,
     agent_context,
+    agent_operations,
     api_keys,
     auth,
     career,
