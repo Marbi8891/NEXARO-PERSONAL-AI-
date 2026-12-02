@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
+import shutil
 import statistics
 import subprocess
 import sys
@@ -56,24 +58,98 @@ class ResourceSample:
     rss_mb: float | None = None
 
 
-class OllamaResourceMonitor:
-    """Muestrea CPU y RSS de procesos Ollama si psutil está instalado."""
+def parse_docker_stats(output: str) -> ResourceSample | None:
+    """Parsea «CPU%|uso / límite» de docker stats sin depender del idioma del sistema."""
+    parts = output.strip().split("|", maxsplit=1)
+    if len(parts) != 2:
+        return None
+    cpu_match = re.fullmatch(r"\\s*([0-9]+(?:\\.[0-9]+)?)%\\s*", parts[0])
+    memory_match = re.fullmatch(
+        r"\\s*([0-9]+(?:\\.[0-9]+)?)\\s*([KMGT]?i?B)\\s*",
+        parts[1].split("/", maxsplit=1)[0],
+        flags=re.IGNORECASE,
+    )
+    if cpu_match is None or memory_match is None:
+        return None
+    factors = {
+        "b": 1 / (1024 * 1024),
+        "kb": 1000 / (1024 * 1024),
+        "kib": 1 / 1024,
+        "mb": 1 / 1024,
+        "mib": 1.0,
+        "gb": 1000 / 1024,
+        "gib": 1024.0,
+        "tb": 1_000_000 / 1024,
+        "tib": 1024.0 * 1024,
+    }
+    unit = memory_match.group(2).lower()
+    factor = factors.get(unit)
+    if factor is None:
+        return None
+    return ResourceSample(
+        cpu_percent=float(cpu_match.group(1)),
+        rss_mb=float(memory_match.group(1)) * factor,
+    )
 
-    def __init__(self, interval: float = 0.5) -> None:
+
+class OllamaResourceMonitor:
+    """Muestrea procesos locales con psutil o un contenedor mediante docker stats."""
+
+    def __init__(
+        self, interval: float = 1.0, docker_container: str | None = None
+    ) -> None:
         self.interval = interval
+        self.docker_container = docker_container
         self.samples: list[ResourceSample] = []
         self.available = False
+        self.source: str | None = None
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
-        try:
-            import psutil
-        except ImportError:
-            self._psutil = None
+        self._psutil = None
+        if docker_container:
+            self.available = shutil.which("docker") is not None
+            self.source = "docker_container" if self.available else None
         else:
-            self._psutil = psutil
-            self.available = True
+            try:
+                import psutil
+            except ImportError:
+                self._psutil = None
+            else:
+                self._psutil = psutil
+                self.available = True
+                self.source = "host_processes"
+
+    def _sample_docker(self) -> None:
+        if not self.docker_container:
+            return
+        try:
+            proc = subprocess.run(
+                [
+                    "docker",
+                    "stats",
+                    "--no-stream",
+                    "--format",
+                    "{{.CPUPerc}}|{{.MemUsage}}",
+                    self.docker_container,
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=5,
+                check=False,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return
+        if proc.returncode == 0:
+            sample = parse_docker_stats(proc.stdout)
+            if sample is not None:
+                self.samples.append(sample)
 
     def _sample(self) -> None:
+        if self.docker_container:
+            self._sample_docker()
+            return
         if self._psutil is None:
             return
         cpu = 0.0
@@ -100,7 +176,8 @@ class OllamaResourceMonitor:
 
     def __enter__(self) -> OllamaResourceMonitor:
         if self.available:
-            self._sample()  # prime cpu_percent counters
+            if self.source == "host_processes":
+                self._sample()  # prime cpu_percent counters
             self._thread = threading.Thread(target=self._run, daemon=True)
             self._thread.start()
         return self
@@ -112,8 +189,21 @@ class OllamaResourceMonitor:
         self._sample()
 
     def summary(self) -> dict[str, Any]:
+        if self.docker_container:
+            note = (
+                f"Docker stats del contenedor {self.docker_container}."
+                if self.samples
+                else f"Sin muestras de docker stats para {self.docker_container}."
+            )
+        else:
+            note = (
+                "CPU agregado de procesos Ollama; RSS agregado de esos procesos."
+                if self.samples
+                else "Sin muestras: psutil ausente o proceso Ollama no visible."
+            )
         return {
             "available": self.available and bool(self.samples),
+            "source": self.source,
             "cpu_avg_percent": median([s.cpu_percent for s in self.samples]),
             "cpu_peak_percent": max(
                 (s.cpu_percent for s in self.samples if s.cpu_percent is not None),
@@ -124,11 +214,7 @@ class OllamaResourceMonitor:
                 default=None,
             ),
             "samples": len(self.samples),
-            "note": (
-                "CPU agregado de procesos Ollama; RSS agregado de esos procesos."
-                if self.samples
-                else "Sin muestras: psutil ausente o proceso Ollama no visible."
-            ),
+            "note": note,
         }
 
 
@@ -271,6 +357,7 @@ def evaluate_model(
     num_ctx: int,
     timeout: float,
     run_code: bool,
+    docker_container: str | None,
 ) -> dict[str, Any]:
     output_dir.mkdir(parents=True, exist_ok=True)
     quality_path = output_dir / f"{safe_name(model)}-quality.json"
@@ -300,7 +387,7 @@ def evaluate_model(
         "--json", str(benchmark_path),
     ]
     errors: list[str] = []
-    with OllamaResourceMonitor() as monitor:
+    with OllamaResourceMonitor(docker_container=docker_container) as monitor:
         quality_code, quality_error = run_command(quality_command, timeout * 50)
         if quality_code not in (0, 1):
             errors.append(f"quality_eval.py terminó con código {quality_code}: {quality_error}")
@@ -344,6 +431,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--num-ctx", type=int, default=4096)
     parser.add_argument("--timeout", type=float, default=600.0)
     parser.add_argument(
+        "--docker-container", help="mide CPU y RAM con docker stats (p. ej. nexaro-ollama)"
+    )
+    parser.add_argument(
         "--run-code", action="store_true", help="ejecuta código Python en sandbox Docker"
     )
     parser.add_argument("--output-dir", type=Path, default=Path("eval-results"))
@@ -385,6 +475,7 @@ def main(argv: list[str] | None = None) -> int:
             num_ctx=args.num_ctx,
             timeout=args.timeout,
             run_code=args.run_code,
+            docker_container=args.docker_container,
         )
         report["models"].append(result)
         print(
