@@ -409,6 +409,16 @@ def test_database_rejects_overlapping_workspace_registration(
                     "Workspace solapado",
                 ),
             )
+        with pytest.raises(sqlite3.IntegrityError, match="solaparse"):
+            db.execute(
+                "INSERT INTO factory_workspaces "
+                "(id, owner_user_id, project_id, relative_path, relative_path_key, name) "
+                "VALUES (?, ?, NULL, ?, ?, ?)",
+                (
+                    "workspace-invalid-key-test-id", owner,
+                    "independent-workspace", "forged-key", "Workspace con clave inválida",
+                ),
+            )
 
 
 def test_descriptor_writes_reject_symlink_parent_and_create_nested_directories(
