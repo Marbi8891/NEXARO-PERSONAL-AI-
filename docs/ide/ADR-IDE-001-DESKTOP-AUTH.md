@@ -69,8 +69,9 @@ El trabajo está dividido en PRs apiladas y sigue en revisión:
 - PR #73: interfaz web para aprobar, listar y revocar dispositivos.
 - PR #74: flujo Electron Main, almacenamiento cifrado con `safeStorage` y DPAPI en Windows. El renderer no recibe el token ni el verificador.
 - PR #75: autenticación Bearer con scopes para chat y lectura de conversaciones; aislamiento por propietario y límites de acceso para dispositivos.
+- PR #76: interfaz de chat en el IDE, historial y streaming SSE a través de Electron Main. El token nunca llega al renderer.
 
-El backend autoriza chat normal y SSE con credenciales de dispositivo. La interfaz de chat dentro del IDE queda pendiente. No habilita herramientas de agente, archivos, proyectos, terminal ni operaciones de escritura sobre conversaciones.
+El IDE usa el agente Tutor. No habilita herramientas de agente, archivos, proyectos, terminal ni operaciones de escritura sobre conversaciones.
 
 ## Criterios de aceptación
 
