@@ -26,6 +26,7 @@ services:
     command: ["uvicorn", "nexaro_runner.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8100"]
     environment:
       NEXARO_RUNNER_TOKEN: "${NEXARO_RUNNER_TOKEN:?Define NEXARO_RUNNER_TOKEN (32+ caracteres) en .env}"
+      NEXARO_DOCKER_BROKER_TOKEN: "${NEXARO_DOCKER_BROKER_TOKEN:?Define NEXARO_DOCKER_BROKER_TOKEN (32+ caracteres) en .env}"
       NEXARO_RUNNER_DOCKER_HOST: "tcp://docker-broker:8101"
       NEXARO_CODE_SANDBOX_IMAGE: "${NEXARO_CODE_SANDBOX_IMAGE:-nexaro-sandbox-python:1}"
       NEXARO_CODE_SANDBOX_MEMORY_LIMIT: "${NEXARO_CODE_SANDBOX_MEMORY_LIMIT:-512m}"
@@ -67,7 +68,7 @@ services:
     container_name: nexaro-docker-broker
     restart: unless-stopped
     environment:
-      NEXARO_DOCKER_BROKER_TOKEN: "${NEXARO_RUNNER_TOKEN:?Define NEXARO_RUNNER_TOKEN (32+ caracteres) en .env}"
+      NEXARO_DOCKER_BROKER_TOKEN: "${NEXARO_DOCKER_BROKER_TOKEN:?Define NEXARO_DOCKER_BROKER_TOKEN (32+ caracteres) en .env}"
       NEXARO_CODE_SANDBOX_IMAGE: "${NEXARO_CODE_SANDBOX_IMAGE:-nexaro-sandbox-python:1}"
       NEXARO_CODE_SANDBOX_MEMORY_LIMIT: "${NEXARO_CODE_SANDBOX_MEMORY_LIMIT:-512m}"
       NEXARO_CODE_SANDBOX_CPU_LIMIT: "${NEXARO_CODE_SANDBOX_CPU_LIMIT:-1}"
