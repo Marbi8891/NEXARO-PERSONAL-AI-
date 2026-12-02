@@ -167,7 +167,17 @@ def _open_workspace_parent(
     except OSError as error:
         raise PatchError("No se pudo abrir de forma segura la raíz de workspaces") from error
     try:
-        for part in (*workspace_relative.split("/"), *relative.split("/")[:-1]):
+        # El workspace debe existir previamente y nunca se crea como efecto lateral
+        # de una escritura de archivo. Solo los directorios internos del archivo
+        # pueden crearse cuando create=True.
+        for part in workspace_relative.split("/"):
+            try:
+                next_fd = os.open(part, directory_flags, dir_fd=current_fd)
+            except OSError as error:
+                raise WorkspaceNotFoundError(workspace_relative) from error
+            os.close(current_fd)
+            current_fd = next_fd
+        for part in relative.split("/")[:-1]:
             try:
                 next_fd = os.open(part, directory_flags, dir_fd=current_fd)
             except FileNotFoundError:
@@ -242,7 +252,8 @@ def _workspace_file_exists_at(root: Path, workspace_relative: str, relative: str
 
 
 def _write_workspace_file_at(
-    root: Path, workspace_relative: str, relative: str, data: bytes, mode: int
+    root: Path, workspace_relative: str, relative: str, data: bytes, mode: int,
+    *, exclusive: bool = False,
 ) -> None:
     parent_fd, name = _open_workspace_parent(
         root, workspace_relative, relative, create=True
@@ -264,7 +275,19 @@ def _write_workspace_file_at(
         os.fsync(descriptor)
         os.close(descriptor)
         descriptor = -1
-        os.replace(temporary, name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+        if exclusive:
+            try:
+                os.link(
+                    temporary, name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd,
+                    follow_symlinks=False,
+                )
+            except FileExistsError:
+                raise PatchConflictError(
+                    f"El archivo apareció durante la aplicación: {relative}"
+                ) from None
+            os.unlink(temporary, dir_fd=parent_fd)
+        else:
+            os.replace(temporary, name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
         os.fsync(parent_fd)
     except Exception:
         if descriptor >= 0:
@@ -860,7 +883,10 @@ def apply_patch_set(
                     _unlink_workspace_file_at(root, workspace_record["relative_path"], relative)
                     continue
                 encoded = operation["content"].encode("utf-8")
-                _write_workspace_file_at(root, workspace_record["relative_path"], relative, encoded, mode)
+                _write_workspace_file_at(
+                    root, workspace_record["relative_path"], relative, encoded, mode,
+                    exclusive=operation["operation"] == "add",
+                )
                 written, _ = _read_workspace_file_at(root, workspace_record["relative_path"], relative)
                 if _sha(written) != operation["content_sha256"]:
                     raise PatchError(
