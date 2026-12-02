@@ -39,7 +39,7 @@ La llamada explícita a `POST /api/factory/templates/{id}/{version}/instantiate`
 
 Los workspaces se guardan en el volumen Docker persistente `nexaro_workspaces`, montado en `/workspaces` y accesible para escritura únicamente desde el backend. El renderer y los agentes no reciben acceso directo al filesystem.
 
-La migración 0027 crea `factory_template_instantiations`, vinculada al workspace y a su propietario. Guarda identificador, versión y checksum de la plantilla. Los triggers de base de datos impiden asociar una instanciación a un workspace de otra persona.
+La migración 0029 crea `factory_template_instantiations`, vinculada al workspace y a su propietario. Guarda identificador, versión y checksum de la plantilla. Los triggers de base de datos impiden asociar una instanciación a un workspace de otra persona.
 
 ## Consecuencias
 
