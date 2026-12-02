@@ -15,14 +15,17 @@ from nexaro_api.schemas import (
     EngagementCreateRequest,
     EngagementUpdateRequest,
     FactorySuggestRequest,
+    PatchSetApproveRequest,
+    PatchSetCreateRequest,
     RequirementsRequest,
     WorkItemsRequest,
 )
 from nexaro_core.audit import record_event
 from nexaro_core.database import begin_write
-from products.factory import assist
+from products.factory import assist, patches
 from products.factory import service as svc
 from products.factory.service import EngagementNotFoundError, FactoryValidationError
+from products.factory.patches import PatchSetConflictError, PatchSetNotFoundError, PatchSetValidationError
 from products.personal_ai import projects
 from products.personal_ai.projects import ProjectNotFoundError, ProjectValidationError
 from products.writing import documents as writing
@@ -70,6 +73,90 @@ def _new_project(db: Any, user_id: str, body: EngagementCreateRequest) -> str:
             if "nombre" not in str(error):
                 raise
     raise FactoryValidationError("No se pudo crear el proyecto: cambia el título")
+
+
+@router.get("/projects/{project_id}/patchsets")
+def list_project_patchsets(project_id: str, user: CurrentUser, ctx: Ctx) -> dict[str, Any]:
+    """Metadatos de propuestas propias; nunca enumera propuestas de otro proyecto."""
+    try:
+        with ctx.database.connect() as db:
+            projects.get_project(db, user["id"], project_id)
+            return {"patchsets": patches.list_patchsets(db, user["id"], project_id)}
+    except ProjectNotFoundError:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado") from None
+
+
+@router.post("/projects/{project_id}/patchsets", status_code=201)
+def create_project_patchset(
+    project_id: str,
+    body: PatchSetCreateRequest,
+    request: Request,
+    user: CurrentUser,
+    ctx: Ctx,
+) -> dict[str, Any]:
+    """Registra una propuesta validada. No modifica archivos ni ejecuta código."""
+    validate_origin(request, ctx)
+    try:
+        with ctx.database.connect() as db:
+            begin_write(db)
+            projects.get_project(db, user["id"], project_id)
+            result = patches.create_patchset(
+                db, user["id"], project_id, body.task_id,
+                [item.model_dump() for item in body.operations],
+            )
+    except ProjectNotFoundError:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado") from None
+    except PatchSetValidationError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    _audit(ctx, request, user, "factory.patchset.create", result["id"])
+    return result
+
+
+@router.get("/projects/{project_id}/patchsets/{patchset_id}")
+def get_project_patchset(
+    project_id: str, patchset_id: str, user: CurrentUser, ctx: Ctx
+) -> dict[str, Any]:
+    """Devuelve el contenido propuesto para que el usuario pueda revisarlo."""
+    try:
+        with ctx.database.connect() as db:
+            projects.get_project(db, user["id"], project_id)
+            return patches.get_patchset(db, user["id"], project_id, patchset_id)
+    except ProjectNotFoundError:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado") from None
+    except PatchSetNotFoundError:
+        raise HTTPException(status_code=404, detail="Propuesta no encontrada") from None
+
+
+@router.post("/projects/{project_id}/patchsets/{patchset_id}/approve")
+def approve_project_patchset(
+    project_id: str,
+    patchset_id: str,
+    body: PatchSetApproveRequest,
+    request: Request,
+    user: CurrentUser,
+    ctx: Ctx,
+) -> dict[str, Any]:
+    """Aprueba solo el hash revisado. La aprobación no aplica cambios ni ejecuta pruebas."""
+    validate_origin(request, ctx)
+    try:
+        with ctx.database.connect() as db:
+            begin_write(db)
+            projects.get_project(db, user["id"], project_id)
+            result = patches.approve_patchset(
+                db, user["id"], project_id, patchset_id, body.sha256
+            )
+    except ProjectNotFoundError:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado") from None
+    except PatchSetNotFoundError:
+        raise HTTPException(status_code=404, detail="Propuesta no encontrada") from None
+    except PatchSetValidationError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    except PatchSetConflictError:
+        raise HTTPException(
+            status_code=409, detail="La propuesta cambió o ya no está pendiente de aprobación"
+        ) from None
+    _audit(ctx, request, user, "factory.patchset.approve", patchset_id)
+    return result
 
 
 @router.get("/engagements")
