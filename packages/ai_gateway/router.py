@@ -139,13 +139,13 @@ def select_model(
     configured = (overrides or {}).get(task)
 
     if configured and model_installed(configured, installed):
-        ordered = [configured, *[name for name in names if name != configured]]
+        override_order = [configured, *[name for name in names if name != configured]]
         return Routing(
             task,
             configured,
             "Modelo configurado para esta tarea.",
             complexity,
-            tuple(ordered[:8]),
+            tuple(override_order[:8]),
         )
 
     preferences = DEFAULT_PREFERENCES[task]
