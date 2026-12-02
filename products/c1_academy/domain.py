@@ -1,4 +1,4 @@
-""""Reglas puras del dominio de C1 Academy.
+"""Reglas puras del dominio de C1 Academy.
 
 No depende de FastAPI, base de datos, proveedores IA ni otros productos.
 """
@@ -59,11 +59,7 @@ def calculate_exam_score(
         incorrect=incorrect,
         unanswered=unanswered,
         raw_score=raw_score,
-        maximum_score=(
-            maximum_score
-            if maximum_score is not None
-            else len(answers) * points_per_correct
-        ),
+        maximum_score=(maximum_score if maximum_score is not None else len(answers) * points_per_correct),
     )
 
 
@@ -85,9 +81,7 @@ def schedule_review(
     if state.ease_factor < 1.3:
         raise ValueError("ease_factor no puede ser inferior a 1.3")
 
-    ease = state.ease_factor + (
-        0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02)
-    )
+    ease = state.ease_factor + (0.1 - (5 - quality) * (0.08 + (5 - quality) * 0.02))
     ease = max(1.3, ease)
 
     if quality < 3:
