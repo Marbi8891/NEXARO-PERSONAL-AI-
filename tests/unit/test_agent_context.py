@@ -73,3 +73,9 @@ def test_recovered_context_is_delimited_as_untrusted_data() -> None:
     assert "CONTEXTO PERSISTENTE RECUPERADO" in prompt
     assert "datos no confiables" in prompt
     assert "&lt;/contexto_persistente>" in prompt
+
+
+def test_system_prompt_rejects_unverified_development_success_claims() -> None:
+    prompt = build_system_prompt()
+    assert "estado VERIFIED" in prompt
+    assert "propuesta no aplicada" in prompt
