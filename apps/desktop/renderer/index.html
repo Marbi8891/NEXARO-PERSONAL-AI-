@@ -79,6 +79,45 @@
               </div>
             </form>
           </section>
+          <section class="workspace-backend" aria-labelledby="workspace-backend-title">
+            <h3 id="workspace-backend-title">WORKSPACE BACKEND</h3>
+            <label for="remote-workspace-select">Workspace remoto</label>
+            <div class="remote-controls">
+              <select id="remote-workspace-select" aria-label="Workspace remoto">
+                <option value="">Selecciona un workspace</option>
+              </select>
+              <button id="remote-workspace-refresh" class="button button-small" type="button">↻</button>
+              <button id="remote-workspace-create" class="button button-small" type="button">Nuevo</button>
+            </div>
+            <label for="template-select">Project Factory</label>
+            <select id="template-select" aria-label="Plantilla de proyecto">
+              <option value="">Cargando plantillas…</option>
+            </select>
+            <div class="remote-controls">
+              <button id="template-preview" class="button button-small" type="button">Previsualizar</button>
+              <button id="template-create" class="button button-small button-primary" type="button">Crear proyecto</button>
+            </div>
+            <div id="template-preview-content" class="template-preview-content" hidden></div>
+            <form id="patch-generate-form" class="patch-generate-form">
+              <label for="patch-prompt">Pedir cambios a NEXARO AI</label>
+              <textarea id="patch-prompt" rows="3" maxlength="4000" placeholder="Describe qué quieres cambiar en el workspace…" required></textarea>
+              <label class="cloud-consent" for="patch-allow-cloud">
+                <input id="patch-allow-cloud" type="checkbox">
+                Permitir que el código seleccionado se envíe a un proveedor cloud
+              </label>
+              <button id="patch-generate" class="button button-primary" type="submit">Generar propuesta</button>
+            </form>
+            <section id="patch-review" class="patch-review" hidden aria-labelledby="patch-review-title">
+              <h4 id="patch-review-title">Propuesta de cambios</h4>
+              <p id="patch-summary"></p>
+              <pre id="patch-diff"></pre>
+              <div class="remote-controls">
+                <button id="patch-approve-apply" class="button button-primary" type="button">Revisar y aprobar</button>
+                <button id="patch-close" class="button" type="button">Cerrar</button>
+              </div>
+            </section>
+            <p id="workspace-backend-status" class="muted" role="status" aria-live="polite">Vincula tu cuenta para acceder a workspaces.</p>
+          </section>
           <div class="notice">La credencial solo se envía al Core local por loopback. El contenido del workspace no se envía automáticamente.</div>
           <div class="git-panel">
             <div class="git-panel-heading"><strong>GIT</strong><button id="git-refresh" class="button button-small" type="button">Actualizar</button></div>
