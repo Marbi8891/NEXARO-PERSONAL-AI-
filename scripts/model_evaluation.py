@@ -63,9 +63,9 @@ def parse_docker_stats(output: str) -> ResourceSample | None:
     parts = output.strip().split("|", maxsplit=1)
     if len(parts) != 2:
         return None
-    cpu_match = re.fullmatch(r"\\s*([0-9]+(?:\\.[0-9]+)?)%\\s*", parts[0])
+    cpu_match = re.fullmatch(r"\s*([0-9]+(?:\.[0-9]+)?)%\s*", parts[0])
     memory_match = re.fullmatch(
-        r"\\s*([0-9]+(?:\\.[0-9]+)?)\\s*([KMGT]?i?B)\\s*",
+        r"\s*([0-9]+(?:\.[0-9]+)?)\s*([KMGT]?i?B)\s*",
         parts[1].split("/", maxsplit=1)[0],
         flags=re.IGNORECASE,
     )
