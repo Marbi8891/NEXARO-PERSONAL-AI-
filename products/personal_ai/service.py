@@ -11,7 +11,7 @@ from typing import Any
 
 from ai_gateway.errors import PolicyError, ProviderError, describe_error
 from ai_gateway.providers.base import ChatProvider
-from ai_gateway.router import ROUTER_MODEL, select_model
+from ai_gateway.router import ROUTER_MODEL, select_model, temperature_for_task
 from ai_gateway.schemas import ChatMessage, CompletionRequest
 from ai_gateway.streaming import stream_completion
 from nexaro_core.database import Database, begin_write
@@ -231,7 +231,7 @@ class PersonalAIService:
                 "router_task": routing.get("task") if routing else None,
                 "router_complexity": routing.get("complexity") if routing else None,
                 "router_reason": routing.get("reason") if routing else None,
-                "temperature": temperature,
+                "temperature": temperature if temperature is not None or routing is None else temperature_for_task(routing["task"]),
             }
         )
         if summary is not None:
@@ -300,7 +300,7 @@ class PersonalAIService:
                 "router_task": routing.get("task") if routing else None,
                 "router_complexity": routing.get("complexity") if routing else None,
                 "router_reason": routing.get("reason") if routing else None,
-                "temperature": temperature,
+                "temperature": temperature if temperature is not None or routing is None else temperature_for_task(routing["task"]),
             }
         )
         if summary is not None:
