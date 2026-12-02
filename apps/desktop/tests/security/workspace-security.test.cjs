@@ -28,6 +28,25 @@ test("resolves files and writable paths inside the workspace", () => {
   }
 });
 
+test("rejects writes through a final symlink and directory targets", (context) => {
+  if (process.platform === "win32") {
+    context.skip("Creating symlinks may require elevated privileges on Windows.");
+    return;
+  }
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "nexaro-ide-target-"));
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "nexaro-ide-out-"));
+  try {
+    fs.writeFileSync(path.join(outside, "secret.txt"), "secret");
+    fs.symlinkSync(path.join(outside, "secret.txt"), path.join(root, "linked.txt"));
+    fs.mkdirSync(path.join(root, "directory"));
+    assert.throws(() => resolveWritePath(root, "linked.txt"), /sobrescribir archivos normales/);
+    assert.throws(() => resolveWritePath(root, "directory"), /sobrescribir archivos normales/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(outside, { recursive: true, force: true });
+  }
+});
+
 test("rejects writes through symlinked directories that leave the workspace", (context) => {
   if (process.platform === "win32") {
     context.skip("Creating directory symlinks may require elevated privileges on Windows.");

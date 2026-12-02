@@ -16,15 +16,67 @@ function requireWorkspace() {
   return workspaceRoot;
 }
 
+function assertTrustedSender(event) {
+  if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame) {
+    throw new Error("Emisor IPC no autorizado.");
+  }
+  const frameUrl = event.senderFrame.url;
+  const allowed = app.isPackaged ? frameUrl.startsWith("file://") : frameUrl.startsWith("http://127.0.0.1:5173/");
+  if (!allowed) throw new Error("Origen IPC no autorizado.");
+}
+
+function assertWorkspacePathStillContained(root, target) {
+  const relative = path.relative(root, target);
+  if (relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) {
+    throw new Error("La ruta sale del workspace.");
+  }
+}
+
+async function writeWorkspaceFileSafely(root, relativePath, content) {
+  const target = resolveWritePath(root, relativePath);
+  const parent = path.dirname(target);
+  const parentReal = await fs.realpath(parent);
+  const rootReal = await fs.realpath(root);
+  assertWorkspacePathStillContained(rootReal, parentReal);
+  const tempPath = path.join(parentReal, "." + path.basename(target) + "." + require("node:crypto").randomUUID() + ".nexaro-tmp");
+  let handle;
+  try {
+    handle = await fs.open(tempPath, "wx", 0o600);
+    await handle.writeFile(content, "utf8");
+    await handle.sync();
+    await handle.close();
+    handle = null;
+    const currentParent = await fs.realpath(parent);
+    assertWorkspacePathStillContained(rootReal, currentParent);
+    if (currentParent !== parentReal) throw new Error("El directorio cambió durante la escritura.");
+    try {
+      const currentTarget = await fs.lstat(target);
+      if (!currentTarget.isFile() || currentTarget.isSymbolicLink()) throw new Error("Solo se pueden sobrescribir archivos normales.");
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+    await fs.rename(tempPath, target);
+  } catch (error) {
+    if (handle) await handle.close().catch(() => {});
+    await fs.rm(tempPath, { force: true }).catch(() => {});
+    throw error;
+  }
+}
+
 function registerWorkspaceHandlers() {
-  ipcMain.handle("workspace:open", async () => {
+  ipcMain.handle("workspace:open", async (event) => {
+    assertTrustedSender(event);
     const result = await dialog.showOpenDialog(mainWindow, { title: "Abrir proyecto", properties: ["openDirectory"] });
     if (result.canceled || !result.filePaths[0]) return null;
     workspaceRoot = await fs.realpath(result.filePaths[0]);
     return { name: path.basename(workspaceRoot), root: workspaceRoot };
   });
-  ipcMain.handle("workspace:get", () => workspaceRoot ? { name: path.basename(workspaceRoot), root: workspaceRoot } : null);
-  ipcMain.handle("workspace:list", async (_event, relativePath = "") => {
+  ipcMain.handle("workspace:get", (event) => {
+    assertTrustedSender(event);
+    return workspaceRoot ? { name: path.basename(workspaceRoot), root: workspaceRoot } : null;
+  });
+  ipcMain.handle("workspace:list", async (event, relativePath = "") => {
+    assertTrustedSender(event);
     const directory = resolveExistingPath(requireWorkspace(), relativePath);
     const entries = await fs.readdir(directory, { withFileTypes: true });
     return entries
@@ -37,7 +89,8 @@ function registerWorkspaceHandlers() {
       .filter((entry) => entry.kind !== "other")
       .sort((a, b) => a.kind !== b.kind ? (a.kind === "directory" ? -1 : 1) : a.name.localeCompare(b.name, "es"));
   });
-  ipcMain.handle("workspace:read", async (_event, relativePath) => {
+  ipcMain.handle("workspace:read", async (event, relativePath) => {
+    assertTrustedSender(event);
     const filePath = resolveExistingPath(requireWorkspace(), relativePath);
     const stat = await fs.stat(filePath);
     if (!stat.isFile()) throw new Error("La ruta no es un archivo.");
@@ -46,18 +99,17 @@ function registerWorkspaceHandlers() {
     if (content.includes("\0")) throw new Error("El archivo parece binario y no se puede abrir en el editor.");
     return content;
   });
-  ipcMain.handle("workspace:create", async (_event, relativePath) => {
+  ipcMain.handle("workspace:create", async (event, relativePath) => {
+    assertTrustedSender(event);
     const filePath = resolveWritePath(requireWorkspace(), relativePath);
     const handle = await fs.open(filePath, "wx", 0o600);
     await handle.close();
     return { created: true };
   });
-  ipcMain.handle("workspace:write", async (_event, relativePath, content) => {
+  ipcMain.handle("workspace:write", async (event, relativePath, content) => {
+    assertTrustedSender(event);
     if (typeof content !== "string" || Buffer.byteLength(content, "utf8") > MAX_FILE_BYTES) throw new Error("El contenido supera el límite de 1 MB.");
-    const filePath = resolveWritePath(requireWorkspace(), relativePath);
-    const stat = await fs.lstat(filePath);
-    if (!stat.isFile() || stat.isSymbolicLink()) throw new Error("Solo se pueden guardar archivos normales.");
-    await fs.writeFile(filePath, content, { encoding: "utf8", mode: 0o600 });
+    await writeWorkspaceFileSafely(requireWorkspace(), relativePath, content);
     return { saved: true };
   });
 }
@@ -71,11 +123,24 @@ function killProcessTree(child) {
   }
 }
 
-function runPowerShell(command) {
-  requireWorkspace();
+async function runPowerShell(event, command) {
+  assertTrustedSender(event);
+  const root = requireWorkspace();
   if (typeof command !== "string" || !command.trim() || command.length > MAX_COMMAND_CHARS) {
     throw new Error("Escribe un comando de PowerShell de hasta 8.000 caracteres.");
   }
+  const confirmation = await dialog.showMessageBox(mainWindow, {
+    type: "warning",
+    title: "Confirmar ejecución de PowerShell",
+    message: "¿Quieres ejecutar este comando en el workspace?",
+    detail: "Directorio: " + root + "\n\nComando:\n" + command + "\n\nEl comando tendrá los permisos de tu usuario de Windows.",
+    buttons: ["Cancelar", "Ejecutar comando"],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  });
+  if (confirmation.response !== 1) return { stdout: "", stderr: "Ejecución cancelada por el usuario.", exitCode: null, timedOut: false, outputTruncated: false, cancelled: true };
+
   return new Promise((resolve, reject) => {
     const child = spawn("powershell.exe", ["-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command], {
       cwd: workspaceRoot, windowsHide: true, shell: false, env: process.env,
@@ -138,7 +203,7 @@ function createWindow() {
 
 app.whenReady().then(() => {
   registerWorkspaceHandlers();
-  ipcMain.handle("terminal:run", (_event, command) => runPowerShell(command));
+  ipcMain.handle("terminal:run", (event, command) => runPowerShell(event, command));
   createWindow();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

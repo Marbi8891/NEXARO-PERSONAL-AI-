@@ -221,6 +221,12 @@ async function openWorkspace() {
     if (editor) editor.destroy();
     editor = null;
     editorElement.replaceChildren();
+    const empty = document.createElement("div");
+    empty.className = "welcome";
+    empty.textContent = "Abre un archivo desde el explorador.";
+    editorElement.append(empty);
+    renderTabs();
+    activeFileStatus.textContent = "Sin archivo";
     workspaceName.textContent = selected.name;
     expandedDirectories.clear();
     expandedDirectories.add("");
@@ -278,9 +284,10 @@ document.querySelector("#terminal-form").addEventListener("submit", async (event
   try {
     const result = await desktop.runPowerShell(command);
     terminalOutput.textContent += result.stdout + result.stderr;
+    if (result.cancelled) terminalOutput.textContent += "\n[Comando cancelado]";
     if (result.timedOut) terminalOutput.textContent += "\n[Tiempo máximo alcanzado]";
     if (result.outputTruncated) terminalOutput.textContent += "\n[Salida truncada]";
-    terminalOutput.textContent += "\n[exit " + result.exitCode + "]";
+    if (!result.cancelled) terminalOutput.textContent += "\n[exit " + result.exitCode + "]";
     document.querySelector("#terminal-status").textContent = "Finalizado";
   } catch (error) {
     terminalOutput.textContent += "\n" + error.message;
