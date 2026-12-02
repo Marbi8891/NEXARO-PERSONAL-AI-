@@ -144,11 +144,14 @@ def test_device_cannot_rename_or_delete_conversations(
     assert created.status_code == 200
     conversation_id = created.json()["conversation_id"]
 
+    browser_headers = {**auth, **HEADERS}
     renamed = electron.patch(
         f"/api/conversations/{conversation_id}",
         json={"title": "nuevo título"},
-        headers=auth,
+        headers=browser_headers,
     )
     assert renamed.status_code == 401
-    deleted = electron.delete(f"/api/conversations/{conversation_id}", headers=auth)
+    deleted = electron.delete(
+        f"/api/conversations/{conversation_id}", headers=browser_headers
+    )
     assert deleted.status_code == 401
