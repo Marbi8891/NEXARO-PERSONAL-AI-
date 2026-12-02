@@ -1,3 +1,4 @@
+import hashlib
 from collections.abc import Callable
 
 from fastapi.testclient import TestClient
@@ -209,3 +210,106 @@ def test_device_cannot_rename_or_delete_conversations(logged_in: Factory, app: o
     assert renamed.status_code == 401
     deleted = electron.delete(f"/api/conversations/{conversation_id}", headers=browser_headers)
     assert deleted.status_code == 401
+
+
+def test_paired_device_can_create_workspaces_and_apply_only_explicit_patch_approvals(
+    logged_in: Factory, app: object
+) -> None:
+    web = logged_in("desktop-workspace@example.com")
+    token, _ = pair_device(web, app)
+    electron = TestClient(app)
+    auth = {**HEADERS, "Authorization": f"Bearer {token}"}
+
+    created = electron.post(
+        "/api/workspaces", json={"name": "Workspace del IDE"}, headers=auth
+    )
+    assert created.status_code == 201, created.text
+    workspace_id = created.json()["id"]
+    assert electron.get("/api/workspaces", headers=auth).status_code == 200
+    assert electron.get(f"/api/workspaces/{workspace_id}/files", headers=auth).status_code == 200
+
+    content = "print('aplicado por el backend')\\n"
+    proposed = electron.post(
+        f"/api/workspaces/{workspace_id}/patches",
+        json={
+            "summary": "Añadir archivo de prueba",
+            "operations": [{
+                "operation": "add",
+                "path": "main.py",
+                "content": content,
+                "content_sha256": hashlib.sha256(content.encode()).hexdigest(),
+                "base_sha256": None,
+                "reason": "Prueba de permisos de dispositivo",
+            }],
+        },
+        headers=auth,
+    )
+    assert proposed.status_code == 201, proposed.text
+    patch = proposed.json()
+    approved = electron.post(
+        f"/api/workspaces/{workspace_id}/patches/{patch['id']}/approve",
+        json={"patch_hash": patch["patch_hash"]},
+        headers=auth,
+    )
+    assert approved.status_code == 200, approved.text
+    applied = electron.post(
+        f"/api/workspaces/{workspace_id}/patches/{patch['id']}/apply",
+        json={"patch_hash": patch["patch_hash"]},
+        headers=auth,
+    )
+    assert applied.status_code == 200, applied.text
+    read = electron.get(
+        f"/api/workspaces/{workspace_id}/files/content",
+        params={"path": "main.py"},
+        headers=auth,
+    )
+    assert read.status_code == 200
+    assert read.json()["content"] == content
+
+    instantiated = electron.post(
+        "/api/factory/templates/python-cli/1.0.0/instantiate",
+        json={"name": "CLI de escritorio"},
+        headers=auth,
+    )
+    assert instantiated.status_code == 201, instantiated.text
+
+
+def test_paired_device_cannot_approve_patches_without_apply_scope(
+    logged_in: Factory, app: object, database
+) -> None:
+    web = logged_in("desktop-no-apply@example.com")
+    token, device_id = pair_device(web, app)
+    with database.connect() as db:
+        db.execute(
+            "UPDATE desktop_devices SET scopes = "
+            "'chat:write,conversations:read,workspaces:read,workspaces:write,patches:propose,factory:instantiate' "
+            "WHERE id = ?",
+            (device_id,),
+        )
+    electron = TestClient(app)
+    auth = {**HEADERS, "Authorization": f"Bearer {token}"}
+    created = electron.post(
+        "/api/workspaces", json={"name": "Sin permiso de aplicar"}, headers=auth
+    )
+    assert created.status_code == 201
+    workspace_id = created.json()["id"]
+    content = "x = 1\\n"
+    patch = electron.post(
+        f"/api/workspaces/{workspace_id}/patches",
+        json={
+            "summary": "Añadir archivo",
+            "operations": [{
+                "operation": "add", "path": "x.py", "content": content,
+                "content_sha256": hashlib.sha256(content.encode()).hexdigest(),
+                "base_sha256": None, "reason": "Prueba de scope",
+            }],
+        },
+        headers=auth,
+    )
+    assert patch.status_code == 201
+    approval = electron.post(
+        f"/api/workspaces/{workspace_id}/patches/{patch.json()['id']}/approve",
+        json={"patch_hash": patch.json()["patch_hash"]},
+        headers=auth,
+    )
+    assert approval.status_code == 403
