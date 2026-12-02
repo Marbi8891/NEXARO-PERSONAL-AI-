@@ -178,6 +178,11 @@ async def generate_patch(
     ctx: Ctx,
 ) -> dict[str, Any]:
     validate_origin(request, ctx)
+    if body.allow_cloud and not ctx.settings.ai_allow_cloud:
+        raise HTTPException(
+            status_code=403,
+            detail="El uso de proveedores cloud está deshabilitado por la política del Core.",
+        )
     if ctx.settings.ai_allow_cloud and not body.allow_cloud:
         raise HTTPException(
             status_code=422,
