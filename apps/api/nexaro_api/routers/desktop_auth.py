@@ -73,8 +73,13 @@ def poll_pairing(body: PairingConsumeRequest, request: Request, ctx: Ctx) -> dic
     with ctx.database.connect() as db:
         result = consume_pairing(db, body.pairing_id, body.verifier)
         if result["status"] == "authorized":
+            device = db.execute(
+                "SELECT user_id FROM desktop_devices WHERE id = ?",
+                (result["device_id"],),
+            ).fetchone()
             record_event(
                 db, "desktop.device_created", "success",
+                actor_user_id=device["user_id"] if device else None,
                 target_type="desktop_device", target_id=result["device_id"],
                 details={"pairing_id": body.pairing_id},
             )
