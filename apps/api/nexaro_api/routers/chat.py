@@ -10,6 +10,8 @@ from ai_gateway.errors import PolicyError, ProviderError
 from ai_gateway.router import ROUTER_TASKS
 from nexaro_api.assist import ai_http_error
 from nexaro_api.deps import (
+    ChatUser,
+    ConversationUser,
     Ctx,
     CurrentUser,
     acquire_generation,
@@ -21,7 +23,7 @@ from nexaro_api.schemas import ChatRequest, ConversationRenameRequest
 from nexaro_core.audit import record_event
 from nexaro_core.audit.service import Outcome
 from products.personal_ai import attachments, custom_agents, org_agents, projects
-from products.personal_ai.agents import TOOL_PERMISSIONS, public_agents
+from products.personal_ai.agents import AGENTS, TOOL_PERMISSIONS, public_agents
 from products.personal_ai.custom_agents import AgentNotFoundError, AgentProfile
 from products.personal_ai.service import ConversationNotFoundError
 
@@ -69,6 +71,29 @@ def list_agents(user: CurrentUser, ctx: Ctx) -> dict[str, Any]:
     return {"agents": [*public_agents(), *personal, *organization]}
 
 
+def _validate_chat_origin(request: Request, ctx: Ctx, user: dict[str, Any]) -> None:
+    if user.get("auth_type") != "device":
+        validate_origin(request, ctx)
+
+
+def _enforce_device_chat_limits(user: dict[str, Any], body: ChatRequest) -> None:
+    if user.get("auth_type") != "device":
+        return
+    if body.agent_id not in AGENTS:
+        raise HTTPException(
+            status_code=403,
+            detail="Las credenciales de escritorio solo pueden usar agentes predefinidos",
+        )
+    if body.project_id or body.document_organization_id or body.file_ids:
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "Las credenciales de escritorio no pueden acceder a proyectos, documentos ni "
+                "archivos adjuntos"
+            ),
+        )
+
+
 def resolve_agent(ctx: Ctx, user_id: str, agent_id: str) -> AgentProfile:
     """Perfil del agente pedido; 422 igual si no existe, es de otro usuario, de una organización
     en la que no puede usar agentes o está desactivado."""
@@ -103,8 +128,9 @@ async def list_models(user: CurrentUser, ctx: Ctx) -> dict[str, Any]:
 
 
 @router.post("/chat")
-async def chat(request: Request, body: ChatRequest, user: CurrentUser, ctx: Ctx) -> dict[str, Any]:
-    validate_origin(request, ctx)
+async def chat(request: Request, body: ChatRequest, user: ChatUser, ctx: Ctx) -> dict[str, Any]:
+    _validate_chat_origin(request, ctx, user)
+    _enforce_device_chat_limits(user, body)
     profile = resolve_agent(ctx, user["id"], body.agent_id)
     document_org = _document_scope(request, ctx, user, body, profile)
     files = await _attachments(ctx, user, body)
@@ -210,10 +236,11 @@ def _sse(payload: dict[str, Any]) -> str:
 
 @router.post("/chat/stream")
 async def chat_stream(
-    request: Request, body: ChatRequest, user: CurrentUser, ctx: Ctx
+    request: Request, body: ChatRequest, user: ChatUser, ctx: Ctx
 ) -> StreamingResponse:
     """Respuesta en streaming (SSE): start, token*, done | error."""
-    validate_origin(request, ctx)
+    _validate_chat_origin(request, ctx, user)
+    _enforce_device_chat_limits(user, body)
     profile = resolve_agent(ctx, user["id"], body.agent_id)
     document_org = _document_scope(request, ctx, user, body, profile)
     files = await _attachments(ctx, user, body)
@@ -276,12 +303,12 @@ async def chat_stream(
 
 
 @router.get("/conversations")
-def list_conversations(user: CurrentUser, ctx: Ctx) -> dict[str, Any]:
+def list_conversations(user: ConversationUser, ctx: Ctx) -> dict[str, Any]:
     return {"conversations": ctx.personal_ai.list_conversations(user["id"])}
 
 
 @router.get("/conversations/{conversation_id}")
-def get_conversation(conversation_id: str, user: CurrentUser, ctx: Ctx) -> dict[str, Any]:
+def get_conversation(conversation_id: str, user: ConversationUser, ctx: Ctx) -> dict[str, Any]:
     try:
         return ctx.personal_ai.get_conversation(user["id"], conversation_id)
     except ConversationNotFoundError:
