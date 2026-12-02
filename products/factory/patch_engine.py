@@ -61,6 +61,7 @@ BLOCKED_FILES = {
     ".pypirc",
     ".git-credentials",
     "credentials.json",
+    "secrets.json",
     "service-account.json",
     "service_account.json",
     "token.json",
@@ -99,7 +100,12 @@ def _sha(data: bytes) -> str:
 
 def _read_regular_file(path: Path, relative: str) -> tuple[bytes, int]:
     """Lee un archivo regular sin seguir un symlink final y limita memoria antes de leer."""
-    descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    try:
+        descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except FileNotFoundError:
+        raise PatchConflictError(f"El archivo ha desaparecido: {relative}") from None
+    except OSError as error:
+        raise PatchError(f"No se pudo abrir el archivo de forma segura: {relative}") from error
     try:
         metadata = os.fstat(descriptor)
         if not stat.S_ISREG(metadata.st_mode):
@@ -181,6 +187,7 @@ def _safe_relative_path(value: Any) -> str:
                 ".sqlite",
                 ".sqlite3",
                 ".tfstate",
+                ".tfstate.backup",
                 ".kdbx",
                 ".jks",
                 ".keystore",
