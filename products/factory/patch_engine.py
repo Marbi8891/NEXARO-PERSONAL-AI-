@@ -185,6 +185,11 @@ def _prepare_operations(
     for item in operations:
         if not isinstance(item, dict):
             raise PatchError("Operación de PatchSet no válida")
+        allowed_fields = {
+            "operation", "path", "content", "content_sha256", "base_sha256", "reason"
+        }
+        if set(item) - allowed_fields:
+            raise PatchError("La operación contiene campos no permitidos")
         operation = item.get("operation")
         if operation not in {"add", "modify", "delete"}:
             raise PatchError("Operación permitida: add, modify o delete")
@@ -395,12 +400,15 @@ def apply_patch_set(
     workspace_record = get_workspace(db, user_id, workspace_id)
     workspace = _workspace_path(root, workspace_record["relative_path"])
     payload = json.loads(row["patch_json"])
+    if _sha(_canonical(payload).encode("utf-8")) != row["patch_hash"]:
+        raise PatchError("El contenido del PatchSet ya no coincide con su hash")
     operations = _prepare_operations(workspace, payload["operations"])
     backup_root.mkdir(parents=True, exist_ok=True)
     if backup_root.is_symlink():
         raise PatchError("El directorio de copias no puede ser un enlace simbólico")
     backup_dir = backup_root / patch_id
     backup_dir.mkdir(exist_ok=False)
+    cleanup_backup = False
     manifest: list[dict[str, Any]] = []
     try:
         for operation in operations:
@@ -438,22 +446,25 @@ def apply_patch_set(
                    WHERE id = ? AND status = 'applying'""",
                 (patch_id,),
             )
+            db.commit()
+            cleanup_backup = True
         except Exception as error:
-            _restore_backup(workspace, backup_dir)
+            try:
+                _restore_backup(workspace, backup_dir)
+            except Exception as restore_error:
+                raise PatchError(
+                    f"Falló la aplicación y también la recuperación ({type(restore_error).__name__})"
+                ) from error
             db.execute(
                 """UPDATE factory_patch_sets SET status = 'failed', failure_reason = ?
                    WHERE id = ?""",
                 (type(error).__name__, patch_id),
             )
-            raise
-    except PatchConflictError:
-        db.execute(
-            "UPDATE factory_patch_sets SET status = 'conflict' WHERE id = ?",
-            (patch_id,),
-        )
-        raise
+            db.commit()
+            cleanup_backup = True
+            raise PatchError(f"No se pudo aplicar el PatchSet ({type(error).__name__})") from error
     finally:
-        if backup_dir.exists():
+        if cleanup_backup and backup_dir.exists():
             shutil.rmtree(backup_dir, ignore_errors=True)
     return get_patch_set(db, user_id, workspace_id, patch_id)
 
