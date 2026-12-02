@@ -161,6 +161,12 @@ async function disconnectDevice(event) {
   return { disconnected: true };
 }
 
+async function cancelDevicePairing(event) {
+  assertTrustedSender(event);
+  pendingDevicePairing = null;
+  return { cancelled: true };
+}
+
 function requireWorkspace() {
   if (!workspaceRoot) throw new Error("Abre primero una carpeta de proyecto.");
   return workspaceRoot;
@@ -258,6 +264,7 @@ function registerWorkspaceHandlers() {
   ipcMain.handle("device:start-pairing", startDevicePairing);
   ipcMain.handle("device:poll-pairing", pollDevicePairing);
   ipcMain.handle("device:disconnect", disconnectDevice);
+  ipcMain.handle("device:cancel-pairing", cancelDevicePairing);
 }
 
 function killProcessTree(child) {
