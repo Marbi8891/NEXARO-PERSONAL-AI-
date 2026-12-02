@@ -547,7 +547,7 @@ class PersonalAIService:
                 # Solo se guarda la respuesta completa y ya inspeccionada antes de emitirla.
                 self._save_answer(conversation_id, "".join(parts), agent, model)
             else:
-                # Fallo, respuesta incompleta o cancelación: no persistir contenido no inspeccionado.
+                # No persistir respuestas fallidas, incompletas o no inspeccionadas.
                 self._discard_turn(conversation_id, turn)
 
     @staticmethod
