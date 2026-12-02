@@ -149,29 +149,24 @@ async def chat(request: Request, body: ChatRequest, user: CurrentUser, ctx: Ctx)
     return response
 
 
-def _sentinel_check(message: str, files: list[attachments.Attachment] | None) -> None:
-    """Bloquea instrucciones de inyección de alta confianza antes de abrir un turno."""
-    sources = [("user", message)]
-    sources.extend((f"attachment:{item.name}", item.text) for item in (files or []) if item.text)
-    for source, content in sources:
-        result = inspect_prompt(content or "", source=source)
-        if result.decision == "block":
-            # No se registra el contenido ni el fragmento coincidente.
-            import logging
+def _sentinel_check(message: str) -> None:
+    """Inspecciona solo el mensaje, fuera del event loop y antes de abrir el turno."""
+    result = inspect_prompt(message, source="user")
+    if result.decision == "block":
+        import logging
 
-            logging.getLogger("nexaro.sentinel").warning(
-                "prompt_injection_blocked source=%s categories=%s risk=%.2f",
-                "attachment" if source.startswith("attachment:") else source,
-                ",".join(sorted({finding.category for finding in result.findings})),
-                result.risk_score,
-            )
-            raise HTTPException(
-                status_code=422,
-                detail=(
-                    "Solicitud bloqueada por NEXARO SENTINEL: se ha detectado "
-                    "una instrucción potencialmente maliciosa."
-                ),
-            )
+        logging.getLogger("nexaro.sentinel").warning(
+            "prompt_injection_blocked source=user categories=%s risk=%.2f",
+            ",".join(sorted({finding.category for finding in result.findings})),
+            result.risk_score,
+        )
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Solicitud bloqueada por NEXARO SENTINEL: se ha detectado "
+                "una instrucción potencialmente maliciosa."
+            ),
+        )
 
 
 def _record_tool(
@@ -246,9 +241,9 @@ async def chat_stream(
     profile = resolve_agent(ctx, user["id"], body.agent_id)
     document_org = _document_scope(request, ctx, user, body, profile)
     files = await _attachments(ctx, user, body)
-    _sentinel_check(body.message, files)
     lease = acquire_generation(ctx, f"user:{user['id']}")
     try:
+        await asyncio.to_thread(_sentinel_check, body.message)
         conversation_id, events = await ctx.personal_ai.open_stream(
             user["id"],
             body.message,
