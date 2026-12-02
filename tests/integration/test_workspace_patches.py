@@ -51,6 +51,7 @@ def test_patch_is_not_written_until_approved_and_applied(
     assert response.status_code == 201, response.text
     patch = response.json()
     assert patch["status"] == "pending_approval"
+    assert patch["patch"]["schema_version"] == 1
     assert not (workspace_path / "src" / "main.py").exists()
     details = ana.get(f"{BASE}/{workspace['id']}/patches/{patch['id']}")
     assert details.status_code == 200
