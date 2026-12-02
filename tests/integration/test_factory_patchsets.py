@@ -2,7 +2,6 @@
 from collections.abc import Callable
 
 import pytest
-
 from fastapi.testclient import TestClient
 
 from nexaro_core.database import Database
@@ -122,9 +121,8 @@ def test_approved_patchset_is_immutable_in_database(
         headers=HEADERS,
     )
     assert approved.status_code == 200
-    with database.connect() as db:
-        with pytest.raises(sqlite3.IntegrityError, match="inmutable"):
-            db.execute(
-                "UPDATE factory_patchsets SET payload_json = ? WHERE id = ?",
-                ('{"tampered":true}', created["id"]),
-            )
+    with database.connect() as db, pytest.raises(sqlite3.IntegrityError, match="inmutable"):
+        db.execute(
+            "UPDATE factory_patchsets SET payload_json = ? WHERE id = ?",
+            ('{"tampered":true}', created["id"]),
+        )
