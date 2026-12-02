@@ -48,6 +48,19 @@
             <button id="core-check" class="button" type="button">Comprobar conexión</button>
           </form>
           <div id="core-connection-status" class="core-connection-status" role="status" aria-live="polite">Sin comprobar</div>
+          <section class="device-auth" aria-labelledby="device-auth-title">
+            <h3 id="device-auth-title">CUENTA NEXARO</h3>
+            <p id="device-auth-status" role="status" aria-live="polite">Comprobando almacenamiento seguro…</p>
+            <button id="device-connect" class="button button-primary" type="button" hidden>Vincular cuenta</button>
+            <div id="device-pairing" class="device-pairing" hidden>
+              <p>En la web de NEXARO, abre Ajustes → Dispositivos conectados e introduce este código:</p>
+              <code id="device-pairing-code" class="device-pairing-code"></code>
+              <p id="device-pairing-expiry" class="muted"></p>
+              <button id="device-pairing-check" class="button button-primary" type="button">Comprobar aprobación</button>
+              <button id="device-pairing-cancel" class="button" type="button">Cancelar</button>
+            </div>
+            <button id="device-disconnect" class="button" type="button" hidden>Desvincular este equipo</button>
+          </section>
           <div class="notice">Por seguridad, esta versión solo admite HTTP en 127.0.0.1. No envía credenciales ni datos del workspace.</div>
           <div class="git-panel">
             <div class="git-panel-heading"><strong>GIT</strong><button id="git-refresh" class="button button-small" type="button">Actualizar</button></div>
