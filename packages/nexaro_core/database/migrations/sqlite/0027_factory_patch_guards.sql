@@ -5,6 +5,7 @@ CREATE INDEX idx_factory_workspaces_path_key ON factory_workspaces(relative_path
 CREATE TRIGGER factory_workspace_path_overlap_insert
 BEFORE INSERT ON factory_workspaces
 WHEN NEW.relative_path_key = ''
+    OR NEW.relative_path_key <> lower(NEW.relative_path)
     OR EXISTS (
         SELECT 1 FROM factory_workspaces
         WHERE relative_path_key = NEW.relative_path_key
