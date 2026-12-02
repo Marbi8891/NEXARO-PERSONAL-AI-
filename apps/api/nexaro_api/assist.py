@@ -114,7 +114,15 @@ async def complete_once(
                 project_id=project["id"] if project else None,
                 temperature=temperature,
                 max_output_tokens=max_output_tokens,
-            ).model_copy(update={"model_override": override, "model_candidates": candidates})
+            ).model_copy(
+                update={
+                    "model_override": override,
+                    "model_candidates": candidates,
+                    "router_task": routing.get("task") if routing else None,
+                    "router_complexity": routing.get("complexity") if routing else None,
+                    "router_reason": routing.get("reason") if routing else None,
+                }
+            )
         )
     except PolicyError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
