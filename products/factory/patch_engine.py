@@ -278,9 +278,16 @@ def create_workspace(
     try:
         db.execute(
             """INSERT INTO factory_workspaces
-               (id, owner_user_id, project_id, relative_path, name)
-               VALUES (?, ?, ?, ?, ?)""",
-            (workspace_id, user_id, project_id, relative, clean_name),
+               (id, owner_user_id, project_id, relative_path, relative_path_key, name)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (
+                workspace_id,
+                user_id,
+                project_id,
+                relative,
+                unicodedata.normalize("NFC", relative).casefold(),
+                clean_name,
+            ),
         )
     except Exception:
         if created_directory:
