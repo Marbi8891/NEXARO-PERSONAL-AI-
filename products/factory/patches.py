@@ -19,7 +19,12 @@ MAX_TOTAL_CHARS = 1_000_000
 MAX_TASK_ID = 100
 _SHA256 = re.compile(r"^[a-f0-9]{64}$")
 _WINDOWS_RESERVED = {
-    "con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))
+    "con",
+    "prn",
+    "aux",
+    "nul",
+    *(f"com{i}" for i in range(1, 10)),
+    *(f"lpt{i}" for i in range(1, 10)),
 }
 _PROTECTED_NAMES = {
     ".git", ".env", ".env.local", ".env.production", ".ssh", ".aws", ".azure",
@@ -72,7 +77,9 @@ def validate_patchset(task_id: Any, operations: Any) -> dict[str, Any]:
     if not isinstance(task_id, str) or not task_id.strip() or len(task_id) > MAX_TASK_ID:
         raise PatchSetValidationError("Identificador de tarea no válido")
     if not isinstance(operations, list) or not 1 <= len(operations) <= MAX_OPERATIONS:
-        raise PatchSetValidationError(f"La propuesta debe incluir entre 1 y {MAX_OPERATIONS} operaciones")
+        raise PatchSetValidationError(
+            f"La propuesta debe incluir entre 1 y {MAX_OPERATIONS} operaciones"
+        )
 
     clean: list[dict[str, Any]] = []
     seen: set[str] = set()
