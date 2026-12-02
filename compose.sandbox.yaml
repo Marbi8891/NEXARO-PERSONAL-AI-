@@ -12,9 +12,8 @@
 # nuevo sin red, raíz de solo lectura, uid 65534, sin capacidades y con memoria/CPU/procesos
 # limitados, que se borra al terminar (apps/runner/nexaro_runner/docker_api.py).
 #
-# Límite conocido: quien controle el runner puede pedir a Docker un contenedor privilegiado (el
-# proxy filtra rutas de la API, no el contenido). Por eso el runner no expone nada, exige token,
-# corre sin privilegios y solo construye contenedores con opciones fijas en código.
+# El broker valida la ruta, la identidad del contenedor y todos los campos de creación. El runner
+# no tiene acceso al socket y no puede seleccionar privilegios, montajes, imagen ni red.
 services:
   backend:
     environment:
