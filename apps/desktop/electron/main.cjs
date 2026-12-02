@@ -1,6 +1,7 @@
 const { app, BrowserWindow, dialog, ipcMain, shell } = require("electron");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const { pathToFileURL, fileURLToPath } = require("node:url");
 const { spawn } = require("node:child_process");
 const { resolveExistingPath, resolveWritePath } = require("./workspace-security.cjs");
 
@@ -16,13 +17,25 @@ function requireWorkspace() {
   return workspaceRoot;
 }
 
+function isTrustedRendererUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    if (app.isPackaged) {
+      if (parsed.protocol !== "file:") return false;
+      const expectedPath = path.resolve(__dirname, "../dist/index.html");
+      return path.normalize(fileURLToPath(parsed)) === path.normalize(expectedPath);
+    }
+    return parsed.protocol === "http:" && parsed.hostname === "127.0.0.1" && parsed.port === "5173" && parsed.pathname === "/" && parsed.username === "" && parsed.password === "";
+  } catch {
+    return false;
+  }
+}
+
 function assertTrustedSender(event) {
   if (!mainWindow || event.sender !== mainWindow.webContents || event.senderFrame !== mainWindow.webContents.mainFrame) {
     throw new Error("Emisor IPC no autorizado.");
   }
-  const frameUrl = event.senderFrame.url;
-  const allowed = app.isPackaged ? frameUrl.startsWith("file://") : frameUrl.startsWith("http://127.0.0.1:5173/");
-  if (!allowed) throw new Error("Origen IPC no autorizado.");
+  if (!isTrustedRendererUrl(event.senderFrame.url)) throw new Error("Origen IPC no autorizado.");
 }
 
 function assertWorkspacePathStillContained(root, target) {
@@ -194,8 +207,7 @@ function createWindow() {
     return { action: "deny" };
   });
   mainWindow.webContents.on("will-navigate", (event, url) => {
-    const allowed = app.isPackaged ? url.startsWith("file://") : url.startsWith("http://127.0.0.1:5173/");
-    if (!allowed) event.preventDefault();
+    if (!isTrustedRendererUrl(url)) event.preventDefault();
   });
   if (app.isPackaged) mainWindow.loadFile(path.join(__dirname, "../dist/index.html"));
   else mainWindow.loadURL("http://127.0.0.1:5173/");
