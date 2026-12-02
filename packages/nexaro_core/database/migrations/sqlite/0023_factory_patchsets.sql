@@ -15,7 +15,7 @@ CREATE TABLE factory_patchsets (
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CHECK (
         (status = 'approved' AND approved_sha256 = patchset_sha256
-            AND approved_by IS NOT NULL AND approved_at IS NOT NULL)
+            AND approved_by = owner_user_id AND approved_at IS NOT NULL)
         OR status <> 'approved'
     )
 );
@@ -39,7 +39,12 @@ WHEN OLD.patchset_sha256 <> NEW.patchset_sha256
     OR OLD.owner_user_id <> NEW.owner_user_id
     OR OLD.project_id <> NEW.project_id
     OR OLD.task_id <> NEW.task_id
-    OR (OLD.status <> 'pending' AND NEW.status <> OLD.status)
+    OR (OLD.status <> 'pending' AND (
+        NEW.status <> OLD.status
+        OR OLD.approved_sha256 <> NEW.approved_sha256
+        OR OLD.approved_by <> NEW.approved_by
+        OR OLD.approved_at <> NEW.approved_at
+    ))
 BEGIN
     SELECT RAISE(ABORT, 'factory_patchsets: la propuesta aprobada es inmutable');
 END;
