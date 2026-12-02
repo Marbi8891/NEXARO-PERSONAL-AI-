@@ -16,14 +16,18 @@ class DockerFake:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str]] = []
         self.existing: list[dict[str, str]] = []
+        self.owned = True
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.calls.append((request.method, request.url.path))
         if request.method == "POST" and request.url.path == "/containers/create":
             return httpx.Response(201, json={"Id": CID, "Warnings": []})
         if request.method == "GET" and request.url.path == f"/containers/{CID}/json":
-            return httpx.Response(200, json={"Name": "/nexaro-sbx-0123456789ab",
-                "Config": {"Labels": {"nexaro.sandbox": "1"}}})
+            labels = {"nexaro.sandbox": "1"} if self.owned else {}
+            return httpx.Response(200, json={
+                "Name": "/nexaro-sbx-0123456789ab",
+                "Config": {"Labels": labels},
+            })
         if request.method == "GET" and request.url.path == "/containers/json":
             return httpx.Response(200, json=self.existing)
         if request.method == "POST":
@@ -119,7 +123,7 @@ def test_unapproved_docker_routes_are_not_forwarded(
     assert docker.calls == []
 
 
-def test_container_operations_require_a_nexaro_label(
+def test_container_operations_allow_only_owned_labeled_containers(
     client: TestClient, docker: DockerFake
 ) -> None:
     response = client.post(f"/containers/{CID}/start", headers=AUTH)
@@ -150,3 +154,58 @@ def test_broker_rejects_creation_when_capacity_is_full(
     )
     assert response.status_code == 429
     assert docker.calls == [("GET", "/containers/json")]
+
+def test_create_rejects_payload_path_traversal(
+    client: TestClient, settings: RunnerSettings, docker: DockerFake
+) -> None:
+    spec = valid_spec(settings)
+    payload = encode_payload([{"path": "../escape.py", "content": "print('x')"}])
+    spec["Env"] = [
+        f"NEXARO_SANDBOX_PAYLOAD={payload}" if value.startswith("NEXARO_SANDBOX_PAYLOAD=") else value
+        for value in spec["Env"]  # type: ignore[union-attr]
+    ]
+    response = client.post(
+        "/containers/create?name=nexaro-sbx-0123456789ab", json=spec, headers=AUTH
+    )
+    assert response.status_code == 422
+    assert docker.calls == []
+
+
+def test_create_rejects_non_normalized_and_duplicate_payload_paths(
+    client: TestClient, settings: RunnerSettings, docker: DockerFake
+) -> None:
+    for files in (
+        [{"path": "src//main.py", "content": "x = 1"}],
+        [
+            {"path": "src/main.py", "content": "x = 1"},
+            {"path": "SRC/main.py", "content": "x = 2"},
+        ],
+    ):
+        spec = valid_spec(settings)
+        payload = encode_payload(files)
+        spec["Env"] = [
+            f"NEXARO_SANDBOX_PAYLOAD={payload}" if value.startswith("NEXARO_SANDBOX_PAYLOAD=") else value
+            for value in spec["Env"]  # type: ignore[union-attr]
+        ]
+        response = client.post(
+            "/containers/create?name=nexaro-sbx-0123456789ab", json=spec, headers=AUTH
+        )
+        assert response.status_code == 422
+    assert docker.calls == []
+
+
+def test_duplicate_query_parameters_are_rejected(
+    client: TestClient, docker: DockerFake
+) -> None:
+    response = client.get("/containers/json?all=1&all=1", headers=AUTH)
+    assert response.status_code == 400
+    assert docker.calls == []
+
+
+def test_container_operations_reject_unowned_containers(
+    client: TestClient, docker: DockerFake
+) -> None:
+    docker.owned = False
+    response = client.post(f"/containers/{CID}/start", headers=AUTH)
+    assert response.status_code == 404
+    assert docker.calls == [("GET", f"/containers/{CID}/json")]
