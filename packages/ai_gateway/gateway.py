@@ -260,6 +260,8 @@ class Gateway:
                 "default_model": inventory["default_model"],
                 "default_installed": inventory["default_installed"],
                 "fallback": inventory["fallback"],
+                "loaded_available": loaded is not None,
+                "details_available": details is not None,
                 "models": models,
             }
             self._capabilities_cache = (now + self._capabilities_ttl_seconds, result)
