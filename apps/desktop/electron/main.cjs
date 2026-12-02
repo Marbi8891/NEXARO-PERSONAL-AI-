@@ -357,12 +357,18 @@ async function approveAndApplyRemotePatch(event, workspaceId, patchId, expectedH
     dialog,
     window: mainWindow,
     patch: details,
-    approve: (patchHash) => requestDeviceApi(
-      event,
-      "/api/workspaces/" + encodeURIComponent(workspaceId) + "/patches/" +
-        encodeURIComponent(patchId) + "/approve",
-      { method: "POST", body: JSON.stringify({ patch_hash: patchHash }) },
-    ),
+    approve: (patchHash) => {
+      if (details.status === "approved") return Promise.resolve(details);
+      if (details.status !== "pending_approval") {
+        throw new Error("El PatchSet ya no está pendiente de aprobación.");
+      }
+      return requestDeviceApi(
+        event,
+        "/api/workspaces/" + encodeURIComponent(workspaceId) + "/patches/" +
+          encodeURIComponent(patchId) + "/approve",
+        { method: "POST", body: JSON.stringify({ patch_hash: patchHash }) },
+      );
+    },
     apply: (patchHash) => requestDeviceApi(
       event,
       "/api/workspaces/" + encodeURIComponent(workspaceId) + "/patches/" +
