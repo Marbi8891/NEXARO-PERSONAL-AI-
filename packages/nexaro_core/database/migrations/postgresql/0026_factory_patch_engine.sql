@@ -11,6 +11,22 @@ CREATE TABLE factory_workspaces (
 CREATE INDEX idx_factory_workspaces_owner
     ON factory_workspaces(owner_user_id, updated_at);
 
+CREATE OR REPLACE FUNCTION check_factory_workspace_project_owner() RETURNS trigger AS $workspace_owner$
+BEGIN
+    IF NEW.project_id IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM projects
+        WHERE id = NEW.project_id AND owner_user_id = NEW.owner_user_id
+    ) THEN
+        RAISE EXCEPTION 'factory_workspaces: project owner mismatch';
+    END IF;
+    RETURN NEW;
+END;
+$workspace_owner$ LANGUAGE plpgsql;
+
+CREATE TRIGGER factory_workspace_project_owner_insert
+BEFORE INSERT ON factory_workspaces
+FOR EACH ROW EXECUTE FUNCTION check_factory_workspace_project_owner();
+
 CREATE TABLE factory_patch_sets (
     id TEXT PRIMARY KEY,
     workspace_id TEXT NOT NULL REFERENCES factory_workspaces(id) ON DELETE CASCADE,
