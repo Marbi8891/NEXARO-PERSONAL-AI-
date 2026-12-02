@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://127.0.0.1:5173 ws://127.0.0.1:5173; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="color-scheme" content="dark">
+  <title>NEXARO IDE</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">N</span><span>NEXARO <small>IDE</small></span></div>
+      <div class="topbar-center" id="workspace-name">Sin proyecto abierto</div>
+      <div class="topbar-actions"><button id="open-workspace" class="button button-primary">Abrir proyecto</button></div>
+    </header>
+    <main class="workbench">
+      <aside class="explorer panel">
+        <div class="panel-heading"><span>EXPLORADOR</span><button id="refresh-tree" class="icon-button" title="Actualizar">↻</button></div>
+        <div id="file-tree" class="file-tree"><div class="empty-state">Abre una carpeta para empezar.</div></div>
+      </aside>
+      <section class="editor-area">
+        <div id="tabs" class="tabs"><div class="tab-placeholder">Editor</div></div>
+        <div id="editor" class="editor"><div class="welcome">
+          <div class="welcome-mark">N</div><h1>NEXARO IDE</h1>
+          <p>Un entorno de desarrollo conectado a tu espacio de trabajo NEXARO.</p>
+          <button id="welcome-open" class="button button-primary">Abrir carpeta de proyecto</button>
+        </div></div>
+        <section class="terminal panel">
+          <div class="panel-heading"><span>TERMINAL · POWERSHELL</span><span id="terminal-status" class="muted">Comandos manuales</span></div>
+          <div id="terminal-output" class="terminal-output" aria-live="polite">La terminal ejecuta comandos que escribas tú. No está disponible para agentes.</div>
+          <form id="terminal-form" class="terminal-form">
+            <span class="terminal-prompt">PS&gt;</span>
+            <input id="terminal-command" autocomplete="off" spellcheck="false" placeholder="Escribe un comando y pulsa Enter" aria-label="Comando PowerShell">
+            <button class="button button-small" type="submit">Ejecutar</button>
+          </form>
+        </section>
+      </section>
+      <aside class="assistant panel">
+        <div class="panel-heading"><span>NEXARO AI</span><span class="status-dot"></span></div>
+        <div class="assistant-content">
+          <div class="assistant-icon">✳</div><h2>Asistente de desarrollo</h2>
+          <p>La conexión con NEXARO AI Core se incorporará en la siguiente fase.</p>
+          <div class="notice">La edición, los archivos y la terminal funcionan sin conexión a Ollama.</div>
+        </div>
+      </aside>
+    </main>
+    <footer class="statusbar"><span id="status-message">Listo</span><span id="active-file-status">Sin archivo</span><span>Windows · Electron</span></footer>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
