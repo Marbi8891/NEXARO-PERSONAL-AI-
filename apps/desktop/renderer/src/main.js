@@ -153,6 +153,10 @@ async function saveActiveDocument() {
   doc.content = contentSnapshot;
   try {
     if (workspace.remote) {
+      if (pendingPatch) {
+        setStatus("Ya hay una propuesta abierta. Revísala o cierra su panel antes de crear otra.", true);
+        return;
+      }
       const patch = await desktop.proposePatch(
         workspace.id,
         "Editar " + filePath,
@@ -611,6 +615,10 @@ async function generatePatchFromPrompt(event) {
   event.preventDefault();
   if (!workspace?.remote) {
     remoteWorkspaceStatus.textContent = "Abre un workspace NEXARO antes de generar cambios.";
+    return;
+  }
+  if (pendingPatch) {
+    remoteWorkspaceStatus.textContent = "Revisa o cierra la propuesta pendiente antes de generar otra.";
     return;
   }
   const prompt = patchPrompt.value.trim();
