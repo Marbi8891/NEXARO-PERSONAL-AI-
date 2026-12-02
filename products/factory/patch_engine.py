@@ -14,6 +14,7 @@ import shutil
 import sqlite3
 import stat
 import tempfile
+import unicodedata
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
@@ -94,6 +95,30 @@ def _now() -> str:
 
 def _sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def _read_regular_file(path: Path, relative: str) -> tuple[bytes, int]:
+    """Lee un archivo regular sin seguir un symlink final y limita memoria antes de leer."""
+    descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    try:
+        metadata = os.fstat(descriptor)
+        if not stat.S_ISREG(metadata.st_mode):
+            raise PatchError(f"La ruta no es un archivo regular: {relative}")
+        if metadata.st_size > MAX_FILE_BYTES:
+            raise PatchError(f"El archivo supera {MAX_FILE_BYTES} bytes: {relative}")
+        chunks: list[bytes] = []
+        total = 0
+        while True:
+            chunk = os.read(descriptor, min(65_536, MAX_FILE_BYTES + 1 - total))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            total += len(chunk)
+            if total > MAX_FILE_BYTES:
+                raise PatchError(f"El archivo supera {MAX_FILE_BYTES} bytes: {relative}")
+        return b"".join(chunks), stat.S_IMODE(metadata.st_mode)
+    finally:
+        os.close(descriptor)
 
 
 def _canonical(value: Any) -> str:
@@ -326,9 +351,7 @@ def read_workspace_file(
     target = _file_path(workspace, relative, allow_missing=False)
     if not target.is_file():
         raise PatchError("La ruta no es un archivo regular")
-    data = target.read_bytes()
-    if len(data) > MAX_FILE_BYTES:
-        raise PatchError(f"El archivo supera {MAX_FILE_BYTES} bytes")
+    data, _ = _read_regular_file(target, relative)
     try:
         content = data.decode("utf-8")
     except UnicodeDecodeError:
@@ -376,9 +399,7 @@ def _prepare_operations(
                 raise PatchConflictError(f"No existe un archivo regular para {relative}")
             if not isinstance(base_hash, str) or not HASH.fullmatch(base_hash):
                 raise PatchError("modify y delete requieren base_sha256")
-            current = target.read_bytes()
-            if len(current) > MAX_FILE_BYTES:
-                raise PatchError(f"El archivo base supera {MAX_FILE_BYTES} bytes: {relative}")
+            current, _ = _read_regular_file(target, relative)
             if _sha(current) != base_hash:
                 raise PatchConflictError(
                     f"El archivo cambió desde que se preparó el PatchSet: {relative}"
@@ -503,9 +524,7 @@ def patch_diff(
         target = _file_path(workspace, relative, allow_missing=True)
         old: list[str] = []
         if target.is_file():
-            data = target.read_bytes()
-            if len(data) > MAX_FILE_BYTES:
-                raise PatchError(f"El archivo base supera {MAX_FILE_BYTES} bytes: {relative}")
+            data, _ = _read_regular_file(target, relative)
             try:
                 old = data.decode("utf-8").splitlines(keepends=True)
             except UnicodeDecodeError:
@@ -562,7 +581,8 @@ def _assert_current(workspace: Path, operation: dict[str, Any]) -> Path:
         return target
     if not target.is_file():
         raise PatchConflictError(f"El archivo base ya no existe: {operation['path']}")
-    if _sha(target.read_bytes()) != operation["base_sha256"]:
+    data, _ = _read_regular_file(target, operation["path"])
+    if _sha(data) != operation["base_sha256"]:
         raise PatchConflictError(f"El archivo cambió después de la aprobación: {operation['path']}")
     return target
 
@@ -658,7 +678,9 @@ def apply_patch_set(
             if existed:
                 backup = backup_dir / "files" / Path(*relative.split("/"))
                 backup.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(target, backup)
+                data, mode = _read_regular_file(target, relative)
+                backup.write_bytes(data)
+                os.chmod(backup, mode)
         (backup_dir / "manifest.json").write_text(_canonical(manifest), encoding="utf-8")
         db.execute(
             "UPDATE factory_patch_sets SET status = 'applying' "
@@ -674,7 +696,10 @@ def apply_patch_set(
                     _fsync_directory(target.parent)
                     continue
                 target.parent.mkdir(parents=True, exist_ok=True)
-                mode = stat.S_IMODE(target.stat().st_mode) if target.exists() else 0o644
+                if target.exists():
+                    _, mode = _read_regular_file(target, operation["path"])
+                else:
+                    mode = 0o644
                 with tempfile.NamedTemporaryFile(
                     dir=target.parent, prefix=".nexaro-patch-", delete=False
                 ) as tmp:
@@ -685,7 +710,8 @@ def apply_patch_set(
                 os.chmod(temporary, mode)
                 os.replace(temporary, target)
                 _fsync_directory(target.parent)
-                if _sha(target.read_bytes()) != operation["content_sha256"]:
+                written, _ = _read_regular_file(target, operation["path"])
+                if _sha(written) != operation["content_sha256"]:
                     raise PatchError(
                         f"No se pudo verificar el archivo aplicado: {operation['path']}"
                     )
