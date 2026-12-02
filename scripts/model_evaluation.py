@@ -187,7 +187,7 @@ def render_report(report: dict[str, Any]) -> str:
         "",
         "## Resumen",
         "",
-        "| Modelo | Calidad | Latencia calidad ms | tok/s calidad | Total caliente ms | TTFT ms | "
+        "| Modelo | Calidad | Latencia calidad ms | tok/s calidad | Total caliente ms | Primer token / proxy ms | "
         "tok/s benchmark | Carga fría ms | CPU media % | RAM pico MB |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
@@ -214,6 +214,7 @@ def render_report(report: dict[str, Any]) -> str:
         "",
         "- Calidad: porcentaje de casos aprobados por las reglas deterministas existentes.",
         "- Latencias y tokens/s: medianas de las muestras válidas.",
+        "- En perfil «actual», sin streaming, primer token es una aproximación igual al tiempo total; en «optimizado» se mide el primer fragmento recibido.",
         "- CPU: media agregada de los procesos Ollama visibles durante las pruebas.",
         "- RAM: máximo RSS agregado de esos procesos, no memoria total del equipo.",
         "- «—» significa que no hay una medición disponible; no equivale a cero.",
