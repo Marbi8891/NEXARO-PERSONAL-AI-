@@ -137,6 +137,11 @@ def test_safe_model_names_do_not_create_nested_paths() -> None:
     assert evaluation.safe_name("namespace/model:latest") == "namespace_model_latest"
 
 
+def test_resource_monitor_rejects_docker_container_option_injection() -> None:
+    with pytest.raises(ValueError, match="Nombre de contenedor"):
+        evaluation.OllamaResourceMonitor(docker_container="--privileged")
+
+
 def test_resource_monitor_reports_unavailable_without_psutil(monkeypatch) -> None:
     import builtins
 
