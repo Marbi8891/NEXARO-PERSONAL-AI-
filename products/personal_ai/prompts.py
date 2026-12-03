@@ -113,7 +113,9 @@ AGENT_RULES: dict[str, str] = {
     "tutor": TUTOR_RULES,
 }
 
-SYSTEM_PROMPT = SYSTEM_PROMPT_TEMPLATE.format(\n    refusal=REFUSAL, capabilities=capability_system_rules()\n)
+SYSTEM_PROMPT = SYSTEM_PROMPT_TEMPLATE.format(
+    refusal=REFUSAL, capabilities=capability_system_rules()
+)
 
 
 def build_system_prompt(
