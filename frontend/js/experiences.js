@@ -13,6 +13,7 @@ export const EXPERIENCES = [
   { id: "files", href: "#/files", name: "Archivos", icon: "files", category: "Conocimiento", description: "Almacenamiento común: los usan Data Lab, Writing, los proyectos y Conocimiento." },
   { id: "learning", href: "#/learning", name: "Learning Hub", icon: "learning", category: "Aprendizaje", description: "Cursos propios con lecciones, ejercicios, tu progreso y notas; el tutor te da pistas." },
   { id: "agents", href: "#/agents", name: "Agentes", icon: "agents", category: "IA", description: "Agentes integrados y los tuyos, con instrucciones y herramientas." },
+  { id: "capabilities", href: "#/capabilities", name: "Capacidades", icon: "security", category: "IA", description: "Consulta las capacidades verificadas, sus límites y los agentes integrados de NEXARO." },
   { id: "prompts", href: "#/prompts", name: "Biblioteca de prompts", icon: "library", category: "IA", description: "Plantillas con variables, versiones y catálogo para llevar al chat." },
   { id: "models", href: "#/models", name: "Modelos", icon: "models", category: "IA", description: "Modelos instalados en el proveedor y su estado." },
   { id: "documents", href: "#/documents", name: "Conocimiento", icon: "documents", category: "Conocimiento", description: "Documentos por organización: búsqueda y respuestas con fuentes." },
