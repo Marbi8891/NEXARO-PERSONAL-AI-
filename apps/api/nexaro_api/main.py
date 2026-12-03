@@ -19,6 +19,7 @@ from nexaro_api.routers import (
     api_keys,
     auth,
     career,
+    capabilities,
     chat,
     dashboard,
     datalab,
@@ -255,6 +256,7 @@ def create_app(
         security,
         factory,
         career,
+        capabilities,
     ):
         app.include_router(module.router)
     app.include_router(prompts.catalogue_router)
