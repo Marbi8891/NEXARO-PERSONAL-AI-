@@ -62,15 +62,13 @@ CAPABILITIES: tuple[Capability, ...] = (
         "continuous_learning",
         "Aprendizaje automático durante el uso",
         "unavailable",
-        "No aprendo ni modifico mis parámetros automáticamente a partir de cada "
-        "conversación.",
+        "No aprendo ni modifico mis parámetros automáticamente a partir de cada conversación.",
     ),
     Capability(
         "web_browsing",
         "Navegación autónoma por Internet",
         "unavailable",
-        "No debo afirmar que puedo abrir y consultar enlaces por mi cuenta "
-        "desde el chat.",
+        "No debo afirmar que puedo abrir y consultar enlaces por mi cuenta desde el chat.",
     ),
     Capability(
         "command_execution",
