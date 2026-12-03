@@ -195,6 +195,7 @@ export const api = {
   notifications: () => request("/api/notifications"),
 
   agents: () => request("/api/agents"),
+  capabilities: () => request("/api/capabilities"),
   models: () => request("/api/models"),
   customAgents: () => request("/api/agents/custom"),
   createCustomAgent: (body) => request("/api/agents/custom", { method: "POST", body }),
