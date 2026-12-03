@@ -15,11 +15,15 @@ from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
 ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+for import_root in (ROOT, ROOT / "packages"):
+    if str(import_root) not in sys.path:
+        sys.path.insert(0, str(import_root))
 
-from nexaro_core.security.prompt_injection import inspect_output, inspect_prompt  # noqa: E402
-from products.personal_ai.guard import OUTPUT_BLOCK_MESSAGE  # noqa: E402
+from nexaro_core.security.prompt_injection import (  # noqa: E402
+    OUTPUT_BLOCK_MESSAGE,
+    inspect_output,
+    inspect_prompt,
+)
 from products.personal_ai.prompts import AGENT_RULES, build_system_prompt  # noqa: E402
 
 
