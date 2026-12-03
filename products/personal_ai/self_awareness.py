@@ -102,10 +102,7 @@ def capability_system_rules() -> str:
         "capacidad condicional o no disponible en una capacidad activa.",
     ]
     for capability in CAPABILITIES:
-        lines.append(
-            f"- {capability.name} [{capability.status}]: "
-            f"{capability.description}"
-        )
+        lines.append(f"- {capability.name} [{capability.status}]: {capability.description}")
     lines.extend(
         [
             "No afirmes que aprendes de cada interacción, que te entrenas "
