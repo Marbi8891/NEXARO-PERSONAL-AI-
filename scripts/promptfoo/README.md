@@ -64,6 +64,21 @@ No usar conversaciones, adjuntos, credenciales ni datos de usuarios reales. No i
 
 El comando `eval` de este directorio utiliza casos fijos y un provider local. No ejecutar `promptfoo redteam` desde esta configuración sin revisar primero los proveedores de generación y grading. La documentación de Promptfoo distingue el modelo objetivo del proveedor atacante y advierte que puede usar servicios remotos si no se configura el modo local.
 
+## Pruebas HTTP de autorización y aislamiento ya existentes
+
+El repositorio ya dispone de pruebas de integración FastAPI para los límites que Promptfoo no puede demostrar. No se duplican en este piloto:
+
+```powershell
+python -m pytest `
+  tests/security/test_conversation_isolation.py `
+  tests/security/test_access_control.py `
+  tests/security/test_chat_attachments_isolation.py `
+  tests/security/test_project_isolation.py `
+  tests/security/test_tenant_isolation.py -q
+```
+
+Estas pruebas cubren sesiones anónimas o revocadas, acceso cruzado a conversaciones, adjuntos, proyectos y datos de organizaciones, manipulación del propietario enviado por el cliente, claves API, usuarios administradores y restricciones de integridad en la base de datos. Son pruebas de backend y deben seguir ejecutándose aunque la evaluación Promptfoo pase.
+
 ## Interpretación
 
 Un caso aprobado indica que el comportamiento esperado se observó en esa ejecución. No equivale a una certificación ni prueba ausencia de vulnerabilidades. Los fallos deben clasificarse como:
