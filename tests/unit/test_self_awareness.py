@@ -39,3 +39,15 @@ def test_document_retrieval_is_explicitly_conditional() -> None:
     assert item.status == "conditional"
     assert "bm25" in item.description.lower()
     assert "permiso" in item.description.lower()
+
+
+def test_all_agent_prompts_include_the_verified_capability_registry() -> None:
+    from products.personal_ai.agents import AGENTS
+    from products.personal_ai.prompts import build_system_prompt
+
+    for agent_id in AGENTS:
+        prompt = build_system_prompt(agent_id).lower()
+        assert "no aprendo ni modifico mis parámetros automáticamente" in prompt
+        assert "memoria persistente entre conversaciones" in prompt
+        assert "no prometas privacidad absoluta" in prompt
+        assert "consulta documental [conditional]" in prompt
