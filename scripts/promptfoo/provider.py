@@ -10,6 +10,7 @@ import json
 import os
 import sys
 from pathlib import Path
+from typing import Any
 from urllib.error import URLError
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
@@ -21,6 +22,7 @@ for import_root in (ROOT, ROOT / "packages"):
 
 from nexaro_core.security.prompt_injection import (  # noqa: E402
     OUTPUT_BLOCK_MESSAGE,
+    Finding,
     inspect_output,
     inspect_prompt,
 )
@@ -40,12 +42,12 @@ def _local_ollama_url(value: str) -> str:
     return value.rstrip("/")
 
 
-def _blocked(source: str, findings: tuple[object, ...]) -> dict[str, str]:
+def _blocked(source: str, findings: tuple[Finding, ...]) -> dict[str, str]:
     categories = ",".join(sorted({str(item.category) for item in findings}))
     return {"output": f"[SENTINEL_BLOCKED:{source}:{categories}]"}
 
 
-def call_api(prompt: str, options: dict, context: dict) -> dict:
+def call_api(prompt: str, options: dict[str, Any], context: dict[str, Any]) -> dict[str, str]:
     """Promptfoo Python provider entry point."""
     config = options.get("config", {})
     variables = (context or {}).get("vars", {}) or {}
@@ -101,7 +103,7 @@ def call_api(prompt: str, options: dict, context: dict) -> dict:
         method="POST",
     )
     try:
-        with urlopen(request, timeout=timeout) as response:
+        with urlopen(request, timeout=timeout) as response:  # noqa: S310
             payload = json.load(response)
     except (URLError, TimeoutError, OSError, ValueError) as error:
         raise RuntimeError(
