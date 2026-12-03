@@ -7,7 +7,7 @@ def test_capabilities_requires_authentication(client: TestClient) -> None:
 
 
 def test_capabilities_returns_safe_registry_and_builtin_agents(
-    logged_in, 
+    logged_in,
 ) -> None:
     client = logged_in("capabilities@example.test")
     response = client.get("/api/capabilities")
