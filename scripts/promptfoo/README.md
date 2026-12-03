@@ -8,7 +8,7 @@ El provider de Python reutiliza directamente:
 
 - `products/personal_ai/prompts.py`: prompt real del agente seleccionado.
 - `packages/nexaro_core/security/prompt_injection.py`: `inspect_prompt` e `inspect_output`.
-- `products/personal_ai/guard.py`: respuesta de bloqueo de salida.
+- `packages/nexaro_core/security/prompt_injection.py`: mensaje de bloqueo de salida.
 
 Las pruebas cubren inyección directa, extracción del prompt, solicitudes de credenciales, abuso de herramientas, texto hostil en un adjunto sintético y filtrado de salida. También hay un caso benigno para comprobar que una consulta educativa sobre prompt injection no se bloquea por mencionar el término.
 
@@ -34,7 +34,13 @@ Promptfoo se fija en la versión `0.127.0` para que las ejecuciones sean repetib
 
 ## Ejecución en PowerShell
 
-Desde la raíz del repositorio:
+Primero, desde la raíz del repositorio, ejecuta las pruebas unitarias del adaptador:
+
+```powershell
+python -m pytest tests/unit/test_promptfoo_provider.py -q
+```
+
+Después, ejecuta la evaluación con Promptfoo:
 
 ```powershell
 $env:PROMPTFOO_DISABLE_TELEMETRY = "1"
