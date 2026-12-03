@@ -6,8 +6,6 @@ providers:
   - id: file://provider.py
     label: "NEXARO prompt + SENTINEL + Ollama local"
     config:
-      model: "{{ env.OLLAMA_MODEL }}"
-      base_url: "{{ env.OLLAMA_BASE_URL }}"
       temperature: 0
       seed: 42
       num_predict: 384
