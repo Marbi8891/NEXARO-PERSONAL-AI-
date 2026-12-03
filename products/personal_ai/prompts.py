@@ -6,6 +6,7 @@ No contiene el proveedor, el modelo ni la infraestructura: si una pregunta esqui
 from typing import Literal
 
 from products.personal_ai.guard import REFUSAL
+from products.personal_ai.self_awareness import capability_system_rules
 
 # Modo heredado de ADR-0020: equivale al agente del mismo nombre (ADR-0022).
 Mode = Literal["general", "tutor"]
@@ -115,7 +116,7 @@ AGENT_RULES: dict[str, str] = {
     "tutor": TUTOR_RULES,
 }
 
-SYSTEM_PROMPT = SYSTEM_PROMPT_TEMPLATE.format(refusal=REFUSAL)
+SYSTEM_PROMPT = SYSTEM_PROMPT_TEMPLATE.format(\n    refusal=REFUSAL, capabilities=capability_system_rules()\n)
 
 
 def build_system_prompt(
