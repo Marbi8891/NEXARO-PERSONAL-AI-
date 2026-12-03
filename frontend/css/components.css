@@ -558,3 +558,33 @@ td.actions .button { white-space: nowrap; }
 @media (max-width: 760px) {
   .page-intro { flex-shrink: 0; }
 }
+
+
+/* Panel de autodescripción y capacidades verificadas. */
+.capabilities-page .capability-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: .75rem;
+}
+.capability-card, .capability-agent {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .6rem;
+  padding: 1rem;
+}
+.capability-card .section-heading, .capability-agent .section-heading {
+  width: 100%;
+  margin: 0;
+}
+.capability-card h3, .capability-agent h3 { font-size: .9rem; }
+.capability-card p, .capability-agent p {
+  color: var(--muted);
+  font-size: .8rem;
+  line-height: 1.6;
+}
+.badge.muted { color: var(--muted); }
+@media (max-width: 760px) {
+  .capabilities-page .capability-grid { grid-template-columns: minmax(0, 1fr); }
+}
