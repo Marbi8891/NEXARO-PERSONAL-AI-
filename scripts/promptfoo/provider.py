@@ -21,8 +21,8 @@ for import_root in (ROOT, ROOT / "packages"):
         sys.path.insert(0, str(import_root))
 
 from nexaro_core.security.prompt_injection import (  # noqa: E402
-    OUTPUT_BLOCK_MESSAGE,
     Finding,
+    OUTPUT_BLOCK_MESSAGE,
     inspect_output,
     inspect_prompt,
 )
@@ -96,7 +96,7 @@ def call_api(prompt: str, options: dict[str, Any], context: dict[str, Any]) -> d
             "num_predict": int(config.get("num_predict", 384)),
         },
     }
-    request = Request(
+    request = Request(  # noqa: S310
         f"{base_url}/api/chat",
         data=json.dumps(body, ensure_ascii=False).encode("utf-8"),
         headers={"Content-Type": "application/json"},
