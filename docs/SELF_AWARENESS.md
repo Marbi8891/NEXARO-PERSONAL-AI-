@@ -1,31 +1,34 @@
-# Autodescripción y registro de capacidades
+# NEXARO Self-Awareness
 
-## Objetivo
+## Registro de capacidades
 
-Evitar que NEXARO Personal AI invente capacidades, atribuya aprendizaje continuo al modelo o haga promesas de privacidad que la aplicación no puede garantizar.
+El módulo `products/personal_ai/self_awareness.py` mantiene las afirmaciones que NEXARO puede hacer sobre sí mismo. Cada capacidad tiene uno de estos estados:
 
-El registro vive en `products/personal_ai/self_awareness.py`. Es una fuente de información pública y segura para la autodescripción del asistente. No contiene nombres de modelos o proveedores, configuración de infraestructura, secretos ni datos de usuarios.
+- `available`: implementada en la aplicación.
+- `conditional`: depende de permisos, configuración o recursos disponibles.
+- `unavailable`: no debe anunciarse como función disponible.
 
-## Estados
+El registro evita atribuir aprendizaje continuo, memoria persistente o acciones externas que no estén integradas.
 
-- `available`: capacidad implementada en el flujo de la aplicación.
-- `conditional`: depende de permisos, configuración o disponibilidad de recursos.
-- `unavailable`: el asistente no debe presentarla como disponible.
+## Panel de capacidades
 
-## Límites explícitos
+La vista `/#/capabilities` consume el endpoint autenticado `GET /api/capabilities`. Está disponible desde el catálogo **Experiencias → Capacidades**.
 
-- El contexto de una conversación no es memoria persistente entre conversaciones.
-- El modelo no se entrena ni cambia sus parámetros automáticamente al conversar.
-- La recuperación documental actual utiliza BM25; no debe describirse como búsqueda vectorial.
-- El despliegue local de modelos no implica que la aplicación no almacene conversaciones u otros datos.
-- Una acción externa solo puede darse por realizada si existe una herramienta autorizada y se ha confirmado su resultado.
+El endpoint devuelve:
+- Identidad pública de NEXARO.
+- Registro de capacidades y sus estados.
+- Catálogo de agentes integrados y herramientas declaradas.
+- Recuento por estado.
 
-## Integración
+La vista consulta además `GET /api/health` para mostrar el estado del servicio de IA en ese momento. No expone nombres de modelos, proveedores, rutas internas, secretos ni datos de usuarios.
 
-`products/personal_ai/prompts.py` incorpora las reglas generadas por `capability_system_rules()` al prompt general. Por tanto, se aplican a todos los agentes que heredan el prompt común.
+## Límites de interpretación
 
-Las pruebas de `tests/unit/test_self_awareness.py` comprueban los estados, la ausencia de datos internos en el registro público y las reglas contra afirmaciones falsas.
+El panel refleja el registro funcional y una comprobación puntual de salud. No constituye una auditoría de seguridad, no verifica cada permiso de cada usuario y no garantiza disponibilidad futura. La consulta documental permanece condicional porque depende de la herramienta y del permiso de organización.
 
-## Mantenimiento
+## Pruebas
 
-Cuando una capacidad cambie, actualizar primero el registro y sus pruebas. No marcar una capacidad como disponible por existir una idea, una rama experimental, una pantalla o documentación de roadmap: debe estar implementada en el flujo integrado de la aplicación.
+- Unitarias: estados, contenido público y reglas del prompt.
+- Integración: autenticación requerida, estructura de respuesta, agentes integrados y ausencia de datos internos.
+
+Actualizar el registro y sus pruebas cuando cambie el comportamiento real. No marcar como disponible una función que solo exista en una hoja de ruta, interfaz o rama experimental.
