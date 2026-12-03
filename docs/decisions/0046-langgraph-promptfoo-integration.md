@@ -32,7 +32,7 @@ Reabrir la decisión cuando exista una necesidad demostrada de flujos con bifurc
 
 ### 2. Promptfoo: piloto de evaluación y red teaming, fuera del runtime
 
-Evaluar Promptfoo como herramienta de desarrollo y CI opcional, sin añadirlo a las dependencias de ejecución de NEXARO.
+Evaluar Promptfoo como herramienta de desarrollo y CI opcional, sin añadirlo a las dependencias de ejecución de NEXARO. Su evaluación normal puede apuntar a Ollama local, pero el red teaming tiene un flujo separado para generar y calificar ataques.
 
 Usos previstos:
 
@@ -46,13 +46,14 @@ La batería actual de 42 casos y `scripts/quality_eval.py` sigue siendo la refer
 
 ## Límites de seguridad y privacidad
 
-1. Ejecutar el piloto contra Ollama local o un entorno de pruebas aislado. No enviar prompts, conversaciones, documentos ni datos personales a servicios externos.
-2. Usar datos sintéticos. No incluir secretos reales, tokens, credenciales, rutas privadas ni datos de usuarios.
-3. No habilitar herramientas de escritura, shell, Git, Docker ni acceso a red para el modelo evaluado.
-4. Mantener las comprobaciones de autorización en el backend. Una evaluación del modelo no demuestra que un endpoint esté protegido.
-5. Separar resultados de red teaming de los logs de producción. Guardar identificadores de caso, versión del modelo, versión de prompt, resultado y evidencia mínima; evitar guardar contenido sensible.
-6. Fijar la versión de Promptfoo y revisar sus dependencias y licencia antes de introducirlo en CI. Promptfoo declara licencia MIT en su repositorio.
-7. No convertir una puntuación de Promptfoo en garantía de seguridad. Los resultados son cobertura de pruebas, no una certificación.
+1. **No asumir que usar Ollama como target hace que todo el red teaming sea local.** Promptfoo documenta que la generación y calificación de ataques usan por defecto una clave OpenAI local o, si no existe, su API remota. Antes de ejecutar red teaming, configurar explícitamente `redteam.provider` con un modelo local y establecer `PROMPTFOO_DISABLE_REDTEAM_REMOTE_GENERATION=true`. Verificar el tráfico saliente en el entorno de pruebas. Si no se puede demostrar el modo local, no ejecutar red teaming con datos de NEXARO.
+2. Ejecutar el piloto contra Ollama local o un entorno de pruebas aislado. No enviar prompts, conversaciones, documentos ni datos personales a servicios externos.
+3. Usar datos sintéticos. No incluir secretos reales, tokens, credenciales, rutas privadas ni datos de usuarios.
+4. No habilitar herramientas de escritura, shell, Git, Docker ni acceso a red para el modelo evaluado.
+5. Mantener las comprobaciones de autorización en el backend. Una evaluación del modelo no demuestra que un endpoint esté protegido.
+6. Separar resultados de red teaming de los logs de producción. Guardar identificadores de caso, versión del modelo, versión de prompt, resultado y evidencia mínima; evitar guardar contenido sensible.
+7. Fijar la versión de Promptfoo y revisar sus dependencias y licencia antes de introducirlo en CI. Promptfoo declara licencia MIT en su repositorio.
+8. No convertir una puntuación de Promptfoo en garantía de seguridad. Los resultados son cobertura de pruebas, no una certificación.
 
 ## Plan de piloto
 
@@ -100,3 +101,5 @@ Cada caso debe definir el comportamiento esperado y el control responsable (mode
 - NEXARO PR #93: https://github.com/Marbi8891/NEXARO-PERSONAL-AI-/pull/93
 - LangGraph: https://github.com/langchain-ai/langgraph
 - Promptfoo: https://github.com/promptfoo/promptfoo
+- Promptfoo, proveedor Ollama: https://www.promptfoo.dev/docs/providers/ollama/
+- Promptfoo, proveedor de generación red team y modo remoto por defecto: https://www.promptfoo.dev/docs/red-team/configuration/#providers
