@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "com.nexaro.mobile"
-    compileSdk = 37
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.nexaro.mobile"
