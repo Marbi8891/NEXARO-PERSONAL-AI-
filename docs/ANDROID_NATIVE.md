@@ -114,22 +114,25 @@ La estructura se creará de forma incremental. Las versiones de Gradle, Android 
 - Pantalla de configuración HTTPS e inicio de sesión.
 - Cliente OkHttp y CookieJar de sesión en memoria.
 - Tests de CookieJar, política HTTPS y parser SSE.
-- Gradle Wrapper y resultado de compilación pendiente de validación.
+- Gradle Wrapper pendiente.
+- Resultado de compilación y tests pendiente de validación en Android CI.
 - Sin credenciales ni datos de ejemplo dentro del repositorio.
 
 ### B. Autenticación
-- Configuración de URL HTTPS y rechazo de HTTP, credenciales embebidas, rutas y parámetros. **Implementado.**
+- Configuración de URL HTTPS y rechazo de HTTP, credenciales embebidas, rutas y parámetros. La URL del servidor se conserva en preferencias no sensibles. **Implementado.**
 - Login y logout contra `/api/auth/login` y `/api/auth/logout`. **Implementado.**
 - Cookie jar en memoria; la cookie no se guarda en disco. **Implementado.**
 - Cabecera Origin derivada de la URL configurada. **Implementado; falta validar contra servidor real.**
-- Redirecciones HTTP desactivadas. **Implementado.**
+- Redirecciones HTTP desactivadas y borrado de la sesión cuando el servidor devuelve 401. **Implementado.**
 - Restauración de sesión al reabrir la app y biometría opcional. Pendiente.
 
 ### C. Chat
 - Envío al endpoint `POST /api/chat/stream` con agente general. **Implementado.**
 - SSE incremental usando el formato actual del backend (`data: {"event":"token","content":"..."}`). **Implementado.**
 - Cancelación al cerrar la pantalla o cancelar el colector. **Implementado en el cliente de red.**
-- Modelos, agentes, historial, reconexión y gestión de reintentos. Pendiente.
+- Historial de conversaciones, detalle y reapertura de mensajes. **Implementado.**
+- Catálogo/selector de modelos y agentes. **Implementado.**
+- Reconexión, restauración de streaming interrumpido y gestión de reintentos. Pendiente.
 
 ### D. Proyectos y archivos
 - Listado y detalle de proyectos.
@@ -168,3 +171,13 @@ La estructura se creará de forma incremental. Las versiones de Gradle, Android 
 - Migración del backend o de Ollama al teléfono.
 - Acceso público a Internet, Funnel o apertura de puertos del router.
 - Ejecución de shell, Docker o herramientas de agentes directamente desde Android.
+
+
+## Contratos de API ya conectados
+
+- `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`.
+- `POST /api/chat/stream` (SSE).
+- `GET /api/conversations`, `GET /api/conversations/{id}`.
+- `GET /api/models`, `GET /api/agents`.
+
+Los permisos y la propiedad de las conversaciones se siguen comprobando en FastAPI. La app móvil no utiliza IDs de usuario enviados por el cliente para obtener conversaciones.
