@@ -169,6 +169,10 @@ def create_app(
         docs_url="/docs" if docs_enabled else None,
         redoc_url=None,
         openapi_url="/openapi.json" if docs_enabled else None,
+        # NEXARO already emits structured application logs. Keep FastAPI's
+        # optional OpenTelemetry log bridge disabled; request tracing and
+        # metrics retain their defaults.
+        telemetry={"logs": False},
     )
     app.state.ctx = ctx
 
