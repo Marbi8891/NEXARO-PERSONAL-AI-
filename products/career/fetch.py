@@ -24,6 +24,7 @@ import ipaddress
 import json
 import re
 import socket
+import unicodedata
 import zlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -56,6 +57,21 @@ _CHALLENGE_MARKERS = (
     "distil_r_captcha",
     "<title>just a moment",
     "attention required! | cloudflare",
+)
+
+# Muros sin CAPTCHA reconocible: la web responde 200 con una página que pide JavaScript o cookies
+# o comprueba si eres un robot (p. ej. InfoJobs). Sin JobPosting y con poco texto, si aparece una
+# de estas frases no es una oferta. Texto en minúsculas y sin tildes (ver `_plain`).
+_WALL_MAX_TEXT = 3000
+_WALL_PHRASES = re.compile(
+    r"habilit\w* (?:las )?cookies"
+    r"|(?:habilit|activ)\w* (?:el |las cookies y )?javascript"
+    r"|javascript (?:este |esta )?(?:habilitado|activado|desactivado)"
+    r"|enable (?:javascript|cookies)"
+    r"|javascript (?:is )?(?:required|disabled|not enabled)"
+    r"|(?:checking|verifying) (?:if the site connection is secure|your browser)"
+    r"|(?:are you|not) a robot|no eres un robot|verifica\w* que eres (?:humano|una persona)"
+    r"|unusual traffic|trafico inusual"
 )
 
 
@@ -515,6 +531,16 @@ def is_challenge_page(markup: str) -> bool:
     return any(marker in lowered for marker in _CHALLENGE_MARKERS)
 
 
+def _plain(text: str) -> str:
+    decomposed = unicodedata.normalize("NFD", text.lower())
+    return " ".join("".join(c for c in decomposed if not unicodedata.combining(c)).split())
+
+
+def is_browser_wall(text: str) -> bool:
+    """Página que exige JavaScript/cookies o verifica si eres un robot, en lugar de la oferta."""
+    return len(text) < _WALL_MAX_TEXT and bool(_WALL_PHRASES.search(_plain(text)))
+
+
 def extract_offer(url: str, markup: str, max_text: int) -> FetchedOffer:
     page = _Page()
     page.feed(markup)
@@ -531,6 +557,12 @@ def extract_offer(url: str, markup: str, max_text: int) -> FetchedOffer:
                 "url_captcha",
             )
         fields, text, method = {}, _clean_text("".join(page.parts)), "page_text"
+        if is_browser_wall(text):
+            raise OfferFetchError(
+                "La web no muestra la oferta sin JavaScript ni cookies (bloquea las lecturas "
+                "automáticas, como hace InfoJobs): pega el texto de la oferta",
+                "url_js_required",
+            )
     if not text.strip():
         raise OfferFetchError(
             "La página no contiene texto legible: pega el texto de la oferta", "url_empty"
