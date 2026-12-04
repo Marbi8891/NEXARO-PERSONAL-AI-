@@ -28,8 +28,9 @@ el backend era cero y el sandbox (APEX A9) estaba bloqueado a la espera de una d
    seguimiento («los tests fallan, arréglalo») mantiene la tarea del último mensaje claro del
    usuario (ventana de 3). Una tarea nueva clara o una tarea fijada por la experiencia ganan.
 5. **Sandbox (Fase 3): servicio `nexaro-runner`** (decisión del propietario, 2026-11-30, opción B
-   de la auditoría). El runner habla con Docker a través de `docker-proxy` (solo API de
-   contenedores), sin puertos publicados; un contenedor efímero por ejecución con los límites de
+   de la auditoría). El runner habla con Docker a través de `docker-broker`, una API interna autenticada que valida
+   rutas, identidad de contenedores y la especificación completa de creación; sin puertos publicados.
+   Cada ejecución usa un contenedor efímero con los límites de
    `scripts/quality_eval.py` más `ulimit`. El backend sigue sin socket de Docker.
    - Va en un **override opcional** (`compose.sandbox.yaml`): el stack por defecto no cambia y
      sigue cumpliendo «sin `docker.sock`» (`test_container_hardening.py`).
@@ -47,8 +48,7 @@ el backend era cero y el sandbox (APEX A9) estaba bloqueado a la espera de una d
 - Heurísticas con límites conocidos: los nombres sin definir se buscan sin distinguir ámbitos
   (menos falsos positivos y algún falso negativo; Ruff `F821` en el sandbox lo completará) y el
   riesgo de ReDoS solo detecta la forma «grupo repetido de un átomo repetido».
-- El proxy filtra rutas de la API de Docker, no su contenido: un runner comprometido podría pedir
-  un contenedor privilegiado. Riesgo aceptado y documentado en `SANDBOX.md`.
+- El antiguo proxy permitía todo `/containers/*`, incluido un cuerpo de creación arbitrario. Se sustituye por `docker-broker`, que valida rutas y opciones exactas. El broker sigue siendo un componente de alta confianza porque posee el socket; la nueva implementación requiere CI y validación en Docker Desktop antes de habilitar agentes.
 - El resultado de pytest lo produce el propio código evaluado: protege al anfitrión, no convierte
   en fiable un código hostil (el caso cubierto es un modelo que se equivoca).
 - La continuidad del router puede mantener el modelo coder en un seguimiento que no era de
