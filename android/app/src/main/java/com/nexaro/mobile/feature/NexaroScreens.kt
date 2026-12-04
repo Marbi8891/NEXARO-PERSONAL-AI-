@@ -1,6 +1,7 @@
 package com.nexaro.mobile.feature
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -33,6 +35,12 @@ import com.nexaro.mobile.core.network.NexaroUser
 data class ChatMessage(
     val role: String,
     val text: String,
+)
+
+data class BrowseItem(
+    val id: String,
+    val title: String,
+    val subtitle: String,
 )
 
 @Composable
@@ -115,8 +123,15 @@ fun ChatScreen(
     onInputChange: (String) -> Unit,
     status: String,
     streaming: Boolean,
+    busy: Boolean,
+    selectedAgent: String,
+    selectedModel: String,
     onSend: () -> Unit,
     onLogout: () -> Unit,
+    onHistory: () -> Unit,
+    onModels: () -> Unit,
+    onAgents: () -> Unit,
+    onNewConversation: () -> Unit,
 ) {
     val listState = rememberLazyListState()
     LaunchedEffect(messages.size, messages.lastOrNull()?.text) {
@@ -129,14 +144,30 @@ fun ChatScreen(
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column {
                         Text("NEXARO", style = MaterialTheme.typography.titleLarge)
                         Text(user.email, style = MaterialTheme.typography.bodySmall)
                     }
-                    OutlinedButton(onClick = onLogout) { Text("Salir") }
+                    OutlinedButton(onClick = onLogout, enabled = !busy && !streaming) { Text("Salir") }
                 }
-                HorizontalDivider(Modifier.padding(top = 12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    OutlinedButton(onClick = onHistory, enabled = !busy && !streaming) { Text("Historial") }
+                    OutlinedButton(onClick = onModels, enabled = !busy && !streaming) { Text("Modelos") }
+                    OutlinedButton(onClick = onAgents, enabled = !busy && !streaming) { Text("Agentes") }
+                    OutlinedButton(onClick = onNewConversation, enabled = !busy && !streaming) { Text("Nuevo") }
+                }
+                Text(
+                    "$selectedAgent · $selectedModel",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+                HorizontalDivider(Modifier.padding(top = 8.dp))
             }
         },
         bottomBar = {
@@ -156,10 +187,10 @@ fun ChatScreen(
                         onValueChange = onInputChange,
                         modifier = Modifier.weight(1f),
                         label = { Text("Mensaje") },
-                        enabled = !streaming,
+                        enabled = !streaming && !busy,
                         maxLines = 5,
                     )
-                    Button(onClick = onSend, enabled = !streaming && input.isNotBlank()) {
+                    Button(onClick = onSend, enabled = !streaming && !busy && input.isNotBlank()) {
                         Text("Enviar")
                     }
                 }
@@ -194,13 +225,72 @@ fun ChatScreen(
                     }
                 }
             }
-            if (streaming) {
+            if (streaming || busy) {
                 item {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CircularProgressIndicator()
-                        Text("NEXARO está respondiendo…")
+                        Text(if (streaming) "NEXARO está respondiendo…" else "Cargando…")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun BrowseScreen(
+    title: String,
+    status: String,
+    busy: Boolean,
+    items: List<BrowseItem>,
+    onBack: () -> Unit,
+    onSelect: (String) -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(title, style = MaterialTheme.typography.headlineSmall)
+                OutlinedButton(onClick = onBack) { Text("Volver al chat") }
+            }
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+        ) {
+            if (status.isNotBlank()) {
+                Text(status, color = MaterialTheme.colorScheme.error)
+            }
+            if (busy) {
+                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+            if (!busy && items.isEmpty()) {
+                Text("No hay elementos disponibles.", modifier = Modifier.padding(vertical = 24.dp))
+            }
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                itemsIndexed(items) { _, item ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = MaterialTheme.shapes.large,
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                            Text(item.title, style = MaterialTheme.typography.titleMedium)
+                            if (item.subtitle.isNotBlank()) {
+                                Text(item.subtitle, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Button(
+                                onClick = { onSelect(item.id) },
+                                enabled = !busy,
+                            ) {
+                                Text("Seleccionar")
+                            }
+                        }
                     }
                 }
             }
