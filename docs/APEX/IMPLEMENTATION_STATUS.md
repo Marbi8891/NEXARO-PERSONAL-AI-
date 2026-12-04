@@ -1,6 +1,6 @@
 # APEX — estado de implementación
 
-Solo módulos APEX. El estado del MVP está en [/IMPLEMENTATION_STATUS.md](../../IMPLEMENTATION_STATUS.md).
+Solo módulos APEX. El estado del producto está en [/IMPLEMENTATION_STATUS.md](../../IMPLEMENTATION_STATUS.md).
 
 | Hito | Estado | Código | Tests | Docs | Fecha |
 |---|---|---|---|---|---|
