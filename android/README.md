@@ -6,7 +6,7 @@ Cliente Android nativo en Kotlin y Jetpack Compose. El diseño y el contrato de 
 
 - JDK 17.
 - Gradle 9.6.0.
-- Android SDK Platform 37.
+- Android SDK Platform 37.2.
 - Android SDK Build Tools 36.0.0.
 - Android Studio compatible con Android Gradle Plugin 9.4.0.
 
