@@ -89,7 +89,7 @@ La documentación de la aplicación está centralizada en [docs/README.md](docs/
 - [Desarrollo](DEVELOPMENT.md)
 - [Despliegue y operación](docs/OPERATIONS.md) · [Despliegue](DEPLOYMENT.md)
 - [Copias de seguridad y restauración](BACKUP_RESTORE.md)
-- [Acceso remoto privado](REMOTE_ACCESS.md)
+- [Acceso remoto privado](REMOTE_ACCESS.md) · [Aplicación Android nativa](docs/ANDROID_NATIVE.md)
 - [Evaluación de la IA](AI_EVALUATION.md)
 - v1.0: [auditoría](AUDIT_V1.md) · [revisión de seguridad](SECURITY_REVIEW_V1.md) · [checklist de release](RELEASE_CHECKLIST_V1.md) · [notas de versión](RELEASE_NOTES_V1.md)
 - [Seguridad](SECURITY.md)

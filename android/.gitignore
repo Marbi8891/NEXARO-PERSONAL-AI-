@@ -1,0 +1,12 @@
+# Local Android SDK location
+local.properties
+
+# Gradle state and generated outputs
+.gradle/
+**/build/
+
+# Signing material and distributable artifacts
+*.jks
+*.keystore
+*.aab
+*.apk
