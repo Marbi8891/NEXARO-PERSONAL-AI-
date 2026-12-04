@@ -90,8 +90,6 @@ def test_static_files_are_revalidated_so_updates_show_immediately(tmp_path: Path
             assert response.headers["cache-control"] == "no-cache", path
         assert client.get("/api/health/live").headers["cache-control"] == "no-store"
 
-
-
 def test_pwa_registers_only_in_secure_context_and_never_caches_api() -> None:
     main = (FRONTEND / "js" / "main.js").read_text(encoding="utf-8")
     service_worker = (FRONTEND / "sw.js").read_text(encoding="utf-8")
