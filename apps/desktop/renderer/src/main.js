@@ -1,0 +1,341 @@
+import { basicSetup, EditorView } from "codemirror";
+import { python } from "@codemirror/lang-python";
+import { javascript } from "@codemirror/lang-javascript";
+import { html } from "@codemirror/lang-html";
+import { css } from "@codemirror/lang-css";
+import { json } from "@codemirror/lang-json";
+import { markdown } from "@codemirror/lang-markdown";
+import { oneDark } from "@codemirror/theme-one-dark";
+import "./styles.css";
+
+const desktop = window.nexaroDesktop;
+const treeElement = document.querySelector("#file-tree");
+const editorElement = document.querySelector("#editor");
+const tabsElement = document.querySelector("#tabs");
+const statusElement = document.querySelector("#status-message");
+const activeFileStatus = document.querySelector("#active-file-status");
+const workspaceName = document.querySelector("#workspace-name");
+const terminalOutput = document.querySelector("#terminal-output");
+
+let workspace = null;
+let editor = null;
+let activePath = null;
+let workspaceEpoch = 0;
+const documents = new Map();
+const expandedDirectories = new Set([""]);
+
+function setStatus(message, isError = false) {
+  statusElement.textContent = message;
+  statusElement.classList.toggle("error", isError);
+}
+
+function languageFor(filePath) {
+  const extension = filePath.split(".").pop().toLowerCase();
+  if (extension === "py") return python();
+  if (["js", "mjs", "cjs", "ts", "tsx", "jsx"].includes(extension)) {
+    return javascript({ jsx: ["jsx", "tsx"].includes(extension), typescript: ["ts", "tsx"].includes(extension) });
+  }
+  if (["html", "htm"].includes(extension)) return html();
+  if (extension === "css") return css();
+  if (extension === "json") return json();
+  if (["md", "markdown"].includes(extension)) return markdown();
+  return [];
+}
+
+function isDirty(filePath) {
+  const doc = documents.get(filePath);
+  return Boolean(doc && doc.content !== doc.savedContent);
+}
+
+function renderTabs() {
+  tabsElement.replaceChildren();
+  if (documents.size === 0) {
+    const placeholder = document.createElement("div");
+    placeholder.className = "tab-placeholder";
+    placeholder.textContent = "Editor";
+    tabsElement.append(placeholder);
+    return;
+  }
+  for (const [filePath] of documents) {
+    const tab = document.createElement("button");
+    tab.className = "tab" + (filePath === activePath ? " active" : "");
+    const label = document.createElement("span");
+    label.textContent = filePath.split("/").pop() + (isDirty(filePath) ? " •" : "");
+    if (isDirty(filePath)) label.className = "tab-dirty";
+    const close = document.createElement("span");
+    close.className = "tab-close";
+    close.textContent = "×";
+    close.title = "Cerrar pestaña";
+    close.addEventListener("click", (event) => {
+      event.stopPropagation();
+      closeTab(filePath);
+    });
+    tab.append(label, close);
+    tab.addEventListener("click", () => activateDocument(filePath));
+    tabsElement.append(tab);
+  }
+}
+
+function createEditor(filePath, content) {
+  if (editor) editor.destroy();
+  editorElement.replaceChildren();
+  editor = new EditorView({
+    doc: content,
+    parent: editorElement,
+    extensions: [
+      basicSetup,
+      oneDark,
+      languageFor(filePath),
+      EditorView.updateListener.of((update) => {
+        if (!update.docChanged || !activePath) return;
+        const doc = documents.get(activePath);
+        if (!doc) return;
+        doc.content = update.state.doc.toString();
+        renderTabs();
+        activeFileStatus.textContent = activePath + (isDirty(activePath) ? " · Sin guardar" : "");
+      }),
+      EditorView.theme({
+        "&": { height: "100%", backgroundColor: "#111814", color: "#e4e9e5" },
+        ".cm-gutters": { backgroundColor: "#111814", color: "#718077", border: "none" },
+        ".cm-activeLineGutter": { backgroundColor: "#1b2820" },
+        ".cm-activeLine": { backgroundColor: "#18231c" },
+        ".cm-cursor": { borderLeftColor: "#9bd6a9" },
+        ".cm-selectionBackground, ::selection": { backgroundColor: "#315d3d !important" },
+      }),
+    ],
+  });
+}
+
+function activateDocument(filePath) {
+  const doc = documents.get(filePath);
+  if (!doc) return;
+  activePath = filePath;
+  createEditor(filePath, doc.content);
+  activeFileStatus.textContent = filePath + (isDirty(filePath) ? " · Sin guardar" : "");
+  renderTabs();
+}
+
+async function openFile(filePath) {
+  if (documents.has(filePath)) {
+    activateDocument(filePath);
+    return;
+  }
+  const epoch = workspaceEpoch;
+  try {
+    const content = await desktop.readFile(filePath);
+    if (epoch !== workspaceEpoch) return;
+    documents.set(filePath, { content, savedContent: content });
+    activateDocument(filePath);
+    setStatus("Archivo abierto");
+  } catch (error) {
+    if (epoch === workspaceEpoch) setStatus(error.message, true);
+  }
+}
+
+async function saveActiveDocument() {
+  if (!activePath || !editor) return;
+  const filePath = activePath;
+  const doc = documents.get(filePath);
+  if (!doc) return;
+  const epoch = workspaceEpoch;
+  const contentSnapshot = editor.state.doc.toString();
+  doc.content = contentSnapshot;
+  try {
+    await desktop.writeFile(filePath, contentSnapshot);
+    if (epoch !== workspaceEpoch || documents.get(filePath) !== doc) return;
+    doc.savedContent = contentSnapshot;
+    renderTabs();
+    if (activePath === filePath) {
+      activeFileStatus.textContent = filePath + (isDirty(filePath) ? " · Sin guardar" : "");
+    }
+    setStatus("Archivo guardado");
+  } catch (error) {
+    if (epoch === workspaceEpoch) setStatus(error.message, true);
+  }
+}
+
+function closeTab(filePath) {
+  if (isDirty(filePath) && !window.confirm("Hay cambios sin guardar en este archivo. ¿Cerrar sin guardar?")) return;
+  documents.delete(filePath);
+  if (activePath === filePath) {
+    activePath = null;
+    const next = documents.keys().next();
+    if (!next.done) {
+      activateDocument(next.value);
+    } else {
+      if (editor) editor.destroy();
+      editor = null;
+      editorElement.replaceChildren();
+      const empty = document.createElement("div");
+      empty.className = "welcome";
+      empty.textContent = "Abre un archivo desde el explorador.";
+      editorElement.append(empty);
+      activeFileStatus.textContent = "Sin archivo";
+    }
+  }
+  renderTabs();
+}
+
+async function renderDirectory(relativePath, parentElement, epoch = workspaceEpoch) {
+  let entries;
+  try {
+    entries = await desktop.listDirectory(relativePath);
+    if (epoch !== workspaceEpoch) return;
+  } catch (error) {
+    if (epoch === workspaceEpoch) setStatus(error.message, true);
+    return;
+  }
+  for (const entry of entries) {
+    if (epoch !== workspaceEpoch) return;
+    const row = document.createElement("button");
+    row.className = "tree-item";
+    const icon = document.createElement("span");
+    icon.className = "tree-icon";
+    icon.textContent = entry.kind === "directory" ? (expandedDirectories.has(entry.path) ? "▾" : "▸") : "·";
+    const name = document.createElement("span");
+    name.textContent = entry.name;
+    row.append(icon, name);
+    if (entry.path === activePath) row.classList.add("selected");
+    parentElement.append(row);
+
+    if (entry.kind === "directory") {
+      row.addEventListener("click", async () => {
+        if (expandedDirectories.has(entry.path)) expandedDirectories.delete(entry.path);
+        else expandedDirectories.add(entry.path);
+        await refreshTree();
+      });
+      if (expandedDirectories.has(entry.path)) {
+        const children = document.createElement("div");
+        children.className = "tree-children";
+        parentElement.append(children);
+        await renderDirectory(entry.path, children, epoch);
+      }
+    } else {
+      row.addEventListener("click", () => openFile(entry.path));
+    }
+  }
+}
+
+async function refreshTree() {
+  if (!workspace) return;
+  const epoch = workspaceEpoch;
+  treeElement.replaceChildren();
+  await renderDirectory("", treeElement, epoch);
+}
+
+async function refreshGitOverview() {
+  const output = document.querySelector("#git-overview");
+  if (!workspace) {
+    output.textContent = "Abre un proyecto antes de consultar Git.";
+    return;
+  }
+  const epoch = workspaceEpoch;
+  output.textContent = "Consultando repositorio…";
+  try {
+    const result = await desktop.getGitOverview();
+    if (epoch !== workspaceEpoch) return;
+    output.textContent = [
+      "ESTADO",
+      result.status,
+      "",
+      "CAMBIOS",
+      result.diffStat || "Sin cambios en archivos versionados.",
+      "",
+      "ÚLTIMOS COMMITS",
+      result.recentCommits || "Sin commits.",
+    ].join("\\n");
+    setStatus("Estado de Git actualizado");
+  } catch (error) {
+    if (epoch !== workspaceEpoch) return;
+    output.textContent = error.message;
+    setStatus(error.message, true);
+  }
+}
+
+async function openWorkspace() {
+  if ([...documents.keys()].some(isDirty) && !window.confirm("Hay archivos sin guardar. ¿Cambiar de proyecto y descartarlos?")) return;
+  try {
+    const selected = await desktop.openWorkspace();
+    if (!selected) return;
+    workspaceEpoch += 1;
+    workspace = selected;
+    documents.clear();
+    activePath = null;
+    if (editor) editor.destroy();
+    editor = null;
+    editorElement.replaceChildren();
+    const empty = document.createElement("div");
+    empty.className = "welcome";
+    empty.textContent = "Abre un archivo desde el explorador.";
+    editorElement.append(empty);
+    renderTabs();
+    activeFileStatus.textContent = "Sin archivo";
+    workspaceName.textContent = selected.name;
+    expandedDirectories.clear();
+    expandedDirectories.add("");
+    await refreshTree();
+    setStatus("Proyecto abierto: " + selected.root);
+  } catch (error) {
+    setStatus(error.message, true);
+  }
+}
+
+async function createNewFile() {
+  if (!workspace) {
+    setStatus("Abre un proyecto antes de crear archivos.", true);
+    return;
+  }
+  const filePath = window.prompt("Ruta del nuevo archivo, relativa al proyecto:");
+  if (!filePath) return;
+  if (documents.has(filePath)) {
+    activateDocument(filePath);
+    return;
+  }
+  try {
+    await desktop.createFile(filePath);
+    await refreshTree();
+    await openFile(filePath);
+    setStatus("Archivo creado");
+  } catch (error) {
+    setStatus(error.message, true);
+  }
+}
+
+document.querySelector("#open-workspace").addEventListener("click", openWorkspace);
+document.querySelector("#welcome-open").addEventListener("click", openWorkspace);
+document.querySelector("#refresh-tree").addEventListener("click", refreshTree);
+document.querySelector("#git-refresh").addEventListener("click", refreshGitOverview);
+document.querySelector("#new-file").addEventListener("click", createNewFile);
+document.addEventListener("keydown", (event) => {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+    event.preventDefault();
+    saveActiveDocument();
+  }
+});
+
+document.querySelector("#terminal-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const input = document.querySelector("#terminal-command");
+  const command = input.value.trim();
+  if (!command) return;
+  if (!workspace) {
+    setStatus("Abre un proyecto antes de usar la terminal.", true);
+    return;
+  }
+  input.value = "";
+  terminalOutput.textContent += "\n\nPS> " + command + "\n";
+  document.querySelector("#terminal-status").textContent = "Ejecutando…";
+  try {
+    const result = await desktop.runPowerShell(command);
+    terminalOutput.textContent += result.stdout + result.stderr;
+    if (result.cancelled) terminalOutput.textContent += "\n[Comando cancelado]";
+    if (result.timedOut) terminalOutput.textContent += "\n[Tiempo máximo alcanzado]";
+    if (result.outputTruncated) terminalOutput.textContent += "\n[Salida truncada]";
+    if (!result.cancelled) terminalOutput.textContent += "\n[exit " + result.exitCode + "]";
+    document.querySelector("#terminal-status").textContent = "Finalizado";
+  } catch (error) {
+    terminalOutput.textContent += "\n" + error.message;
+    document.querySelector("#terminal-status").textContent = "Error";
+  }
+  terminalOutput.scrollTop = terminalOutput.scrollHeight;
+});

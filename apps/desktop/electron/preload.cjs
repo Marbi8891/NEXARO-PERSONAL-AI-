@@ -1,0 +1,11 @@
+const { contextBridge, ipcRenderer } = require("electron");
+contextBridge.exposeInMainWorld("nexaroDesktop", Object.freeze({
+  openWorkspace: () => ipcRenderer.invoke("workspace:open"),
+  getWorkspace: () => ipcRenderer.invoke("workspace:get"),
+  listDirectory: (relativePath = "") => ipcRenderer.invoke("workspace:list", relativePath),
+  readFile: (relativePath) => ipcRenderer.invoke("workspace:read", relativePath),
+  createFile: (relativePath) => ipcRenderer.invoke("workspace:create", relativePath),
+  writeFile: (relativePath, content) => ipcRenderer.invoke("workspace:write", relativePath, content),
+  getGitOverview: () => ipcRenderer.invoke("git:overview"),
+  runPowerShell: (command) => ipcRenderer.invoke("terminal:run", command),
+}));
