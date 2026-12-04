@@ -23,17 +23,21 @@ import com.nexaro.mobile.core.network.NexaroAgent
 import com.nexaro.mobile.core.network.NexaroConversation
 import com.nexaro.mobile.core.network.NexaroMessage
 import com.nexaro.mobile.core.network.NexaroModel
+import com.nexaro.mobile.core.network.NexaroProject
+import com.nexaro.mobile.core.network.NexaroProjectDetail
 import com.nexaro.mobile.core.network.NexaroUser
 import com.nexaro.mobile.feature.BrowseItem
 import com.nexaro.mobile.feature.BrowseScreen
 import com.nexaro.mobile.feature.ChatMessage
 import com.nexaro.mobile.feature.ChatScreen
 import com.nexaro.mobile.feature.LoginScreen
+import com.nexaro.mobile.feature.ProjectsScreen
+import com.nexaro.mobile.feature.ProjectDetailScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-private enum class MobileSection { CHAT, HISTORY, MODELS, AGENTS }
+private enum class MobileSection { CHAT, HISTORY, MODELS, AGENTS, PROJECTS, PROJECT_DETAIL }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,6 +68,8 @@ private fun NEXAROApp() {
     val conversations = remember { mutableStateListOf<NexaroConversation>() }
     val models = remember { mutableStateListOf<NexaroModel>() }
     val agents = remember { mutableStateListOf<NexaroAgent>() }
+    val projects = remember { mutableStateListOf<NexaroProject>() }
+    var selectedProject by remember { mutableStateOf<NexaroProjectDetail?>(null) }
 
     fun reportApiError(error: Exception, fallback: String) {
         if (error is ApiException && error.statusCode == 401) {
@@ -145,6 +151,8 @@ private fun NEXAROApp() {
                 conversationId = null
                 input = ""
                 messages.clear()
+                projects.clear()
+                selectedProject = null
                 password = ""
                 selectedAgent = "general"
                 selectedModel = "auto"
@@ -219,6 +227,55 @@ private fun NEXAROApp() {
                 section = MobileSection.AGENTS
             } catch (error: Exception) {
                 reportApiError(error, "No se han podido cargar los agentes.")
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    val openProjects: () -> Unit = {
+        busy = true
+        status = ""
+        scope.launch {
+            try {
+                projects.clear()
+                projects.addAll(api.projects())
+                selectedProject = null
+                section = MobileSection.PROJECTS
+            } catch (error: Exception) {
+                reportApiError(error, "No se han podido cargar los proyectos.")
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    val openProject: (String) -> Unit = { id ->
+        busy = true
+        status = ""
+        scope.launch {
+            try {
+                selectedProject = api.project(id)
+                section = MobileSection.PROJECT_DETAIL
+            } catch (error: Exception) {
+                reportApiError(error, "No se ha podido abrir el proyecto.")
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    val createProject: (String, String) -> Unit = { name, description ->
+        busy = true
+        status = ""
+        scope.launch {
+            try {
+                api.createProject(name, description)
+                projects.clear()
+                projects.addAll(api.projects())
+                status = "Proyecto creado."
+            } catch (error: Exception) {
+                reportApiError(error, "No se ha podido crear el proyecto.")
             } finally {
                 busy = false
             }
@@ -309,11 +366,31 @@ private fun NEXAROApp() {
                 onHistory = loadHistory,
                 onModels = openModels,
                 onAgents = openAgents,
+                onProjects = openProjects,
                 onNewConversation = {
                     conversationId = null
                     messages.clear()
                     input = ""
                 },
+            )
+        }
+        section == MobileSection.PROJECTS -> {
+            ProjectsScreen(
+                status = status,
+                busy = busy,
+                projects = projects,
+                onBack = { section = MobileSection.CHAT },
+                onOpenProject = openProject,
+                onCreateProject = createProject,
+            )
+        }
+        section == MobileSection.PROJECT_DETAIL && selectedProject != null -> {
+            ProjectDetailScreen(
+                project = selectedProject!!,
+                status = status,
+                busy = busy,
+                onBack = { section = MobileSection.PROJECTS },
+                onOpenConversation = openConversation,
             )
         }
         section == MobileSection.HISTORY -> {

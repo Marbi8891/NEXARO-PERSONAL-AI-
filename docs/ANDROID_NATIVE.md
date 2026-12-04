@@ -2,7 +2,7 @@
 
 ## Estado de implementación
 
-Actualizado el 4 de diciembre de 2026. La rama `feat/android-native-client` contiene una primera versión ejecutable de la interfaz, el inicio de sesión y el chat por SSE. La autenticación y el streaming están implementados en código, pero su compilación y los tests siguen sujetos a los resultados de Android CI. No se ha probado aún en un teléfono físico.
+Actualizado el 4 de diciembre de 2026. La rama `feat/android-native-client` contiene login, sesión cifrada con Android Keystore, chat SSE, historial, catálogo de modelos y agentes, y una primera pantalla de proyectos con creación, listado y detalle. Android CI validó el commit anterior; estos nuevos cambios aún deben pasar CI. La conexión con FastAPI real y las pruebas en teléfono físico siguen pendientes.
 
 ## Decisión
 
@@ -47,7 +47,7 @@ Rutas verificadas en `main` durante el diseño:
 | Agentes disponibles | `GET /api/agents` |
 | Chat no streaming | `POST /api/chat` |
 | Chat en streaming | `POST /api/chat/stream` |
-| Proyectos | `GET/POST /api/projects` y rutas de detalle |
+| Proyectos | `GET/POST /api/projects` y `GET /api/projects/{id}` |
 | Archivos | `GET/POST /api/files` y rutas de contenido |
 | Agentes personales | `/api/agents/custom` |
 
@@ -135,9 +135,10 @@ La estructura se creará de forma incremental. Las versiones de Gradle, Android 
 - Reconexión, restauración de streaming interrumpido y gestión de reintentos. Pendiente.
 
 ### D. Proyectos y archivos
-- Listado y detalle de proyectos.
-- Archivos propios, subida y descarga con límites del backend.
-- Estados vacíos, errores de permisos y progreso de carga.
+- Listado, creación y detalle de proyectos personales, con sus conversaciones asociadas. **Implementado en la rama; CI pendiente para estos cambios.**
+- Asignar conversaciones existentes a un proyecto y abrir conversaciones nuevas dentro de un proyecto. Pendiente.
+- Navegador de archivos propios, subida y descarga con límites del backend. Pendiente.
+- Estados vacíos, errores de permisos y progreso de carga para archivos. Pendiente.
 
 ### E. IDE y agentes
 - Integración con los endpoints que estén disponibles y auditados.
@@ -179,5 +180,6 @@ La estructura se creará de forma incremental. Las versiones de Gradle, Android 
 - `POST /api/chat/stream` (SSE).
 - `GET /api/conversations`, `GET /api/conversations/{id}`.
 - `GET /api/models`, `GET /api/agents`.
+- `GET /api/projects`, `POST /api/projects`, `GET /api/projects/{id}`.
 
 Los permisos y la propiedad de las conversaciones se siguen comprobando en FastAPI. La app móvil no utiliza IDs de usuario enviados por el cliente para obtener conversaciones.

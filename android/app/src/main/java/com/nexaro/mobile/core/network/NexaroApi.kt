@@ -63,6 +63,24 @@ data class NexaroUser(
     val role: String,
 )
 
+data class NexaroProject(
+    val id: String,
+    val name: String,
+    val description: String,
+    val conversationCount: Int,
+    val lastActivity: String?,
+)
+
+data class NexaroProjectDetail(
+    val id: String,
+    val name: String,
+    val description: String,
+    val hasInstructions: Boolean,
+    val agent: String?,
+    val model: String?,
+    val conversations: List<NexaroConversation>,
+)
+
 class NexaroApi(context: Context) {
     private val appContext = context.applicationContext
     private val preferences = appContext.getSharedPreferences("nexaro_mobile_config", Context.MODE_PRIVATE)
@@ -224,6 +242,72 @@ class NexaroApi(context: Context) {
                 }
             }
         }
+
+    suspend fun projects(): List<NexaroProject> =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val array = executeJson("api/projects", "GET").optJSONArray("projects")
+                ?: return@withContext emptyList()
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    val id = item.optString("id")
+                    if (id.isBlank()) continue
+                    add(
+                        NexaroProject(
+                            id = id,
+                            name = item.optString("name", "Proyecto"),
+                            description = item.optString("description"),
+                            conversationCount = item.optInt("conversation_count", 0),
+                            lastActivity = item.optNullableString("last_activity"),
+                        )
+                    )
+                }
+            }
+        }
+
+    suspend fun project(projectId: String): NexaroProjectDetail =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val root = executeJson("api/projects/${pathSegment(projectId)}", "GET")
+            val conversations = root.optJSONArray("conversations")
+            val items = buildList {
+                if (conversations != null) {
+                    for (index in 0 until conversations.length()) {
+                        val item = conversations.optJSONObject(index) ?: continue
+                        val id = item.optString("id")
+                        if (id.isBlank()) continue
+                        add(
+                            NexaroConversation(
+                                id = id,
+                                title = item.optNullableString("title"),
+                                preview = null,
+                                model = null,
+                                lastActivity = item.optNullableString("last_activity")
+                                    ?: item.optNullableString("created_at"),
+                                messageCount = item.optInt("message_count", 0),
+                            )
+                        )
+                    }
+                }
+            }
+            NexaroProjectDetail(
+                id = root.optString("id", projectId),
+                name = root.optString("name", "Proyecto"),
+                description = root.optString("description"),
+                hasInstructions = root.optString("instructions").isNotBlank(),
+                agent = root.optNullableString("agent"),
+                model = root.optNullableString("model"),
+                conversations = items,
+            )
+        }
+
+    suspend fun createProject(name: String, description: String) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val payload = JSONObject()
+                .put("name", name.trim())
+                .put("description", description.trim())
+            executeJson("api/projects", "POST", payload)
+        }
+    }
 
     fun chatStream(
         message: String,

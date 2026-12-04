@@ -25,11 +25,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.nexaro.mobile.core.network.NexaroProject
+import com.nexaro.mobile.core.network.NexaroProjectDetail
 import com.nexaro.mobile.core.network.NexaroUser
 
 data class ChatMessage(
@@ -131,6 +137,7 @@ fun ChatScreen(
     onHistory: () -> Unit,
     onModels: () -> Unit,
     onAgents: () -> Unit,
+    onProjects: () -> Unit,
     onNewConversation: () -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -159,6 +166,7 @@ fun ChatScreen(
                     OutlinedButton(onClick = onHistory, enabled = !busy && !streaming) { Text("Historial") }
                     OutlinedButton(onClick = onModels, enabled = !busy && !streaming) { Text("Modelos") }
                     OutlinedButton(onClick = onAgents, enabled = !busy && !streaming) { Text("Agentes") }
+                    OutlinedButton(onClick = onProjects, enabled = !busy && !streaming) { Text("Proyectos") }
                     OutlinedButton(onClick = onNewConversation, enabled = !busy && !streaming) { Text("Nuevo") }
                 }
                 Text(
@@ -289,6 +297,202 @@ fun BrowseScreen(
                                 enabled = !busy,
                             ) {
                                 Text("Seleccionar")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+fun ProjectsScreen(
+    status: String,
+    busy: Boolean,
+    projects: List<NexaroProject>,
+    onBack: () -> Unit,
+    onOpenProject: (String) -> Unit,
+    onCreateProject: (String, String) -> Unit,
+) {
+    var name by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
+
+    Scaffold(
+        topBar = {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Proyectos", style = MaterialTheme.typography.headlineSmall)
+                OutlinedButton(onClick = onBack) { Text("Volver al chat") }
+            }
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+        ) {
+            Text("Crear proyecto", style = MaterialTheme.typography.titleMedium)
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text("Nombre") },
+                singleLine = true,
+                enabled = !busy,
+            )
+            OutlinedTextField(
+                value = description,
+                onValueChange = { description = it },
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                label = { Text("Descripción (opcional)") },
+                minLines = 2,
+                maxLines = 3,
+                enabled = !busy,
+            )
+            Button(
+                onClick = {
+                    onCreateProject(name.trim(), description.trim())
+                    name = ""
+                    description = ""
+                },
+                enabled = !busy && name.isNotBlank(),
+                modifier = Modifier.padding(top = 8.dp),
+            ) {
+                Text("Crear proyecto")
+            }
+            if (status.isNotBlank()) {
+                Text(
+                    status,
+                    color = if (status == "Proyecto creado.") MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+            Text("Tus proyectos", style = MaterialTheme.typography.titleMedium)
+            if (busy) {
+                Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+            if (!busy && projects.isEmpty()) {
+                Text(
+                    "Todavía no tienes proyectos.",
+                    modifier = Modifier.padding(vertical = 12.dp),
+                )
+            }
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                itemsIndexed(projects) { _, project ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = MaterialTheme.shapes.large,
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                            Text(project.name, style = MaterialTheme.typography.titleMedium)
+                            if (project.description.isNotBlank()) {
+                                Text(project.description, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text(
+                                "${project.conversationCount} conversaciones",
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                            Button(
+                                onClick = { onOpenProject(project.id) },
+                                enabled = !busy,
+                                modifier = Modifier.padding(top = 6.dp),
+                            ) {
+                                Text("Abrir")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun ProjectDetailScreen(
+    project: NexaroProjectDetail,
+    status: String,
+    busy: Boolean,
+    onBack: () -> Unit,
+    onOpenConversation: (String) -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(project.name, style = MaterialTheme.typography.headlineSmall)
+                OutlinedButton(onClick = onBack) { Text("Proyectos") }
+            }
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+        ) {
+            if (project.description.isNotBlank()) {
+                Text(project.description, style = MaterialTheme.typography.bodyLarge)
+            }
+            val preferences = listOfNotNull(
+                project.agent?.let { "Agente: $it" },
+                project.model?.let { "Modelo: $it" },
+                if (project.hasInstructions) "Tiene instrucciones de proyecto" else null,
+            )
+            if (preferences.isNotEmpty()) {
+                Text(preferences.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+            }
+            Text(
+                "Conversaciones",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(top = 16.dp, bottom = 8.dp),
+            )
+            if (status.isNotBlank()) {
+                Text(status, color = MaterialTheme.colorScheme.error)
+            }
+            if (busy) {
+                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+            if (!busy && project.conversations.isEmpty()) {
+                Text("Este proyecto todavía no tiene conversaciones.")
+            }
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                itemsIndexed(project.conversations) { _, conversation ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = MaterialTheme.shapes.large,
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                            Text(
+                                conversation.title?.takeIf(String::isNotBlank)
+                                    ?: conversation.preview?.take(80)
+                                    ?: "Conversación",
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                "${conversation.messageCount} mensajes · ${conversation.lastActivity.orEmpty()}",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Button(
+                                onClick = { onOpenConversation(conversation.id) },
+                                enabled = !busy,
+                                modifier = Modifier.padding(top = 6.dp),
+                            ) {
+                                Text("Abrir conversación")
                             }
                         }
                     }
