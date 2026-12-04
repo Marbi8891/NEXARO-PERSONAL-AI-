@@ -66,10 +66,10 @@ servicio quedaría en Internet).
    ```
    ALLOWED_ORIGINS=https://thinkpad.tu-tailnet.ts.net,http://127.0.0.1:<puerto>,http://localhost:<puerto>
    COOKIE_SECURE=true
+   ```
 
    Sustituye `<puerto>` por el puerto local que muestra `remote_access.ps1 plan` y conserva
    cualquier otro origen local que ya utilices.
-   ```
 
    y recrea solo el backend (los datos están en el volumen; no se pierden):
 
