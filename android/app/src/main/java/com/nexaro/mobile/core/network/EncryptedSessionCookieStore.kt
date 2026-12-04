@@ -25,14 +25,17 @@ internal class EncryptedSessionCookieStore(context: Context) {
 
     @Synchronized
     fun save(cookie: Cookie, host: String) {
+        if (cookie.name != SESSION_COOKIE_NAME) return
         if (
-            cookie.name != SESSION_COOKIE_NAME ||
             !cookie.secure ||
             !cookie.httpOnly ||
             cookie.path != "/" ||
             cookie.domain != host ||
             cookie.expiresAt <= System.currentTimeMillis()
-        ) return
+        ) {
+            clear()
+            return
+        }
 
         val json = JSONObject()
             .put("name", cookie.name)
