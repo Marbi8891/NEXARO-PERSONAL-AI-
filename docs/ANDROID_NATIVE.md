@@ -1,5 +1,9 @@
 # NEXARO Android nativo
 
+## Estado de implementación
+
+Actualizado el 4 de diciembre de 2026. La rama `feat/android-native-client` contiene una primera versión ejecutable de la interfaz, el inicio de sesión y el chat por SSE. La autenticación y el streaming están implementados en código, pero su compilación y los tests siguen sujetos a los resultados de Android CI. No se ha probado aún en un teléfono físico.
+
 ## Decisión
 
 El cliente Android será una aplicación nativa desarrollada con Kotlin y Jetpack Compose. No se utilizará PWA, WebView ni Capacitor como base de la aplicación.
@@ -104,25 +108,28 @@ La estructura se creará de forma incremental. Las versiones de Gradle, Android 
 
 ## Fases de entrega
 
-### A. Base compilable
-- Proyecto Android nativo Kotlin/Compose.
-- Configuración Gradle reproducible.
-- Tema, navegación y pantalla de configuración de servidor.
-- Tests de arranque, navegación y validación de URL.
+### A. Base Android y primera pantalla
+- Proyecto Android nativo Kotlin/Compose. **Implementado parcialmente.**
+- Configuración Gradle y manifiesto con tráfico HTTP en claro desactivado.
+- Pantalla de configuración HTTPS e inicio de sesión.
+- Cliente OkHttp y CookieJar de sesión en memoria.
+- Tests de CookieJar, política HTTPS y parser SSE.
+- Gradle Wrapper y resultado de compilación pendiente de validación.
 - Sin credenciales ni datos de ejemplo dentro del repositorio.
 
 ### B. Autenticación
-- Configuración de URL HTTPS.
-- Login, comprobación de sesión y logout.
-- Cookie jar seguro en memoria y Origin correcto.
-- Errores de sesión expirada y reconexión.
-- BiometricPrompt como bloqueo local opcional.
+- Configuración de URL HTTPS y rechazo de HTTP, credenciales embebidas, rutas y parámetros. **Implementado.**
+- Login y logout contra `/api/auth/login` y `/api/auth/logout`. **Implementado.**
+- Cookie jar en memoria; la cookie no se guarda en disco. **Implementado.**
+- Cabecera Origin derivada de la URL configurada. **Implementado; falta validar contra servidor real.**
+- Redirecciones HTTP desactivadas. **Implementado.**
+- Restauración de sesión al reabrir la app y biometría opcional. Pendiente.
 
 ### C. Chat
-- Modelos y agentes disponibles desde API.
-- Historial y selección de conversación cuando el contrato esté verificado.
-- SSE incremental, cancelación, timeout y reconexión controlada.
-- No duplicar mensajes cuando se reintenta una petición.
+- Envío al endpoint `POST /api/chat/stream` con agente general. **Implementado.**
+- SSE incremental usando el formato actual del backend (`data: {"event":"token","content":"..."}`). **Implementado.**
+- Cancelación al cerrar la pantalla o cancelar el colector. **Implementado en el cliente de red.**
+- Modelos, agentes, historial, reconexión y gestión de reintentos. Pendiente.
 
 ### D. Proyectos y archivos
 - Listado y detalle de proyectos.
