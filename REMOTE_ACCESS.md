@@ -44,24 +44,24 @@ servicio quedaría en Internet).
 3. Comprueba el estado (solo lectura):
 
    ```powershell
-   pwsh -File C:\Users\pc\NEXARO-PERSONAL-AI-\scripts\remote_access.ps1 check
+   pwsh -File .\scripts\remote_access.ps1 check
    ```
 
 4. Muestra los comandos exactos con tu nombre de equipo:
 
    ```powershell
-   pwsh -File C:\Users\pc\NEXARO-PERSONAL-AI-\scripts\remote_access.ps1 plan
+   pwsh -File .\scripts\remote_access.ps1 plan
    ```
 
 5. **(tú)** Publica NEXARO solo en la tailnet:
 
    ```powershell
-   pwsh -File C:\Users\pc\NEXARO-PERSONAL-AI-\scripts\remote_access.ps1 enable -Apply
+   pwsh -File .\scripts\remote_access.ps1 enable -Apply
    ```
 
    El script detecta el puerto publicado por el contenedor (8000/TCP dentro de Docker) y lo usa
    como destino de Serve. También se niega a continuar si detecta un bind público o puertos de Ollama publicados.
-6. **(tú)** En `C:\Users\pc\NEXARO-PERSONAL-AI-\.env` (no se versiona), con tu URL real:
+6. **(tú)** En `.\.env` (no se versiona), con tu URL real:
 
    ```
    ALLOWED_ORIGINS=https://thinkpad.tu-tailnet.ts.net,http://127.0.0.1:<puerto>,http://localhost:<puerto>
@@ -74,7 +74,7 @@ servicio quedaría en Internet).
    y recrea solo el backend (los datos están en el volumen; no se pierden):
 
    ```powershell
-   docker compose -f C:\Users\pc\NEXARO-PERSONAL-AI-\compose.yaml up -d --no-deps backend
+   docker compose up -d --no-deps backend
    ```
 
    Con `COOKIE_SECURE=true` la cookie solo viaja por HTTPS: usa también la URL de Tailscale en el
