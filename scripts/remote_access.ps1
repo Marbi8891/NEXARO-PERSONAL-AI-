@@ -79,10 +79,10 @@ if ($Action -eq 'check') {
     if (-not $ports) { Warn "$Backend no está en marcha o no publica puertos" }
     elseif ($ports -match '0\.0\.0\.0|\[::\]|:::') { Bad "$Backend publica en todas las interfaces: $ports" }
     else {
-        $bindings = $ports -split "\`r?\`n"
+        $bindings = $ports -split '\r?\n'
         $nonLoopback = @($bindings | Where-Object { $_ -notmatch '^127\.0\.0\.1:\d+$' })
         if ($nonLoopback.Count -gt 0) { Bad "$Backend publica en una dirección distinta de loopback: $ports" }
-        else { Ok "$Backend solo en loopback: $($ports -replace "\`r?\`n", '; ')" }
+        else { Ok "$Backend solo en loopback: $($ports -replace '\r?\n', '; ')" }
     }
     foreach ($o in $OllamaContainers.Split(',')) {
         $op = (& docker port $o.Trim() 2>$null | Out-String).Trim()
