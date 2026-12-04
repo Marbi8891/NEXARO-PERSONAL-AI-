@@ -430,6 +430,7 @@ fun ProjectDetailScreen(
     busy: Boolean,
     onBack: () -> Unit,
     onOpenConversation: (String) -> Unit,
+    onOpenFiles: () -> Unit,
 ) {
     Scaffold(
         topBar = {
@@ -456,6 +457,13 @@ fun ProjectDetailScreen(
             )
             if (preferences.isNotEmpty()) {
                 Text(preferences.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
+            }
+            OutlinedButton(
+                onClick = onOpenFiles,
+                enabled = !busy,
+                modifier = Modifier.padding(top = 12.dp),
+            ) {
+                Text("Archivos del proyecto")
             }
             Text(
                 "Conversaciones",
@@ -514,6 +522,7 @@ fun FilesScreen(
     status: String,
     busy: Boolean,
     files: List<NexaroFile>,
+    projectName: String?,
     onBack: () -> Unit,
     onUpload: (Uri) -> Unit,
     onDownload: (NexaroFile, Uri) -> Unit,
@@ -539,15 +548,24 @@ fun FilesScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Archivos", style = MaterialTheme.typography.headlineSmall)
-                OutlinedButton(onClick = onBack) { Text("Volver al chat") }
+                Text(
+                    projectName?.let { "Archivos · $it" } ?: "Archivos",
+                    style = MaterialTheme.typography.headlineSmall,
+                )
+                OutlinedButton(onClick = onBack) {
+                    Text(if (projectName == null) "Volver al chat" else "Volver al proyecto")
+                }
             }
         },
     ) { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
         ) {
-            Text("Almacenamiento personal de NEXARO", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                if (projectName == null) "Almacenamiento personal de NEXARO"
+                else "Archivos asociados al proyecto $projectName",
+                style = MaterialTheme.typography.bodyMedium,
+            )
             Button(
                 onClick = {
                     uploadLauncher.launch(arrayOf("text/*", "application/json", "application/pdf"))
@@ -575,7 +593,11 @@ fun FilesScreen(
             }
             if (!busy && files.isEmpty()) {
                 Text(
-                    "Todavía no tienes archivos. Puedes subir CSV, TSV, JSON, TXT, Markdown o PDF.",
+                    if (projectName == null) {
+                        "Todavía no tienes archivos. Puedes subir CSV, TSV, JSON, TXT, Markdown o PDF."
+                    } else {
+                        "Este proyecto todavía no tiene archivos. Puedes subir CSV, TSV, JSON, TXT, Markdown o PDF."
+                    },
                     modifier = Modifier.padding(vertical = 12.dp),
                 )
             }

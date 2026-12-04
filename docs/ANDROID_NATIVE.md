@@ -137,9 +137,9 @@ La estructura se creará de forma incremental. Las versiones de Gradle, Android 
 ### D. Proyectos y archivos
 - Listado, creación y detalle de proyectos personales, con sus conversaciones asociadas. **Implementado en la rama; CI pendiente para estos cambios.**
 - Asignar conversaciones existentes a un proyecto y abrir conversaciones nuevas dentro de un proyecto. Pendiente.
-- Listado de archivos propios y descarga a una ubicación elegida con el selector de documentos Android. **Implementado en la rama; CI pendiente.**
-- Subida mediante el selector de documentos Android, con tope local de 10 MB y validación final de tipo, contenido y cuota por FastAPI. **Implementado en la rama; CI pendiente.**
-- Filtro por proyecto y gestión de archivos (renombrar, mover y eliminar) pendientes.
+- Listado de archivos propios, con filtro por proyecto, y descarga a una ubicación elegida con el selector de documentos Android. **Implementado en la rama; CI pendiente.**
+- Subida mediante el selector de documentos Android, con tope local de 10 MB y validación final de tipo, contenido y cuota por FastAPI. Permite asociar el archivo al proyecto abierto. **Implementado en la rama; CI pendiente.**
+- Renombrar, mover y eliminar archivos pendientes.
 - Estados vacíos, errores de permisos y progreso de carga para archivos. Pendiente.
 
 ### E. IDE y agentes
@@ -183,6 +183,6 @@ La estructura se creará de forma incremental. Las versiones de Gradle, Android 
 - `GET /api/conversations`, `GET /api/conversations/{id}`.
 - `GET /api/models`, `GET /api/agents`.
 - `GET /api/projects`, `POST /api/projects`, `GET /api/projects/{id}`.
-- `GET /api/files`, `POST /api/files?name=...`, `GET /api/files/{id}/content`.
+- `GET /api/files` (opcionalmente filtrado por `project_id`), `POST /api/files?name=...` (con `project_id` opcional), `GET /api/files/{id}/content`.
 
 Los permisos y la propiedad de las conversaciones se siguen comprobando en FastAPI. La app móvil no utiliza IDs de usuario enviados por el cliente para obtener conversaciones.

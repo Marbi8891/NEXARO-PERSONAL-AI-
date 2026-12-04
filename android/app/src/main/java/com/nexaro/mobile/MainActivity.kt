@@ -73,6 +73,9 @@ private fun NEXAROApp() {
     val agents = remember { mutableStateListOf<NexaroAgent>() }
     val projects = remember { mutableStateListOf<NexaroProject>() }
     val files = remember { mutableStateListOf<NexaroFile>() }
+    var filesProjectId by remember { mutableStateOf<String?>(null) }
+    var filesProjectName by remember { mutableStateOf<String?>(null) }
+    var filesReturnSection by remember { mutableStateOf(MobileSection.CHAT) }
     var selectedProject by remember { mutableStateOf<NexaroProjectDetail?>(null) }
 
     fun reportApiError(error: Exception, fallback: String) {
@@ -157,6 +160,9 @@ private fun NEXAROApp() {
                 messages.clear()
                 projects.clear()
                 files.clear()
+                filesProjectId = null
+                filesProjectName = null
+                filesReturnSection = MobileSection.CHAT
                 selectedProject = null
                 password = ""
                 selectedAgent = "general"
@@ -287,13 +293,16 @@ private fun NEXAROApp() {
         }
     }
 
-    val openFiles: () -> Unit = {
+    val openFiles: (String?, MobileSection, String?) -> Unit = { projectId, returnTo, projectName ->
         busy = true
         status = ""
+        filesProjectId = projectId
+        filesProjectName = projectName
+        filesReturnSection = returnTo
         scope.launch {
             try {
                 files.clear()
-                files.addAll(api.files())
+                files.addAll(api.files(projectId))
                 section = MobileSection.FILES
             } catch (error: Exception) {
                 reportApiError(error, "No se han podido cargar los archivos.")
@@ -308,9 +317,9 @@ private fun NEXAROApp() {
         status = ""
         scope.launch {
             try {
-                api.uploadFile(uri)
+                api.uploadFile(uri, filesProjectId)
                 files.clear()
-                files.addAll(api.files())
+                files.addAll(api.files(filesProjectId))
                 status = "Archivo subido correctamente."
             } catch (error: Exception) {
                 reportApiError(error, "No se ha podido subir el archivo.")
@@ -423,7 +432,7 @@ private fun NEXAROApp() {
                 onModels = openModels,
                 onAgents = openAgents,
                 onProjects = openProjects,
-                onFiles = openFiles,
+                onFiles = { openFiles(null, MobileSection.CHAT, null) },
                 onNewConversation = {
                     conversationId = null
                     messages.clear()
@@ -436,7 +445,8 @@ private fun NEXAROApp() {
                 status = status,
                 busy = busy,
                 files = files,
-                onBack = { section = MobileSection.CHAT },
+                projectName = filesProjectName,
+                onBack = { section = filesReturnSection },
                 onUpload = uploadFile,
                 onDownload = downloadFile,
             )
@@ -452,12 +462,16 @@ private fun NEXAROApp() {
             )
         }
         section == MobileSection.PROJECT_DETAIL && selectedProject != null -> {
+            val project = selectedProject!!
             ProjectDetailScreen(
-                project = selectedProject!!,
+                project = project,
                 status = status,
                 busy = busy,
                 onBack = { section = MobileSection.PROJECTS },
                 onOpenConversation = openConversation,
+                onOpenFiles = {
+                    openFiles(project.id, MobileSection.PROJECT_DETAIL, project.name)
+                },
             )
         }
         section == MobileSection.HISTORY -> {
