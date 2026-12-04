@@ -53,7 +53,7 @@ $ts = Get-Tailscale
 # asumir 8001 cuando el despliegue usa, por ejemplo, 8002. Solo acepta loopback.
 $backendPortBinding = (& docker port $Backend 8000/tcp 2>$null | Out-String).Trim()
 if ($LocalPort -le 0) {
-    if ($backendPortBinding -match '127\\.0\\.0\\.1:(\\d+)') {
+    if ($backendPortBinding -match '127\.0\.0\.1:(\d+)') {
         $LocalPort = [int]$Matches[1]
     } else {
         $LocalPort = 8001
@@ -127,10 +127,10 @@ if (-not $dnsName) { throw 'Tailscale no está conectado' }
 if ($Action -eq 'enable') {
     $backendPorts = (& docker port $Backend 8000/tcp 2>$null | Out-String).Trim()
     if (-not $backendPorts) { throw "$Backend no publica el puerto 8000; inicia NEXARO antes de activar el acceso remoto." }
-    if ($backendPorts -match '0\\.0\\.0\\.0|\\[::\\]|:::') {
+    if ($backendPorts -match '0\.0\.0\.0|\[::\]|:::') {
         throw "$Backend está publicado en todas las interfaces. Se exige un enlace 127.0.0.1; no se activará Serve."
     }
-    if ($backendPorts -notmatch "(^|\\r?\\n)127\\.0\\.0\\.1:$LocalPort($|\\r?\\n)") {
+    if ($backendPorts -notmatch "(^|\r?\n)127\.0\.0\.1:$LocalPort($|\r?\n)") {
         throw "El puerto detectado ($backendPorts) no coincide con 127.0.0.1:$LocalPort. Revisa Docker y usa -LocalPort si es necesario."
     }
     foreach ($o in $OllamaContainers.Split(',')) {
