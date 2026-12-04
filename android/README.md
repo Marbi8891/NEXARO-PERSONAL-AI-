@@ -12,17 +12,19 @@ Cliente Android nativo en Kotlin y Jetpack Compose. El diseño y el contrato de 
 
 ## Estado de implementación
 
-La primera pantalla funcional ya permite configurar el servidor HTTPS, iniciar sesión y conversar con el backend FastAPI mediante SSE.
+La rama contiene una primera versión funcional del cliente:
 
-- Login y comprobación de credenciales devueltas por el backend.
-- Cookie de sesión HttpOnly gestionada por un CookieJar en memoria.
-- Logout con limpieza local de la cookie.
-- Bloqueo de URL HTTP, credenciales en URL, rutas y parámetros.
-- Redirecciones HTTP desactivadas en OkHttp.
-- Chat con recepción incremental de fragmentos `token.content`.
-- Tests JVM para cookies, validación de servidor y parser SSE.
+- Configuración y almacenamiento del servidor HTTPS.
+- Login, comprobación y restauración de sesión.
+- Cookie de sesión HttpOnly cifrada con AES-GCM mediante Android Keystore. Solo se persiste si es Secure, HttpOnly y pertenece exactamente al host HTTPS configurado.
+- Logout y borrado local de credenciales; una respuesta 401 invalida la sesión.
+- Chat con SSE incremental.
+- Historial de conversaciones, detalle y apertura de mensajes anteriores.
+- Catálogo y selector de modelos instalados.
+- Catálogo y selector de agentes integrados y personales.
+- Tests JVM de política HTTPS, parser SSE y CookieJar en memoria.
 
-Todavía no están implementados el historial de conversaciones, modelos, selector de agentes, proyectos, IDE, biometría ni persistencia de configuración. No se ha generado aún una APK firmada ni se han realizado pruebas en un teléfono real.
+La compilación y los tests automatizados están pendientes de confirmación en Android CI. No se ha probado aún con una instancia FastAPI real ni en un teléfono físico. Tampoco se ha generado una APK firmada de release.
 
 ## Compilación local
 
@@ -32,18 +34,12 @@ El repositorio todavía no incluye Gradle Wrapper. En un entorno con Gradle 9.6.
 gradle :app:testDebugUnitTest :app:assembleDebug
 ```
 
-Para generar el wrapper localmente:
-
-```bash
-gradle wrapper --gradle-version 9.6.0
-```
-
 En Windows:
 
 ```powershell
 gradle :app:testDebugUnitTest :app:assembleDebug
 ```
 
-La CI de GitHub instala Gradle 9.6.0 y el SDK necesario para compilar y ejecutar los tests.
+La CI de GitHub instala Gradle 9.6.0 y el SDK necesario para compilar y ejecutar los tests. Si el job termina correctamente, publica el APK debug como artefacto temporal de GitHub Actions.
 
 No añadas claves de firma, contraseñas ni credenciales de Tailscale al repositorio.
