@@ -1,11 +1,11 @@
 package com.nexaro.mobile.core.network
 
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import okhttp3.Call
 import okhttp3.Callback
-import okhttp3.CookieJar
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -126,13 +126,13 @@ class NexaroApi(
                             while (!call.isCanceled) {
                                 val line = reader.readLine() ?: break
                                 parser.acceptLine(line)?.let { event ->
-                                    if (trySend(event).isFailure) {
+                                    if (trySendBlocking(event).isFailure) {
                                         call.cancel()
                                         return
                                     }
                                 }
                             }
-                            parser.finish()?.let { event -> trySend(event) }
+                            parser.finish()?.let { event -> trySendBlocking(event) }
                         }
                         close()
                     } catch (error: Exception) {
