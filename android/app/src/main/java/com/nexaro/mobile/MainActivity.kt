@@ -1,5 +1,6 @@
 package com.nexaro.mobile
 
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -25,6 +26,7 @@ import com.nexaro.mobile.core.network.NexaroMessage
 import com.nexaro.mobile.core.network.NexaroModel
 import com.nexaro.mobile.core.network.NexaroProject
 import com.nexaro.mobile.core.network.NexaroProjectDetail
+import com.nexaro.mobile.core.network.NexaroFile
 import com.nexaro.mobile.core.network.NexaroUser
 import com.nexaro.mobile.feature.BrowseItem
 import com.nexaro.mobile.feature.BrowseScreen
@@ -33,11 +35,12 @@ import com.nexaro.mobile.feature.ChatScreen
 import com.nexaro.mobile.feature.LoginScreen
 import com.nexaro.mobile.feature.ProjectsScreen
 import com.nexaro.mobile.feature.ProjectDetailScreen
+import com.nexaro.mobile.feature.FilesScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
-private enum class MobileSection { CHAT, HISTORY, MODELS, AGENTS, PROJECTS, PROJECT_DETAIL }
+private enum class MobileSection { CHAT, HISTORY, MODELS, AGENTS, PROJECTS, PROJECT_DETAIL, FILES }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,6 +72,7 @@ private fun NEXAROApp() {
     val models = remember { mutableStateListOf<NexaroModel>() }
     val agents = remember { mutableStateListOf<NexaroAgent>() }
     val projects = remember { mutableStateListOf<NexaroProject>() }
+    val files = remember { mutableStateListOf<NexaroFile>() }
     var selectedProject by remember { mutableStateOf<NexaroProjectDetail?>(null) }
 
     fun reportApiError(error: Exception, fallback: String) {
@@ -152,6 +156,7 @@ private fun NEXAROApp() {
                 input = ""
                 messages.clear()
                 projects.clear()
+                files.clear()
                 selectedProject = null
                 password = ""
                 selectedAgent = "general"
@@ -282,6 +287,57 @@ private fun NEXAROApp() {
         }
     }
 
+    val openFiles: () -> Unit = {
+        busy = true
+        status = ""
+        scope.launch {
+            try {
+                files.clear()
+                files.addAll(api.files())
+                section = MobileSection.FILES
+            } catch (error: Exception) {
+                reportApiError(error, "No se han podido cargar los archivos.")
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    val uploadFile: (Uri) -> Unit = { uri ->
+        busy = true
+        status = ""
+        scope.launch {
+            try {
+                api.uploadFile(uri)
+                files.clear()
+                files.addAll(api.files())
+                status = "Archivo subido correctamente."
+            } catch (error: Exception) {
+                reportApiError(error, "No se ha podido subir el archivo.")
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    val downloadFile: (NexaroFile, Uri) -> Unit = { file, destination ->
+        busy = true
+        status = ""
+        scope.launch {
+            try {
+                val data = api.downloadFile(file.id)
+                val output = context.contentResolver.openOutputStream(destination)
+                    ?: throw IllegalStateException("No se ha podido abrir el destino de descarga.")
+                output.use { it.write(data) }
+                status = "Descargado: ${file.name}"
+            } catch (error: Exception) {
+                reportApiError(error, "No se ha podido descargar el archivo.")
+            } finally {
+                busy = false
+            }
+        }
+    }
+
     val send: () -> Unit = {
         val question = input.trim()
         if (question.isNotEmpty() && !streaming && !busy) {
@@ -367,11 +423,22 @@ private fun NEXAROApp() {
                 onModels = openModels,
                 onAgents = openAgents,
                 onProjects = openProjects,
+                onFiles = openFiles,
                 onNewConversation = {
                     conversationId = null
                     messages.clear()
                     input = ""
                 },
+            )
+        }
+        section == MobileSection.FILES -> {
+            FilesScreen(
+                status = status,
+                busy = busy,
+                files = files,
+                onBack = { section = MobileSection.CHAT },
+                onUpload = uploadFile,
+                onDownload = downloadFile,
             )
         }
         section == MobileSection.PROJECTS -> {

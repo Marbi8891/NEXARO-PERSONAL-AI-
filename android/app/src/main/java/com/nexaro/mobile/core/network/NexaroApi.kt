@@ -1,6 +1,8 @@
 package com.nexaro.mobile.core.network
 
 import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.Flow
@@ -9,13 +11,16 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.util.concurrent.TimeUnit
 
 
@@ -79,6 +84,16 @@ data class NexaroProjectDetail(
     val agent: String?,
     val model: String?,
     val conversations: List<NexaroConversation>,
+)
+
+data class NexaroFile(
+    val id: String,
+    val projectId: String?,
+    val name: String,
+    val mimeType: String,
+    val kind: String,
+    val sizeBytes: Long,
+    val createdAt: String?,
 )
 
 class NexaroApi(context: Context) {
@@ -309,6 +324,112 @@ class NexaroApi(context: Context) {
         }
     }
 
+    suspend fun files(projectId: String? = null): List<NexaroFile> =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val builder = requireServer().newBuilder().addPathSegments("api/files")
+            if (!projectId.isNullOrBlank()) builder.addQueryParameter("project_id", projectId)
+            val root = executeJsonUrl(builder.build(), "GET")
+            val array = root.optJSONArray("files") ?: return@withContext emptyList()
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    val id = item.optString("id")
+                    if (id.isBlank()) continue
+                    add(
+                        NexaroFile(
+                            id = id,
+                            projectId = item.optNullableString("project_id"),
+                            name = item.optString("name", "Archivo"),
+                            mimeType = item.optString("mime_type", "application/octet-stream"),
+                            kind = item.optString("kind"),
+                            sizeBytes = item.optLong("size_bytes", 0L),
+                            createdAt = item.optNullableString("created_at"),
+                        )
+                    )
+                }
+            }
+        }
+
+    suspend fun downloadFile(fileId: String): ByteArray =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val url = requireServer().newBuilder()
+                .addPathSegments("api/files/${pathSegment(fileId)}/content")
+                .build()
+            val request = Request.Builder()
+                .url(url)
+                .header("Accept", "*/*")
+                .header("Origin", originOf(url))
+                .get()
+                .build()
+            regularClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw readApiError(response)
+                response.body?.bytes()
+                    ?: throw ApiException(502, "El servidor devolvió un archivo vacío.")
+            }
+        }
+
+    suspend fun uploadFile(uri: Uri, projectId: String? = null) =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val resolver = appContext.contentResolver
+            val name = resolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    cursor.getString(cursor.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME))
+                } else {
+                    null
+                }
+            }?.takeIf { it.isNotBlank() } ?: "archivo"
+
+            val mimeType = resolver.getType(uri) ?: "application/octet-stream"
+            val input = resolver.openInputStream(uri)
+                ?: throw ApiException(400, "No se ha podido leer el archivo seleccionado.")
+            val bytes = input.use { readBounded(it, MAX_UPLOAD_BYTES) }
+            if (bytes.isEmpty()) throw ApiException(422, "El archivo está vacío.")
+
+            val builder = requireServer().newBuilder()
+                .addPathSegments("api/files")
+                .addQueryParameter("name", name)
+                .addQueryParameter("source", "files")
+            if (!projectId.isNullOrBlank()) builder.addQueryParameter("project_id", projectId)
+            val url = builder.build()
+            val request = Request.Builder()
+                .url(url)
+                .header("Accept", "application/json")
+                .header("Origin", originOf(url))
+                .post(bytes.toRequestBody(mimeType.toMediaTypeOrNull() ?: OCTET_STREAM))
+                .build()
+
+            regularClient.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw readApiError(response)
+                try {
+                    JSONObject(response.body?.string().orEmpty())
+                } catch (error: Exception) {
+                    throw ApiException(502, "NEXARO devolvió una respuesta de subida no válida.", error)
+                }
+            }
+        }
+
+    private fun readBounded(input: InputStream, limit: Int): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8_192)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            if (total > limit) {
+                throw ApiException(413, "El archivo supera el límite móvil de 10 MB.")
+            }
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
+    }
+
     fun chatStream(
         message: String,
         conversationId: String?,
@@ -380,6 +501,14 @@ class NexaroApi(context: Context) {
         payload: JSONObject? = null,
     ): JSONObject {
         val url = requireServer().newBuilder().addPathSegments(path).build()
+        return executeJsonUrl(url, method, payload)
+    }
+
+    private fun executeJsonUrl(
+        url: HttpUrl,
+        method: String,
+        payload: JSONObject? = null,
+    ): JSONObject {
         val builder = Request.Builder()
             .url(url)
             .header("Accept", "application/json")
@@ -441,7 +570,9 @@ class NexaroApi(context: Context) {
     )
 
     companion object {
+        private const val MAX_UPLOAD_BYTES = 10 * 1024 * 1024
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+        private val OCTET_STREAM = "application/octet-stream".toMediaType()
 
         internal fun normalizeServerUrl(raw: String): HttpUrl {
             val parsed = raw.trim().toHttpUrlOrNull()

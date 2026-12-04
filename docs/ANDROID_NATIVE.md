@@ -2,7 +2,7 @@
 
 ## Estado de implementación
 
-Actualizado el 4 de diciembre de 2026. La rama `feat/android-native-client` contiene login, sesión cifrada con Android Keystore, chat SSE, historial, catálogo de modelos y agentes, y una primera pantalla de proyectos con creación, listado y detalle. Android CI validó el commit anterior; estos nuevos cambios aún deben pasar CI. La conexión con FastAPI real y las pruebas en teléfono físico siguen pendientes.
+Actualizado el 4 de diciembre de 2026. La rama `feat/android-native-client` contiene login, sesión cifrada con Android Keystore, chat SSE, historial, catálogo de modelos y agentes, proyectos personales, y un primer explorador de archivos con subida y descarga mediante el selector seguro de documentos Android. Los cambios de archivos aún deben pasar CI. La conexión con FastAPI real y las pruebas en teléfono físico siguen pendientes.
 
 ## Decisión
 
@@ -137,7 +137,9 @@ La estructura se creará de forma incremental. Las versiones de Gradle, Android 
 ### D. Proyectos y archivos
 - Listado, creación y detalle de proyectos personales, con sus conversaciones asociadas. **Implementado en la rama; CI pendiente para estos cambios.**
 - Asignar conversaciones existentes a un proyecto y abrir conversaciones nuevas dentro de un proyecto. Pendiente.
-- Navegador de archivos propios, subida y descarga con límites del backend. Pendiente.
+- Listado de archivos propios y descarga a una ubicación elegida con el selector de documentos Android. **Implementado en la rama; CI pendiente.**
+- Subida mediante el selector de documentos Android, con tope local de 10 MB y validación final de tipo, contenido y cuota por FastAPI. **Implementado en la rama; CI pendiente.**
+- Filtro por proyecto y gestión de archivos (renombrar, mover y eliminar) pendientes.
 - Estados vacíos, errores de permisos y progreso de carga para archivos. Pendiente.
 
 ### E. IDE y agentes
@@ -181,5 +183,6 @@ La estructura se creará de forma incremental. Las versiones de Gradle, Android 
 - `GET /api/conversations`, `GET /api/conversations/{id}`.
 - `GET /api/models`, `GET /api/agents`.
 - `GET /api/projects`, `POST /api/projects`, `GET /api/projects/{id}`.
+- `GET /api/files`, `POST /api/files?name=...`, `GET /api/files/{id}/content`.
 
 Los permisos y la propiedad de las conversaciones se siguen comprobando en FastAPI. La app móvil no utiliza IDs de usuario enviados por el cliente para obtener conversaciones.

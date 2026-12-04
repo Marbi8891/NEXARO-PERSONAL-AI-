@@ -1,5 +1,8 @@
 package com.nexaro.mobile.feature
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +39,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.nexaro.mobile.core.network.NexaroProject
 import com.nexaro.mobile.core.network.NexaroProjectDetail
+import com.nexaro.mobile.core.network.NexaroFile
 import com.nexaro.mobile.core.network.NexaroUser
 
 data class ChatMessage(
@@ -138,6 +142,7 @@ fun ChatScreen(
     onModels: () -> Unit,
     onAgents: () -> Unit,
     onProjects: () -> Unit,
+    onFiles: () -> Unit,
     onNewConversation: () -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -167,6 +172,7 @@ fun ChatScreen(
                     OutlinedButton(onClick = onModels, enabled = !busy && !streaming) { Text("Modelos") }
                     OutlinedButton(onClick = onAgents, enabled = !busy && !streaming) { Text("Agentes") }
                     OutlinedButton(onClick = onProjects, enabled = !busy && !streaming) { Text("Proyectos") }
+                    OutlinedButton(onClick = onFiles, enabled = !busy && !streaming) { Text("Archivos") }
                     OutlinedButton(onClick = onNewConversation, enabled = !busy && !streaming) { Text("Nuevo") }
                 }
                 Text(
@@ -500,4 +506,118 @@ fun ProjectDetailScreen(
             }
         }
     }
+}
+
+
+@Composable
+fun FilesScreen(
+    status: String,
+    busy: Boolean,
+    files: List<NexaroFile>,
+    onBack: () -> Unit,
+    onUpload: (Uri) -> Unit,
+    onDownload: (NexaroFile, Uri) -> Unit,
+) {
+    var pendingDownload by remember { mutableStateOf<NexaroFile?>(null) }
+    val uploadLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+        onResult = { uri -> uri?.let(onUpload) },
+    )
+    val downloadLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/octet-stream"),
+        onResult = { uri ->
+            val selected = pendingDownload
+            pendingDownload = null
+            if (uri != null && selected != null) onDownload(selected, uri)
+        },
+    )
+
+    Scaffold(
+        topBar = {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Archivos", style = MaterialTheme.typography.headlineSmall)
+                OutlinedButton(onClick = onBack) { Text("Volver al chat") }
+            }
+        },
+    ) { padding ->
+        Column(
+            modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp),
+        ) {
+            Text("Almacenamiento personal de NEXARO", style = MaterialTheme.typography.bodyMedium)
+            Button(
+                onClick = {
+                    uploadLauncher.launch(arrayOf("text/*", "application/json", "application/pdf"))
+                },
+                enabled = !busy,
+                modifier = Modifier.padding(top = 12.dp),
+            ) {
+                Text("Subir archivo")
+            }
+            if (status.isNotBlank()) {
+                Text(
+                    status,
+                    color = if (status.startsWith("Archivo subido") ||
+                        status.startsWith("Descargado:")
+                    ) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            HorizontalDivider(Modifier.padding(vertical = 12.dp))
+            Text("Mis archivos", style = MaterialTheme.typography.titleMedium)
+            if (busy) {
+                Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+            if (!busy && files.isEmpty()) {
+                Text(
+                    "Todavía no tienes archivos. Puedes subir CSV, TSV, JSON, TXT, Markdown o PDF.",
+                    modifier = Modifier.padding(vertical = 12.dp),
+                )
+            }
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                itemsIndexed(files) { _, file ->
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = MaterialTheme.shapes.large,
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                            Text(file.name, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "${file.mimeType} · ${formatFileSize(file.sizeBytes)}",
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                            Text(
+                                if (file.kind == "document") "Documento" else "Datos",
+                                style = MaterialTheme.typography.labelSmall,
+                            )
+                            OutlinedButton(
+                                onClick = {
+                                    pendingDownload = file
+                                    downloadLauncher.launch(file.name)
+                                },
+                                enabled = !busy,
+                                modifier = Modifier.padding(top = 6.dp),
+                            ) {
+                                Text("Descargar")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun formatFileSize(bytes: Long): String = when {
+    bytes < 1024 -> "${bytes} B"
+    bytes < 1024 * 1024 -> "${bytes / 1024} KB"
+    else -> String.format("%.1f MB", bytes.toDouble() / (1024 * 1024))
 }
