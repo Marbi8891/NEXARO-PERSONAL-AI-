@@ -1,15 +1,17 @@
 package com.nexaro.mobile.core.network
 
+import android.content.Context
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
 
 /**
- * Cookie jar únicamente en memoria. Las cookies HttpOnly de sesión nunca se copian
- * a preferencias, archivos ni logs. Se vacía al cerrar sesión o recibir un 401.
+ * Mantiene la cookie activa en memoria y delega su restauración cifrada al Keystore Android.
+ * Sin Context (tests JVM), funciona solo en memoria.
  */
-class SessionCookieJar : CookieJar {
+class SessionCookieJar(context: Context? = null) : CookieJar {
     private val cookies = mutableListOf<Cookie>()
+    private val persistentStore = context?.applicationContext?.let(::EncryptedSessionCookieStore)
 
     @Synchronized
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
@@ -21,7 +23,12 @@ class SessionCookieJar : CookieJar {
                     current.domain == incoming.domain &&
                     current.path == incoming.path
             }
-            if (incoming.expiresAt > now) this.cookies.add(incoming)
+            if (incoming.expiresAt > now) {
+                this.cookies.add(incoming)
+                persistentStore?.save(incoming, url.host)
+            } else if (incoming.name == "nexaro_session") {
+                persistentStore?.clear()
+            }
         }
     }
 
@@ -29,12 +36,19 @@ class SessionCookieJar : CookieJar {
     override fun loadForRequest(url: HttpUrl): List<Cookie> {
         val now = System.currentTimeMillis()
         cookies.removeAll { it.expiresAt <= now }
+        if (cookies.none { it.name == "nexaro_session" && it.matches(url) }) {
+            persistentStore?.load(url)?.let { restored ->
+                cookies.removeAll { it.name == restored.name }
+                cookies.add(restored)
+            }
+        }
         return cookies.filter { it.matches(url) }
     }
 
     @Synchronized
     fun clear() {
         cookies.clear()
+        persistentStore?.clear()
     }
 
     @Synchronized
