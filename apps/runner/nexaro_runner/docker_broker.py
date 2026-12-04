@@ -43,7 +43,7 @@ FIXED_HOST_CONFIG = {
     "NanoCpus": 1_000_000_000,
     "PidsLimit": 64,
     "IpcMode": "none",
-    "Tmpfs": {"/tmp": "rw,noexec,nosuid,nodev,size=64m,mode=1777"},
+    "Tmpfs": {"/tmp": "rw,noexec,nosuid,nodev,size=64m,mode=1777"},  # noqa: S108  # nosec B108
     "Binds": [],
     "Mounts": [],
     "Devices": [],
@@ -122,7 +122,7 @@ def _validate_create(body: Any, settings: RunnerSettings) -> None:
         raise HTTPException(422, "Unexpected Docker create fields")
     if body["Image"] != settings.image or body["Cmd"] != FIXED_CMD:
         raise HTTPException(422, "Image or command not allowed")
-    if body["User"] != FIXED_USER or body["WorkingDir"] != "/tmp":
+    if body["User"] != FIXED_USER or body["WorkingDir"] != "/tmp":  # noqa: S108  # nosec B108
         raise HTTPException(422, "Container identity or working directory not allowed")
     if body["NetworkDisabled"] is not True:
         raise HTTPException(422, "Sandbox network must be disabled")
@@ -156,7 +156,7 @@ def _validate_create(body: Any, settings: RunnerSettings) -> None:
     }
     if (
         set(values) != allowed
-        or values["HOME"] != "/tmp"
+        or values["HOME"] != "/tmp"  # noqa: S108  # nosec B108
         or values["PYTHONDONTWRITEBYTECODE"] != "1"
     ):
         raise HTTPException(422, "Sandbox environment violates policy")
