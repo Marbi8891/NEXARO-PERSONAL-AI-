@@ -88,7 +88,7 @@ for (const [tag, scheme, viewport] of shots) {
 
 await scenario("menú de usuario, perfil y tema", { scheme: "light", viewport: { width: 1280, height: 800 } }, async (page) => {
   await login(page, "user@x.io");
-  const trigger = page.getByRole("button", { name: /Menú de usuario/ });
+  const trigger = page.getByRole("button", { name: /menú de la cuenta/ });
   await trigger.click();
   assert.equal(await trigger.getAttribute("aria-expanded"), "true");
   await page.keyboard.press("Escape");
@@ -265,7 +265,7 @@ await scenario("cajón de navegación en móvil", { scheme: "light", viewport: {
   await page.locator("#sidebar").waitFor({ state: "hidden" });
   await open.click();
   await page.locator("#sidebar").waitFor({ state: "visible" });
-  await page.getByRole("button", { name: /Menú de usuario/ }).click();
+  await page.getByRole("button", { name: /menú de la cuenta/ }).click();
   await page.getByRole("link", { name: "Organizaciones" }).click();
   await page.waitForSelector("#page-title:has-text('Organizaciones')");
   await page.locator("#sidebar").waitFor({ state: "hidden" }); // navegar cierra el cajón
@@ -284,7 +284,7 @@ await scenario("navegación por teclado", { scheme: "light", viewport: { width: 
 
 await scenario("modelos: lista real del proveedor y rutas del gateway (admin)", { scheme: "light", viewport: { width: 1280, height: 800 } }, async (page) => {
   await login(page, "admin@x.io");
-  await page.getByRole("button", { name: /Menú de usuario/ }).click();
+  await page.getByRole("button", { name: /menú de la cuenta/ }).click();
   await page.getByRole("link", { name: "Modelos" }).click();
   await page.waitForSelector("#page-title:has-text('Modelos')");
   await page.waitForSelector(".models-grid table");
@@ -327,7 +327,7 @@ await scenario("chat: copiar mensaje al portapapeles y Ajustes desde el menú", 
   await page.waitForSelector(".message.assistant .message-copy:has-text('Copiado')");
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   assert.equal(copied, "Hola <b>mundo</b> desde el modelo falso", "se copia el texto original, no el HTML pintado");
-  await page.getByRole("button", { name: /Menú de usuario/ }).click();
+  await page.getByRole("button", { name: /menú de la cuenta/ }).click();
   await page.getByRole("link", { name: "Ajustes" }).click();
   await page.waitForSelector("fieldset.choices");
   assert.equal(await page.evaluate(() => location.hash), "#/settings");
@@ -363,7 +363,7 @@ await scenario("pantalla inicial: saludo, composer centrado y sugerencias que de
 
 await scenario("selector de modelo: lista real agrupada y cambio sin salir de la conversación", { scheme: "dark", viewport: { width: 1440, height: 900 } }, async (page) => {
   await login(page, "admin@x.io");
-  await page.getByRole("button", { name: "Modelo", exact: true }).click();
+  await page.getByRole("button", { name: /^Modelo: / }).click();
   await page.waitForSelector(".model-picker:not([hidden])");
   const names = await page.locator(".model-picker .picker-name").allTextContents();
   assert.deepEqual(names, ["Automático", "Según la tarea", "qwen2.5:3b", "llama3.2:latest"], "solo los modelos que devuelve el proveedor, más el router (ADR-0032)");

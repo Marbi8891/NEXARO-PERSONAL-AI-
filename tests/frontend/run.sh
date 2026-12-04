@@ -21,4 +21,6 @@ done
 # Navegador real (descarga ~70 MB la primera vez): BROWSER=1 tests/frontend/run.sh
 # Va primero: las capturas de docs/design deben salir del estado inicial, antes de que el E2E lo modifique.
 if [ "${BROWSER:-0}" = "1" ]; then node browser.mjs; fi
+# Accesibilidad con axe-core en el mismo Chromium (WCAG 2.2 A/AA; falla con serious/critical).
+if [ "${A11Y:-${BROWSER:-0}}" = "1" ]; then node a11y.mjs; fi
 node e2e.mjs

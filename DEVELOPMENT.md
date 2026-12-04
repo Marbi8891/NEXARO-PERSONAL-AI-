@@ -45,7 +45,8 @@ No hay paso de compilación: edita `frontend/` y recarga. Pruebas:
 
 ```bash
 bash tests/frontend/run.sh            # E2E con jsdom contra la API real (no necesita navegador)
-BROWSER=1 bash tests/frontend/run.sh  # además, Chromium real: comportamiento, teclado, móvil y capturas
+BROWSER=1 bash tests/frontend/run.sh  # además, Chromium real: comportamiento, teclado, móvil, capturas
+                                      # y accesibilidad con axe-core (WCAG 2.2 A/AA, 46 vistas)
 ```
 
 La primera vez ejecuta `npm install` en `tests/frontend` (jsdom; con `BROWSER=1`, Chromium ≈70 MB). Las

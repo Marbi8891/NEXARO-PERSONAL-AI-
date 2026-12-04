@@ -272,7 +272,7 @@ th[aria-sort] .th-button { color: var(--text); }
 
 /* Estados de pantalla */
 .state { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-6) var(--space-4); text-align: center; color: var(--muted); }
-.state h3 { color: var(--text); font-size: var(--fs-md); }
+.state h2, .state h3 { color: var(--text); font-size: var(--fs-md); }
 .error-state { color: var(--danger); }
 .spinner { width: 22px; height: 22px; border: 3px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -460,7 +460,7 @@ th { letter-spacing: .075em; }
 .agent-card > p { color: var(--muted); font-size: .78rem; line-height: 1.6; }
 .agent-tools { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .2rem; }
 .agent-chip { padding: .22rem .5rem; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); font-size: .67rem; }
-.muted-chip { opacity: .75; }
+.muted-chip { border-style: dashed; } /* sin opacidad: bajaba el contraste por debajo de 4.5:1 */
 .agent-form-card .section-heading { margin-bottom: 1rem; }
 .agent-form-card form { max-width: 860px; }
 .custom-agent-table { overflow-x: auto; }

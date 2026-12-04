@@ -288,7 +288,8 @@ body { background: var(--bg); color: var(--text); }
   border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--panel);
   box-shadow: var(--shadow-composer); outline: 0;
 }
-.composer:focus-within { border-color: var(--border-input); box-shadow: var(--shadow-composer); }
+/* Foco visible (WCAG 2.4.7): el textarea no lleva contorno propio, lo lleva el composer entero. */
+.composer:focus-within { border-color: var(--focus); box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus) 35%, transparent), var(--shadow-composer); }
 .composer textarea {
   width: 100%; min-height: 28px; max-height: 40vh; padding: var(--space-1) var(--space-2) var(--space-1) 0;
   border: 0; outline: 0; resize: none; overflow-y: auto; background: transparent;

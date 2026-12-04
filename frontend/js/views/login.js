@@ -33,7 +33,7 @@ export function loginView({ container }) {
   container.append(
     h(
       "main",
-      { class: "auth" },
+      { class: "auth", id: "view", tabindex: "-1" }, // destino del enlace «Saltar al contenido»
       h(
         "form",
         { class: "auth-card", onsubmit: onSubmit },

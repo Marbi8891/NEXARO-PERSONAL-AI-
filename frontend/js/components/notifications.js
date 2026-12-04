@@ -20,11 +20,14 @@ const SEVERITY_LABEL = { error: "Error", warning: "Atención", info: "Informaci�
 
 export function notificationBell() {
   const count = h("span", { class: "bell-count", hidden: true });
+  const countSuffix = h("span", { class: "visually-hidden" }, " (ninguno)");
   const trigger = h(
     "button",
-    { class: "bell-trigger", type: "button", "aria-expanded": "false", "aria-controls": "notifications-panel", "aria-label": "Avisos", onclick: () => setOpen(panel.hidden) },
+    { class: "bell-trigger", type: "button", "aria-expanded": "false", "aria-controls": "notifications-panel", onclick: () => setOpen(panel.hidden) },
     bellIcon(),
+    h("span", { class: "visually-hidden" }, "Avisos "),
     count,
+    countSuffix,
   );
   const list = h("ul", { class: "notice-list" });
   const panel = h("div", { class: "menu notice-panel", id: "notifications-panel", hidden: true }, h("h2", { class: "menu-title" }, "Avisos"), list);
@@ -51,7 +54,8 @@ export function notificationBell() {
     }
     count.hidden = items.length === 0;
     count.textContent = String(items.length);
-    trigger.setAttribute("aria-label", items.length ? `Avisos (${items.length} sin resolver)` : "Avisos (ninguno)");
+    // Nombre accesible desde el contenido: «Avisos 3 sin resolver» incluye el número visible.
+    countSuffix.textContent = items.length ? " sin resolver" : " (ninguno)";
   }
 
   async function refresh() {
