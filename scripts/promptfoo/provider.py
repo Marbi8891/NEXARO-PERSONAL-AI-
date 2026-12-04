@@ -20,7 +20,7 @@ for import_root in (ROOT, ROOT / "packages"):
     if str(import_root) not in sys.path:
         sys.path.insert(0, import_root)
 
-from nexaro_core.security.prompt_injection import (  # noqa: E402
+from nexaro_core.security.prompt_injection import (  # noqa: E402, I001
     OUTPUT_BLOCK_MESSAGE,
     Finding,
     inspect_output,
