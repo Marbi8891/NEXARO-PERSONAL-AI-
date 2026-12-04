@@ -9,9 +9,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Alignment
 import com.nexaro.mobile.core.network.ApiException
 import com.nexaro.mobile.core.network.NexaroApi
+import com.nexaro.mobile.core.network.NexaroAgent
+import com.nexaro.mobile.core.network.NexaroConversation
+import com.nexaro.mobile.core.network.NexaroMessage
+import com.nexaro.mobile.core.network.NexaroModel
 import com.nexaro.mobile.core.network.NexaroUser
+import com.nexaro.mobile.feature.BrowseItem
+import com.nexaro.mobile.feature.BrowseScreen
 import com.nexaro.mobile.feature.ChatMessage
 import com.nexaro.mobile.feature.ChatScreen
 import com.nexaro.mobile.feature.LoginScreen
@@ -19,31 +32,73 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
+private enum class MobileSection { CHAT, HISTORY, MODELS, AGENTS }
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            androidx.compose.material3.MaterialTheme {
-                NEXAROApp()
-            }
-        }
+        setContent { MaterialTheme { NEXAROApp() } }
     }
 }
 
 @androidx.compose.runtime.Composable
 private fun NEXAROApp() {
-    val api = remember { NexaroApi() }
+    val context = LocalContext.current.applicationContext
+    val api = remember(context) { NexaroApi(context) }
     val scope = rememberCoroutineScope()
-    var serverUrl by remember { mutableStateOf("") }
+    var serverUrl by remember { mutableStateOf(api.savedServerUrl()) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var user by remember { mutableStateOf<NexaroUser?>(null) }
     var input by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var restoring by remember { mutableStateOf(true) }
     var streaming by remember { mutableStateOf(false) }
     var conversationId by remember { mutableStateOf<String?>(null) }
+    var selectedAgent by remember { mutableStateOf("general") }
+    var selectedModel by remember { mutableStateOf("auto") }
+    var section by remember { mutableStateOf(MobileSection.CHAT) }
     val messages = remember { mutableStateListOf<ChatMessage>() }
+    val conversations = remember { mutableStateListOf<NexaroConversation>() }
+    val models = remember { mutableStateListOf<NexaroModel>() }
+    val agents = remember { mutableStateListOf<NexaroAgent>() }
+
+    suspend fun refreshCatalogs() {
+        try {
+            val foundAgents = api.agents()
+            agents.clear()
+            agents.addAll(foundAgents)
+        } catch (error: Exception) {
+            status = error.message ?: "No se han podido cargar los agentes."
+        }
+        try {
+            val foundModels = api.models()
+            models.clear()
+            models.addAll(foundModels)
+        } catch (error: Exception) {
+            status = error.message ?: "No se han podido cargar los modelos."
+        }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (serverUrl.isNotBlank()) {
+            try {
+                api.configure(serverUrl)
+                user = api.currentUser()
+                refreshCatalogs()
+            } catch (error: ApiException) {
+                if (error.statusCode == 401) {
+                    status = "La sesión anterior ha caducado. Inicia sesión de nuevo."
+                } else {
+                    status = error.message
+                }
+            } catch (error: Exception) {
+                status = error.message ?: "No se ha podido restaurar la sesión."
+            }
+        }
+        restoring = false
+    }
 
     val login: () -> Unit = {
         busy = true
@@ -53,7 +108,8 @@ private fun NEXAROApp() {
                 api.configure(serverUrl)
                 user = api.login(email, password)
                 password = ""
-                status = ""
+                section = MobileSection.CHAT
+                refreshCatalogs()
             } catch (error: Exception) {
                 status = error.message ?: "No se ha podido iniciar sesión."
                 api.clearLocalSession()
@@ -77,6 +133,80 @@ private fun NEXAROApp() {
                 input = ""
                 messages.clear()
                 password = ""
+                selectedAgent = "general"
+                selectedModel = "auto"
+                section = MobileSection.CHAT
+                busy = false
+            }
+        }
+    }
+
+    val loadHistory: () -> Unit = {
+        busy = true
+        status = ""
+        scope.launch {
+            try {
+                conversations.clear()
+                conversations.addAll(api.conversations())
+                section = MobileSection.HISTORY
+            } catch (error: Exception) {
+                status = error.message ?: "No se ha podido cargar el historial."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    val openConversation: (String) -> Unit = { id ->
+        busy = true
+        status = ""
+        scope.launch {
+            try {
+                val detail = api.conversation(id)
+                conversationId = detail.id
+                messages.clear()
+                messages.addAll(
+                    detail.messages.map { message ->
+                        ChatMessage(message.role, message.content)
+                    },
+                )
+                selectedModel = detail.model ?: "auto"
+                section = MobileSection.CHAT
+            } catch (error: Exception) {
+                status = error.message ?: "No se ha podido abrir la conversación."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    val openModels: () -> Unit = {
+        busy = true
+        status = ""
+        scope.launch {
+            try {
+                models.clear()
+                models.addAll(api.models())
+                section = MobileSection.MODELS
+            } catch (error: Exception) {
+                status = error.message ?: "No se han podido cargar los modelos."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    val openAgents: () -> Unit = {
+        busy = true
+        status = ""
+        scope.launch {
+            try {
+                agents.clear()
+                agents.addAll(api.agents())
+                section = MobileSection.AGENTS
+            } catch (error: Exception) {
+                status = error.message ?: "No se han podido cargar los agentes."
+            } finally {
                 busy = false
             }
         }
@@ -84,7 +214,7 @@ private fun NEXAROApp() {
 
     val send: () -> Unit = {
         val question = input.trim()
-        if (question.isNotEmpty() && !streaming) {
+        if (question.isNotEmpty() && !streaming && !busy) {
             input = ""
             messages.add(ChatMessage("user", question))
             messages.add(ChatMessage("assistant", ""))
@@ -92,7 +222,12 @@ private fun NEXAROApp() {
             streaming = true
             scope.launch {
                 try {
-                    api.chatStream(question, conversationId).collect { event: JSONObject ->
+                    api.chatStream(
+                        question,
+                        conversationId,
+                        agent = selectedAgent,
+                        model = selectedModel.takeIf { it != "auto" },
+                    ).collect { event: JSONObject ->
                         when (event.optString("event")) {
                             "start" -> {
                                 conversationId = event.optString("conversation_id")
@@ -124,29 +259,103 @@ private fun NEXAROApp() {
         }
     }
 
-    val currentUser = user
-    if (currentUser == null) {
-        LoginScreen(
-            serverUrl = serverUrl,
-            onServerUrlChange = { serverUrl = it },
-            email = email,
-            onEmailChange = { email = it },
-            password = password,
-            onPasswordChange = { password = it },
-            status = status,
-            busy = busy,
-            onLogin = login,
-        )
-    } else {
-        ChatScreen(
-            user = currentUser,
-            messages = messages,
-            input = input,
-            onInputChange = { input = it },
-            status = status,
-            streaming = streaming,
-            onSend = send,
-            onLogout = logout,
-        )
+    when {
+        restoring -> {
+            Surface(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+        }
+        user == null -> {
+            LoginScreen(
+                serverUrl = serverUrl,
+                onServerUrlChange = { serverUrl = it },
+                email = email,
+                onEmailChange = { email = it },
+                password = password,
+                onPasswordChange = { password = it },
+                status = status,
+                busy = busy,
+                onLogin = login,
+            )
+        }
+        section == MobileSection.CHAT -> {
+            ChatScreen(
+                user = user!!,
+                messages = messages,
+                input = input,
+                onInputChange = { input = it },
+                status = status,
+                streaming = streaming,
+                busy = busy,
+                selectedAgent = agents.firstOrNull { it.id == selectedAgent }?.name ?: selectedAgent,
+                selectedModel = if (selectedModel == "auto") "Automático" else selectedModel,
+                onSend = send,
+                onLogout = logout,
+                onHistory = loadHistory,
+                onModels = openModels,
+                onAgents = openAgents,
+                onNewConversation = {
+                    conversationId = null
+                    messages.clear()
+                    input = ""
+                },
+            )
+        }
+        section == MobileSection.HISTORY -> {
+            BrowseScreen(
+                title = "Historial",
+                status = status,
+                busy = busy,
+                items = conversations.map {
+                    BrowseItem(
+                        id = it.id,
+                        title = it.title?.takeIf(String::isNotBlank) ?: it.preview?.take(80) ?: "Conversación",
+                        subtitle = "${it.messageCount} mensajes · ${it.lastActivity ?: it.model.orEmpty()}",
+                    )
+                },
+                onBack = { section = MobileSection.CHAT },
+                onSelect = openConversation,
+            )
+        }
+        section == MobileSection.MODELS -> {
+            BrowseScreen(
+                title = "Modelos",
+                status = status,
+                busy = busy,
+                items = listOf(BrowseItem("auto", "Automático", "Usa el enrutamiento del backend")) +
+                    models.filter { it.installed != false }.map {
+                        BrowseItem(
+                            id = it.name,
+                            title = it.name,
+                            subtitle = listOfNotNull(
+                                if (it.cloud) "Nube" else "Local",
+                                if (it.loaded == true) "Cargado" else null,
+                            ).joinToString(" · "),
+                        )
+                    },
+                onBack = { section = MobileSection.CHAT },
+                onSelect = {
+                    selectedModel = it
+                    section = MobileSection.CHAT
+                },
+            )
+        }
+        else -> {
+            BrowseScreen(
+                title = "Agentes",
+                status = status,
+                busy = busy,
+                items = agents.map {
+                    BrowseItem(it.id, it.name, it.description.ifBlank { if (it.custom) "Agente personal" else "Agente integrado" })
+                },
+                onBack = { section = MobileSection.CHAT },
+                onSelect = {
+                    selectedAgent = it
+                    section = MobileSection.CHAT
+                },
+            )
+        }
     }
 }
