@@ -13,9 +13,9 @@
   No instala Tailscale, no inicia sesión, no abre puertos del router ni toca Ollama.
 
 .EXAMPLE
-  pwsh -File C:\Users\pc\NEXARO-PERSONAL-AI-\scripts\remote_access.ps1 check
+  pwsh -File .\scripts\remote_access.ps1 check
 .EXAMPLE
-  pwsh -File C:\Users\pc\NEXARO-PERSONAL-AI-\scripts\remote_access.ps1 enable -Apply
+  pwsh -File .\scripts\remote_access.ps1 enable -Apply
 #>
 [CmdletBinding()]
 param(
@@ -110,11 +110,11 @@ if ($Action -eq 'plan') {
 3. En la consola de Tailscale: activa MagicDNS y HTTPS Certificates (DNS > HTTPS).
 4. Publica NEXARO solo en la tailnet:
      $serveCmd
-5. En C:\Users\pc\NEXARO-PERSONAL-AI-\.env:
+5. En .\.env:
      ALLOWED_ORIGINS=$url,http://127.0.0.1:$LocalPort,http://localhost:$LocalPort
      COOKIE_SECURE=true
-   y recrea el backend:  docker compose -f C:\Users\pc\NEXARO-PERSONAL-AI-\compose.yaml up -d --no-deps backend
-6. Comprueba:  pwsh -File C:\Users\pc\NEXARO-PERSONAL-AI-\scripts\remote_access.ps1 check
+   y recrea el backend:  docker compose up -d --no-deps backend
+6. Comprueba:  pwsh -File .\scripts\remote_access.ps1 check
 7. Desde Android (Tailscale conectado): abre $url en Chrome > menú > Instalar aplicación.
 "@ | Write-Host
     exit 0
