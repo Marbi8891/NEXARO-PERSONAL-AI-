@@ -4,7 +4,6 @@ import okhttp3.Cookie
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -111,6 +110,6 @@ class SseDataParserTest {
         parser.acceptLine("data: not-json")
 
         assertNull(parser.finish())
-        assertFalse(parser.finish() != null)
+        assertNull(parser.finish())
     }
 }
