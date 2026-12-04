@@ -1,5 +1,6 @@
 package com.nexaro.mobile.core.network
 
+import android.content.Context
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.Flow
@@ -17,16 +18,58 @@ import org.json.JSONObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
+
+data class NexaroConversation(
+    val id: String,
+    val title: String?,
+    val preview: String?,
+    val model: String?,
+    val lastActivity: String?,
+    val messageCount: Int,
+)
+
+data class NexaroMessage(
+    val role: String,
+    val content: String,
+    val createdAt: String?,
+    val agent: String?,
+)
+
+data class NexaroConversationDetail(
+    val id: String,
+    val model: String?,
+    val messages: List<NexaroMessage>,
+)
+
+data class NexaroModel(
+    val name: String,
+    val installed: Boolean?,
+    val cloud: Boolean,
+    val loaded: Boolean?,
+)
+
+data class NexaroAgent(
+    val id: String,
+    val name: String,
+    val description: String,
+    val custom: Boolean,
+    val scope: String?,
+    val model: String?,
+)
+
 data class NexaroUser(
     val id: String,
     val email: String,
     val role: String,
 )
 
-class NexaroApi(
-    private val sessionCookieJar: SessionCookieJar = SessionCookieJar(),
-) {
+class NexaroApi(context: Context) {
+    private val appContext = context.applicationContext
+    private val preferences = appContext.getSharedPreferences("nexaro_mobile_config", Context.MODE_PRIVATE)
+    private val sessionCookieJar = SessionCookieJar(appContext)
     private var server: HttpUrl? = null
+
+    fun savedServerUrl(): String = preferences.getString("server_url", "").orEmpty()
 
     private val regularClient = OkHttpClient.Builder()
         .cookieJar(sessionCookieJar)
@@ -43,8 +86,10 @@ class NexaroApi(
 
     fun configure(serverUrl: String) {
         val normalized = normalizeServerUrl(serverUrl)
-        if (server != null && server != normalized) sessionCookieJar.clear()
+        val previous = server ?: preferences.getString("server_url", null)?.toHttpUrlOrNull()
+        if (previous != null && previous != normalized) sessionCookieJar.clear()
         server = normalized
+        preferences.edit().putString("server_url", normalized.toString()).apply()
     }
 
     fun clearLocalSession() {
@@ -81,6 +126,104 @@ class NexaroApi(
             }
         }
     }
+
+
+    suspend fun conversations(): List<NexaroConversation> =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val array = executeJson("api/conversations", "GET").optJSONArray("conversations")
+                ?: return@withContext emptyList()
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    val id = item.optString("id")
+                    if (id.isBlank()) continue
+                    add(
+                        NexaroConversation(
+                            id = id,
+                            title = item.optNullableString("title"),
+                            preview = item.optNullableString("preview"),
+                            model = item.optNullableString("model"),
+                            lastActivity = item.optNullableString("last_activity"),
+                            messageCount = item.optInt("message_count", 0),
+                        )
+                    )
+                }
+            }
+        }
+
+    suspend fun conversation(conversationId: String): NexaroConversationDetail =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val root = executeJson("api/conversations/${pathSegment(conversationId)}", "GET")
+            val metadata = root.optJSONObject("conversation")
+                ?: throw ApiException(502, "El servidor no ha devuelto la conversación.")
+            val source = root.optJSONArray("messages")
+            val messages = buildList {
+                if (source != null) {
+                    for (index in 0 until source.length()) {
+                        val item = source.optJSONObject(index) ?: continue
+                        val role = item.optString("role")
+                        if (role != "user" && role != "assistant") continue
+                        add(
+                            NexaroMessage(
+                                role = role,
+                                content = item.optString("content"),
+                                createdAt = item.optNullableString("created_at"),
+                                agent = item.optNullableString("agent"),
+                            )
+                        )
+                    }
+                }
+            }
+            NexaroConversationDetail(
+                id = metadata.optString("id", conversationId),
+                model = metadata.optNullableString("model"),
+                messages = messages,
+            )
+        }
+
+    suspend fun models(): List<NexaroModel> =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val array = executeJson("api/models", "GET").optJSONArray("models")
+                ?: return@withContext emptyList()
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    val name = item.optString("name")
+                    if (name.isBlank()) continue
+                    add(
+                        NexaroModel(
+                            name = name,
+                            installed = item.optNullableBoolean("installed"),
+                            cloud = item.optBoolean("cloud", false),
+                            loaded = item.optNullableBoolean("loaded"),
+                        )
+                    )
+                }
+            }
+        }
+
+    suspend fun agents(): List<NexaroAgent> =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            val array = executeJson("api/agents", "GET").optJSONArray("agents")
+                ?: return@withContext emptyList()
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    val id = item.optString("id")
+                    if (id.isBlank()) continue
+                    add(
+                        NexaroAgent(
+                            id = id,
+                            name = item.optString("name", id),
+                            description = item.optString("description"),
+                            custom = item.optBoolean("custom", false),
+                            scope = item.optNullableString("scope"),
+                            model = item.optNullableString("model"),
+                        )
+                    )
+                }
+            }
+        }
 
     fun chatStream(
         message: String,
@@ -123,7 +266,7 @@ class NexaroApi(
                     try {
                         val parser = SseDataParser()
                         body.charStream().buffered().use { reader ->
-                            while (!call.isCanceled) {
+                            while (!call.isCanceled()) {
                                 val line = reader.readLine() ?: break
                                 parser.acceptLine(line)?.let { event ->
                                     if (trySendBlocking(event).isFailure) {
@@ -136,7 +279,7 @@ class NexaroApi(
                         }
                         close()
                     } catch (error: Exception) {
-                        if (!call.isCanceled) {
+                        if (!call.isCanceled()) {
                             close(ApiException(0, "No se ha podido leer la respuesta de NEXARO.", error))
                         }
                     }
@@ -196,6 +339,15 @@ class NexaroApi(
         }
         return ApiException(response.code, detail.ifBlank { fallback })
     }
+
+    private fun JSONObject.optNullableString(key: String): String? =
+        if (!has(key) || isNull(key)) null else optString(key).takeIf { it.isNotBlank() }
+
+    private fun JSONObject.optNullableBoolean(key: String): Boolean? =
+        if (!has(key) || isNull(key)) null else optBoolean(key)
+
+    private fun pathSegment(value: String): String =
+        java.net.URLEncoder.encode(value, Charsets.UTF_8.name()).replace("+", "%20")
 
     private fun JSONObject.toUser(): NexaroUser = NexaroUser(
         id = optString("id"),
