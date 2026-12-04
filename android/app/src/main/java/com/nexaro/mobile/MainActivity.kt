@@ -64,20 +64,32 @@ private fun NEXAROApp() {
     val models = remember { mutableStateListOf<NexaroModel>() }
     val agents = remember { mutableStateListOf<NexaroAgent>() }
 
+    fun reportApiError(error: Exception, fallback: String) {
+        if (error is ApiException && error.statusCode == 401) {
+            api.clearLocalSession()
+            user = null
+            conversationId = null
+            status = "La sesión ha caducado. Inicia sesión de nuevo."
+        } else {
+            status = error.message ?: fallback
+        }
+    }
+
     suspend fun refreshCatalogs() {
         try {
             val foundAgents = api.agents()
             agents.clear()
             agents.addAll(foundAgents)
         } catch (error: Exception) {
-            status = error.message ?: "No se han podido cargar los agentes."
+            reportApiError(error, "No se han podido cargar los agentes.")
+            if (user == null) return
         }
         try {
             val foundModels = api.models()
             models.clear()
             models.addAll(foundModels)
         } catch (error: Exception) {
-            status = error.message ?: "No se han podido cargar los modelos."
+            reportApiError(error, "No se han podido cargar los modelos.")
         }
     }
 
@@ -150,7 +162,7 @@ private fun NEXAROApp() {
                 conversations.addAll(api.conversations())
                 section = MobileSection.HISTORY
             } catch (error: Exception) {
-                status = error.message ?: "No se ha podido cargar el historial."
+                reportApiError(error, "No se ha podido cargar el historial.")
             } finally {
                 busy = false
             }
@@ -173,7 +185,7 @@ private fun NEXAROApp() {
                 selectedModel = detail.model ?: "auto"
                 section = MobileSection.CHAT
             } catch (error: Exception) {
-                status = error.message ?: "No se ha podido abrir la conversación."
+                reportApiError(error, "No se ha podido abrir la conversación.")
             } finally {
                 busy = false
             }
@@ -189,7 +201,7 @@ private fun NEXAROApp() {
                 models.addAll(api.models())
                 section = MobileSection.MODELS
             } catch (error: Exception) {
-                status = error.message ?: "No se han podido cargar los modelos."
+                reportApiError(error, "No se han podido cargar los modelos.")
             } finally {
                 busy = false
             }
@@ -205,7 +217,7 @@ private fun NEXAROApp() {
                 agents.addAll(api.agents())
                 section = MobileSection.AGENTS
             } catch (error: Exception) {
-                status = error.message ?: "No se han podido cargar los agentes."
+                reportApiError(error, "No se han podido cargar los agentes.")
             } finally {
                 busy = false
             }
@@ -251,7 +263,7 @@ private fun NEXAROApp() {
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
-                    status = error.message ?: "Se ha interrumpido la respuesta."
+                    reportApiError(error, "Se ha interrumpido la respuesta.")
                 } finally {
                     streaming = false
                 }
