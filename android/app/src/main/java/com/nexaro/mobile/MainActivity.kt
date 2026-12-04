@@ -64,6 +64,8 @@ private fun NEXAROApp() {
     var restoring by remember { mutableStateOf(true) }
     var streaming by remember { mutableStateOf(false) }
     var conversationId by remember { mutableStateOf<String?>(null) }
+    var activeProjectId by remember { mutableStateOf<String?>(null) }
+    var activeProjectName by remember { mutableStateOf<String?>(null) }
     var selectedAgent by remember { mutableStateOf("general") }
     var selectedModel by remember { mutableStateOf("auto") }
     var section by remember { mutableStateOf(MobileSection.CHAT) }
@@ -156,6 +158,8 @@ private fun NEXAROApp() {
                 api.clearLocalSession()
                 user = null
                 conversationId = null
+                activeProjectId = null
+                activeProjectName = null
                 input = ""
                 messages.clear()
                 projects.clear()
@@ -164,6 +168,8 @@ private fun NEXAROApp() {
                 filesProjectName = null
                 filesReturnSection = MobileSection.CHAT
                 selectedProject = null
+                activeProjectId = null
+                activeProjectName = null
                 password = ""
                 selectedAgent = "general"
                 selectedModel = "auto"
@@ -196,6 +202,8 @@ private fun NEXAROApp() {
             try {
                 val detail = api.conversation(id)
                 conversationId = detail.id
+                activeProjectId = detail.projectId
+                activeProjectName = detail.projectName
                 messages.clear()
                 messages.addAll(
                     detail.messages.map { message ->
@@ -203,6 +211,17 @@ private fun NEXAROApp() {
                     },
                 )
                 selectedModel = detail.model ?: "auto"
+                selectedAgent = detail.messages.lastOrNull { it.role == "assistant" }?.agent
+                    ?: "general"
+                if (!detail.projectId.isNullOrBlank()) {
+                    val project = api.project(detail.projectId)
+                    if (detail.messages.none { it.role == "assistant" }) {
+                        selectedAgent = project.agent ?: "general"
+                    }
+                    if (detail.model.isNullOrBlank()) {
+                        selectedModel = project.model ?: "auto"
+                    }
+                }
                 section = MobileSection.CHAT
             } catch (error: Exception) {
                 reportApiError(error, "No se ha podido abrir la conversación.")
@@ -362,11 +381,15 @@ private fun NEXAROApp() {
                         conversationId,
                         agent = selectedAgent,
                         model = selectedModel.takeIf { it != "auto" },
+                        projectId = activeProjectId,
                     ).collect { event: JSONObject ->
                         when (event.optString("event")) {
                             "start" -> {
                                 conversationId = event.optString("conversation_id")
                                     .takeIf { it.isNotBlank() }
+                                val project = event.optJSONObject("context")?.optJSONObject("project")
+                                activeProjectId = project?.optString("id")?.takeIf { it.isNotBlank() }
+                                activeProjectName = project?.optString("name")?.takeIf { it.isNotBlank() }
                             }
                             "token" -> {
                                 val content = event.optString("content")
@@ -426,15 +449,22 @@ private fun NEXAROApp() {
                 busy = busy,
                 selectedAgent = agents.firstOrNull { it.id == selectedAgent }?.name ?: selectedAgent,
                 selectedModel = if (selectedModel == "auto") "Automático" else selectedModel,
+                activeProjectName = activeProjectName,
                 onSend = send,
                 onLogout = logout,
                 onHistory = loadHistory,
                 onModels = openModels,
                 onAgents = openAgents,
                 onProjects = openProjects,
-                onFiles = { openFiles(null, MobileSection.CHAT, null) },
+                onFiles = {
+                    openFiles(activeProjectId, MobileSection.CHAT, activeProjectName)
+                },
                 onNewConversation = {
                     conversationId = null
+                    activeProjectId = null
+                    activeProjectName = null
+                    selectedAgent = "general"
+                    selectedModel = "auto"
                     messages.clear()
                     input = ""
                 },
@@ -471,6 +501,17 @@ private fun NEXAROApp() {
                 onOpenConversation = openConversation,
                 onOpenFiles = {
                     openFiles(project.id, MobileSection.PROJECT_DETAIL, project.name)
+                },
+                onNewConversation = {
+                    conversationId = null
+                    activeProjectId = project.id
+                    activeProjectName = project.name
+                    selectedAgent = project.agent ?: "general"
+                    selectedModel = project.model ?: "auto"
+                    messages.clear()
+                    input = ""
+                    status = ""
+                    section = MobileSection.CHAT
                 },
             )
         }

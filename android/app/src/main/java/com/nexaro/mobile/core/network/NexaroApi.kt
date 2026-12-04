@@ -43,6 +43,8 @@ data class NexaroMessage(
 data class NexaroConversationDetail(
     val id: String,
     val model: String?,
+    val projectId: String?,
+    val projectName: String?,
     val messages: List<NexaroMessage>,
 )
 
@@ -189,6 +191,7 @@ class NexaroApi(context: Context) {
             val root = executeJson("api/conversations/${pathSegment(conversationId)}", "GET")
             val metadata = root.optJSONObject("conversation")
                 ?: throw ApiException(502, "El servidor no ha devuelto la conversación.")
+            val project = metadata.optJSONObject("project")
             val source = root.optJSONArray("messages")
             val messages = buildList {
                 if (source != null) {
@@ -210,6 +213,8 @@ class NexaroApi(context: Context) {
             NexaroConversationDetail(
                 id = metadata.optString("id", conversationId),
                 model = metadata.optNullableString("model"),
+                projectId = project?.optNullableString("id"),
+                projectName = project?.optNullableString("name"),
                 messages = messages,
             )
         }
@@ -435,12 +440,17 @@ class NexaroApi(context: Context) {
         conversationId: String?,
         agent: String = "general",
         model: String? = null,
+        projectId: String? = null,
     ): Flow<JSONObject> = callbackFlow {
         val serverUrl = requireServer()
         val payload = JSONObject()
             .put("message", message.trim())
             .put("agent", agent)
-        if (!conversationId.isNullOrBlank()) payload.put("conversation_id", conversationId)
+        if (!conversationId.isNullOrBlank()) {
+            payload.put("conversation_id", conversationId)
+        } else if (!projectId.isNullOrBlank()) {
+            payload.put("project_id", projectId)
+        }
         if (!model.isNullOrBlank()) payload.put("model", model)
 
         val request = Request.Builder()

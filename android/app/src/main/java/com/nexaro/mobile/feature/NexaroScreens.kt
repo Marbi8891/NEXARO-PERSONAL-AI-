@@ -136,6 +136,7 @@ fun ChatScreen(
     busy: Boolean,
     selectedAgent: String,
     selectedModel: String,
+    activeProjectName: String?,
     onSend: () -> Unit,
     onLogout: () -> Unit,
     onHistory: () -> Unit,
@@ -181,6 +182,13 @@ fun ChatScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 6.dp),
                 )
+                if (!activeProjectName.isNullOrBlank()) {
+                    Text(
+                        "Proyecto: $activeProjectName",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 HorizontalDivider(Modifier.padding(top = 8.dp))
             }
         },
@@ -431,6 +439,7 @@ fun ProjectDetailScreen(
     onBack: () -> Unit,
     onOpenConversation: (String) -> Unit,
     onOpenFiles: () -> Unit,
+    onNewConversation: () -> Unit,
 ) {
     Scaffold(
         topBar = {
@@ -458,12 +467,16 @@ fun ProjectDetailScreen(
             if (preferences.isNotEmpty()) {
                 Text(preferences.joinToString(" · "), style = MaterialTheme.typography.bodySmall)
             }
-            OutlinedButton(
-                onClick = onOpenFiles,
-                enabled = !busy,
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(top = 12.dp),
             ) {
-                Text("Archivos del proyecto")
+                OutlinedButton(onClick = onOpenFiles, enabled = !busy) {
+                    Text("Archivos")
+                }
+                Button(onClick = onNewConversation, enabled = !busy) {
+                    Text("Nueva conversación")
+                }
             }
             Text(
                 "Conversaciones",

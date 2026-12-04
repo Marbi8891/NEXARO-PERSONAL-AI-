@@ -135,8 +135,8 @@ La estructura se creará de forma incremental. Las versiones de Gradle, Android 
 - Reconexión, restauración de streaming interrumpido y gestión de reintentos. Pendiente.
 
 ### D. Proyectos y archivos
-- Listado, creación y detalle de proyectos personales, con sus conversaciones asociadas. **Implementado en la rama; CI pendiente para estos cambios.**
-- Asignar conversaciones existentes a un proyecto y abrir conversaciones nuevas dentro de un proyecto. Pendiente.
+- Listado, creación y detalle de proyectos personales, con sus conversaciones asociadas.
+- Abrir una conversación existente y crear una nueva desde un proyecto; el primer mensaje usa `project_id` y el backend aplica instrucciones y preferencias del proyecto. **Implementado en la rama; CI pendiente para estos cambios.**
 - Listado de archivos propios, con filtro por proyecto, y descarga a una ubicación elegida con el selector de documentos Android. **Implementado en la rama; CI pendiente.**
 - Subida mediante el selector de documentos Android, con tope local de 10 MB y validación final de tipo, contenido y cuota por FastAPI. Permite asociar el archivo al proyecto abierto. **Implementado en la rama; CI pendiente.**
 - Renombrar, mover y eliminar archivos pendientes.
