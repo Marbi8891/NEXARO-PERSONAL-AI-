@@ -6,7 +6,7 @@
   check   (por defecto) Solo lee: Tailscale instalado y conectado, Serve/Funnel, puertos de
           NEXARO y Ollama, y configuración de orígenes y cookies. No cambia nada.
   plan    Muestra los comandos exactos que habría que ejecutar, sin ejecutarlos.
-  enable  Publica http://127.0.0.1:8001 SOLO dentro de tu tailnet (Tailscale Serve, HTTPS).
+  enable  Publica el puerto local detectado de NEXARO SOLO dentro de tu tailnet (Tailscale Serve, HTTPS).
           Exige -Apply. Nunca usa Funnel (Internet) y se niega si Funnel está activo.
   disable Retira la publicación de Serve. Exige -Apply.
 
@@ -21,7 +21,7 @@
 param(
     [ValidateSet('check', 'plan', 'enable', 'disable')]
     [string]$Action = 'check',
-    [int]$LocalPort = 8001,
+    [int]$LocalPort = 0,
     [string]$Backend = 'nexaro-backend',
     [string]$OllamaContainers = 'ollama,nexaro-ollama',
     [switch]$Apply
@@ -48,6 +48,17 @@ function Get-DnsName([string]$ts) {
 }
 
 $ts = Get-Tailscale
+
+# Detecta el puerto publicado por Docker (8000 dentro del contenedor). Esto evita
+# asumir 8001 cuando el despliegue usa, por ejemplo, 8002. Solo acepta loopback.
+$backendPortBinding = (& docker port $Backend 8000/tcp 2>$null | Out-String).Trim()
+if ($LocalPort -le 0) {
+    if ($backendPortBinding -match '127\\.0\\.0\\.1:(\\d+)') {
+        $LocalPort = [int]$Matches[1]
+    } else {
+        $LocalPort = 8001
+    }
+}
 
 if ($Action -eq 'check') {
     Write-Host '==> Tailscale'
@@ -114,6 +125,18 @@ if (-not $ts) { throw 'Tailscale no está instalado' }
 if (-not $dnsName) { throw 'Tailscale no está conectado' }
 
 if ($Action -eq 'enable') {
+    $backendPorts = (& docker port $Backend 8000/tcp 2>$null | Out-String).Trim()
+    if (-not $backendPorts) { throw "$Backend no publica el puerto 8000; inicia NEXARO antes de activar el acceso remoto." }
+    if ($backendPorts -match '0\\.0\\.0\\.0|\\[::\\]|:::') {
+        throw "$Backend está publicado en todas las interfaces. Se exige un enlace 127.0.0.1; no se activará Serve."
+    }
+    if ($backendPorts -notmatch "(^|\\r?\\n)127\\.0\\.0\\.1:$LocalPort($|\\r?\\n)") {
+        throw "El puerto detectado ($backendPorts) no coincide con 127.0.0.1:$LocalPort. Revisa Docker y usa -LocalPort si es necesario."
+    }
+    foreach ($o in $OllamaContainers.Split(',')) {
+        $op = (& docker port $o.Trim() 2>$null | Out-String).Trim()
+        if ($op) { throw "Ollama ($o) publica puertos en el host ($op). Retira esa publicación antes de activar acceso remoto." }
+    }
     $status = (& $ts serve status 2>&1 | Out-String)
     if ($status -match '(?i)funnel on') { throw 'Funnel está activo: desactívalo antes (tailscale funnel reset). NEXARO no se publica en Internet.' }
     & $ts serve --bg --https=443 "http://127.0.0.1:$LocalPort"
