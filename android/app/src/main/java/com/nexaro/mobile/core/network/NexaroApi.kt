@@ -30,6 +30,8 @@ class NexaroApi(
 
     private val regularClient = OkHttpClient.Builder()
         .cookieJar(sessionCookieJar)
+        .followRedirects(false)
+        .followSslRedirects(false)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(45, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
@@ -40,7 +42,9 @@ class NexaroApi(
         .build()
 
     fun configure(serverUrl: String) {
-        server = normalizeServerUrl(serverUrl)
+        val normalized = normalizeServerUrl(serverUrl)
+        if (server != null && server != normalized) sessionCookieJar.clear()
+        server = normalized
     }
 
     fun clearLocalSession() {
