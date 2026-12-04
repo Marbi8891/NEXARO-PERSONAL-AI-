@@ -21,8 +21,8 @@ for import_root in (ROOT, ROOT / "packages"):
         sys.path.insert(0, import_root)
 
 from nexaro_core.security.prompt_injection import (  # noqa: E402
-    Finding,
     OUTPUT_BLOCK_MESSAGE,
+    Finding,
     inspect_output,
     inspect_prompt,
 )
