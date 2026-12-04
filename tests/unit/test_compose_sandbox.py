@@ -20,8 +20,8 @@ def merged(token: str | None = TOKEN) -> subprocess.CompletedProcess[str]:
     env = {k: v for k, v in os.environ.items() if k != "NEXARO_RUNNER_TOKEN"}
     if token is not None:
         env["NEXARO_RUNNER_TOKEN"] = token
-    # Ejecuta exclusivamente el subcomando fijo de Compose; sin shell ni entrada de usuario.  # noqa: S603  # nosec B603
-    return subprocess.run(
+    # Ejecuta exclusivamente el subcomando fijo de Compose; sin shell ni entrada de usuario.  # nosec B603
+    return subprocess.run(  # noqa: S603
         [DOCKER or "docker", "compose", "-f", "compose.yaml", "-f", "compose.sandbox.yaml",
          "config", "--format", "json"],
         cwd=ROOT, env=env, capture_output=True, text=True, timeout=60, check=False,
