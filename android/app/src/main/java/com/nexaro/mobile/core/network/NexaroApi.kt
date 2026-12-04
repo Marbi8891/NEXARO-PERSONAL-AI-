@@ -323,6 +323,7 @@ class NexaroApi(context: Context) {
         server ?: throw IllegalStateException("Configura primero la dirección HTTPS de NEXARO.")
 
     private fun readApiError(response: Response): ApiException {
+        if (response.code == 401) sessionCookieJar.clear()
         val body = response.body?.string().orEmpty()
         val detail = try {
             val json = JSONObject(body)
