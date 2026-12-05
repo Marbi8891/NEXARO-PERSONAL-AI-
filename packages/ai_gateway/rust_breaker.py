@@ -10,9 +10,7 @@ from typing import cast
 
 from ai_gateway.breaker import CircuitBreaker, CircuitBreakerProtocol
 
-NativeBreakerFactory = Callable[
-    [int, float, Callable[[], float]], CircuitBreakerProtocol
-]
+NativeBreakerFactory = Callable[[int, float, Callable[[], float]], CircuitBreakerProtocol]
 
 
 def optional_rust_breaker_factory(
@@ -28,9 +26,7 @@ def optional_rust_breaker_factory(
     """
     try:
         native_module = import_module("nexaro_breaker")
-        native_factory = cast(
-            NativeBreakerFactory, native_module.__dict__["RustCircuitBreaker"]
-        )
+        native_factory = cast(NativeBreakerFactory, native_module.__dict__["RustCircuitBreaker"])
     except (ImportError, OSError, AttributeError):
         return CircuitBreaker(threshold, cooldown_seconds, clock)
 
