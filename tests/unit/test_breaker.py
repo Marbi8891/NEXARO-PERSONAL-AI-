@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import AsyncIterator
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -36,6 +37,18 @@ def test_breaker_opens_after_threshold_and_probes_after_cooldown() -> None:
 
     breaker.success()
     assert breaker.state == "closed" and breaker.failures == 0
+
+
+def test_zero_cooldown_admits_only_one_probe_across_threads() -> None:
+    breaker = CircuitBreaker(1, 0.0, Clock())
+    breaker.failure()
+
+    with ThreadPoolExecutor(max_workers=16) as executor:
+        results = list(executor.map(lambda _: breaker.allow(), range(64)))
+
+    assert results.count(True) == 1
+    assert results.count(False) == 63
+    assert breaker.state == "open"
 
 
 class Flaky:
