@@ -5,8 +5,14 @@ passes :func:`optional_rust_breaker_factory` as its breaker factory.
 """
 
 from collections.abc import Callable
+from importlib import import_module
+from typing import cast
 
 from ai_gateway.breaker import CircuitBreaker, CircuitBreakerProtocol
+
+NativeBreakerFactory = Callable[
+    [int, float, Callable[[], float]], CircuitBreakerProtocol
+]
 
 
 def optional_rust_breaker_factory(
@@ -21,11 +27,14 @@ def optional_rust_breaker_factory(
     native breaker could discard its state and produce different admission decisions.
     """
     try:
-        from nexaro_breaker import RustCircuitBreaker
-    except (ImportError, OSError):
+        native_module = import_module("nexaro_breaker")
+        native_factory = cast(
+            NativeBreakerFactory, getattr(native_module, "RustCircuitBreaker")
+        )
+    except (ImportError, OSError, AttributeError):
         return CircuitBreaker(threshold, cooldown_seconds, clock)
 
     try:
-        return RustCircuitBreaker(threshold, cooldown_seconds, clock)
+        return native_factory(threshold, cooldown_seconds, clock)
     except Exception:
         return CircuitBreaker(threshold, cooldown_seconds, clock)
