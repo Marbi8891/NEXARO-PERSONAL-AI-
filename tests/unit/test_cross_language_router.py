@@ -30,3 +30,4 @@ def test_model_selection_matches_shared_rust_fixture() -> None:
         assert routing.task == case["expected_task"], case["message"]
         assert routing.model == case["expected_model"], case["message"]
         assert routing.fallback is case["fallback"], case["message"]
+        assert routing.reason == case["expected_reason"], case["message"]
