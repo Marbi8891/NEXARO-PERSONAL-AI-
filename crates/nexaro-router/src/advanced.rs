@@ -1,6 +1,6 @@
 //! Advanced deterministic routing port with a coarse JSON boundary.
 use regex::{Regex, RegexBuilder};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
@@ -45,8 +45,7 @@ fn complexity(message: &str) -> &'static str {
     let signal = SIGNAL.get_or_init(|| {
         rx(r"\b(architecture|arquitectura|refactor|migrate|migrar|audit|auditor[ií]a|security|seguridad|integrate|integrar|compare|comparar|trade-?offs|end-to-end|completo|completa|production|producci[oó]n|multi-?step|varios archivos|multiple files|plan de implementaci[oó]n)\b")
     });
-    let connectors = CONNECTORS
-        .get_or_init(|| rx(r"\b(and|y|además|also|then|después|luego)\b"));
+    let connectors = CONNECTORS.get_or_init(|| rx(r"\b(and|y|además|also|then|después|luego)\b"));
     let words = message.split_whitespace().count();
     let mut score = 0;
     if words >= 120 {
@@ -328,5 +327,4 @@ mod tests {
         });
         assert_eq!(route(&value).unwrap()["model"], "llama3.2:latest");
     }
-
 }
