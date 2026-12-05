@@ -70,6 +70,15 @@ impl CircuitBreaker {
         self.probe_in_flight = false;
     }
 
+    /// Release a cancelled or inconclusive probe and restart the cooldown without
+    /// counting a provider availability failure.
+    pub fn abandon_probe(&mut self, now: f64) {
+        if self.probe_in_flight {
+            self.probe_in_flight = false;
+            self.opened_at = Some(now);
+        }
+    }
+
     /// Count an availability failure and open (or reopen) the circuit at the threshold.
     pub fn failure(&mut self, now: f64) {
         self.failures = self.failures.saturating_add(1);
