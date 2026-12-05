@@ -24,7 +24,7 @@ def test_python_contract_preserves_large_positive_max_output_tokens() -> None:
     request = CompletionRequest(
         model="test",
         messages=[{"role": "user", "content": "test"}],
-        max_output_tokens=2**32,
+        max_output_tokens=2**128,
     )
 
-    assert request.max_output_tokens == 2**32
+    assert request.max_output_tokens == 2**128
