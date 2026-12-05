@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -111,9 +111,11 @@ def make(*providers: Flaky, clock: Clock) -> Gateway:
 def test_gateway_uses_injected_breaker_factory_for_each_provider() -> None:
     clock = Clock()
     first, second = Flaky("a", down=False), Flaky("b", down=False)
-    created: list[tuple[int, float, Clock]] = []
+    created: list[tuple[int, float, Callable[[], float]]] = []
 
-    def factory(threshold: int, cooldown: float, supplied_clock: Clock) -> CircuitBreaker:
+    def factory(
+        threshold: int, cooldown: float, supplied_clock: Callable[[], float]
+    ) -> CircuitBreaker:
         created.append((threshold, cooldown, supplied_clock))
         return CircuitBreaker(threshold, cooldown, supplied_clock)
 
