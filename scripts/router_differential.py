@@ -89,16 +89,16 @@ def main() -> int:
     mismatches = []
     for case, python_result in zip(cases, expected, strict=True):
         rust_result = json.loads(
-            nexaro_router_native.route_advanced_json(
-                json.dumps(case["input"], ensure_ascii=False)
-            )
+            nexaro_router_native.route_advanced_json(json.dumps(case["input"], ensure_ascii=False))
         )
         if rust_result != python_result:
-            mismatches.append({
-                "name": case["name"],
-                "python": python_result,
-                "rust": rust_result,
-            })
+            mismatches.append(
+                {
+                    "name": case["name"],
+                    "python": python_result,
+                    "rust": rust_result,
+                }
+            )
 
     if mismatches:
         print(json.dumps(mismatches, ensure_ascii=False, indent=2), file=sys.stderr)
