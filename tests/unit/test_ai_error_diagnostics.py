@@ -226,4 +226,7 @@ def test_system_prompt_says_links_are_not_opened() -> None:
 
     prompt = build_system_prompt()
     assert "no inventes ni supongas su contenido" in prompt
-    assert "No afirmes que lo has abierto salvo que una herramienta real lo haya consultado" in prompt
+    assert (
+        "No afirmes que lo has abierto salvo que una herramienta real lo haya consultado"
+        in prompt
+    )
