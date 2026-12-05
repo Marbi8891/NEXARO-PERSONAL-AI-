@@ -4,13 +4,15 @@ The gateway continues to use the Python implementation unless a caller explicitl
 passes :func:`optional_rust_breaker_factory` as its breaker factory.
 """
 
+from collections.abc import Callable
+
 from ai_gateway.breaker import CircuitBreaker, CircuitBreakerProtocol
 
 
 def optional_rust_breaker_factory(
     threshold: int,
     cooldown_seconds: float,
-    clock,
+    clock: Callable[[], float],
 ) -> CircuitBreakerProtocol:
     """Create the Rust breaker when available; otherwise fall back to Python.
 
