@@ -19,7 +19,11 @@
         {"op": "state", "expected": "half_open"},
         {"op": "allow", "expected": true},
         {"op": "state", "expected": "open"},
+        {"op": "abandon"},
+        {"op": "state", "expected": "open"},
         {"op": "allow", "expected": false},
+        {"op": "advance", "seconds": 5.0},
+        {"op": "allow", "expected": true},
         {"op": "success"},
         {"op": "state", "expected": "closed"}
       ]
