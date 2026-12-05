@@ -1,9 +1,13 @@
 import json
 from pathlib import Path
 
-from nexaro_breaker import RustCircuitBreaker
+import pytest
 
 from ai_gateway.breaker import CircuitBreaker
+
+nexaro_breaker = pytest.importorskip(
+    "nexaro_breaker", reason="Native extension is built in the dedicated Rust workflow"
+)
 
 
 class Clock:
