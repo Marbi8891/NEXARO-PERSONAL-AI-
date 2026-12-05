@@ -88,9 +88,7 @@ fn family(name: &str) -> String {
 /// Match the gateway's Ollama convention: an untagged name means :latest.
 pub fn model_installed(model: &str, installed: &[String]) -> bool {
     let wanted = canonical_model(model);
-    installed
-        .iter()
-        .any(|name| canonical_model(name) == wanted)
+    installed.iter().any(|name| canonical_model(name) == wanted)
 }
 
 fn canonical_model(name: &str) -> String {
@@ -118,7 +116,10 @@ impl Routing {
     pub fn to_dict(&self, default_model: &str) -> RoutingView {
         RoutingView {
             task: self.task,
-            model: self.model.clone().unwrap_or_else(|| default_model.to_owned()),
+            model: self
+                .model
+                .clone()
+                .unwrap_or_else(|| default_model.to_owned()),
             fallback: self.fallback(),
             reason: self.reason,
         }
@@ -202,8 +203,10 @@ mod tests {
     }
 
     fn fixture() -> Fixture {
-        serde_json::from_str(include_str!("../../../contracts/fixtures/router-cases.json"))
-            .expect("shared router fixture must be valid JSON")
+        serde_json::from_str(include_str!(
+            "../../../contracts/fixtures/router-cases.json"
+        ))
+        .expect("shared router fixture must be valid JSON")
     }
 
     #[test]
@@ -230,10 +233,7 @@ mod tests {
 
     #[test]
     fn untagged_model_matches_latest_tag() {
-        assert!(model_installed(
-            "llama3.2",
-            &["llama3.2:latest".to_owned()]
-        ));
+        assert!(model_installed("llama3.2", &["llama3.2:latest".to_owned()]));
         assert!(!model_installed(
             "llama3.2:3b",
             &["llama3.2:latest".to_owned()]
