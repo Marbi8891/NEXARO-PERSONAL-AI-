@@ -169,6 +169,7 @@ class PersonalAIService:
         input_max_chars: int = 32_000,
         attachment_max_chars: int = 12_000,
         router_overrides: Mapping[str, str] | None = None,
+        router_engine: str = "python",
     ) -> None:
         self._database = database
         self._provider = provider
@@ -178,6 +179,7 @@ class PersonalAIService:
         self._input_max_chars = input_max_chars
         self._attachment_max_chars = attachment_max_chars
         self._router_overrides = dict(router_overrides or {})
+        self._router_engine = router_engine
 
     @property
     def model(self) -> str:
@@ -327,6 +329,38 @@ class PersonalAIService:
         info: dict[str, Any] = await lister() if lister is not None else {}
         installed = info.get("models", []) if info.get("available") else []
         routing = select_model(message, installed, self._router_overrides)
+        if self._router_engine == "rust_shadow":
+            # Shadow nunca decide la petición: compara Rust y registra solo el resultado,
+            # sin prompts, mensajes, identificadores ni datos de usuario.
+            from ai_gateway.rust_router import (
+                native_available,
+                select_model_with_optional_rust,
+            )
+
+            if not native_available():
+                logger.warning("router_shadow_unavailable reason=extension_not_loaded")
+            else:
+                try:
+                    rust_routing = select_model_with_optional_rust(
+                        message,
+                        installed,
+                        self._router_overrides,
+                        use_rust=True,
+                    )
+                    matched = (
+                        routing.task == rust_routing.task
+                        and routing.model == rust_routing.model
+                        and routing.reason == rust_routing.reason
+                        and routing.fallback == rust_routing.fallback
+                    )
+                    logger.info("router_shadow_comparison match=%s", matched)
+                    if not matched:
+                        logger.warning("router_shadow_mismatch")
+                except Exception as exc:
+                    # Un fallo en la ruta sombra no puede afectar a la respuesta Python.
+                    logger.warning(
+                        "router_shadow_error error_type=%s", type(exc).__name__
+                    )
         return routing.model, routing.to_dict(self._model)
 
     def _build_request(
