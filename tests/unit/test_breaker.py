@@ -107,7 +107,6 @@ def make(*providers: Flaky, clock: Clock) -> Gateway:
     )
 
 
-
 def test_gateway_uses_injected_breaker_factory_for_each_provider() -> None:
     clock = Clock()
     first, second = Flaky("a", down=False), Flaky("b", down=False)
