@@ -38,6 +38,11 @@ impl CircuitBreaker {
 
     /// Inspect state without consuming the half-open probe.
     pub fn state(&self, now: f64) -> State {
+        // Match Python's observable state: once the half-open probe is admitted,
+        // the breaker reports Open until that probe succeeds or fails.
+        if self.probe_in_flight {
+            return State::Open;
+        }
         match self.opened_at {
             None => State::Closed,
             Some(opened_at) if now - opened_at >= self.cooldown_seconds => State::HalfOpen,
@@ -157,7 +162,7 @@ mod tests {
         breaker.failure(10.0);
         assert!(breaker.allow(10.0));
         assert!(!breaker.allow(10.0));
-        assert_eq!(breaker.state(10.0), State::HalfOpen);
+        assert_eq!(breaker.state(10.0), State::Open);
     }
 
     #[test]
