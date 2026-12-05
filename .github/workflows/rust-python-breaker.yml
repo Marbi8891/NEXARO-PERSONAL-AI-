@@ -37,7 +37,9 @@ jobs:
           python -m venv .venv
           .venv/bin/python -m pip install "maturin>=1.9.4,<2.0" pytest
       - name: Build and install optional extension
-        run: .venv/bin/maturin develop --release --manifest-path bindings/python-breaker/Cargo.toml
+        run: |
+          source .venv/bin/activate
+          maturin develop --release --manifest-path bindings/python-breaker/Cargo.toml
       - name: Test native extension and Python fallback
         env:
           PYTHONPATH: packages
