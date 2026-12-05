@@ -21,6 +21,11 @@ def _native_module() -> Any | None:
         return None
 
 
+def native_available() -> bool:
+    """Return whether the optional PyO3 extension can be imported."""
+    return _native_module() is not None
+
+
 def classify_task_with_optional_rust(message: str, *, use_rust: bool = False) -> Task:
     """Classify with Rust only when explicitly requested and the extension is available."""
     if not use_rust:
