@@ -1,0 +1,14 @@
+[workspace]
+members = ["crates/nexaro-contracts", "crates/nexaro-router", "crates/nexaro-breaker"]
+resolver = "2"
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.85"
+license = "Proprietary"
+repository = "https://github.com/Marbi8891/NEXARO-PERSONAL-AI-"
+
+[workspace.dependencies]
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["arbitrary_precision"] }
