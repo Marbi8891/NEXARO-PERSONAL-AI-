@@ -82,7 +82,8 @@ def measure(
     iterations: int,
     warmup: int,
 ) -> dict[str, dict[str, float | int]]:
-    clock: Clock = lambda: 100.0
+    def clock() -> float:
+        return 100.0
     process = psutil.Process()
     results: dict[str, dict[str, float | int]] = {}
 
@@ -142,9 +143,10 @@ def main() -> int:
     if args.iterations < 1 or args.warmup < 0 or args.repeats < 1:
         parser.error("--iterations y --repeats deben ser > 0; --warmup debe ser >= 0")
 
-    python_factory: Factory = lambda threshold, cooldown, clock: CircuitBreaker(
-        threshold, cooldown, clock
-    )
+    def python_factory(
+        threshold: int, cooldown: float, clock: Clock
+    ) -> CircuitBreakerProtocol:
+        return CircuitBreaker(threshold, cooldown, clock)
     implementations: dict[str, Factory] = {"python": python_factory}
 
     try:
