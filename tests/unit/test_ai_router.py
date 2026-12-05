@@ -107,6 +107,7 @@ def test_rust_shadow_without_native_extension_keeps_python(monkeypatch: pytest.M
 
     model, routing = asyncio.run(service._resolve_model("router", "hola"))
 
-    assert model is None
-    assert routing["fallback"] is True
+    # La extensión ausente no cambia la selección Python: el modelo general está instalado.
+    assert model == "qwen2.5:3b"
+    assert routing["fallback"] is False
     assert routing["model"] == "qwen2.5:3b"
