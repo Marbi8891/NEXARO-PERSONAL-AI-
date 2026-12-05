@@ -29,8 +29,6 @@ pub struct CompletionRequest {
     pub timeout_seconds: Option<f64>,
     pub model_override: Option<String>,
     pub user_id: Option<String>,
-    pub organization_id: Option<String>,
-    pub api_key_id: Option<String>,
     pub experience: Option<String>,
     pub agent: Option<String>,
     pub project_id: Option<String>,
