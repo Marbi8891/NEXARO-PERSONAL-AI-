@@ -34,6 +34,7 @@ def scenario(
     name: str, breaker: CircuitBreakerProtocol
 ) -> tuple[Callable[[], None], int]:
     if name == "closed_allow":
+
         def operation() -> None:
             if not breaker.allow():
                 raise AssertionError("closed breaker rejected traffic")
@@ -41,6 +42,7 @@ def scenario(
         return operation, 1
 
     if name == "failure_success":
+
         def operation() -> None:
             breaker.failure()
             breaker.success()
@@ -50,6 +52,7 @@ def scenario(
         return operation, 2
 
     if name == "open_reject":
+
         def operation() -> None:
             breaker.failure()
             if breaker.allow():
@@ -59,6 +62,7 @@ def scenario(
         return operation, 3
 
     if name == "half_open_probe":
+
         def operation() -> None:
             breaker.failure()
             if not breaker.allow():
@@ -131,15 +135,51 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--iterations", type=int, default=50_000)
     parser.add_argument("--warmup", type=int, default=5_000)
+    parser.add_argument("--repeats", type=int, default=5)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
 
-    if args.iterations < 1 or args.warmup < 0:
-        parser.error("--iterations debe ser > 0 y --warmup >= 0")
+    if args.iterations < 1 or args.warmup < 0 or args.repeats < 1:
+        parser.error("--iterations y --repeats deben ser > 0; --warmup debe ser >= 0")
 
     python_factory: Factory = lambda threshold, cooldown, clock: CircuitBreaker(
         threshold, cooldown, clock
     )
+    implementations: dict[str, Factory] = {"python": python_factory}
+
+    try:
+        from importlib import import_module
+
+        native_module = import_module("nexaro_breaker")
+        native_type = native_module.__dict__["RustCircuitBreaker"]
+    except (ImportError, OSError, AttributeError) as exc:
+        native_status = f"unavailable: {type(exc).__name__}"
+    else:
+        from ai_gateway.rust_breaker import optional_rust_breaker_factory
+
+        native_probe = optional_rust_breaker_factory(1, 0.0, lambda: 100.0)
+        if not isinstance(native_probe, native_type):
+            raise RuntimeError("La fábrica opcional no seleccionó la extensión nativa")
+        implementations["rust"] = optional_rust_breaker_factory
+        native_status = "loaded"
+
+    runs: list[dict[str, object]] = []
+    names = list(implementations)
+    for repeat in range(args.repeats):
+        order = names if repeat % 2 == 0 else list(reversed(names))
+        for implementation in order:
+            runs.append(
+                {
+                    "repeat": repeat + 1,
+                    "implementation": implementation,
+                    "scenarios": measure(
+                        implementations[implementation],
+                        iterations=args.iterations,
+                        warmup=args.warmup,
+                    ),
+                }
+            )
+
     report: dict[str, object] = {
         "environment": {
             "python": sys.version,
@@ -148,38 +188,13 @@ def main() -> int:
             "logical_cpus": psutil.cpu_count(logical=True),
             "iterations": args.iterations,
             "warmup": args.warmup,
+            "repeats": args.repeats,
             "clock": "constant monotonic test clock (100.0)",
             "concurrency": 1,
         },
-        "implementations": {
-            "python": measure(
-                python_factory,
-                iterations=args.iterations,
-                warmup=args.warmup,
-            )
-        },
+        "native_extension": native_status,
+        "runs": runs,
     }
-
-    try:
-        from importlib import import_module
-
-        native_module = import_module("nexaro_breaker")
-        native_type = native_module.__dict__["RustCircuitBreaker"]
-    except (ImportError, OSError, AttributeError) as exc:
-        report["native_extension"] = f"unavailable: {type(exc).__name__}"
-    else:
-        from ai_gateway.rust_breaker import optional_rust_breaker_factory
-
-        native_probe = optional_rust_breaker_factory(1, 0.0, lambda: 100.0)
-        if not isinstance(native_probe, native_type):
-            raise RuntimeError("La fábrica opcional no seleccionó la extensión nativa")
-
-        report["implementations"]["rust"] = measure(
-            optional_rust_breaker_factory,
-            iterations=args.iterations,
-            warmup=args.warmup,
-        )
-        report["native_extension"] = "loaded"
 
     rendered = json.dumps(report, indent=2, ensure_ascii=False)
     print(rendered)
