@@ -1,10 +1,10 @@
 """Cross-language compatibility tests for the Rust and Python AI Gateway DTOs."""
 
-from pathlib import Path
+import pathlib
 
 
 FIXTURE = (
-    Path(__file__).resolve().parents[2]
+    pathlib.Path(__file__).resolve().parents[2]
     / "contracts"
     / "fixtures"
     / "completion-request.json"
