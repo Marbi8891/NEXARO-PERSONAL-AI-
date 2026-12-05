@@ -1,0 +1,309 @@
+{
+  "cases": [
+    {
+      "name": "coding_prefers_coder_family",
+      "input": {
+        "message": "Corrige este script Python",
+        "installed": [
+          {
+            "name": "qwen2.5:3b"
+          },
+          {
+            "name": "qwen2.5-coder:3b"
+          }
+        ],
+        "model_metadata": [
+          {
+            "name": "qwen2.5:3b",
+            "capabilities": [
+              "completion"
+            ],
+            "context_length": 8192
+          },
+          {
+            "name": "qwen2.5-coder:3b",
+            "capabilities": [
+              "completion"
+            ],
+            "context_length": 8192
+          }
+        ],
+        "overrides": {}
+      }
+    },
+    {
+      "name": "writing_loaded_model_outranks_family_preference",
+      "input": {
+        "message": "Redacta un correo formal",
+        "installed": [
+          {
+            "name": "llama3.2:latest"
+          },
+          {
+            "name": "gemma3:4b"
+          },
+          {
+            "name": "qwen2.5:3b"
+          }
+        ],
+        "model_metadata": [
+          {
+            "name": "llama3.2:latest",
+            "capabilities": [
+              "completion"
+            ],
+            "context_length": 8192
+          },
+          {
+            "name": "gemma3:4b",
+            "capabilities": [
+              "completion"
+            ],
+            "context_length": 8192,
+            "loaded": true
+          },
+          {
+            "name": "qwen2.5:3b",
+            "capabilities": [
+              "completion"
+            ],
+            "context_length": 8192
+          }
+        ],
+        "overrides": {}
+      }
+    },
+    {
+      "name": "valid_override_precedes_candidates",
+      "input": {
+        "message": "Redacta un correo formal",
+        "installed": [
+          {
+            "name": "llama3.2:latest"
+          },
+          {
+            "name": "gemma3:4b"
+          },
+          {
+            "name": "embed:latest"
+          }
+        ],
+        "model_metadata": [
+          {
+            "name": "llama3.2:latest",
+            "capabilities": [
+              "completion"
+            ]
+          },
+          {
+            "name": "gemma3:4b",
+            "capabilities": [
+              "completion"
+            ]
+          },
+          {
+            "name": "embed:latest",
+            "capabilities": [
+              "embedding"
+            ]
+          }
+        ],
+        "overrides": {
+          "writing": "gemma3:4b"
+        }
+      }
+    },
+    {
+      "name": "embedding_only_inventory_falls_back",
+      "input": {
+        "message": "Redacta un correo formal",
+        "installed": [
+          {
+            "name": "nomic-embed-text:latest",
+            "capabilities": [
+              "embedding"
+            ]
+          }
+        ],
+        "model_metadata": [
+          {
+            "name": "nomic-embed-text:latest",
+            "capabilities": [
+              "embedding"
+            ]
+          }
+        ],
+        "overrides": {}
+      }
+    },
+    {
+      "name": "explicit_task_override_beats_classification",
+      "input": {
+        "message": "Corrige este script Python",
+        "task_override": "writing",
+        "installed": [
+          {
+            "name": "llama3.2:latest"
+          },
+          {
+            "name": "qwen2.5-coder:3b"
+          }
+        ],
+        "model_metadata": [
+          {
+            "name": "llama3.2:latest",
+            "capabilities": [
+              "completion"
+            ]
+          },
+          {
+            "name": "qwen2.5-coder:3b",
+            "capabilities": [
+              "completion"
+            ]
+          }
+        ],
+        "overrides": {}
+      }
+    },
+    {
+      "name": "high_complexity_general_changes_preference",
+      "input": {
+        "message": "production y seguridad y luego varios archivos y completa",
+        "task_override": "general",
+        "installed": [
+          {
+            "name": "qwen2.5:3b"
+          },
+          {
+            "name": "llama3.2:latest"
+          },
+          {
+            "name": "gemma3:4b"
+          }
+        ],
+        "model_metadata": [
+          {
+            "name": "qwen2.5:3b",
+            "capabilities": [
+              "completion"
+            ]
+          },
+          {
+            "name": "llama3.2:latest",
+            "capabilities": [
+              "completion"
+            ]
+          },
+          {
+            "name": "gemma3:4b",
+            "capabilities": [
+              "completion"
+            ]
+          }
+        ],
+        "overrides": {}
+      }
+    },
+    {
+      "name": "unknown_capabilities_remain_eligible",
+      "input": {
+        "message": "hola",
+        "installed": [
+          {
+            "name": "qwen2.5:3b",
+            "capabilities": "unknown"
+          },
+          {
+            "name": "llama3.2:latest",
+            "capabilities": [
+              "completion"
+            ]
+          }
+        ],
+        "overrides": {}
+      }
+    },
+    {
+      "name": "short_context_is_ranked_below_sufficient_context",
+      "input": {
+        "message": "Analiza esta arquitectura",
+        "installed": [
+          {
+            "name": "gemma3:4b"
+          },
+          {
+            "name": "qwen2.5:3b"
+          }
+        ],
+        "model_metadata": [
+          {
+            "name": "gemma3:4b",
+            "capabilities": [
+              "completion"
+            ],
+            "context_length": 1024
+          },
+          {
+            "name": "qwen2.5:3b",
+            "capabilities": [
+              "completion"
+            ],
+            "context_length": 8192
+          }
+        ],
+        "overrides": {}
+      }
+    },
+    {
+      "name": "all_preferred_models_absent_uses_fallback",
+      "input": {
+        "message": "hola",
+        "installed": [
+          {
+            "name": "mistral:7b"
+          },
+          {
+            "name": "nomic-embed-text:latest"
+          }
+        ],
+        "model_metadata": [
+          {
+            "name": "mistral:7b",
+            "capabilities": [
+              "completion"
+            ]
+          },
+          {
+            "name": "nomic-embed-text:latest",
+            "capabilities": [
+              "embedding"
+            ]
+          }
+        ],
+        "overrides": {}
+      }
+    },
+    {
+      "name": "unicode_message_and_complexity",
+      "input": {
+        "message": "Analiza la arquitectura y compara alternativas; además revisa seguridad y producción. Después prepara un plan completo para varios archivos. detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico detalle técnico ",
+        "installed": [
+          {
+            "name": "gemma3:4b",
+            "capabilities": [
+              "completion"
+            ]
+          },
+          {
+            "name": "qwen2.5:3b",
+            "capabilities": [
+              "completion"
+            ]
+          }
+        ],
+        "overrides": {}
+      }
+    }
+  ]
+}
