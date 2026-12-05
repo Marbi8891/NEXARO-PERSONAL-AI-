@@ -195,12 +195,11 @@ pub fn route(input: &Value) -> Result<Value, String> {
     };
     let mut ordered: Vec<String> = Vec::new();
     for preferred in preferences {
-        ordered.extend(
-            chat_models
-                .iter()
-                .filter(|name| family(name) == *preferred)
-                .cloned(),
-        );
+        for name in chat_models.iter().filter(|name| family(name) == *preferred) {
+            if !ordered.contains(name) {
+                ordered.push(name.clone());
+            }
+        }
     }
     let required_context = 2048usize.max((message.chars().count() + 3) / 4 + 1024);
     ordered.sort_by_key(|name| {
