@@ -100,15 +100,15 @@ def measure(
         for _ in range(warmup):
             operation()
 
-        latencies: list[int] = []
+        latencies = [0] * iterations
+        rss_before = process.memory_info().rss
         cpu_start = time.process_time()
         wall_start = time.perf_counter()
-        rss_before = process.memory_info().rss
 
-        for _ in range(iterations):
+        for index in range(iterations):
             started = time.perf_counter_ns()
             operation()
-            latencies.append(time.perf_counter_ns() - started)
+            latencies[index] = time.perf_counter_ns() - started
 
         elapsed = time.perf_counter() - wall_start
         cpu_elapsed = time.process_time() - cpu_start
