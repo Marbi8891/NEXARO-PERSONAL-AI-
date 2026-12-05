@@ -251,7 +251,11 @@ mod tests {
             "-340282366920938463463374607431768211456"
         );
         assert_eq!(
-            metrics.tokens.expect("token count must exist").to_string(),
+            metrics
+                .tokens
+                .as_ref()
+                .expect("token count must exist")
+                .to_string(),
             "340282366920938463463374607431768211456"
         );
         let encoded = serde_json::to_string(&metrics).expect("metrics must serialize");
