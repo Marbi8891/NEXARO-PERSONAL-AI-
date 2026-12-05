@@ -1,0 +1,14 @@
+[package]
+name = "nexaro-breaker-python"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+publish = false
+
+[lib]
+name = "nexaro_breaker"
+crate-type = ["cdylib"]
+
+[dependencies]
+nexaro-breaker = { path = "../../crates/nexaro-breaker" }
+pyo3 = { version = "0.30.1", features = ["abi3-py310"] }
