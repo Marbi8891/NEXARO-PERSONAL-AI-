@@ -161,7 +161,7 @@ pub fn route(input: &Value) -> Result<Value, String> {
     {
         if installed
             .iter()
-            .any(|name| key(name) == key(override_model))
+            .any(|name| canonical_model(name) == canonical_model(override_model))
             && supports(override_model)
         {
             let mut candidates = vec![override_model.to_owned()];
