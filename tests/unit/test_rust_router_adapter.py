@@ -109,3 +109,14 @@ def test_python_and_native_results_match_for_shared_fixtures():
             use_rust=True,
         )
         assert native_result == python_result
+
+
+def test_advanced_native_router_matches_golden_contract_cases():
+    try:
+        import nexaro_router_native as native
+    except ImportError:
+        return
+
+    for case in _fixture()["advanced_native_cases"]:
+        result = json.loads(native.route_advanced_json(json.dumps(case["input"])))
+        assert result == case["expected"], case["name"]
