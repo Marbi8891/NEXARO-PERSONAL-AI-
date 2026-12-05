@@ -194,6 +194,7 @@ mod tests {
         assert_eq!(
             request
                 .max_output_tokens
+                .as_ref()
                 .expect("value must be present")
                 .to_string(),
             "340282366920938463463374607431768211456"
@@ -205,10 +206,13 @@ mod tests {
     #[test]
     fn rejects_non_positive_output_token_limits() {
         for value in ["0", "-1"] {
-            let json = format!(concat!(
-                r#"{{"model":"test","messages":[{{"role":"user","content":"test"}}],"#,
-                r#""max_output_tokens":{value}}}"#
-            ));
+            let json = format!(
+                concat!(
+                    r#"{{"model":"test","messages":[{{"role":"user","content":"test"}}],"#,
+                    r#""max_output_tokens":{}}}"#
+                ),
+                value
+            );
             let request: CompletionRequest =
                 serde_json::from_str(&json).expect("numeric value must deserialize");
             assert_eq!(
@@ -241,6 +245,7 @@ mod tests {
         assert_eq!(
             metrics
                 .prompt_tokens
+                .as_ref()
                 .expect("prompt count must exist")
                 .to_string(),
             "-340282366920938463463374607431768211456"
@@ -267,6 +272,7 @@ mod tests {
         assert_eq!(
             result
                 .input_tokens
+                .as_ref()
                 .expect("input count must exist")
                 .to_string(),
             "340282366920938463463374607431768211456"
@@ -274,6 +280,7 @@ mod tests {
         assert_eq!(
             result
                 .output_tokens
+                .as_ref()
                 .expect("output count must exist")
                 .to_string(),
             "-340282366920938463463374607431768211456"
