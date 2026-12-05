@@ -2,9 +2,36 @@
 
 ## Estado
 
-Propuesta de contrato para portar el router avanzado de Python a Rust. No habilita el adaptador nativo en el gateway. La implementación debe mantener Python como autoridad de inventario, metadatos y ejecución.
+Propuesta de contrato para portar el router avanzado de Python a Rust. No habilita el adaptador nativo en el gateway. La implementación debe mantener una frontera explícita entre ambos lenguajes y asignar cada componente al lenguaje que mejor resuelva sus requisitos.
 
-## Límites de responsabilidad
+## Criterio para elegir el lenguaje
+
+NEXARO AI no será una aplicación Python con Rust limitado al router, ni una reescritura general en Rust. Python y Rust podrán implementar componentes de primer nivel. La elección se hará por requisitos y mediciones:
+
+**Preferir Rust cuando el componente:**
+- Sea intensivo en CPU y tenga un coste medible en latencia o throughput.
+- Necesite concurrencia paralela con límites claros de recursos.
+- Procese grandes volúmenes de datos con asignaciones y copias que convenga controlar.
+- Implemente parsers, normalizadores, validadores, transformaciones o algoritmos deterministas que se beneficien de tipos estrictos y seguridad de memoria.
+- Sea una ruta crítica estable, con interfaces y contratos de datos bien definidos.
+
+**Preferir Python cuando el componente:**
+- Coordine agentes, flujos de trabajo, herramientas y lógica de negocio que cambie con frecuencia.
+- Integre SDK de proveedores, APIs, bases de datos o bibliotecas del ecosistema de IA.
+- Sea principalmente I/O-bound y la concurrencia asíncrona de Python resulte suficiente.
+- Dependa de experimentación rápida, bibliotecas de ML/IA o código de integración.
+- No tenga evidencia de que Rust vaya a mejorar una métrica relevante.
+
+**Reglas para la frontera:**
+- No portar código a Rust por preferencia estética ni por anticipar mejoras sin medir.
+- Mantener interfaces gruesas y tipadas; evitar llamadas Python/Rust por elemento o token.
+- Medir latencia p50/p95, throughput, memoria, coste de serialización y complejidad operativa.
+- Comparar implementaciones equivalentes con las mismas entradas y cargas.
+- Elegir Rust cuando la mejora sea reproducible y compense el coste de mantenimiento e integración.
+- Si no hay una ventaja demostrada, conservar la implementación Python.
+- La decisión se documentará por componente y podrá revisarse cuando cambien las cargas o dependencias.
+
+## Límites de responsabilidad del router
 
 Python conserva:
 - Descubrimiento e inventario de modelos instalados.
@@ -12,6 +39,11 @@ Python conserva:
 - Configuración de preferencias y overrides.
 - Ejecución del proveedor, streaming y fallback operativo.
 - Temperatura manual, telemetría y persistencia de conversaciones.
+
+Rust puede ejecutar:
+- Clasificación local de tareas y estimación determinista de complejidad.
+- Evaluación y ordenación de candidatos a partir de una instantánea preparada.
+- Otras operaciones deterministas del router si los benchmarks justifican el coste de la extensión nativa.
 
 Rust recibe una instantánea ya preparada por Python y ejecuta únicamente decisiones deterministas. No recibe prompts para inferencia, no accede a red, proveedores, base de datos ni configuración, y no persiste datos.
 
@@ -93,6 +125,7 @@ Reglas:
 - Verificación de temperatura automática y precedencia manual en pruebas del gateway Python.
 - Pruebas de que Rust no realiza I/O ni accede a proveedores.
 - Benchmark reproducible de clasificación y selección con datos sintéticos representativos; no activar Rust por defecto sin una mejora medida y sin regresiones funcionales.
+- Para cualquier nuevo módulo Rust, benchmark frente a una alternativa Python funcionalmente equivalente y pruebas de contrato de la frontera entre lenguajes.
 
 ## Dependencia de integración
 
