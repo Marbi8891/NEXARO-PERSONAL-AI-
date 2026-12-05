@@ -8,6 +8,7 @@ on:
       - "crates/nexaro-breaker/**"
       - "packages/ai_gateway/rust_breaker.py"
       - "tests/unit/test_rust_breaker_*.py"
+      - "scripts/benchmark_rust_breaker.py"
       - ".github/workflows/rust-python-breaker.yml"
   pull_request:
     paths:
@@ -44,3 +45,7 @@ jobs:
         env:
           PYTHONPATH: packages
         run: .venv/bin/python -m pytest -q tests/unit/test_rust_breaker_adapter.py tests/unit/test_rust_breaker_binding.py
+      - name: Smoke-test Python/Rust benchmark harness
+        env:
+          PYTHONPATH: packages
+        run: .venv/bin/python scripts/benchmark_rust_breaker.py --iterations 1000 --warmup 100 --repeats 1 --output /tmp/rust-breaker-benchmark.json
