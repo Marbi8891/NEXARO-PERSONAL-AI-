@@ -140,7 +140,12 @@ mod tests {
                     other => panic!("unknown fixture action {other}"),
                 };
                 if let Some(expected) = &action.expected {
-                    assert_eq!(actual.as_ref(), Some(expected), "{} action {index}", case.name);
+                    assert_eq!(
+                        actual.as_ref(),
+                        Some(expected),
+                        "{} action {index}",
+                        case.name
+                    );
                 }
             }
         }
