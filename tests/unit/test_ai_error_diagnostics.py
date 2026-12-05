@@ -225,4 +225,5 @@ def test_system_prompt_says_links_are_not_opened() -> None:
     from products.personal_ai.prompts import build_system_prompt
 
     prompt = build_system_prompt()
-    assert "no puedes abrirlo" in prompt and "no inventes" in prompt and "Empleo" in prompt
+    assert "no inventes ni supongas su contenido" in prompt
+    assert "No afirmes que lo has abierto salvo que una herramienta real lo haya consultado" in prompt
