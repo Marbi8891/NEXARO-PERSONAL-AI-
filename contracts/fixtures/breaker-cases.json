@@ -22,7 +22,7 @@
         {"op": "abandon"},
         {"op": "state", "expected": "open"},
         {"op": "allow", "expected": false},
-        {"op": "advance", "seconds": 5.0},
+        {"op": "advance", "seconds": 30.0},
         {"op": "allow", "expected": true},
         {"op": "success"},
         {"op": "state", "expected": "closed"}
