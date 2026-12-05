@@ -92,11 +92,9 @@ fn model_names(value: &Value) -> Vec<String> {
         .into_iter()
         .flatten()
         .filter_map(|item| {
-            item.as_str().map(str::to_owned).or_else(|| {
-                item.get("name")
-                    .and_then(Value::as_str)
-                    .map(str::to_owned)
-            })
+            item.as_str()
+                .map(str::to_owned)
+                .or_else(|| item.get("name").and_then(Value::as_str).map(str::to_owned))
         })
         .collect()
 }
