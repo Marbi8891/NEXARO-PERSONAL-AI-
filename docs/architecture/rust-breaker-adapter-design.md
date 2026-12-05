@@ -33,18 +33,11 @@ El adaptador debe obtener el tiempo monotónico en el límite Python y pasarlo a
 
 Cada operación Rust debe ser breve y síncrona. Si el objeto puede compartirse entre hilos, proteger las transiciones con un mutex dentro del adaptador. Adquirir y liberar el bloqueo dentro de cada método; nunca conservarlo durante `await`, streaming o llamadas al proveedor. Los getters deben ser observacionales y no consumir la sonda.
 
-## Bloqueador de paridad que debe resolverse
+## Semántica de la sonda semiabierta
 
-El código Python actual implementa la sonda asignando `_opened_at = clock()` en `allow()`. El Rust actual mantiene `probe_in_flight` y bloquea explícitamente una segunda sonda.
+Se adopta la regla de una sola sonda en curso, también con cooldown cero. Al superar el cooldown, la primera llamada a `allow()` reserva la sonda; las llamadas posteriores se rechazan hasta que esa sonda termine con `success()` o `failure()`. Mientras la sonda está en curso, `state` informa `open`, como ya hace Rust.
 
-Con cooldown positivo, ambos bloquean normalmente una segunda llamada mientras transcurre el cooldown. Con cooldown cero, difieren: Python puede admitir otra llamada inmediatamente porque el estado vuelve a ser `half_open`; Rust consume una sola sonda. La prueba Rust específica de cooldown cero documenta esa diferencia.
-
-No conectar el adaptador hasta tomar una decisión explícita:
-
-1. Igualar Rust al comportamiento Python actual, incluyendo cooldown cero; o
-2. Cambiar el contrato de ambos lenguajes en una PR separada, con pruebas compartidas y aceptación explícita del cambio de comportamiento.
-
-La opción 1 minimiza el riesgo de migración. No se debe resolver silenciosamente durante la integración.
+El breaker Python se ajusta a esta semántica con una reserva explícita de sonda y un bloqueo corto para proteger sus transiciones entre hilos. El contrato de gateway no cambia: `allow()` sigue ejecutándose después de las comprobaciones de política y presupuesto.
 
 ## Estrategia de integración gradual
 
@@ -52,7 +45,7 @@ La opción 1 minimiza el riesgo de migración. No se debe resolver silenciosamen
 2. Añadir el adaptador como módulo opcional, importado de forma segura. Si la extensión no está instalada o falla su carga, usar Python.
 3. Inyectar la fábrica del breaker en `Gateway` para pruebas; conservar Python como valor por defecto.
 4. Ejecutar la misma fixture compartida contra Python y Rust para transiciones, umbrales, cooldown, fallo de sonda, éxito, lectura de estado y cooldown cero.
-5. Añadir pruebas de concurrencia: muchas llamadas simultáneas a `allow()` tras el cooldown deben admitir como máximo una sonda cuando esa sea la semántica aprobada.
+5. Añadir pruebas de concurrencia: muchas llamadas simultáneas a `allow()` tras el cooldown deben admitir como máximo una sonda.
 6. Añadir pruebas de integración del gateway para política cloud, presupuesto, retries, rutas de fallback, streaming antes/después del primer fragmento, cancelación y `describe()`.
 7. Habilitar Rust únicamente mediante inyección explícita en tests o un flag desactivado por defecto. No cambiar el valor por defecto hasta comparar resultados y aprobarlo.
 8. Mantener una vía inmediata de vuelta a Python sin migración de datos ni cambios de configuración.
