@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/nexaro-contracts"]
+members = ["crates/nexaro-contracts", "crates/nexaro-router"]
 resolver = "2"
 
 [workspace.package]
@@ -9,5 +9,6 @@ license = "Proprietary"
 repository = "https://github.com/Marbi8891/NEXARO-PERSONAL-AI-"
 
 [workspace.dependencies]
+regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["arbitrary_precision"] }
