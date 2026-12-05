@@ -40,9 +40,20 @@ fn select_model_native(
     ))
 }
 
+#[pyfunction]
+fn route_advanced_json(input_json: &str) -> PyResult<String> {
+    let input: serde_json::Value = serde_json::from_str(input_json)
+        .map_err(|error| PyValueError::new_err(format!("Invalid router JSON: {error}")))?;
+    let output = nexaro_router::advanced::route(&input)
+        .map_err(PyValueError::new_err)?;
+    serde_json::to_string(&output)
+        .map_err(|error| PyValueError::new_err(format!("Cannot serialize router result: {error}")))
+}
+
 #[pymodule]
 fn nexaro_router_native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(classify_task, module)?)?;
     module.add_function(wrap_pyfunction!(select_model_native, module)?)?;
+    module.add_function(wrap_pyfunction!(route_advanced_json, module)?)?;
     Ok(())
 }
