@@ -64,7 +64,5 @@ def test_native_breaker_releases_a_probe_after_abandon():
     assert breaker.allow() is True
     assert breaker.allow() is False
     breaker.abandon_probe()
-    assert breaker.allow() is False
-
-    clock.value += 0.0
     assert breaker.allow() is True
+    assert breaker.allow() is False
