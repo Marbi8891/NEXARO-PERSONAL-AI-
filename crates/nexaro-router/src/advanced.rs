@@ -203,24 +203,26 @@ pub fn route(input: &Value) -> Result<Value, String> {
         }
     }
     let required_context = 2048usize.max((message.chars().count() + 3) / 4 + 1024);
-    ordered.sort_by_key(|name| Reverse({
-        let item = metadata.get(&key(name));
-        let context = item
-            .and_then(|value| value.get("context_length"))
-            .and_then(Value::as_u64)
-            .map(|value| value as usize);
-        let context_fit = i32::from(context.is_none_or(|value| value >= required_context));
-        let loaded = i32::from(
-            item.and_then(|value| value.get("loaded"))
-                .and_then(Value::as_bool)
-                == Some(true),
-        );
-        let rank = preferences
-            .iter()
-            .position(|preferred| family(name) == *preferred)
-            .unwrap_or(preferences.len());
-        (context_fit, loaded, -(rank as i32))
-    }));
+    ordered.sort_by_key(|name| {
+        Reverse({
+            let item = metadata.get(&key(name));
+            let context = item
+                .and_then(|value| value.get("context_length"))
+                .and_then(Value::as_u64)
+                .map(|value| value as usize);
+            let context_fit = i32::from(context.is_none_or(|value| value >= required_context));
+            let loaded = i32::from(
+                item.and_then(|value| value.get("loaded"))
+                    .and_then(Value::as_bool)
+                    == Some(true),
+            );
+            let rank = preferences
+                .iter()
+                .position(|preferred| family(name) == *preferred)
+                .unwrap_or(preferences.len());
+            (context_fit, loaded, -(rank as i32))
+        })
+    });
     let model = ordered.first().cloned();
     ordered.truncate(8);
     let fallback = model.is_none();
