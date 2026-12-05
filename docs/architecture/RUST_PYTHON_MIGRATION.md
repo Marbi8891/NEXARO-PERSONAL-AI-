@@ -30,7 +30,11 @@ La auditoría inicial de los archivos principales confirma:
 
 Referencias internas: `README.md`, `ARCHITECTURE.md`, `DEVELOPMENT.md`, `pyproject.toml`, `requirements/base.txt`, `compose.yaml`, `Makefile` y `apps/api/nexaro_api/main.py`.
 
-La rama `main` no se ha modificado. Esta auditoría no equivale a ejecutar localmente toda la suite ni a verificar el estado real de todos los servicios.
+La rama `main` no se ha modificado. Esta auditoría no equivale a verificar el estado real de todos los servicios.
+
+### Baseline CI observado
+
+La ejecución de CI de la PR documental (#101) completó Ruff, formato, Mypy, seguridad, frontend y Terraform. La fase pytest terminó con **1.157 tests pasados, 10 omitidos y 1 fallido**, con cobertura total del **93,39 %** (umbral configurado: 80 %). El fallo es `tests/unit/test_ai_error_diagnostics.py::test_system_prompt_says_links_are_not_opened`: la prueba exige el literal `no puedes abrirlo`, mientras que `products/personal_ai/prompts.py` expresa actualmente la regla como «no afirmes que lo has abierto». Es una discrepancia preexistente entre prueba y prompt, no un fallo introducido por la documentación de migración. Debe resolverse por separado antes de exigir CI verde como baseline.
 
 ## 3. Reparto de responsabilidades
 
