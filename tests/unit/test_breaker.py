@@ -242,7 +242,6 @@ def test_other_provider_errors_are_not_retried_nor_counted(tmp_path: Path) -> No
     assert asyncio.run(gateway.describe())[0]["circuit"] == "closed"
 
 
-
 def test_non_availability_error_abandons_a_half_open_probe() -> None:
     clock = Clock()
     provider = Flaky("a", down=True, error=ProviderError)
