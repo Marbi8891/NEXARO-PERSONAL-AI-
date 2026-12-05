@@ -207,6 +207,7 @@ mod tests {
             assert_eq!(request.validate(), Err(ContractError::InvalidMaxOutputTokens));
         }
     }
+
     #[test]
     fn rejects_invalid_temperature_and_empty_messages() {
         let mut request: CompletionRequest =
@@ -259,6 +260,7 @@ mod tests {
             "-340282366920938463463374607431768211456"
         );
     }
+
     #[test]
     fn computes_tokens_per_second_only_with_positive_generation_time() {
         let metrics = InferenceMetrics {
