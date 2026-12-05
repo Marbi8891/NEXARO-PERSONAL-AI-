@@ -63,7 +63,9 @@ def main() -> int:
         str(reference / "apps" / "api"),
     ]
     env["PYTHONPATH"] = os.pathsep.join(reference_paths)
-    python = subprocess.run(
+    # Safe here: the executable and inline program are fixed constants; fixture data
+    # is passed over stdin, never interpolated into a command or shell invocation.
+    python = subprocess.run(  # noqa: S603
         [sys.executable, "-c", REFERENCE_PROGRAM],
         input=json.dumps(inputs, ensure_ascii=False),
         text=True,
