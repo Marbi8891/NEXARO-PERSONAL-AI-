@@ -54,6 +54,13 @@ class CircuitBreaker:
             self._opened_at = None
             self._probe_in_flight = False
 
+    def abandon_probe(self) -> None:
+        """Libera una sonda cancelada o no concluyente e inicia un nuevo cooldown."""
+        with self._lock:
+            if self._probe_in_flight:
+                self._probe_in_flight = False
+                self._opened_at = self._clock()
+
     def failure(self) -> None:
         with self._lock:
             self._failures += 1
