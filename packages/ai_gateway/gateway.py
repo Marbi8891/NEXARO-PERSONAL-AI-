@@ -290,6 +290,8 @@ class Gateway:
                     latency = (time.perf_counter() - started) * 1000
                     if isinstance(exc, ProviderUnavailableError):
                         breaker.failure()
+                    else:
+                        breaker.abandon_probe()
                     await self._record(
                         request,
                         route,
@@ -310,6 +312,7 @@ class Gateway:
                         continue
                     break
                 except ModelNotAvailableError as exc:
+                    breaker.abandon_probe()
                     await self._record(
                         request,
                         route,
@@ -320,7 +323,8 @@ class Gateway:
                     )
                     raise
                 except (asyncio.CancelledError, GeneratorExit):
-                    # El cliente se fue o pulsó Detener: la generación parcial también costó tiempo.
+                    # El cliente se fue o pulsó Detener: liberar la sonda sin contar un fallo.
+                    breaker.abandon_probe()
                     await asyncio.shield(
                         self._record_stream(request, route, started, final, "cancelled")
                     )
@@ -411,6 +415,7 @@ class Gateway:
                     continue
             except ModelNotAvailableError as exc:
                 # El proveedor responde (el modelo no está descargado): no cuenta como fallo.
+                breaker.abandon_probe()
                 await self._record(
                     request,
                     route,
@@ -422,6 +427,10 @@ class Gateway:
                 raise
             except ProviderError as exc:
                 error = exc
+                breaker.abandon_probe()
+            except asyncio.CancelledError:
+                breaker.abandon_probe()
+                raise
             else:
                 self._breakers[route.provider].success()
                 await self._record(request, route, "ok", result=result)
