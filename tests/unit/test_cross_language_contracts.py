@@ -17,6 +17,7 @@ def test_shared_completion_request_fixture_is_valid_python_contract() -> None:
     assert request.agent == "general"
     assert request.project_id == "project-fixture"
 
+
 def test_python_contract_preserves_large_positive_max_output_tokens() -> None:
     from ai_gateway.schemas import CompletionRequest
 
