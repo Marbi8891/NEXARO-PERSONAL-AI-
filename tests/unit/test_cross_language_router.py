@@ -6,9 +6,7 @@ from typing import Any
 
 from ai_gateway.router import classify_task, select_model
 
-FIXTURE = (
-    Path(__file__).parents[2] / "contracts" / "fixtures" / "router-cases.json"
-)
+FIXTURE = Path(__file__).parents[2] / "contracts" / "fixtures" / "router-cases.json"
 
 
 def _fixture() -> dict[str, Any]:
