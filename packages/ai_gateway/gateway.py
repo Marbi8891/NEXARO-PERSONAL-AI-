@@ -77,9 +77,7 @@ class Gateway:
         self._usage = usage
         self._sleep = sleep
         self._breakers: dict[str, CircuitBreakerProtocol] = {
-            name: breaker_factory(
-                policy.breaker_threshold, policy.breaker_cooldown_seconds, clock
-            )
+            name: breaker_factory(policy.breaker_threshold, policy.breaker_cooldown_seconds, clock)
             for name in providers
         }
 
