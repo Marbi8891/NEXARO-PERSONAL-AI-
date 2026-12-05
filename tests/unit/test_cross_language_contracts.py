@@ -1,6 +1,5 @@
 """Cross-language compatibility tests for the Rust and Python AI Gateway DTOs."""
 
-import json
 from pathlib import Path
 
 from ai_gateway.schemas import CompletionRequest
@@ -15,9 +14,7 @@ FIXTURE = (
 
 
 def test_shared_completion_request_fixture_is_valid_python_contract() -> None:
-    payload = json.loads(FIXTURE.read_text(encoding="utf-8"))
-
-    request = CompletionRequest.model_validate(payload)
+    request = CompletionRequest.model_validate_json(FIXTURE.read_text(encoding="utf-8"))
 
     assert request.model == "qwen2.5:3b"
     assert [message.role for message in request.messages] == ["system", "user"]
