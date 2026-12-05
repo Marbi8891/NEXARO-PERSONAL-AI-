@@ -3,6 +3,7 @@
 Run from the repository root with:
     PYTHONPATH=packages python scripts/benchmark_rust_breaker.py
 """
+
 from __future__ import annotations
 
 import argparse
@@ -30,9 +31,7 @@ def percentile(values: list[int], fraction: float) -> int:
     return ordered[index]
 
 
-def scenario(
-    name: str, breaker: CircuitBreakerProtocol
-) -> tuple[Callable[[], None], int]:
+def scenario(name: str, breaker: CircuitBreakerProtocol) -> tuple[Callable[[], None], int]:
     if name == "closed_allow":
 
         def operation() -> None:
@@ -84,6 +83,7 @@ def measure(
 ) -> dict[str, dict[str, float | int]]:
     def clock() -> float:
         return 100.0
+
     process = psutil.Process()
     results: dict[str, dict[str, float | int]] = {}
 
@@ -143,9 +143,7 @@ def main() -> int:
     if args.iterations < 1 or args.warmup < 0 or args.repeats < 1:
         parser.error("--iterations y --repeats deben ser > 0; --warmup debe ser >= 0")
 
-    def python_factory(
-        threshold: int, cooldown: float, clock: Clock
-    ) -> CircuitBreakerProtocol:
+    def python_factory(threshold: int, cooldown: float, clock: Clock) -> CircuitBreakerProtocol:
         return CircuitBreaker(threshold, cooldown, clock)
     implementations: dict[str, Factory] = {"python": python_factory}
 
