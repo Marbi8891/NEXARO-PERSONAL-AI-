@@ -26,7 +26,7 @@ def test_native_breaker_matches_python_on_shared_fixture():
 
     for case in cases:
         clock = Clock(case["initial_time"])
-        native = RustCircuitBreaker(case["threshold"], case["cooldown_seconds"], clock)
+        native = nexaro_breaker.RustCircuitBreaker(case["threshold"], case["cooldown_seconds"], clock)
         python = CircuitBreaker(case["threshold"], case["cooldown_seconds"], clock)
 
         for index, action in enumerate(case["actions"]):
@@ -65,7 +65,7 @@ def test_native_breaker_matches_python_on_shared_fixture():
 
 def test_native_breaker_releases_a_probe_after_abandon():
     clock = Clock(100.0)
-    breaker = RustCircuitBreaker(1, 0.0, clock)
+    breaker = nexaro_breaker.RustCircuitBreaker(1, 0.0, clock)
     breaker.failure()
 
     assert breaker.allow() is True
