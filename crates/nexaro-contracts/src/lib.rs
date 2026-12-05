@@ -188,9 +188,14 @@ mod tests {
         );
         let request: CompletionRequest =
             serde_json::from_str(json).expect("large integer must deserialize");
-        request.validate().expect("large positive integer must be valid");
+        request
+            .validate()
+            .expect("large positive integer must be valid");
         assert_eq!(
-            request.max_output_tokens.expect("value must be present").to_string(),
+            request
+                .max_output_tokens
+                .expect("value must be present")
+                .to_string(),
             "340282366920938463463374607431768211456"
         );
         let encoded = serde_json::to_string(&request).expect("request must serialize");
@@ -200,15 +205,16 @@ mod tests {
     #[test]
     fn rejects_non_positive_output_token_limits() {
         for value in ["0", "-1"] {
-            let json = format!(
-                concat!(
-                    r#"{{"model":"test","messages":[{{"role":"user","content":"test"}}],"#,
-                    r#""max_output_tokens":{value}}}"#
-                )
-            );
+            let json = format!(concat!(
+                r#"{{"model":"test","messages":[{{"role":"user","content":"test"}}],"#,
+                r#""max_output_tokens":{value}}}"#
+            ));
             let request: CompletionRequest =
                 serde_json::from_str(&json).expect("numeric value must deserialize");
-            assert_eq!(request.validate(), Err(ContractError::InvalidMaxOutputTokens));
+            assert_eq!(
+                request.validate(),
+                Err(ContractError::InvalidMaxOutputTokens)
+            );
         }
     }
 
@@ -233,7 +239,10 @@ mod tests {
         let metrics: InferenceMetrics =
             serde_json::from_str(json).expect("large signed counters must deserialize");
         assert_eq!(
-            metrics.prompt_tokens.expect("prompt count must exist").to_string(),
+            metrics
+                .prompt_tokens
+                .expect("prompt count must exist")
+                .to_string(),
             "-340282366920938463463374607431768211456"
         );
         assert_eq!(
@@ -256,11 +265,17 @@ mod tests {
         let result: CompletionResult =
             serde_json::from_str(json).expect("large result counters must deserialize");
         assert_eq!(
-            result.input_tokens.expect("input count must exist").to_string(),
+            result
+                .input_tokens
+                .expect("input count must exist")
+                .to_string(),
             "340282366920938463463374607431768211456"
         );
         assert_eq!(
-            result.output_tokens.expect("output count must exist").to_string(),
+            result
+                .output_tokens
+                .expect("output count must exist")
+                .to_string(),
             "-340282366920938463463374607431768211456"
         );
     }
