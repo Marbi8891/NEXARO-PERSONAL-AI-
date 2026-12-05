@@ -656,6 +656,68 @@
           "writing": "GEMMA3:4b"
         }
       }
+    },
+    {
+      "name": "negative_integer_context_is_insufficient",
+      "input": {
+        "message": "Analiza la arquitectura",
+        "installed": [
+          {
+            "name": "gemma3:4b"
+          },
+          {
+            "name": "qwen2.5:3b"
+          }
+        ],
+        "model_metadata": [
+          {
+            "name": "gemma3:4b",
+            "capabilities": [
+              "completion"
+            ],
+            "context_length": -1
+          },
+          {
+            "name": "qwen2.5:3b",
+            "capabilities": [
+              "completion"
+            ],
+            "context_length": 8192
+          }
+        ],
+        "overrides": {}
+      }
+    },
+    {
+      "name": "boolean_context_matches_python_integer_semantics",
+      "input": {
+        "message": "Analiza la arquitectura",
+        "installed": [
+          {
+            "name": "gemma3:4b"
+          },
+          {
+            "name": "qwen2.5:3b"
+          }
+        ],
+        "model_metadata": [
+          {
+            "name": "gemma3:4b",
+            "capabilities": [
+              "completion"
+            ],
+            "context_length": false
+          },
+          {
+            "name": "qwen2.5:3b",
+            "capabilities": [
+              "completion"
+            ],
+            "context_length": 8192
+          }
+        ],
+        "overrides": {}
+      }
     }
   ]
 }
