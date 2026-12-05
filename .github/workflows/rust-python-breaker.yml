@@ -16,6 +16,7 @@ on:
       - "crates/nexaro-breaker/**"
       - "packages/ai_gateway/rust_breaker.py"
       - "tests/unit/test_rust_breaker_*.py"
+      - "scripts/benchmark_rust_breaker.py"
       - ".github/workflows/rust-python-breaker.yml"
 
 permissions:
