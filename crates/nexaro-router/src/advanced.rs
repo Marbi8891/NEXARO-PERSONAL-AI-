@@ -291,4 +291,42 @@ mod tests {
         assert_eq!(result["model"], "qwen2.5:3b");
         assert_eq!(result["candidates"].as_array().unwrap().len(), 2);
     }
+    #[test]
+    fn complexity_requires_two_code_fences() {
+        assert_eq!(complexity("```python"), "low");
+        assert_eq!(complexity("```python\nprint(1)\n```"), "medium");
+    }
+
+    #[test]
+    fn general_task_uses_python_default_and_high_complexity_preferences() {
+        let normal = json!({
+            "message": "hola",
+            "task_override": "general",
+            "installed": ["qwen2.5:latest", "gemma3:latest"]
+        });
+        assert_eq!(route(&normal).unwrap()["model"], "qwen2.5:latest");
+
+        let high = json!({
+            "message": format!("production {}","and ".repeat(120)),
+            "task_override": "general",
+            "installed": ["qwen2.5:latest", "gemma3:latest"]
+        });
+        assert_eq!(route(&high).unwrap()["complexity"], "high");
+        assert_eq!(route(&high).unwrap()["model"], "gemma3:latest");
+    }
+
+    #[test]
+    fn empty_metadata_falls_back_to_installed_metadata() {
+        let value = json!({
+            "message": "hola",
+            "task_override": "general",
+            "installed": [
+                {"name": "qwen2.5:latest", "capabilities": ["completion"]},
+                {"name": "llama3.2:latest", "capabilities": ["completion"], "loaded": true}
+            ],
+            "model_metadata": []
+        });
+        assert_eq!(route(&value).unwrap()["model"], "llama3.2:latest");
+    }
+
 }
