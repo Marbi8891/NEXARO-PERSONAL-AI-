@@ -26,7 +26,7 @@ No existe todavía un modo `rust` de producción. La configuración lo rechaza d
 2. Instalar/compilar la extensión nativa en el entorno de desarrollo.
 3. Configurar `NEXARO_ROUTER_ENGINE=rust_shadow`.
 4. Reiniciar el backend.
-5. Revisar métricas agregadas de `router_shadow_comparison`, `router_shadow_mismatch` y `router_shadow_unavailable`.
+5. Revisar los logs `router_shadow_comparison`, `router_shadow_mismatch` y `router_shadow_unavailable`.
 
 No activar este modo en producción todavía. La extensión no disponible no se considera una comparación válida.
 
