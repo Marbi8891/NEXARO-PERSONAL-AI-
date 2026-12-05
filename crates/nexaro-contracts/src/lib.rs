@@ -122,19 +122,19 @@ pub struct InferenceMetrics {
     pub prompt_eval_ms: Option<f64>,
     pub generation_ms: Option<f64>,
     pub total_ms: Option<f64>,
-    pub prompt_tokens: Option<u64>,
-    pub tokens: Option<u64>,
+    pub prompt_tokens: Option<serde_json::Number>,
+    pub tokens: Option<serde_json::Number>,
     pub done_reason: Option<String>,
 }
 
 impl InferenceMetrics {
     pub fn tokens_per_second(&self) -> Option<f64> {
-        let tokens = self.tokens?;
+        let tokens = self.tokens.as_ref()?.as_f64()?;
         let generation_ms = self.generation_ms?;
-        if tokens == 0 || generation_ms <= 0.0 || !generation_ms.is_finite() {
+        if tokens == 0.0 || generation_ms == 0.0 || !generation_ms.is_finite() {
             return None;
         }
-        Some((tokens as f64 / (generation_ms / 1_000.0) * 100.0).round() / 100.0)
+        Some((tokens / (generation_ms / 1_000.0) * 100.0).round() / 100.0)
     }
 }
 
@@ -152,8 +152,8 @@ pub struct CompletionResult {
     pub content: String,
     pub model: String,
     pub provider: String,
-    pub input_tokens: Option<u64>,
-    pub output_tokens: Option<u64>,
+    pub input_tokens: Option<serde_json::Number>,
+    pub output_tokens: Option<serde_json::Number>,
     #[serde(default)]
     pub latency_ms: f64,
     pub metrics: Option<InferenceMetrics>,
@@ -214,10 +214,43 @@ mod tests {
     }
 
     #[test]
+    fn preserves_signed_arbitrary_precision_usage_counters() {
+        let json = r#"{"ttft_ms":12.5,"prompt_tokens":-340282366920938463463374607431768211456,"tokens":340282366920938463463374607431768211456}"#;
+        let metrics: InferenceMetrics =
+            serde_json::from_str(json).expect("large signed counters must deserialize");
+        assert_eq!(
+            metrics.prompt_tokens.expect("prompt count must exist").to_string(),
+            "-340282366920938463463374607431768211456"
+        );
+        assert_eq!(
+            metrics.tokens.expect("token count must exist").to_string(),
+            "340282366920938463463374607431768211456"
+        );
+        let encoded = serde_json::to_string(&metrics).expect("metrics must serialize");
+        let decoded: InferenceMetrics =
+            serde_json::from_str(&encoded).expect("metrics must round-trip");
+        assert_eq!(decoded, metrics);
+    }
+
+    #[test]
+    fn completion_result_keeps_large_usage_counters() {
+        let json = r#"{"content":"ok","model":"test","provider":"ollama","input_tokens":340282366920938463463374607431768211456,"output_tokens":-340282366920938463463374607431768211456}"#;
+        let result: CompletionResult =
+            serde_json::from_str(json).expect("large result counters must deserialize");
+        assert_eq!(
+            result.input_tokens.expect("input count must exist").to_string(),
+            "340282366920938463463374607431768211456"
+        );
+        assert_eq!(
+            result.output_tokens.expect("output count must exist").to_string(),
+            "-340282366920938463463374607431768211456"
+        );
+    }
+    #[test]
     fn computes_tokens_per_second_only_with_positive_generation_time() {
         let metrics = InferenceMetrics {
             generation_ms: Some(2_000.0),
-            tokens: Some(30),
+            tokens: Some(serde_json::Number::from(30)),
             ..InferenceMetrics::default()
         };
         assert_eq!(metrics.tokens_per_second(), Some(15.0));
