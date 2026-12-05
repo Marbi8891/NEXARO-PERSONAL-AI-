@@ -22,8 +22,7 @@ from ai_gateway.router import select_model
 
 cases = json.load(sys.stdin)
 results = []
-for case in cases:
-    data = case["input"]
+for data in cases:
     routing = select_model(
         data["message"],
         data["installed"],
