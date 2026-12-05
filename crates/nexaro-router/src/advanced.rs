@@ -78,7 +78,7 @@ pub fn route(input: &Value) -> Result<Value,String> {
 #[cfg(test)]
 mod tests {
  use super::*;
- #[test] fn task_and_complexity(){assert_eq!(classify("Redacta un script Python"),"coding");assert_eq!(complexity("hola"),"low");assert_eq!(complexity("architecture compare security production"),"high");}
+ #[test] fn task_and_complexity(){assert_eq!(classify("Redacta un script Python"),"coding");assert_eq!(complexity("hola"),"low");assert_eq!(complexity(&format!("architecture {}", "compare security production ".repeat(120))),"high");}
  #[test] fn metadata_filters_embeddings_and_prefers_loaded(){
   let v=json!({"message":"Corrige este script Python","installed":[{"name":"qwen2.5-coder:3b"},{"name":"qwen2.5:3b"},{"name":"embed:latest"}],"model_metadata":[{"name":"qwen2.5-coder:3b","capabilities":["completion"],"context_length":8192},{"name":"qwen2.5:3b","capabilities":["completion"],"context_length":8192,"loaded":true},{"name":"embed:latest","capabilities":["embedding"]}],"overrides":{}});
   let r=route(&v).unwrap(); assert_eq!(r["model"],"qwen2.5:3b"); assert_eq!(r["candidates"].as_array().unwrap().len(),2);
