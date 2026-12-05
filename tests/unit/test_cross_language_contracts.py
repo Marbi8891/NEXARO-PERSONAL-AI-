@@ -28,3 +28,11 @@ def test_python_contract_preserves_large_positive_max_output_tokens() -> None:
     )
 
     assert request.max_output_tokens == 2**128
+
+
+def test_python_integer_contracts_are_unbounded_for_usage_metrics() -> None:
+    from ai_gateway.schemas import InferenceMetrics
+
+    metrics = InferenceMetrics(prompt_tokens=-(2**128), tokens=2**128)
+    assert metrics.prompt_tokens == -(2**128)
+    assert metrics.tokens == 2**128
