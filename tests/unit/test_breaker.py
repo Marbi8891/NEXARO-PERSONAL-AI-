@@ -248,6 +248,7 @@ def test_non_availability_error_abandons_a_half_open_probe() -> None:
     gateway = make(provider, clock=clock)
     breaker = gateway._breakers["a"]
     breaker.failure()
+    breaker.failure()
     clock.now += 31
 
     with pytest.raises(ProviderError):
@@ -271,6 +272,7 @@ def test_cancelled_half_open_request_releases_probe_and_restarts_cooldown() -> N
     provider = BlockingProvider("a", down=False)
     gateway = make(provider, clock=clock)
     breaker = gateway._breakers["a"]
+    breaker.failure()
     breaker.failure()
     clock.now += 31
 
