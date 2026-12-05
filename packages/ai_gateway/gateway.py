@@ -329,6 +329,9 @@ class Gateway:
                         self._record_stream(request, route, started, final, "cancelled")
                     )
                     raise
+                except Exception:
+                    breaker.abandon_probe()
+                    raise
                 else:
                     breaker.success()
                     await self._record_stream(request, route, started, final, None)
@@ -429,6 +432,9 @@ class Gateway:
                 error = exc
                 breaker.abandon_probe()
             except asyncio.CancelledError:
+                breaker.abandon_probe()
+                raise
+            except Exception:
                 breaker.abandon_probe()
                 raise
             else:
