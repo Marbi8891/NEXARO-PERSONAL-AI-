@@ -108,8 +108,14 @@ with Database(Path("/data/nexaro.db")).connect() as c:
     $results['error'] = $_.Exception.Message
     Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red
 } finally {
-    & docker rm -f $name *> $null
-    foreach ($v in (& docker volume ls -q --filter "label=nexaro.test=$run")) { if ($v -like 'nexaro-smoke-*') { & docker volume rm $v *> $null } }
+    # No eliminar un contenedor ajeno si el nombre temporal ya existía y docker run falló.
+    $containerRun = (& docker inspect -f '{{ index .Config.Labels "nexaro.test" }}' $name 2>$null | Out-String).Trim()
+    if ($LASTEXITCODE -eq 0 -and $containerRun -eq $run) {
+        & docker rm -f $name *> $null
+    }
+    foreach ($v in (& docker volume ls -q --filter "label=nexaro.test=$run")) {
+        if ($v -like 'nexaro-smoke-*') { & docker volume rm $v *> $null }
+    }
 }
 
 Write-Host ''
