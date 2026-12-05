@@ -39,6 +39,22 @@ def test_breaker_opens_after_threshold_and_probes_after_cooldown() -> None:
     assert breaker.state == "closed" and breaker.failures == 0
 
 
+def test_abandoning_a_probe_restarts_the_cooldown_without_counting_a_failure() -> None:
+    clock = Clock()
+    breaker = CircuitBreaker(1, 5.0, clock)
+    breaker.failure()
+    clock.now += 5.0
+    assert breaker.allow()
+
+    breaker.abandon_probe()
+
+    assert breaker.failures == 1
+    assert breaker.state == "open"
+    assert not breaker.allow()
+    clock.now += 5.0
+    assert breaker.allow()
+
+
 def test_zero_cooldown_admits_only_one_probe_across_threads() -> None:
     breaker = CircuitBreaker(1, 0.0, Clock())
     breaker.failure()
