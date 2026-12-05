@@ -194,28 +194,6 @@ pub fn route(input: &Value) -> Result<Value, String> {
         ("general", true) => &["gemma3", "qwen2.5", "llama3.2"],
         _ => &["qwen2.5", "llama3.2", "gemma3"],
     };
-    // Generic chat models may remain alternatives for coding, but they must not
-    // silently become the primary coding model when no coding-specialist family
-    // is installed. In that case the gateway's configured fallback stays in charge.
-    if task == "coding"
-        && !chat_models.iter().any(|name| {
-            let model_family = family(name);
-            matches!(
-                model_family.as_str(),
-                "qwen2.5-coder" | "deepseek-coder" | "codellama"
-            )
-        })
-    {
-        return Ok(json!({
-            "task": task,
-            "complexity": complexity,
-            "model": Value::Null,
-            "fallback": true,
-            "reason": "No hay un modelo preferido instalado: se usa el configurado.",
-            "candidates": []
-        }));
-    }
-
     let mut ordered: Vec<String> = Vec::new();
     for preferred in preferences {
         for name in chat_models.iter().filter(|name| family(name) == *preferred) {
