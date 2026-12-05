@@ -16,3 +16,14 @@ def test_shared_completion_request_fixture_is_valid_python_contract() -> None:
     assert request.experience == "chat"
     assert request.agent == "general"
     assert request.project_id == "project-fixture"
+
+def test_python_contract_preserves_large_positive_max_output_tokens() -> None:
+    from ai_gateway.schemas import CompletionRequest
+
+    request = CompletionRequest(
+        model="test",
+        messages=[{"role": "user", "content": "test"}],
+        max_output_tokens=2**32,
+    )
+
+    assert request.max_output_tokens == 2**32
