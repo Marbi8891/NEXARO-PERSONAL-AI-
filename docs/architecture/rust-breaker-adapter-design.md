@@ -26,6 +26,7 @@ Mantener la interfaz Python que ya consume el gateway:
 - `allow() -> bool`
 - `failure() -> None`
 - `success() -> None`
+- `abandon_probe() -> None`: libera una sonda cancelada o no concluyente y reinicia el cooldown sin incrementar el contador de fallos.
 - `state -> Literal["closed", "open", "half_open"]`
 - `failures -> int`
 
