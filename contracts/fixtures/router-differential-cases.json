@@ -625,6 +625,37 @@
         ],
         "overrides": {}
       }
+    },
+    {
+      "name": "override_model_name_is_case_sensitive_like_python",
+      "input": {
+        "message": "Redacta un correo formal",
+        "installed": [
+          {
+            "name": "llama3.2:latest"
+          },
+          {
+            "name": "gemma3:4b"
+          }
+        ],
+        "model_metadata": [
+          {
+            "name": "llama3.2:latest",
+            "capabilities": [
+              "completion"
+            ]
+          },
+          {
+            "name": "gemma3:4b",
+            "capabilities": [
+              "completion"
+            ]
+          }
+        ],
+        "overrides": {
+          "writing": "GEMMA3:4b"
+        }
+      }
     }
   ]
 }
