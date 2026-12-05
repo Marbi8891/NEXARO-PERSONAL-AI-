@@ -42,7 +42,7 @@ class Settings(BaseSettings):
     router_model_writing: str = Field(default="", alias="NEXARO_ROUTER_MODEL_WRITING")
     router_model_reasoning: str = Field(default="", alias="NEXARO_ROUTER_MODEL_REASONING")
     router_model_general: str = Field(default="", alias="NEXARO_ROUTER_MODEL_GENERAL")
-    # Shadow ejecuta Rust en paralelo lógico, compara y conserva siempre la decisión Python.
+    # Shadow ejecuta también Rust, compara los resultados y conserva siempre la decisión Python.
     router_engine: Literal["python", "rust_shadow"] = Field(
         default="python", alias="NEXARO_ROUTER_ENGINE"
     )
