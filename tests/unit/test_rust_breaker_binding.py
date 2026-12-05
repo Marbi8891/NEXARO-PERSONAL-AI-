@@ -1,8 +1,9 @@
 import json
 from pathlib import Path
 
-from ai_gateway.breaker import CircuitBreaker
 from nexaro_breaker import RustCircuitBreaker
+
+from ai_gateway.breaker import CircuitBreaker
 
 
 class Clock:
@@ -53,7 +54,9 @@ def test_native_breaker_matches_python_on_shared_fixture():
             assert native_result == python_result, f"{case['name']} action {index}"
             if "expected" in action:
                 assert native_result == action["expected"], f"{case['name']} action {index}"
-            assert native.failures == python.failures, f"{case['name']} failures after action {index}"
+            assert native.failures == python.failures, (
+                f"{case['name']} failures after action {index}"
+            )
 
 
 def test_native_breaker_releases_a_probe_after_abandon():
