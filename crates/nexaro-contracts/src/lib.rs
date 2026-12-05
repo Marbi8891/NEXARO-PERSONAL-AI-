@@ -24,7 +24,7 @@ pub struct ChatMessage {
 pub struct CompletionRequest {
     pub model: String,
     pub messages: Vec<ChatMessage>,
-    pub max_output_tokens: Option<u32>,
+    pub max_output_tokens: Option<serde_json::Number>,
     pub temperature: Option<f64>,
     pub timeout_seconds: Option<f64>,
     pub model_override: Option<String>,
@@ -45,8 +45,11 @@ impl CompletionRequest {
         if self.messages.is_empty() {
             return Err(ContractError::EmptyMessages);
         }
-        if self.max_output_tokens == Some(0) {
-            return Err(ContractError::InvalidMaxOutputTokens);
+        if let Some(value) = &self.max_output_tokens {
+            let digits = value.to_string();
+            if digits == "0" || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
+                return Err(ContractError::InvalidMaxOutputTokens);
+            }
         }
         if let Some(value) = self.temperature {
             if !value.is_finite() || !(0.0..=2.0).contains(&value) {
@@ -173,6 +176,31 @@ mod tests {
         assert_eq!(decoded, request);
     }
 
+    #[test]
+    fn preserves_arbitrarily_large_positive_output_token_limits() {
+        let json = r#"{"model":"test","messages":[{"role":"user","content":"test"}],"max_output_tokens":340282366920938463463374607431768211456}"#;
+        let request: CompletionRequest =
+            serde_json::from_str(json).expect("large integer must deserialize");
+        request.validate().expect("large positive integer must be valid");
+        assert_eq!(
+            request.max_output_tokens.expect("value must be present").to_string(),
+            "340282366920938463463374607431768211456"
+        );
+        let encoded = serde_json::to_string(&request).expect("request must serialize");
+        assert!(encoded.contains(r#""max_output_tokens":340282366920938463463374607431768211456"#));
+    }
+
+    #[test]
+    fn rejects_non_positive_output_token_limits() {
+        for value in ["0", "-1"] {
+            let json = format!(
+                r#"{{"model":"test","messages":[{{"role":"user","content":"test"}}],"max_output_tokens":{value}}}"#
+            );
+            let request: CompletionRequest =
+                serde_json::from_str(&json).expect("numeric value must deserialize");
+            assert_eq!(request.validate(), Err(ContractError::InvalidMaxOutputTokens));
+        }
+    }
     #[test]
     fn rejects_invalid_temperature_and_empty_messages() {
         let mut request: CompletionRequest =
