@@ -9,6 +9,7 @@ Esta carpeta reúne la documentación funcional, de uso y operación del proyect
 - [Arquitectura técnica](../ARCHITECTURE.md): estructura del sistema y reglas de dependencias.
 - [API](../API.md): rutas HTTP, autenticación, permisos, formatos y errores.
 - [Desarrollo](../DEVELOPMENT.md): instalación del entorno, pruebas y tareas de desarrollo.
+- [Política de sprints](development/SPRINT_POLICY.md) y [registro de sprints](development/SPRINT_LOG.md): planificación, criterios de terminado y resultados de cada ciclo.
 - [Despliegue y operación](OPERATIONS.md): Docker, configuración, copias de seguridad y resolución de problemas.
 - [Seguridad](../SECURITY.md): configuración segura y controles de la aplicación.
 - [Sistema de diseño](design-system.md): componentes, estilos y reglas visuales.\n- [Integración Obsidian](integrations/obsidian.md): conector de Vault en modo lectura.
