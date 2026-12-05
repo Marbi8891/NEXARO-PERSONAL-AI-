@@ -11,6 +11,8 @@ def test_shared_completion_request_fixture_is_valid_python_contract() -> None:
     assert [message.role for message in request.messages] == ["system", "user"]
     assert request.temperature == 0.7
     assert request.model_override == "qwen2.5:3b"
+    assert request.organization_id == "org-fixture"
+    assert request.api_key_id == "key-fixture"
     assert request.experience == "chat"
     assert request.agent == "general"
     assert request.project_id == "project-fixture"
