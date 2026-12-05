@@ -2,6 +2,8 @@
 //! ai_gateway.router implementation (ADR-0032).
 //!
 //! This crate has no provider, network, configuration, or runtime dependencies.
+
+pub mod advanced;
 //! The caller supplies the installed model names and task-specific overrides.
 
 use regex::{Regex, RegexBuilder};
