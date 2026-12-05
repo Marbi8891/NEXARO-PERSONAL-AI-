@@ -1,6 +1,6 @@
 """Cross-language compatibility tests for the Rust and Python AI Gateway DTOs."""
 
-from pathlib import Path
+from pathlib import Path  # noqa: I001
 
 from ai_gateway.schemas import CompletionRequest
 
