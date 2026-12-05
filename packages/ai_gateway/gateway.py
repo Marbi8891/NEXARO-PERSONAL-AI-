@@ -11,7 +11,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from ai_gateway.breaker import CircuitBreaker
+from ai_gateway.breaker import BreakerFactory, CircuitBreaker, CircuitBreakerProtocol
 from ai_gateway.errors import (
     ModelNotAvailableError,
     PolicyError,
@@ -55,6 +55,7 @@ class Gateway:
         usage: UsageStore | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         clock: Callable[[], float] = time.monotonic,
+        breaker_factory: BreakerFactory = CircuitBreaker,
     ) -> None:
         policy = policy or GatewayPolicy()
         if not routes:
@@ -75,8 +76,8 @@ class Gateway:
         self._prices = prices or {}
         self._usage = usage
         self._sleep = sleep
-        self._breakers = {
-            name: CircuitBreaker(policy.breaker_threshold, policy.breaker_cooldown_seconds, clock)
+        self._breakers: dict[str, CircuitBreakerProtocol] = {
+            name: breaker_factory(policy.breaker_threshold, policy.breaker_cooldown_seconds, clock)
             for name in providers
         }
 
@@ -290,6 +291,8 @@ class Gateway:
                     latency = (time.perf_counter() - started) * 1000
                     if isinstance(exc, ProviderUnavailableError):
                         breaker.failure()
+                    else:
+                        breaker.abandon_probe()
                     await self._record(
                         request,
                         route,
@@ -310,6 +313,7 @@ class Gateway:
                         continue
                     break
                 except ModelNotAvailableError as exc:
+                    breaker.abandon_probe()
                     await self._record(
                         request,
                         route,
@@ -320,10 +324,14 @@ class Gateway:
                     )
                     raise
                 except (asyncio.CancelledError, GeneratorExit):
-                    # El cliente se fue o pulsó Detener: la generación parcial también costó tiempo.
+                    # El cliente se fue o pulsó Detener: liberar la sonda sin contar un fallo.
+                    breaker.abandon_probe()
                     await asyncio.shield(
                         self._record_stream(request, route, started, final, "cancelled")
                     )
+                    raise
+                except Exception:
+                    breaker.abandon_probe()
                     raise
                 else:
                     breaker.success()
@@ -411,6 +419,7 @@ class Gateway:
                     continue
             except ModelNotAvailableError as exc:
                 # El proveedor responde (el modelo no está descargado): no cuenta como fallo.
+                breaker.abandon_probe()
                 await self._record(
                     request,
                     route,
@@ -422,6 +431,13 @@ class Gateway:
                 raise
             except ProviderError as exc:
                 error = exc
+                breaker.abandon_probe()
+            except asyncio.CancelledError:
+                breaker.abandon_probe()
+                raise
+            except Exception:
+                breaker.abandon_probe()
+                raise
             else:
                 self._breakers[route.provider].success()
                 await self._record(request, route, "ok", result=result)

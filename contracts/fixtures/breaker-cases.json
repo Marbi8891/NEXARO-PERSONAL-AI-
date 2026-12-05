@@ -19,7 +19,11 @@
         {"op": "state", "expected": "half_open"},
         {"op": "allow", "expected": true},
         {"op": "state", "expected": "open"},
+        {"op": "abandon"},
+        {"op": "state", "expected": "open"},
         {"op": "allow", "expected": false},
+        {"op": "advance", "seconds": 30.0},
+        {"op": "allow", "expected": true},
         {"op": "success"},
         {"op": "state", "expected": "closed"}
       ]
@@ -54,6 +58,24 @@
         {"op": "state", "expected": "closed"},
         {"op": "failure"},
         {"op": "state", "expected": "closed"}
+      ]
+    },
+    {
+      "name": "zero_cooldown_still_allows_only_one_probe",
+      "threshold": 1,
+      "cooldown_seconds": 0.0,
+      "initial_time": 10.0,
+      "actions": [
+        {"op": "failure"},
+        {"op": "state", "expected": "half_open"},
+        {"op": "allow", "expected": true},
+        {"op": "state", "expected": "open"},
+        {"op": "allow", "expected": false},
+        {"op": "failure"},
+        {"op": "state", "expected": "half_open"},
+        {"op": "allow", "expected": true},
+        {"op": "state", "expected": "open"},
+        {"op": "allow", "expected": false}
       ]
     }
   ]

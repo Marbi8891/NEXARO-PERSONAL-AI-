@@ -1,5 +1,6 @@
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -36,6 +37,34 @@ def test_breaker_opens_after_threshold_and_probes_after_cooldown() -> None:
 
     breaker.success()
     assert breaker.state == "closed" and breaker.failures == 0
+
+
+def test_abandoning_a_probe_restarts_the_cooldown_without_counting_a_failure() -> None:
+    clock = Clock()
+    breaker = CircuitBreaker(1, 5.0, clock)
+    breaker.failure()
+    clock.now += 5.0
+    assert breaker.allow()
+
+    breaker.abandon_probe()
+
+    assert breaker.failures == 1
+    assert breaker.state == "open"
+    assert not breaker.allow()
+    clock.now += 5.0
+    assert breaker.allow()
+
+
+def test_zero_cooldown_admits_only_one_probe_across_threads() -> None:
+    breaker = CircuitBreaker(1, 0.0, Clock())
+    breaker.failure()
+
+    with ThreadPoolExecutor(max_workers=16) as executor:
+        results = list(executor.map(lambda _: breaker.allow(), range(64)))
+
+    assert results.count(True) == 1
+    assert results.count(False) == 63
+    assert breaker.state == "open"
 
 
 class Flaky:
@@ -76,6 +105,31 @@ def make(*providers: Flaky, clock: Clock) -> Gateway:
         sleep=no_sleep,
         clock=clock,
     )
+
+
+def test_gateway_uses_injected_breaker_factory_for_each_provider() -> None:
+    clock = Clock()
+    first, second = Flaky("a", down=False), Flaky("b", down=False)
+    created: list[tuple[int, float, Callable[[], float]]] = []
+
+    def factory(
+        threshold: int, cooldown: float, supplied_clock: Callable[[], float]
+    ) -> CircuitBreaker:
+        created.append((threshold, cooldown, supplied_clock))
+        return CircuitBreaker(threshold, cooldown, supplied_clock)
+
+    gateway = Gateway(
+        {"a": first, "b": second},
+        [Route("a", "model-a"), Route("b", "model-b")],
+        GatewayPolicy(max_retries=0, breaker_threshold=3, breaker_cooldown_seconds=12.0),
+        clock=clock,
+        breaker_factory=factory,
+    )
+
+    assert set(gateway._breakers) == {"a", "b"}
+    assert gateway._breakers["a"] is not gateway._breakers["b"]
+    assert created == [(3, 12.0, clock), (3, 12.0, clock)]
+    assert asyncio.run(gateway.describe())[0]["circuit"] == "closed"
 
 
 REQUEST = CompletionRequest(model="x", messages=[ChatMessage(role="user", content="hola")])
@@ -211,6 +265,53 @@ def test_other_provider_errors_are_not_retried_nor_counted(tmp_path: Path) -> No
 
     assert provider.calls == 1
     assert asyncio.run(gateway.describe())[0]["circuit"] == "closed"
+
+
+def test_non_availability_error_abandons_a_half_open_probe() -> None:
+    clock = Clock()
+    provider = Flaky("a", down=True, error=ProviderError)
+    gateway = make(provider, clock=clock)
+    breaker = gateway._breakers["a"]
+    breaker.failure()
+    breaker.failure()
+    clock.now += 31
+
+    with pytest.raises(ProviderError):
+        asyncio.run(gateway.complete(REQUEST))
+
+    assert breaker.state == "open"
+    assert not breaker.allow()
+
+
+def test_cancelled_half_open_request_releases_probe_and_restarts_cooldown() -> None:
+    clock = Clock()
+    started = asyncio.Event()
+
+    class BlockingProvider(Flaky):
+        async def complete(self, request: CompletionRequest) -> CompletionResult:
+            self.calls += 1
+            started.set()
+            await asyncio.Event().wait()
+            return CompletionResult(content="unreachable", model=request.model, provider=self.name)
+
+    provider = BlockingProvider("a", down=False)
+    gateway = make(provider, clock=clock)
+    breaker = gateway._breakers["a"]
+    breaker.failure()
+    breaker.failure()
+    clock.now += 31
+
+    async def cancel_request() -> None:
+        task = asyncio.create_task(gateway.complete(REQUEST))
+        await started.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(cancel_request())
+
+    assert breaker.state == "open"
+    assert not breaker.allow()
 
 
 def test_exhausted_cloud_budget_does_not_spend_the_half_open_probe(tmp_path: Path) -> None:
