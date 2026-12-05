@@ -200,6 +200,7 @@ mod tests {
         expected_task: Task,
         expected_model: Option<String>,
         fallback: bool,
+        expected_reason: String,
     }
 
     fn fixture() -> Fixture {
@@ -228,6 +229,7 @@ mod tests {
             assert_eq!(routing.task, case.expected_task, "{}", case.message);
             assert_eq!(routing.model, case.expected_model, "{}", case.message);
             assert_eq!(routing.fallback(), case.fallback, "{}", case.message);
+            assert_eq!(routing.reason, case.expected_reason, "{}", case.message);
         }
     }
 
