@@ -23,7 +23,9 @@ def test_optional_factory_uses_native_implementation_when_available(monkeypatch)
         "nexaro_breaker",
         types.SimpleNamespace(RustCircuitBreaker=NativeBreaker),
     )
-    clock = lambda: 10.0
+
+    def clock():
+        return 10.0
 
     breaker = optional_rust_breaker_factory(3, 7.5, clock)
 
