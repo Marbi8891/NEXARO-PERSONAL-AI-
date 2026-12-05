@@ -78,13 +78,16 @@ fn family(name: &str) -> String {
         .to_lowercase()
 }
 
-fn key(name: &str) -> String {
-    let normalized = name.to_lowercase();
-    if normalized.contains(':') {
-        normalized
+fn canonical_model(name: &str) -> String {
+    if name.contains(':') {
+        name.to_owned()
     } else {
-        format!("{normalized}:latest")
+        format!("{name}:latest")
     }
+}
+
+fn key(name: &str) -> String {
+    canonical_model(name).to_lowercase()
 }
 
 fn model_names(value: &Value) -> Vec<String> {
@@ -158,7 +161,7 @@ pub fn route(input: &Value) -> Result<Value, String> {
     {
         if installed
             .iter()
-            .any(|name| key(name) == key(override_model))
+            .any(|name| canonical_model(name) == canonical_model(override_model))
             && supports(override_model)
         {
             let mut candidates = vec![override_model.to_owned()];
