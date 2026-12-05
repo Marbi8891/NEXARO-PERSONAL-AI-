@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/nexaro-contracts", "crates/nexaro-router"]
+members = ["crates/nexaro-contracts", "crates/nexaro-router", "crates/nexaro-breaker"]
 resolver = "2"
 
 [workspace.package]
