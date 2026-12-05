@@ -4,9 +4,30 @@ al proveedor durante un tiempo, para fallar en el acto en vez de esperar al tiem
 import threading
 import time
 from collections.abc import Callable
-from typing import Literal
+from typing import Literal, Protocol, TypeAlias
 
 State = Literal["closed", "open", "half_open"]
+
+
+class CircuitBreakerProtocol(Protocol):
+    """Contrato estructural consumido por el gateway y sus adaptadores."""
+
+    @property
+    def failures(self) -> int: ...
+
+    @property
+    def state(self) -> State: ...
+
+    def allow(self) -> bool: ...
+
+    def success(self) -> None: ...
+
+    def failure(self) -> None: ...
+
+    def abandon_probe(self) -> None: ...
+
+
+BreakerFactory: TypeAlias = Callable[[int, float, Callable[[], float]], CircuitBreakerProtocol]
 
 
 class CircuitBreaker:
