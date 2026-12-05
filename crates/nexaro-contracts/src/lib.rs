@@ -178,7 +178,10 @@ mod tests {
 
     #[test]
     fn preserves_arbitrarily_large_positive_output_token_limits() {
-        let json = r#"{"model":"test","messages":[{"role":"user","content":"test"}],"max_output_tokens":340282366920938463463374607431768211456}"#;
+        let json = concat!(
+            r#"{"model":"test","messages":[{"role":"user","content":"test"}],"#,
+            r#""max_output_tokens":340282366920938463463374607431768211456}"#
+        );
         let request: CompletionRequest =
             serde_json::from_str(json).expect("large integer must deserialize");
         request.validate().expect("large positive integer must be valid");
@@ -194,7 +197,10 @@ mod tests {
     fn rejects_non_positive_output_token_limits() {
         for value in ["0", "-1"] {
             let json = format!(
-                r#"{{"model":"test","messages":[{{"role":"user","content":"test"}}],"max_output_tokens":{value}}}"#
+                concat!(
+                    r#"{{"model":"test","messages":[{{"role":"user","content":"test"}}],"#,
+                    r#""max_output_tokens":{value}}}"#
+                )
             );
             let request: CompletionRequest =
                 serde_json::from_str(&json).expect("numeric value must deserialize");
@@ -215,7 +221,10 @@ mod tests {
 
     #[test]
     fn preserves_signed_arbitrary_precision_usage_counters() {
-        let json = r#"{"ttft_ms":12.5,"prompt_tokens":-340282366920938463463374607431768211456,"tokens":340282366920938463463374607431768211456}"#;
+        let json = concat!(
+            r#"{"ttft_ms":12.5,"prompt_tokens":-340282366920938463463374607431768211456,"#,
+            r#""tokens":340282366920938463463374607431768211456}"#
+        );
         let metrics: InferenceMetrics =
             serde_json::from_str(json).expect("large signed counters must deserialize");
         assert_eq!(
@@ -234,7 +243,11 @@ mod tests {
 
     #[test]
     fn completion_result_keeps_large_usage_counters() {
-        let json = r#"{"content":"ok","model":"test","provider":"ollama","input_tokens":340282366920938463463374607431768211456,"output_tokens":-340282366920938463463374607431768211456}"#;
+        let json = concat!(
+            r#"{"content":"ok","model":"test","provider":"ollama","#,
+            r#""input_tokens":340282366920938463463374607431768211456,"#,
+            r#""output_tokens":-340282366920938463463374607431768211456}"#
+        );
         let result: CompletionResult =
             serde_json::from_str(json).expect("large result counters must deserialize");
         assert_eq!(
