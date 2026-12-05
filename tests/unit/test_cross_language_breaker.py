@@ -39,6 +39,9 @@ def test_state_transitions_match_shared_rust_fixture() -> None:
             elif op == "success":
                 breaker.success()
                 actual = None
+            elif op == "abandon":
+                breaker.abandon_probe()
+                actual = None
             elif op == "state":
                 actual = breaker.state
             else:
