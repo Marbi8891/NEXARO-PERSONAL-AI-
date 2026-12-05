@@ -95,13 +95,9 @@ def parse_docker_stats(output: str) -> ResourceSample | None:
 class OllamaResourceMonitor:
     """Muestrea procesos locales con psutil o un contenedor mediante docker stats."""
 
-    def __init__(
-        self, interval: float = 1.0, docker_container: str | None = None
-    ) -> None:
+    def __init__(self, interval: float = 1.0, docker_container: str | None = None) -> None:
         self.interval = interval
-        if docker_container and not re.fullmatch(
-            r"[A-Za-z0-9][A-Za-z0-9_.-]*", docker_container
-        ):
+        if docker_container and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", docker_container):
             raise ValueError("Nombre de contenedor Docker no válido")
         self.docker_container = docker_container
         self._docker = shutil.which("docker") if docker_container else None
@@ -239,9 +235,7 @@ def quality_summary(results: list[dict[str, Any]]) -> dict[str, Any]:
         "passed": passed,
         "pass_rate": round(passed * 100 / len(results), 1) if results else None,
         "median_latency_ms": median([item.get("total_ms") for item in results]),
-        "median_tokens_per_second": median(
-            [item.get("tokens_per_second") for item in results]
-        ),
+        "median_tokens_per_second": median([item.get("tokens_per_second") for item in results]),
         "errors": sum(item.get("error") is not None for item in results),
     }
 
@@ -255,9 +249,7 @@ def benchmark_summary(samples: list[dict[str, Any]]) -> dict[str, Any]:
         "warm_median_total_ms": median([item.get("total_ms") for item in warm]),
         "cold_median_total_ms": median([item.get("total_ms") for item in cold]),
         "warm_median_ttft_ms": median([item.get("ttft_ms") for item in warm]),
-        "warm_median_tokens_per_second": median(
-            [item.get("tokens_per_second") for item in warm]
-        ),
+        "warm_median_tokens_per_second": median([item.get("tokens_per_second") for item in warm]),
         "cold_median_load_ms": median([item.get("load_ms") for item in cold]),
         "prompt_tokens_median": median([item.get("prompt_tokens") for item in warm]),
         "generated_tokens_median": median([item.get("tokens") for item in warm]),
@@ -369,27 +361,42 @@ def evaluate_model(
     benchmark_path = output_dir / f"{safe_name(model)}-benchmark.json"
     report_path = output_dir / f"{safe_name(model)}-quality.md"
     quality_command = [
-        sys.executable, str(QUALITY),
-        "--base-url", base_url,
-        "--models", model,
-        "--num-ctx", str(num_ctx),
-        "--timeout", str(timeout),
-        "--save-answers", str(quality_path),
-        "--report", str(report_path),
+        sys.executable,
+        str(QUALITY),
+        "--base-url",
+        base_url,
+        "--models",
+        model,
+        "--num-ctx",
+        str(num_ctx),
+        "--timeout",
+        str(timeout),
+        "--save-answers",
+        str(quality_path),
+        "--report",
+        str(report_path),
     ]
     if only:
         quality_command.extend(["--only", only])
     if run_code:
         quality_command.append("--run-code")
     benchmark_command = [
-        sys.executable, str(BENCHMARK),
-        "--base-url", base_url,
-        "--model", model,
-        "--profile", profile,
-        "--scenarios", scenarios,
-        "--runs", str(runs),
-        "--timeout", str(timeout),
-        "--json", str(benchmark_path),
+        sys.executable,
+        str(BENCHMARK),
+        "--base-url",
+        base_url,
+        "--model",
+        model,
+        "--profile",
+        profile,
+        "--scenarios",
+        scenarios,
+        "--runs",
+        str(runs),
+        "--timeout",
+        str(timeout),
+        "--json",
+        str(benchmark_path),
     ]
     errors: list[str] = []
     with OllamaResourceMonitor(docker_container=docker_container) as monitor:
