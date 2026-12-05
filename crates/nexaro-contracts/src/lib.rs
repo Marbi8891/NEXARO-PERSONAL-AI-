@@ -131,7 +131,7 @@ impl InferenceMetrics {
     pub fn tokens_per_second(&self) -> Option<f64> {
         let tokens = self.tokens.as_ref()?.as_f64()?;
         let generation_ms = self.generation_ms?;
-        if tokens == 0.0 || generation_ms == 0.0 || !generation_ms.is_finite() {
+        if tokens == 0.0 || !tokens.is_finite() || generation_ms == 0.0 || !generation_ms.is_finite() {
             return None;
         }
         Some((tokens / (generation_ms / 1_000.0) * 100.0).round() / 100.0)
@@ -272,7 +272,7 @@ mod tests {
 
         let invalid = InferenceMetrics {
             generation_ms: Some(0.0),
-            tokens: Some(30),
+            tokens: Some(serde_json::Number::from(30)),
             ..InferenceMetrics::default()
         };
         assert_eq!(invalid.tokens_per_second(), None);
