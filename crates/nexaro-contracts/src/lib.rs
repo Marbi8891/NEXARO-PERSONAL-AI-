@@ -48,20 +48,20 @@ impl CompletionRequest {
         if self.max_output_tokens == Some(0) {
             return Err(ContractError::InvalidMaxOutputTokens);
         }
-        if let Some(value) = self.temperature
-            && (!value.is_finite() || !(0.0..=2.0).contains(&value))
-        {
-            return Err(ContractError::InvalidTemperature);
+        if let Some(value) = self.temperature {
+            if !value.is_finite() || !(0.0..=2.0).contains(&value) {
+                return Err(ContractError::InvalidTemperature);
+            }
         }
-        if let Some(value) = self.timeout_seconds
-            && (!value.is_finite() || value <= 0.0)
-        {
-            return Err(ContractError::InvalidTimeout);
+        if let Some(value) = self.timeout_seconds {
+            if !value.is_finite() || value <= 0.0 {
+                return Err(ContractError::InvalidTimeout);
+            }
         }
-        if let Some(value) = &self.model_override
-            && !(1..=200).contains(&value.chars().count())
-        {
-            return Err(ContractError::InvalidModelOverride);
+        if let Some(value) = &self.model_override {
+            if !(1..=200).contains(&value.chars().count()) {
+                return Err(ContractError::InvalidModelOverride);
+            }
         }
         check_max_chars(self.experience.as_deref(), "experience", 40)?;
         check_max_chars(self.agent.as_deref(), "agent", 64)?;
@@ -126,9 +126,12 @@ pub struct InferenceMetrics {
 
 impl InferenceMetrics {
     pub fn tokens_per_second(&self) -> Option<f64> {
-        let tokens = self.tokens? as f64;
+        let tokens = self.tokens?;
         let generation_ms = self.generation_ms?;
-        (generation_ms > 0.0).then(|| (tokens / (generation_ms / 1_000.0) * 100.0).round() / 100.0)
+        if tokens == 0 || generation_ms <= 0.0 || !generation_ms.is_finite() {
+            return None;
+        }
+        Some((tokens as f64 / (generation_ms / 1_000.0) * 100.0).round() / 100.0)
     }
 }
 
