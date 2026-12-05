@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import sys
 import types
@@ -89,9 +90,7 @@ def test_native_adapter_matches_shared_cross_language_fixtures():
 
 
 def test_python_and_native_results_match_for_shared_fixtures():
-    try:
-        import nexaro_router_native
-    except ImportError:
+    if importlib.util.find_spec("nexaro_router_native") is None:
         return
 
     for case in _fixture()["selection_cases"]:
