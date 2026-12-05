@@ -1,58 +1,108 @@
 {
   "classification_cases": [
-    {"message": "Ayúdame a depurar este código Python", "task": "coding"},
-    {"message": "```\nprint(1)\n```", "task": "coding"},
-    {"message": "Redacta un correo formal para pedir una entrevista", "task": "writing"},
-    {"message": "Resume este texto en tres frases", "task": "writing"},
-    {"message": "Analiza la arquitectura y compara las alternativas", "task": "reasoning"},
-    {"message": "¿Qué tal estás hoy?", "task": "general"},
-    {"message": "Redacta un script en Python que lea un CSV", "task": "coding"}
+    {
+      "message": "Ayúdame a depurar este código Python",
+      "task": "coding"
+    },
+    {
+      "message": "```\nprint(1)\n```",
+      "task": "coding"
+    },
+    {
+      "message": "Redacta un correo formal para pedir una entrevista",
+      "task": "writing"
+    },
+    {
+      "message": "Resume este texto en tres frases",
+      "task": "writing"
+    },
+    {
+      "message": "Analiza la arquitectura y compara las alternativas",
+      "task": "reasoning"
+    },
+    {
+      "message": "¿Qué tal estás hoy?",
+      "task": "general"
+    },
+    {
+      "message": "Redacta un script en Python que lea un CSV",
+      "task": "coding"
+    }
   ],
   "selection_cases": [
     {
       "message": "Corrige este script Python",
-      "installed": ["qwen2.5:3b", "qwen2.5-coder:3b", "llama3.2:latest", "gemma3:4b"],
+      "installed": [
+        "qwen2.5:3b",
+        "qwen2.5-coder:3b",
+        "llama3.2:latest",
+        "gemma3:4b"
+      ],
       "overrides": {},
       "task_override": null,
       "expected_task": "coding",
       "expected_model": "qwen2.5-coder:3b",
-      "fallback": false
+      "fallback": false,
+      "expected_reason": "Modelo instalado preferido para esta tarea."
     },
     {
       "message": "hola",
-      "installed": ["qwen2.5:3b", "qwen2.5-coder:3b", "llama3.2:latest", "gemma3:4b"],
-      "overrides": {"general": "gemma3:4b"},
+      "installed": [
+        "qwen2.5:3b",
+        "qwen2.5-coder:3b",
+        "llama3.2:latest",
+        "gemma3:4b"
+      ],
+      "overrides": {
+        "general": "gemma3:4b"
+      },
       "task_override": null,
       "expected_task": "general",
       "expected_model": "gemma3:4b",
-      "fallback": false
+      "fallback": false,
+      "expected_reason": "Modelo configurado para esta tarea."
     },
     {
       "message": "hola",
-      "installed": ["qwen2.5:3b", "qwen2.5-coder:3b", "llama3.2:latest", "gemma3:4b"],
-      "overrides": {"general": "mistral:7b"},
+      "installed": [
+        "qwen2.5:3b",
+        "qwen2.5-coder:3b",
+        "llama3.2:latest",
+        "gemma3:4b"
+      ],
+      "overrides": {
+        "general": "mistral:7b"
+      },
       "task_override": null,
       "expected_task": "general",
       "expected_model": "qwen2.5:3b",
-      "fallback": false
+      "fallback": false,
+      "expected_reason": "Modelo instalado preferido para esta tarea."
     },
     {
       "message": "Redacta un correo",
-      "installed": ["mistral:7b"],
+      "installed": [
+        "mistral:7b"
+      ],
       "overrides": {},
       "task_override": null,
       "expected_task": "writing",
       "expected_model": null,
-      "fallback": true
+      "fallback": true,
+      "expected_reason": "No hay un modelo preferido instalado: se usa el configurado."
     },
     {
       "message": "Corrige este script Python",
-      "installed": ["llama3.2:latest", "gemma3:4b"],
+      "installed": [
+        "llama3.2:latest",
+        "gemma3:4b"
+      ],
       "overrides": {},
       "task_override": "writing",
       "expected_task": "writing",
       "expected_model": "llama3.2:latest",
-      "fallback": false
+      "fallback": false,
+      "expected_reason": "Modelo instalado preferido para esta tarea."
     }
   ]
 }
