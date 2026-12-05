@@ -1,6 +1,6 @@
 use std::sync::{Mutex, MutexGuard};
 
-use nexaro_breaker::{CircuitBreaker, State};
+use ::nexaro_breaker::{CircuitBreaker, State};
 use pyo3::exceptions::PyRuntimeError;
 use pyo3::prelude::*;
 
