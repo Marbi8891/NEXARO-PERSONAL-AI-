@@ -1,0 +1,44 @@
+name: Optional Rust Python Breaker
+
+on:
+  push:
+    branches: ["feat/**", "refactor/**"]
+    paths:
+      - "bindings/python-breaker/**"
+      - "crates/nexaro-breaker/**"
+      - "packages/ai_gateway/rust_breaker.py"
+      - "tests/unit/test_rust_breaker_*.py"
+      - ".github/workflows/rust-python-breaker.yml"
+  pull_request:
+    paths:
+      - "bindings/python-breaker/**"
+      - "crates/nexaro-breaker/**"
+      - "packages/ai_gateway/rust_breaker.py"
+      - "tests/unit/test_rust_breaker_*.py"
+      - ".github/workflows/rust-python-breaker.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  native-extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Install Rust toolchain
+        run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.85.0
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Create virtual environment and install build tools
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install "maturin>=1.9.4,<2.0" pytest
+      - name: Build and install optional extension
+        run: .venv/bin/maturin develop --release --manifest-path bindings/python-breaker/Cargo.toml
+      - name: Test native extension and Python fallback
+        env:
+          PYTHONPATH: packages
+        run: .venv/bin/python -m pytest -q tests/unit/test_rust_breaker_adapter.py tests/unit/test_rust_breaker_binding.py
