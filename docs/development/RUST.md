@@ -44,8 +44,10 @@ Si cambia el contrato en cualquiera de los dos lenguajes, actualiza ambos modelo
 
 La siguiente fase debe escoger un módulo vertical de bajo acoplamiento, documentar su contrato actual y demostrar equivalencia antes de enrutar tráfico al componente Rust.
 
-### Diferencia pendiente: enteros de salida
+### Compatibilidad de enteros JSON
 
-Pydantic declara `max_output_tokens` como `int | None` con `gt=0`; Python admite enteros positivos mayores que el rango de `u32`. El DTO Rust actual usa `Option<u32>`, por lo que todavía no representa todo el dominio aceptado por Python. La prueba Python conserva explícitamente este comportamiento con un valor superior a `u32::MAX`.
+Python declara `max_output_tokens` como `int | None` con `gt=0` y admite enteros positivos arbitrariamente grandes. El DTO Rust utiliza `Option<serde_json::Number>` con la feature `arbitrary_precision`, por lo que conserva enteros JSON grandes sin truncarlos a `u32` o `u64`. Las pruebas usan `2**128` y verifican que la serialización conserva el valor numérico exacto.
 
-No se debe introducir un máximo nuevo en el esquema Python ni declarar paridad completa hasta acordar una representación Rust que preserve el contrato JSON actual. La fixture compartida comprueba la interoperabilidad habitual, pero no resuelve este límite.
+Los contadores `prompt_tokens`, `tokens`, `input_tokens` y `output_tokens` también utilizan `serde_json::Number`, porque los modelos Python no limitan su rango ni su signo. Las pruebas cubren valores grandes positivos y negativos.
+
+La validación Rust exige un entero JSON positivo para `max_output_tokens`. La coerción de tipos de Pydantic (por ejemplo, cadenas numéricas o floats integrales) no forma parte del contrato JSON estricto entre servicios y debe mantenerse fuera de esos mensajes.
