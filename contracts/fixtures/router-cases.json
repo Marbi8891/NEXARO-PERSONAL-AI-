@@ -27,6 +27,34 @@
     {
       "message": "Redacta un script en Python que lea un CSV",
       "task": "coding"
+    },
+    {
+      "message": "PROGRAMACIÓN en Python",
+      "task": "coding"
+    },
+    {
+      "message": "CORREO formal para solicitar una entrevista",
+      "task": "writing"
+    },
+    {
+      "message": "ANÁLISIS de arquitectura y alternativas",
+      "task": "reasoning"
+    },
+    {
+      "message": "microcódigoñ",
+      "task": "general"
+    },
+    {
+      "message": "códigoñ",
+      "task": "general"
+    },
+    {
+      "message": "Redacta un script Python y explica su arquitectura",
+      "task": "coding"
+    },
+    {
+      "message": "Corrige el texto y analiza el argumento",
+      "task": "writing"
     }
   ],
   "selection_cases": [
