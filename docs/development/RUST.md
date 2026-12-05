@@ -43,3 +43,9 @@ Si cambia el contrato en cualquiera de los dos lenguajes, actualiza ambos modelo
 - No se declara paridad de runtime hasta migrar un caso de uso completo y probarlo.
 
 La siguiente fase debe escoger un módulo vertical de bajo acoplamiento, documentar su contrato actual y demostrar equivalencia antes de enrutar tráfico al componente Rust.
+
+### Diferencia pendiente: enteros de salida
+
+Pydantic declara `max_output_tokens` como `int | None` con `gt=0`; Python admite enteros positivos mayores que el rango de `u32`. El DTO Rust actual usa `Option<u32>`, por lo que todavía no representa todo el dominio aceptado por Python. La prueba Python conserva explícitamente este comportamiento con un valor superior a `u32::MAX`.
+
+No se debe introducir un máximo nuevo en el esquema Python ni declarar paridad completa hasta acordar una representación Rust que preserve el contrato JSON actual. La fixture compartida comprueba la interoperabilidad habitual, pero no resuelve este límite.
