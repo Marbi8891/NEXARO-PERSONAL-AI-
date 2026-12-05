@@ -127,6 +127,7 @@ def create_app(
             history_max_chars=settings.chat_history_max_chars,
             input_max_chars=settings.ai_max_input_chars,
             attachment_max_chars=settings.chat_attachment_max_chars,
+            router_engine=settings.router_engine,
             router_overrides={
                 task: value.strip()
                 for task, value in (
