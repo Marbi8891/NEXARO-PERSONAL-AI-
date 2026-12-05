@@ -627,7 +627,7 @@
       }
     },
     {
-      "name": "override_model_lookup_is_case_insensitive_like_python",
+      "name": "override_model_lookup_is_case_sensitive_like_python",
       "input": {
         "message": "Redacta un correo formal",
         "installed": [
