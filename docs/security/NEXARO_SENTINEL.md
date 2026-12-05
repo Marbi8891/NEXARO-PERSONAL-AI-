@@ -27,7 +27,7 @@ en streaming.
 ## API
 
 - `POST /api/security/inspect`: inspección manual autenticada.
-- El endpoint de chat aplica el mismo motor antes de invocar PersonalAIService.
+- Los endpoints de chat y preguntas directas a documentos aplican el mismo motor a la entrada antes de invocar el proveedor. En ambos casos se bloquean señales de alta confianza; `review` no implica bloqueo automático.
 
 Ejemplo de petición:
 

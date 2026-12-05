@@ -20,7 +20,11 @@ from nexaro_api.schemas import DocumentAskRequest, DocumentCreateRequest
 from nexaro_core import files
 from nexaro_core.audit import record_event
 from nexaro_core.database import begin_write
-from nexaro_core.security.prompt_injection import OUTPUT_BLOCK_MESSAGE, inspect_output
+from nexaro_core.security.prompt_injection import (
+    OUTPUT_BLOCK_MESSAGE,
+    inspect_output,
+    inspect_prompt,
+)
 from products.personal_ai import attachments, pdf
 from products.personal_ai import documents as docs
 from products.personal_ai.guard import REFUSAL, restricted_topic
@@ -240,6 +244,16 @@ async def ask(
     """Responde con los fragmentos más relevantes como contexto. Sin fragmentos relevantes no se
     consulta al modelo: se dice que no hay información (evita respuestas inventadas)."""
     validate_origin(request, ctx)
+    # La pregunta también es entrada no confiable: aplica la misma política que el chat.
+    inspection = await asyncio.to_thread(inspect_prompt, body.question, source="user")
+    if inspection.decision == "block":
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Solicitud bloqueada por NEXARO SENTINEL: se ha detectado "
+                "una instrucción potencialmente maliciosa."
+            ),
+        )
     if restricted_topic(body.question) is not None:
         return {"answer": REFUSAL, "sources": []}
     with ctx.database.connect() as db:
