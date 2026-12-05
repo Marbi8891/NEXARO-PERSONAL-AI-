@@ -145,6 +145,7 @@ def main() -> int:
 
     def python_factory(threshold: int, cooldown: float, clock: Clock) -> CircuitBreakerProtocol:
         return CircuitBreaker(threshold, cooldown, clock)
+
     implementations: dict[str, Factory] = {"python": python_factory}
 
     try:
