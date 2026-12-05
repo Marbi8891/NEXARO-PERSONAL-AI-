@@ -35,7 +35,7 @@ jobs:
       - name: Create virtual environment and install build tools
         run: |
           python -m venv .venv
-          .venv/bin/python -m pip install "maturin>=1.9.4,<2.0" pytest
+          .venv/bin/python -m pip install -r requirements/dev.txt "maturin>=1.9.4,<2.0"
       - name: Build and install optional extension
         run: |
           source .venv/bin/activate
