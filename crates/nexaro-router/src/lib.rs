@@ -146,13 +146,14 @@ pub fn select_model(
     if let Some(configured) = overrides
         .and_then(|values| values.get(task.as_str()))
         .filter(|value| !value.is_empty())
-        && model_installed(configured, installed)
     {
-        return Routing {
-            task,
-            model: Some(configured.clone()),
-            reason: "Modelo configurado para esta tarea.",
-        };
+        if model_installed(configured, installed) {
+            return Routing {
+                task,
+                model: Some(configured.clone()),
+                reason: "Modelo configurado para esta tarea.",
+            };
+        }
     }
 
     for preferred in task.preferences() {
