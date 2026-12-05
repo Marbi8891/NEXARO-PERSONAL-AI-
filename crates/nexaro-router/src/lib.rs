@@ -2,12 +2,15 @@
 //! ai_gateway.router implementation (ADR-0032).
 //!
 //! This crate has no provider, network, configuration, or runtime dependencies.
+
 //! The caller supplies the installed model names and task-specific overrides.
 
 use regex::{Regex, RegexBuilder};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::OnceLock;
+
+pub mod advanced;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
