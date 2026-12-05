@@ -1,0 +1,59 @@
+{
+  "cases": [
+    {
+      "name": "opens_at_threshold_and_blocks_until_cooldown",
+      "threshold": 2,
+      "cooldown_seconds": 30.0,
+      "initial_time": 1000.0,
+      "actions": [
+        {"op": "failure"},
+        {"op": "state", "expected": "closed"},
+        {"op": "allow", "expected": true},
+        {"op": "failure"},
+        {"op": "state", "expected": "open"},
+        {"op": "allow", "expected": false},
+        {"op": "advance", "seconds": 29.0},
+        {"op": "state", "expected": "open"},
+        {"op": "allow", "expected": false},
+        {"op": "advance", "seconds": 1.0},
+        {"op": "state", "expected": "half_open"},
+        {"op": "allow", "expected": true},
+        {"op": "allow", "expected": false},
+        {"op": "success"},
+        {"op": "state", "expected": "closed"}
+      ]
+    },
+    {
+      "name": "failed_probe_reopens_for_a_full_cooldown",
+      "threshold": 1,
+      "cooldown_seconds": 5.0,
+      "initial_time": 50.0,
+      "actions": [
+        {"op": "failure"},
+        {"op": "advance", "seconds": 5.0},
+        {"op": "allow", "expected": true},
+        {"op": "failure"},
+        {"op": "state", "expected": "open"},
+        {"op": "allow", "expected": false},
+        {"op": "advance", "seconds": 5.0},
+        {"op": "allow", "expected": true},
+        {"op": "success"},
+        {"op": "state", "expected": "closed"}
+      ]
+    },
+    {
+      "name": "success_before_threshold_clears_consecutive_failures",
+      "threshold": 3,
+      "cooldown_seconds": 10.0,
+      "initial_time": 200.0,
+      "actions": [
+        {"op": "failure"},
+        {"op": "failure"},
+        {"op": "success"},
+        {"op": "state", "expected": "closed"},
+        {"op": "failure"},
+        {"op": "state", "expected": "closed"}
+      ]
+    }
+  ]
+}
