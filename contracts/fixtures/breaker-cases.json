@@ -72,6 +72,8 @@
         {"op": "state", "expected": "open"},
         {"op": "allow", "expected": false},
         {"op": "failure"},
+        {"op": "state", "expected": "half_open"},
+        {"op": "allow", "expected": true},
         {"op": "state", "expected": "open"},
         {"op": "allow", "expected": false}
       ]
