@@ -173,7 +173,7 @@
       }
     },
     {
-      "name": "coding_without_preferred_family_uses_gateway_fallback",
+      "name": "coding_generic_preferred_family_is_selected",
       "input": {
         "message": "Corrige este script Python",
         "installed": [
@@ -192,10 +192,12 @@
       "expected": {
         "task": "coding",
         "complexity": "low",
-        "model": null,
-        "fallback": true,
-        "reason": "No hay un modelo preferido instalado: se usa el configurado.",
-        "candidates": []
+        "model": "qwen2.5:3b",
+        "fallback": false,
+        "reason": "Modelo instalado preferido para esta tarea.",
+        "candidates": [
+          "qwen2.5:3b"
+        ]
       }
     },
     {
