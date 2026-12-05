@@ -12,3 +12,5 @@ crate-type = ["cdylib"]
 [dependencies]
 nexaro-router = { path = "../../crates/nexaro-router" }
 pyo3 = { version = "0.30.1", features = ["abi3-py310"] }
+
+[workspace]
