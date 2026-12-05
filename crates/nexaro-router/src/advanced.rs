@@ -1,6 +1,7 @@
 //! Advanced deterministic routing port with a coarse JSON boundary.
 use regex::{Regex, RegexBuilder};
 use serde_json::{Value, json};
+use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
@@ -202,7 +203,7 @@ pub fn route(input: &Value) -> Result<Value, String> {
         }
     }
     let required_context = 2048usize.max((message.chars().count() + 3) / 4 + 1024);
-    ordered.sort_by_key(|name| {
+    ordered.sort_by_key(|name| Reverse({
         let item = metadata.get(&key(name));
         let context = item
             .and_then(|value| value.get("context_length"))
@@ -219,7 +220,7 @@ pub fn route(input: &Value) -> Result<Value, String> {
             .position(|preferred| family(name) == *preferred)
             .unwrap_or(preferences.len());
         (context_fit, loaded, -(rank as i32))
-    });
+    }));
     let model = ordered.first().cloned();
     ordered.truncate(8);
     let fallback = model.is_none();
