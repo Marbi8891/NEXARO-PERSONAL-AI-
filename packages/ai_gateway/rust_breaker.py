@@ -29,7 +29,7 @@ def optional_rust_breaker_factory(
     try:
         native_module = import_module("nexaro_breaker")
         native_factory = cast(
-            NativeBreakerFactory, getattr(native_module, "RustCircuitBreaker")
+            NativeBreakerFactory, native_module.__dict__["RustCircuitBreaker"]
         )
     except (ImportError, OSError, AttributeError):
         return CircuitBreaker(threshold, cooldown_seconds, clock)
