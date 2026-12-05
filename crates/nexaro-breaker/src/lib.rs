@@ -143,6 +143,10 @@ mod tests {
                         breaker.success();
                         None
                     }
+                    "abandon" => {
+                        breaker.abandon_probe(now);
+                        None
+                    }
                     "state" => Some(serde_json::Value::String(
                         match breaker.state(now) {
                             State::Closed => "closed",
