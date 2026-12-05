@@ -1,10 +1,13 @@
-# ADR: Arquitectura híbrida Rust + Python
+# ADR-001: colaboración híbrida Rust + Python
 
-- **Estado:** Aceptado como dirección objetivo; sujeto a validación por fases.
-- **Fecha:** 2026-12-05
-- **Contexto:** NEXARO está implementado como monolito modular Python 3.12/FastAPI. El proyecto necesita conservar sus capacidades de IA y, a la vez, mejorar rendimiento, seguridad de tipos y control de concurrencia en el backend.
-- **Decisión:** usar Rust para el plano de control y los componentes de backend donde aporte garantías y rendimiento; mantener Python para ML/IA especializada cuando su ecosistema tenga una ventaja real. Mantener Ollama y proveedores como runtimes externos. Migrar incrementalmente y conservar contratos públicos.
-- **Alternativas descartadas:** reescritura completa inmediata en Rust; mantener todo en Python sin evaluar componentes adecuados para Rust; convertir de inmediato todos los módulos en microservicios.
-- **Consecuencias:** se necesitarán contratos entre lenguajes, CI para ambos toolchains, pruebas de equivalencia, estrategia de coexistencia y procedimientos de rollback. La complejidad operativa debe mantenerse limitada.
-- **Restricciones:** no modificar `main` hasta que los cambios estén revisados y fusionados mediante PR; no migrar base de datos y backend en una misma fase; no retirar Python mientras siga siendo necesario para ML o integraciones.
-- **Primer paso:** baseline, inventario completo y workspace Rust en una rama aislada. No se cambia el runtime de producción en esa primera fase.
+- **Estado:** aceptado como dirección objetivo; cada integración queda sujeta a validación.
+- **Fecha:** 2026-12-05.
+- **Contexto:** NEXARO AI utiliza Python/FastAPI para la aplicación y la coordinación de IA. El repositorio ya contiene un workspace Rust, contratos compartidos, un router determinista y un Circuit Breaker, además de un binding PyO3 opcional para este último.
+- **Decisión:** mantener Python como plano de control y orquestación de API, agentes, workflows, políticas, permisos y proveedores. Utilizar Rust como plano de ejecución especializado para componentes deterministas o intensivos cuando exista una ventaja medida.
+- **Integración:** PyO3 para funciones locales y síncronas; HTTP/JSON interno si un componente necesita proceso independiente. gRPC queda condicionado a una necesidad real de servicios separados.
+- **Compatibilidad:** usar DTOs versionados y fixtures JSON compartidos. Mantener interfaces Python y fallback Python cuando la extensión Rust no esté disponible.
+- **Seguridad:** las decisiones de autorización y los efectos secundarios permanecen bajo control del backend. Los módulos Rust no reciben autoridad adicional por el mero hecho de estar escritos en Rust.
+- **Alternativas descartadas:** reescritura inmediata del backend en Rust; mantener todo en Python sin evaluar componentes adecuados para Rust; separar desde el inicio la aplicación en microservicios.
+- **Consecuencias:** se necesitan toolchains y CI para ambos lenguajes, pruebas de paridad, benchmarks reproducibles, trazabilidad y rollback. No se cambia el esquema de datos ni el despliegue por esta decisión.
+- **Restricciones:** Python sigue siendo predeterminado. Rust se activa de forma optativa en tests y entornos controlados. No se modifica el tráfico de producción ni se cambia el comportamiento por defecto sin revisión y autorización explícitas.
+- **Primeros componentes:** validar el Circuit Breaker opcional y después estudiar el router Rust frente al router Python vigente, teniendo en cuenta la PR #79 de selección basada en complejidad.
