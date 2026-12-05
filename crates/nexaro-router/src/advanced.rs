@@ -58,9 +58,7 @@ fn complexity(message: &str) -> &'static str {
     if connectors.find_iter(message).count() >= 3 {
         score += 1;
     }
-    if message.as_bytes().windows(3).any(|window| window == [96, 96, 96])
-        || message.chars().count() >= 5000
-    {
+    if message.matches("```").count() >= 2 || message.chars().count() >= 5000 {
         score += 1;
     }
     if signal.is_match(message) {
@@ -126,6 +124,7 @@ pub fn route(input: &Value) -> Result<Value, String> {
     let metadata_items = input
         .get("model_metadata")
         .and_then(Value::as_array)
+        .filter(|items| !items.is_empty())
         .cloned()
         .or_else(|| input.get("installed").and_then(Value::as_array).cloned())
         .unwrap_or_default();
@@ -194,7 +193,8 @@ pub fn route(input: &Value) -> Result<Value, String> {
         ("writing", true) => &["gemma3", "llama3.2", "qwen2.5"],
         ("writing", false) => &["llama3.2", "gemma3", "qwen2.5"],
         ("reasoning", _) => &["gemma3", "qwen2.5", "llama3.2"],
-        _ => &["gemma3", "qwen2.5", "llama3.2"],
+        ("general", true) => &["gemma3", "qwen2.5", "llama3.2"],
+        _ => &["qwen2.5", "llama3.2", "gemma3"],
     };
     let mut ordered: Vec<String> = Vec::new();
     for preferred in preferences {
