@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Compare the advanced Rust router with the Python reference from PR #79.
+
+The reference implementation is executed in a separate process with its own
+PYTHONPATH so the two ai_gateway.router modules cannot shadow each other.
+Only synthetic fixture messages are sent to either implementation.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+REFERENCE_PROGRAM = r"""
+import json
+import sys
+from ai_gateway.router import select_model
+
+cases = json.load(sys.stdin)
+results = []
+for case in cases:
+    data = case["input"]
+    routing = select_model(
+        data["message"],
+        data["installed"],
+        data.get("overrides"),
+        task=data.get("task_override"),
+        model_metadata=data.get("model_metadata"),
+    )
+    results.append({
+        "task": routing.task,
+        "complexity": routing.complexity,
+        "model": routing.model,
+        "fallback": routing.fallback,
+        "reason": routing.reason,
+        "candidates": list(routing.candidates),
+    })
+json.dump(results, sys.stdout, ensure_ascii=False)
+"""
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--python-reference", required=True, type=Path)
+    parser.add_argument(
+        "--cases",
+        type=Path,
+        default=Path("contracts/fixtures/router-differential-cases.json"),
+    )
+    args = parser.parse_args()
+
+    reference = args.python_reference.resolve()
+    cases_path = args.cases.resolve()
+    cases = json.loads(cases_path.read_text(encoding="utf-8"))["cases"]
+    inputs = [case["input"] for case in cases]
+
+    env = os.environ.copy()
+    reference_paths = [
+        str(reference / "packages"),
+        str(reference / "apps" / "api"),
+    ]
+    env["PYTHONPATH"] = os.pathsep.join(reference_paths)
+    python = subprocess.run(
+        [sys.executable, "-c", REFERENCE_PROGRAM],
+        input=json.dumps(inputs, ensure_ascii=False),
+        text=True,
+        capture_output=True,
+        cwd=reference,
+        env=env,
+        check=False,
+    )
+    if python.returncode:
+        print("Python reference execution failed:", file=sys.stderr)
+        print(python.stderr, file=sys.stderr)
+        return python.returncode
+
+    try:
+        import nexaro_router_native
+    except ImportError as exc:
+        print(f"Rust PyO3 extension unavailable: {exc}", file=sys.stderr)
+        return 2
+
+    expected: list[dict[str, Any]] = json.loads(python.stdout)
+    mismatches = []
+    for case, python_result in zip(cases, expected, strict=True):
+        rust_result = json.loads(
+            nexaro_router_native.route_advanced_json(
+                json.dumps(case["input"], ensure_ascii=False)
+            )
+        )
+        if rust_result != python_result:
+            mismatches.append({
+                "name": case["name"],
+                "python": python_result,
+                "rust": rust_result,
+            })
+
+    if mismatches:
+        print(json.dumps(mismatches, ensure_ascii=False, indent=2), file=sys.stderr)
+        print(
+            f"FAILED: {len(mismatches)}/{len(cases)} differential cases differ",
+            file=sys.stderr,
+        )
+        return 1
+
+    print(f"PASS: {len(cases)} advanced Python/Rust differential cases")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
