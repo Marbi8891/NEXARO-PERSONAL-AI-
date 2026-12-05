@@ -11,7 +11,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from ai_gateway.breaker import CircuitBreaker
+from ai_gateway.breaker import BreakerFactory, CircuitBreaker, CircuitBreakerProtocol
 from ai_gateway.errors import (
     ModelNotAvailableError,
     PolicyError,
@@ -55,6 +55,7 @@ class Gateway:
         usage: UsageStore | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         clock: Callable[[], float] = time.monotonic,
+        breaker_factory: BreakerFactory = CircuitBreaker,
     ) -> None:
         policy = policy or GatewayPolicy()
         if not routes:
@@ -75,8 +76,8 @@ class Gateway:
         self._prices = prices or {}
         self._usage = usage
         self._sleep = sleep
-        self._breakers = {
-            name: CircuitBreaker(policy.breaker_threshold, policy.breaker_cooldown_seconds, clock)
+        self._breakers: dict[str, CircuitBreakerProtocol] = {
+            name: breaker_factory(policy.breaker_threshold, policy.breaker_cooldown_seconds, clock)
             for name in providers
         }
 
