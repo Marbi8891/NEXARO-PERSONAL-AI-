@@ -1,8 +1,7 @@
 """Cross-language compatibility tests for the Rust and Python AI Gateway DTOs."""
 
-from pathlib import Path
-
 from ai_gateway.schemas import CompletionRequest
+from pathlib import Path
 
 
 FIXTURE = (
