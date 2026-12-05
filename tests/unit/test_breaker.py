@@ -107,6 +107,30 @@ def make(*providers: Flaky, clock: Clock) -> Gateway:
     )
 
 
+
+def test_gateway_uses_injected_breaker_factory_for_each_provider() -> None:
+    clock = Clock()
+    first, second = Flaky("a", down=False), Flaky("b", down=False)
+    created: list[tuple[int, float, Clock]] = []
+
+    def factory(threshold: int, cooldown: float, supplied_clock: Clock) -> CircuitBreaker:
+        created.append((threshold, cooldown, supplied_clock))
+        return CircuitBreaker(threshold, cooldown, supplied_clock)
+
+    gateway = Gateway(
+        {"a": first, "b": second},
+        [Route("a", "model-a"), Route("b", "model-b")],
+        GatewayPolicy(max_retries=0, breaker_threshold=3, breaker_cooldown_seconds=12.0),
+        clock=clock,
+        breaker_factory=factory,
+    )
+
+    assert set(gateway._breakers) == {"a", "b"}
+    assert gateway._breakers["a"] is not gateway._breakers["b"]
+    assert created == [(3, 12.0, clock), (3, 12.0, clock)]
+    assert asyncio.run(gateway.describe())[0]["circuit"] == "closed"
+
+
 REQUEST = CompletionRequest(model="x", messages=[ChatMessage(role="user", content="hola")])
 
 
