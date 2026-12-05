@@ -242,6 +242,52 @@ def test_other_provider_errors_are_not_retried_nor_counted(tmp_path: Path) -> No
     assert asyncio.run(gateway.describe())[0]["circuit"] == "closed"
 
 
+
+def test_non_availability_error_abandons_a_half_open_probe() -> None:
+    clock = Clock()
+    provider = Flaky("a", down=True, error=ProviderError)
+    gateway = make(provider, clock=clock)
+    breaker = gateway._breakers["a"]
+    breaker.failure()
+    clock.now += 31
+
+    with pytest.raises(ProviderError):
+        asyncio.run(gateway.complete(REQUEST))
+
+    assert breaker.state == "open"
+    assert not breaker.allow()
+
+
+def test_cancelled_half_open_request_releases_probe_and_restarts_cooldown() -> None:
+    clock = Clock()
+    started = asyncio.Event()
+
+    class BlockingProvider(Flaky):
+        async def complete(self, request: CompletionRequest) -> CompletionResult:
+            self.calls += 1
+            started.set()
+            await asyncio.Event().wait()
+            return CompletionResult(content="unreachable", model=request.model, provider=self.name)
+
+    provider = BlockingProvider("a", down=False)
+    gateway = make(provider, clock=clock)
+    breaker = gateway._breakers["a"]
+    breaker.failure()
+    clock.now += 31
+
+    async def cancel_request() -> None:
+        task = asyncio.create_task(gateway.complete(REQUEST))
+        await started.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+
+    asyncio.run(cancel_request())
+
+    assert breaker.state == "open"
+    assert not breaker.allow()
+
+
 def test_exhausted_cloud_budget_does_not_spend_the_half_open_probe(tmp_path: Path) -> None:
     clock = Clock()
     cloud = Flaky("bedrock", down=True)
