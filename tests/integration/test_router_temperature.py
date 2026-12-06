@@ -115,6 +115,29 @@ def test_uninstalled_model_is_not_chosen_in_the_next_turn(
     assert provider.requests[-1].model == "qwen2.5:3b"
 
 
+def test_reinstalled_specialist_is_chosen_again(logged_in: Factory, provider: RouterFake) -> None:
+    alice = logged_in("alice@example.com")
+    first = chat(alice, "Depura este script de Python", model="router").json()
+    provider.installed = ["qwen2.5:3b"]
+    chat(alice, "Y ahora otro script", conversation_id=first["conversation_id"])
+    provider.installed = ["qwen2.5:3b", "qwen2.5-coder:3b"]
+    again = chat(alice, "Depura otra función en Python", conversation_id=first["conversation_id"])
+    assert again.json()["routing"]["model"] == "qwen2.5-coder:3b"
+
+
+def test_conversation_started_in_general_can_move_to_the_code_model(
+    logged_in: Factory, provider: RouterFake
+) -> None:
+    alice = logged_in("alice@example.com")
+    first = chat(alice, "¿Qué tal estás?", model="router").json()
+    assert first["routing"]["model"] == "qwen2.5:3b"
+    code = chat(alice, "Depura este script", conversation_id=first["conversation_id"]).json()
+    assert code["routing"]["task"] == "coding"
+    assert code["routing"]["model"] == "qwen2.5-coder:3b"
+    assert code["routing"]["switched"] is True
+    assert provider.requests[-1].model == "qwen2.5-coder:3b"
+
+
 def test_explicit_model_choice_is_never_routed(logged_in: Factory, provider: RouterFake) -> None:
     alice = logged_in("alice@example.com")
     first = chat(alice, "Depura este script de Python", model="router").json()
