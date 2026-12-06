@@ -694,7 +694,8 @@ export async function chatView({ container, params, shell }) {
     if (sources && !failure) addSources(pending, sources);
     if (routing && started) {
       const task = TASK_NAMES[routing.task] ?? routing.task;
-      addNote(pending, routing.fallback ? `Según la tarea (${task}): sin modelo preferido instalado, respondió ${routing.model}.` : `Según la tarea (${task}): respondió ${routing.model}.`);
+      if (routing.pinned) addNote(pending, `Modelo fijado en esta conversación: respondió ${routing.model}.`);
+      else addNote(pending, routing.fallback ? `Según la tarea (${task}): sin modelo preferido instalado, respondió ${routing.model}.` : `Según la tarea (${task}): respondió ${routing.model}.`);
     }
     if (live.text) addCopy(pending, () => live.text);
     const link = firstUrl(text);

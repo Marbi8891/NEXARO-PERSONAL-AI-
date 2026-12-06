@@ -52,12 +52,51 @@ def test_router_picks_an_installed_model_and_reports_it(
         "fallback": False,
         "reason": "Modelo instalado preferido para esta tarea.",
     }
-    # La conversación recuerda «router», no el modelo concreto: el siguiente turno vuelve a elegir.
+    # La conversación guarda «router»; el modelo elegido en el primer turno se mantiene en los
+    # siguientes (ADR-0047): cambiar de modelo invalidaría la caché de prompt del proveedor.
     conversation_id = body["conversation_id"]
     stored = alice.get(f"/api/conversations/{conversation_id}").json()["conversation"]
     assert stored["model"] == "router"
     follow = chat(alice, "¿Qué tal estás?", conversation_id=conversation_id).json()
-    assert follow["routing"]["task"] == "general"
+    assert follow["routing"]["task"] == "general"  # la tarea se sigue clasificando
+    assert follow["routing"]["model"] == "qwen2.5-coder:3b"
+    assert follow["routing"]["pinned"] is True
+    assert provider.requests[-1].model == "qwen2.5-coder:3b"
+    # Una conversación nueva vuelve a elegir según su primer mensaje.
+    fresh = chat(alice, "¿Qué tal estás?", model="router").json()
+    assert fresh["routing"]["model"] == "qwen2.5:3b"
+    assert "pinned" not in fresh["routing"]
+    assert provider.requests[-1].model == "qwen2.5:3b"
+
+
+def test_pinned_model_is_replaced_when_it_is_no_longer_installed(
+    logged_in: Factory, provider: ListingFake
+) -> None:
+    alice = logged_in("alice@example.com")
+    first = chat(alice, "Depura este script de Python", model="router").json()
+    assert first["routing"]["model"] == "qwen2.5-coder:3b"
+    provider.installed = ["qwen2.5:3b"]  # el modelo fijado se desinstala
+    follow = chat(alice, "Y ahora otro error", conversation_id=first["conversation_id"]).json()
+    assert follow["routing"]["model"] == "qwen2.5:3b"
+    assert "pinned" not in follow["routing"]
+    provider.installed = [
+        "qwen2.5:3b",
+        "qwen2.5-coder:3b",
+    ]  # vuelve a estar, pero ya se eligió otro
+    again = chat(alice, "Depura otra cosa", conversation_id=first["conversation_id"]).json()
+    assert again["routing"]["model"] == "qwen2.5:3b"
+    assert again["routing"]["pinned"] is True
+
+
+def test_explicit_model_choice_is_never_overridden_by_a_pin(
+    logged_in: Factory, provider: ListingFake
+) -> None:
+    alice = logged_in("alice@example.com")
+    first = chat(alice, "Depura este script de Python", model="router").json()
+    follow = chat(
+        alice, "hola", conversation_id=first["conversation_id"], model="qwen2.5:3b"
+    ).json()
+    assert "routing" not in follow
     assert provider.requests[-1].model == "qwen2.5:3b"
 
 
