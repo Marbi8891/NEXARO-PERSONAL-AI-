@@ -76,7 +76,12 @@ fn patterns() -> &'static [(Task, Regex)] {
             ),
             (
                 Task::Coding,
-                r"\x60{3}|\b(code|c[oó]digo|coding|program(?:a|ar|aci[oó]n|ming)?|python|javascript|typescript|java|sql|html|css|bug|debug|depura(?:r)?|traceback|script|funci[oó]n|function|api|regex|terminal|powershell|docker|git|linux)\b",
+                concat!(
+                    r"\x60{3}|\b(code|c[oó]digo|coding|program(?:a|ar|aci[oó]n|ming)?|",
+                    r"python|javascript|typescript|java|sql|html|css|bug|debug|depura(?:r)?|",
+                    r"traceback|script|funci[oó]n|function|api|regex|terminal|powershell|",
+                    r"docker|git|linux|refactor(?:iza|ing)?|implementa(?:r)?|algoritmo)\b"
+                ),
             ),
             (
                 Task::Data,
@@ -105,7 +110,12 @@ fn patterns() -> &'static [(Task, Regex)] {
             ),
             (
                 Task::Reasoning,
-                r"\b(analy[sz]e|analysis|anali[zc]a(?:r)?|an[aá]lisis|compar(?:e|a|ar)|eval[uú]a(?:r)?|evaluate|razona(?:r|miento)?|reason|estrategia|strategy|arquitectura|architecture|trade-?offs|pros y contras|pros and cons|decisi[oó]n|decision|investiga(?:r)?|research)\b",
+                concat!(
+                    r"\b(analy[sz]e|analysis|anali[zc]a(?:r)?|an[aá]lisis|compar(?:e|a|ar)|",
+                    r"eval[uú]a(?:r)?|evaluate|razona(?:r|miento)?|reason|estrategia|strategy|",
+                    r"arquitectura|architecture|trade-?offs|pros y contras|pros and cons|",
+                    r"decisi[oó]n|decision|planifica(?:r)?|valora(?:r)?)\b"
+                ),
             ),
         ]
         .into_iter()
