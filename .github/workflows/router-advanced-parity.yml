@@ -1,0 +1,49 @@
+name: Advanced Python Rust Router Parity
+
+on:
+  pull_request:
+    paths:
+      - "crates/nexaro-router/**"
+      - "bindings/python-router/**"
+      - "scripts/router_differential.py"
+      - "contracts/fixtures/router-differential-cases.json"
+      - ".github/workflows/router-advanced-parity.yml"
+  push:
+    branches: ["test/**", "feat/**"]
+    paths:
+      - "crates/nexaro-router/**"
+      - "bindings/python-router/**"
+      - "scripts/router_differential.py"
+      - "contracts/fixtures/router-differential-cases.json"
+      - ".github/workflows/router-advanced-parity.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  differential:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Checkout Python reference from PR #79
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # Fixed reference revision (head of PR #79 audited on 2026-12-06). A moving
+          # branch would change the expected results without any change in this PR.
+          # Update deliberately when the reconciled Python router is pinned (PR #117).
+          ref: a50a8cec4db8f66ba6fdcf07e848b040963d1c02
+          path: python-reference
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Install project test dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/python -m pip install -r requirements/dev.txt "maturin>=1.9.4,<2.0"
+      - name: Build optional Rust extension
+        run: |
+          source .venv/bin/activate
+          maturin develop --release --manifest-path bindings/python-router/Cargo.toml
+      - name: Compare advanced Python and Rust decisions
+        run: |
+          .venv/bin/python scripts/router_differential.py --python-reference python-reference --random 5000
