@@ -10,8 +10,8 @@ from fastapi import APIRouter, HTTPException, Request
 from nexaro_api.deps import Ctx, CurrentUser, client_ip, validate_origin
 from nexaro_core.audit import record_event
 from products.agent_runtime.workspaces import workspace_for_project
-from products.personal_ai.projects import ProjectNotFoundError
 from products.personal_ai import projects as project_store
+from products.personal_ai.projects import ProjectNotFoundError
 
 router = APIRouter(prefix="/api/projects", tags=["agent-runtime"])
 
