@@ -169,6 +169,7 @@ class PersonalAIService:
         input_max_chars: int = 32_000,
         attachment_max_chars: int = 12_000,
         router_overrides: Mapping[str, str] | None = None,
+        router_engine: str = "python",
     ) -> None:
         self._database = database
         self._provider = provider
@@ -178,6 +179,7 @@ class PersonalAIService:
         self._input_max_chars = input_max_chars
         self._attachment_max_chars = attachment_max_chars
         self._router_overrides = dict(router_overrides or {})
+        self._router_engine = router_engine
 
     @property
     def model(self) -> str:
@@ -186,6 +188,10 @@ class PersonalAIService:
     @property
     def router_overrides(self) -> dict[str, str]:
         return dict(self._router_overrides)
+
+    @property
+    def router_engine(self) -> str:
+        return self._router_engine
 
     async def chat(
         self,
@@ -327,6 +333,11 @@ class PersonalAIService:
         info: dict[str, Any] = await lister() if lister is not None else {}
         installed = info.get("models", []) if info.get("available") else []
         routing = select_model(message, installed, self._router_overrides)
+        if self._router_engine == "rust_shadow":
+            # Shadow nunca decide la petición: compara Rust y registra solo el resultado.
+            from ai_gateway.rust_router import shadow_compare
+
+            shadow_compare(routing, message, installed, self._router_overrides)
         return routing.model, routing.to_dict(self._model)
 
     def _build_request(

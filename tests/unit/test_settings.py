@@ -96,3 +96,16 @@ def test_unknown_or_empty_provider_order_is_rejected() -> None:
         Settings(ai_provider_order=())
     with pytest.raises(ValidationError, match="SAGEMAKER_ENDPOINT"):
         Settings(**{**CLOUD, "ai_provider_order": ("sagemaker",)})
+
+
+def test_rust_router_engine_defaults_to_python_and_accepts_shadow(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert Settings().router_engine == "python"
+    monkeypatch.setenv("NEXARO_ROUTER_ENGINE", "rust_shadow")
+    assert Settings().router_engine == "rust_shadow"
+
+
+def test_rust_router_engine_rejects_unsupported_modes() -> None:
+    with pytest.raises(ValidationError, match="router_engine"):
+        Settings(router_engine="rust")

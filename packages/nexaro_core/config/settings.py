@@ -42,6 +42,10 @@ class Settings(BaseSettings):
     router_model_writing: str = Field(default="", alias="NEXARO_ROUTER_MODEL_WRITING")
     router_model_reasoning: str = Field(default="", alias="NEXARO_ROUTER_MODEL_REASONING")
     router_model_general: str = Field(default="", alias="NEXARO_ROUTER_MODEL_GENERAL")
+    # Shadow ejecuta también Rust, compara los resultados y conserva siempre la decisión Python.
+    router_engine: Literal["python", "rust_shadow"] = Field(
+        default="python", alias="NEXARO_ROUTER_ENGINE"
+    )
     # Fábrica de software (ADR-0036): valores iniciales de un encargo nuevo; cada encargo guarda
     # los suyos. IVA: tipo general vigente en España, 21 % (Ley 37/1992, art. 90.Uno; consultado
     # el 2026-11-29). VERIFY si cambia o si el servicio tiene otro tipo o exención.
