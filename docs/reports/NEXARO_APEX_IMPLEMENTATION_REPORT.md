@@ -171,7 +171,7 @@ detalles están en ADR-0051 y `docs/security/AGENT_EXECUTOR.md`:
   - suite completa: 1447 pasados;
   - contenedores reales: 6 de 6 comprobaciones de la atestación en verde y todos los intentos
     de escape denegados;
-  - Docker Desktop: VERIFY.
+  - Docker Desktop del usuario: Landlock ABI 7 (comprobado el 2026-12-07).
 
 ## 8. M4: Rust Core
 
@@ -241,7 +241,7 @@ eventos de auditoría de M1 y M2 sí quedan registrados en la tabla de auditorí
 | Aprobaciones en servidor (R2) | Implementada y probada | #133; 36 tests; CI verde; SQLite y PostgreSQL |
 | Interfaz de aprobaciones | Pendiente | Solo API |
 | Ejecución acotada (R3) | Implementada y probada | #134; 26 tests |
-| Sandbox de privilegios, red y FS (opción B) | Implementada y probada | #136; contenedores reales; VERIFY en Docker Desktop (Landlock en WSL2) |
+| Sandbox de privilegios, red y FS (opción B) | Implementada y probada | #136; contenedores reales; Landlock ABI 7 en el Docker Desktop del usuario |
 | Ejecución `python.run` / `python.unittest` | Implementada y probada | #136; desactivada por defecto; aprobación por operación |
 | Otras herramientas mutadoras (git, build, red) | Pendiente | Sin operación tipada todavía |
 | Consumo de aprobaciones por herramientas | Implementada y probada | #136 |
