@@ -87,6 +87,7 @@ La documentación de la aplicación está centralizada en [docs/README.md](docs/
 - [Arquitectura](ARCHITECTURE.md)
 - [API](API.md)
 - [Desarrollo](DEVELOPMENT.md)
+- [Política de sprints](docs/development/SPRINT_POLICY.md) · [Registro de sprints](docs/development/SPRINT_LOG.md)
 - [Despliegue y operación](docs/OPERATIONS.md) · [Despliegue](DEPLOYMENT.md)
 - [Copias de seguridad y restauración](BACKUP_RESTORE.md)
 - [Acceso remoto privado](REMOTE_ACCESS.md)
