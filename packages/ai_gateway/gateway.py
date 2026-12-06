@@ -484,6 +484,10 @@ class Gateway:
         if result is not None and result.metrics is not None:
             fields["load_ms"] = result.metrics.load_ms
             fields["output_tokens"] = result.output_tokens
+            # Solo números: sirven para ver si la caché de prompt se reutilizó (sin texto).
+            fields["prompt_tokens"] = result.metrics.prompt_tokens
+            fields["prompt_cached_tokens"] = result.metrics.prompt_cached_tokens
+            fields["prompt_eval_ms"] = result.metrics.prompt_eval_ms
         level = logging.WARNING if status == "error" else logging.INFO
         logger.log(
             level,

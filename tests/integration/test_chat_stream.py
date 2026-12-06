@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 from collections.abc import AsyncIterator, Callable
 from itertools import pairwise
 from typing import Any
@@ -268,7 +269,10 @@ def test_classify_query(message: str, kind: str) -> None:
 
 
 def test_real_gateway_streams_from_ollama_and_records_inference_metrics(
-    settings: Settings, database: Database, add_user: Callable[..., str]
+    settings: Settings,
+    database: Database,
+    add_user: Callable[..., str],
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     from tests.conftest import login
 
@@ -284,6 +288,7 @@ def test_real_gateway_streams_from_ollama_and_records_inference_metrics(
             "eval_duration": 1_000_000_000,
             "total_duration": 4_000_000_000,
             "prompt_eval_count": 30,
+            "prompt_eval_cached_count": 24,
             "eval_count": 10,
         },
     ]
@@ -308,14 +313,20 @@ def test_real_gateway_streams_from_ollama_and_records_inference_metrics(
     with TestClient(create_app(settings, chat_provider=gateway)) as client:
         add_user("a@example.com")
         assert login(client, "a@example.com").status_code == 200
-        events = events_of(
-            client.post("/api/chat/stream", json={"message": "hola"}, headers=HEADERS)
-        )
+        with caplog.at_level(logging.INFO, logger="nexaro.chat"):
+            events = events_of(
+                client.post("/api/chat/stream", json={"message": "hola"}, headers=HEADERS)
+            )
 
+    chat_logs = [r.getMessage() for r in caplog.records if r.name == "nexaro.chat"]
+    assert any("prompt_tokens=30 prompt_cached_tokens=24" in line for line in chat_logs)
+    assert not any("hola" in line for line in chat_logs)  # nunca el texto del usuario
     assert [e["event"] for e in events] == ["start", "token", "token", "done"]
     metrics = events[-1]["metrics"]
     assert metrics["load_ms"] == 2500.0 and metrics["tokens"] == 10
     assert metrics["ttft_ms"] is not None
+    # Diagnóstico de caché: cuántos tokens del prompt se reutilizaron (solo números).
+    assert metrics["prompt_tokens"] == 30 and metrics["prompt_cached_tokens"] == 24
     sent = seen[0]
     assert sent["stream"] is True and sent["keep_alive"] == "30m"
     assert sent["options"]["num_ctx"] == 4096
