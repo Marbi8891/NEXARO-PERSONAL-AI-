@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "_comment": "Reglas de NEXARO Router (ADR-0049). Fuente única para Python (ai_gateway.router) y Rust (crates/nexaro-router). Cada señal es un fragmento de expresión regular que ambos motores entienden; se busca como palabra completa (sin letras, dígitos ni _ a los lados) salvo que lleve \"bare\": true. Cada término distinto encontrado suma el peso de su señal. Peso 3: término inequívoco del tema; peso 1: término que también aparece en otros temas.",
+  "tasks": ["cybersecurity", "coding", "data", "science", "research", "writing", "reasoning", "general"],
+  "signals": {
+    "cybersecurity": [
+      {"pattern": "ciberseguridad|cybersecurity|pentest(?:ing|er)?|red team|blue team|vulnerabilidad(?:es)?|vulnerabilit(?:y|ies)|exploits?|explotar una vulnerabilidad|sql ?injection|inyecci[oó]n (?:sql|de sql|de comandos)|sqli|xss|csrf|ssrf|malware|ransomware|phishing|forense digital|forensics|osint|nmap|wireshark|metasploit|burp suite|owasp|cve-\\d{4}-\\d+|hardening|escalada de privilegios|privilege escalation|firewall|ciberataques?", "weight": 3},
+      {"pattern": "inyecci[oó]n|injection|seguridad|security|cifrado|encryption|contrase[nñ]as?|passwords?|puertos?|ataques?|attacks?|autenticaci[oó]n|authentication", "weight": 1}
+    ],
+    "coding": [
+      {"pattern": "```", "weight": 3, "bare": true},
+      {"pattern": "c[oó]digo|code|coding|programa(?:r|ci[oó]n)|programming|python|javascript|typescript|java|rust|golang|kotlin|php|html|css|traceback|stack ?trace|scripts?|regex|refactori[zc]a(?:r|ci[oó]n)?|refactor(?:ing)?|depura(?:r)?|debug(?:ging)?|git|dockerfile|docker|powershell|bash|fastapi|django|flask|react|endpoints?|pytest|unittest|tests? unitarios?|unit tests?|inyecci[oó]n de dependencias|dependency injection|type hints?|compila(?:r|ci[oó]n)", "weight": 3},
+      {"pattern": "funci[oó]n|function|api|bugs?|errores?|terminal|linux|implementa(?:r)?|algoritmos?|variables?|bucles?|loops?|arrays?|listas?|tuplas?|diccionarios?|json|sql|clases?|m[eé]todos?", "weight": 1}
+    ],
+    "data": [
+      {"pattern": "csv|excel|spreadsheet|hojas? de c[aá]lculo|datasets?|dataframes?|pandas|numpy|matplotlib|power bi|tableau|sql|consultas? sql|bases? de datos|databases?|tablas? din[aá]micas?|pivot tables?|estad[ií]sticas?|regresi[oó]n|correlaci[oó]n|kpis?|etl", "weight": 3},
+      {"pattern": "datos|data|gr[aá]ficas?|gr[aá]ficos?|visualizaci[oó]n|dashboards?|mediana|promedio|porcentajes?|tablas?", "weight": 1}
+    ],
+    "science": [
+      {"pattern": "matem[aá]ticas?|mathematics|math|[aá]lgebra|c[aá]lculo diferencial|c[aá]lculo integral|derivadas?|deriva(?:r)?|integral(?:es)?|ecuaci[oó]n(?:es)?|equations?|teoremas?|theorems?|f[ií]sica|physics|qu[ií]mica|chemistry|biolog[ií]a|biology|relatividad|relativity|cu[aá]ntica|quantum|probabilidad(?:es)?|probability|demostraci[oó]n|demuestra|vectores|matrices", "weight": 3},
+      {"pattern": "f\\(x\\)", "weight": 3, "bare": true},
+      {"pattern": "c[aá]lculo|calcula(?:r)?|f[oó]rmulas?|ciencias?|cient[ií]fic[oa]s?|n[uú]meros?|ra[ií]z|potencias?", "weight": 1}
+    ],
+    "research": [
+      {"pattern": "investiga(?:r|ci[oó]n)?|research|estado del arte|state of the art|bibliograf[ií]a|revisi[oó]n bibliogr[aá]fica|literature review|papers?|art[ií]culos? cient[ií]ficos?|fuentes (?:fiables|acad[eé]micas)|referencias bibliogr[aá]ficas", "weight": 3},
+      {"pattern": "fuentes|sources|estudios?|documentaci[oó]n|documenta(?:r)?|referencias", "weight": 1}
+    ],
+    "writing": [
+      {"pattern": "redact[ae]|redactar|write|rewrite|reescribe|reescribir|escribe (?:un|una|el|la) (?:correo|email|carta|art[ií]culo|texto|ensayo|post|mensaje|resumen)|borrador|draft|correo(?: electr[oó]nico)?|emails?|cartas?|letters?|ensayos?|essays?|resume|res[uú]meme|resumen|resumir|summary|summarize|traduce|traducir|traducci[oó]n|translate|corrige (?:el|este|mi) texto|ortograf[ií]a|gram[aá]tica|proofread|tono|tone|parafrasea(?:r)?|carta de presentaci[oó]n|cover letter", "weight": 3},
+      {"pattern": "textos?|p[aá]rrafos?|frases?|art[ií]culos?|articles?|posts?|mensajes?|palabras", "weight": 1}
+    ],
+    "reasoning": [
+      {"pattern": "razona(?:r|miento)?|reasoning|estrategias?|strategy|arquitectura|architecture|trade-?offs?|pros y contras|pros and cons|planifica(?:r|ci[oó]n)?|toma de decisiones|paso a paso|step by step|l[oó]gica|acertijos?|puzzles?|ventajas y desventajas|(?:eval[uú]a|compara|analiza) (?:las )?(?:opciones|alternativas)", "weight": 3},
+      {"pattern": "analiza(?:r)?|an[aá]lisis|analysis|analy[sz]e|compara(?:r)?|compare|eval[uú]a(?:r)?|evaluate|ventajas|desventajas|decisi[oó]n|decision|decide|por qu[eé]|why", "weight": 1}
+    ]
+  },
+  "levels": {"specialist": 1.0, "capable": 0.6, "limited": 0.1},
+  "catalog": {
+    "_comment": "Capacidades DECLARADAS por cada fabricante en su ficha de modelo, por familia (nombre sin etiqueta). No son medidas: lo medido (contexto que informa Ollama, si está cargado, velocidad observada, fallos) se añade en ejecución. Una familia que no está aquí se trata como generalista «capable» y se marca como no declarada.",
+    "qwen2.5": {"default": "capable", "specialties": {}, "multimodal": false, "reasoning_trace": false, "context_window": 32768, "source": "Qwen2.5 model card (Alibaba): modelo generalista multilingüe"},
+    "qwen2.5-coder": {"default": "limited", "specialties": {"coding": "specialist", "data": "capable"}, "multimodal": false, "reasoning_trace": false, "context_window": 32768, "source": "Qwen2.5-Coder model card (Alibaba): especializado en código; degradación medida en conversación general el 2026-12-06 (ADR-0047 B1)"},
+    "llama3.2": {"default": "capable", "specialties": {}, "multimodal": false, "reasoning_trace": false, "context_window": 131072, "source": "Llama 3.2 model card (Meta): diálogo multilingüe, resumen y recuperación"},
+    "gemma3": {"default": "capable", "specialties": {}, "multimodal": true, "reasoning_trace": false, "context_window": 131072, "source": "Gemma 3 model card (Google): generalista multimodal (texto e imagen) a partir de 4B"},
+    "deepseek-r1": {"default": "capable", "specialties": {"reasoning": "specialist", "science": "specialist"}, "multimodal": false, "reasoning_trace": true, "context_window": 131072, "source": "DeepSeek-R1 model card: modelo de razonamiento que genera una traza de pensamiento antes de responder"},
+    "deepseek-coder": {"default": "limited", "specialties": {"coding": "specialist"}, "multimodal": false, "reasoning_trace": false, "context_window": 16384, "source": "DeepSeek-Coder model card: especializado en código"},
+    "codellama": {"default": "limited", "specialties": {"coding": "specialist"}, "multimodal": false, "reasoning_trace": false, "context_window": 16384, "source": "Code Llama model card (Meta): especializado en código"}
+  },
+  "defaults": {
+    "weights": {"topic": 1.0, "quality": 0.5, "latency": 0.2, "memory": 0.05, "cost": 0.1, "switch": 0.2},
+    "confidence_threshold": 0.5,
+    "mixed_ratio": 0.5,
+    "mixed_min_score": 2,
+    "secondary_share": 0.3,
+    "ambiguous_share": 0.5,
+    "max_params_b": 8.0,
+    "max_fallbacks": 2
+  }
+}
