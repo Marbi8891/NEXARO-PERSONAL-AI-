@@ -22,7 +22,7 @@ def _workspace_key(owner_user_id: str, project_id: str) -> str:
         raise ValueError("Se requiere propietario y proyecto")
     if len(owner) > _MAX_ID_LENGTH or len(project) > _MAX_ID_LENGTH:
         raise ValueError("Identificador de propietario o proyecto demasiado largo")
-    return hashlib.sha256(f"{owner}\\0{project}".encode("utf-8")).hexdigest()
+    return hashlib.sha256(f"{owner}\0{project}".encode("utf-8")).hexdigest()
 
 
 def workspace_for_project(workspace_root: Path, owner_user_id: str, project_id: str) -> Path:
