@@ -13,10 +13,10 @@ No existe todavía un modo `rust` de producción. La configuración lo rechaza d
 
 ## Comportamiento del modo sombra
 
-- Se ejecuta cuando el usuario selecciona el router (`model=router`), tanto en chat normal como en streaming, porque ambos flujos usan `PersonalAIService._resolve_model`.
-- Si la extensión PyO3 no está disponible, Python continúa y se registra `router_shadow_unavailable`.
+- Se ejecuta cuando el usuario selecciona el router (`model=router`): en chat normal y en streaming (`PersonalAIService._resolve_model`) y en las experiencias con tarea fija, como Writing (`nexaro_api.assist._route`). Ambos llaman a `ai_gateway.rust_router.shadow_compare`.
+- Si la extensión PyO3 no está disponible, Python continúa y se registra `router_shadow_unavailable` **una vez por proceso**, no en cada petición. La imagen Docker no incluye la extensión: en el contenedor este modo solo produce ese aviso.
 - Si Rust falla, Python continúa y se registra únicamente el tipo de error.
-- Se comparan tarea, modelo, motivo y estado de fallback.
+- Se comparan tarea, modelo, motivo y estado de fallback. Una discrepancia registra los campos que difieren y la categoría de tarea de Python: `router_shadow_mismatch fields=model python_task=coding`.
 - Los logs no incluyen prompts, mensajes, datos personales ni identificadores.
 - El gateway, los proveedores, las políticas, los límites, los reintentos y los fallbacks permanecen en Python.
 

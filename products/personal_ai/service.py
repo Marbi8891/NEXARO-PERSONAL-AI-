@@ -189,6 +189,10 @@ class PersonalAIService:
     def router_overrides(self) -> dict[str, str]:
         return dict(self._router_overrides)
 
+    @property
+    def router_engine(self) -> str:
+        return self._router_engine
+
     async def chat(
         self,
         user_id: str,
@@ -330,35 +334,10 @@ class PersonalAIService:
         installed = info.get("models", []) if info.get("available") else []
         routing = select_model(message, installed, self._router_overrides)
         if self._router_engine == "rust_shadow":
-            # Shadow nunca decide la petición: compara Rust y registra solo el resultado,
-            # sin prompts, mensajes, identificadores ni datos de usuario.
-            from ai_gateway.rust_router import (
-                native_available,
-                select_model_with_optional_rust,
-            )
+            # Shadow nunca decide la petición: compara Rust y registra solo el resultado.
+            from ai_gateway.rust_router import shadow_compare
 
-            if not native_available():
-                logger.warning("router_shadow_unavailable reason=extension_not_loaded")
-            else:
-                try:
-                    rust_routing = select_model_with_optional_rust(
-                        message,
-                        installed,
-                        self._router_overrides,
-                        use_rust=True,
-                    )
-                    matched = (
-                        routing.task == rust_routing.task
-                        and routing.model == rust_routing.model
-                        and routing.reason == rust_routing.reason
-                        and routing.fallback == rust_routing.fallback
-                    )
-                    logger.info("router_shadow_comparison match=%s", matched)
-                    if not matched:
-                        logger.warning("router_shadow_mismatch")
-                except Exception as exc:
-                    # Un fallo en la ruta sombra no puede afectar a la respuesta Python.
-                    logger.warning("router_shadow_error error_type=%s", type(exc).__name__)
+            shadow_compare(routing, message, installed, self._router_overrides)
         return routing.model, routing.to_dict(self._model)
 
     def _build_request(

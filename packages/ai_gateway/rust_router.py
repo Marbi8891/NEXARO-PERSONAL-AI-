@@ -5,6 +5,7 @@ set use_rust=True to try the native implementation. If the extension is not
 installed or cannot be loaded, the adapter falls back to Python.
 """
 
+import logging
 from collections.abc import Mapping
 from importlib import import_module
 from typing import Any, cast
@@ -12,6 +13,10 @@ from typing import Any, cast
 from ai_gateway.router import Routing, Task, classify_task, select_model
 
 _NATIVE_MODULE = "nexaro_router_native"
+_COMPARED_FIELDS = ("task", "model", "reason", "fallback")
+
+logger = logging.getLogger("nexaro.router.shadow")
+_unavailable_reported = False
 
 
 def _native_module() -> Any | None:
@@ -73,3 +78,44 @@ def select_model_with_optional_rust(
     if result.fallback is not fallback:
         raise ValueError("Native router returned an inconsistent fallback flag")
     return result
+
+
+def shadow_compare(
+    python_routing: Routing,
+    message: str,
+    installed: list[dict[str, Any]],
+    overrides: Mapping[str, str] | None = None,
+    *,
+    task: Task | None = None,
+) -> None:
+    """Run the Rust router beside an existing Python decision and log only the outcome.
+
+    Never changes or raises into the caller's decision. Logs contain the compared field
+    names and the Python task category, never the message, model inventory or user data.
+    A missing extension is reported once per process, not on every request.
+    """
+    global _unavailable_reported
+    if not native_available():
+        if not _unavailable_reported:
+            _unavailable_reported = True
+            logger.warning("router_shadow_unavailable reason=extension_not_loaded")
+        return
+    try:
+        rust_routing = select_model_with_optional_rust(
+            message, installed, overrides, task=task, use_rust=True
+        )
+    except Exception as exc:  # A shadow failure must never affect the Python response.
+        logger.warning("router_shadow_error error_type=%s", type(exc).__name__)
+        return
+    differing = [
+        field
+        for field in _COMPARED_FIELDS
+        if getattr(python_routing, field) != getattr(rust_routing, field)
+    ]
+    logger.info("router_shadow_comparison match=%s", not differing)
+    if differing:
+        logger.warning(
+            "router_shadow_mismatch fields=%s python_task=%s",
+            ",".join(differing),
+            python_routing.task,
+        )
