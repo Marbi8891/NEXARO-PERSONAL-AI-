@@ -161,8 +161,9 @@ export async function chatView({ container, params, shell }) {
   renderTemperature();
   // Preferencias del router (ADR-0049): modelo por temática y respaldo. Locales por usuario; el
   // servidor solo las aplica si el modelo está instalado.
-  let routerPrefs = rememberedRouterPrefs();
-  const routerFallback = h("input", { id: "router-fallback", type: "checkbox", checked: routerPrefs.fallback, onchange: () => saveRouterPrefs() });
+  // Se leen del almacenamiento cada vez (al pintar y al enviar): así valen igual en todas las
+  // pestañas y vistas abiertas, no solo en la que las cambió.
+  const routerFallback = h("input", { id: "router-fallback", type: "checkbox", onchange: () => saveRouterPrefs() });
   const routerRows = h("div", { class: "router-prefs" });
   const routerBox = h("details", { class: "router-box", hidden: true },
     h("summary", {}, "Preferencias del router"),
@@ -173,10 +174,11 @@ export async function chatView({ container, params, shell }) {
   function saveRouterPrefs() {
     const preferences = {};
     for (const select of routerRows.querySelectorAll("select")) if (select.value) preferences[select.name] = select.value;
-    routerPrefs = { preferences, fallback: routerFallback.checked };
-    rememberRouterPrefs(routerPrefs);
+    rememberRouterPrefs({ preferences, fallback: routerFallback.checked });
   }
   function renderRouterPrefs() {
+    const routerPrefs = rememberedRouterPrefs();
+    routerFallback.checked = routerPrefs.fallback;
     const installed = (modelInfo?.models ?? []).map((m) => m.name);
     const tasks = modelInfo?.router?.tasks ?? Object.keys(TASK_NAMES);
     routerRows.replaceChildren(...tasks.map((task) => {
@@ -704,7 +706,7 @@ export async function chatView({ container, params, shell }) {
         documentOrganizationId,
         agent: agentId,
         model: modelPicker.element.hidden ? null : model,
-        router: routerPrefs,
+        router: rememberedRouterPrefs(),
         temperature,
         projectId: project?.id ?? null,
         fileIds,
