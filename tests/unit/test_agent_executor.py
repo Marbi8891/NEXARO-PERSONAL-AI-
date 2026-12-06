@@ -23,6 +23,7 @@ from products.agent_runtime.executor import (
 )
 from products.agent_runtime.process import landlock_abi
 from products.agent_runtime.workspaces import workspace_key
+from tests.agent_sandbox import EXTRA_READ_ONLY, SEARCH_PATH
 
 pytestmark = [
     pytest.mark.skipif(os.name != "posix", reason="solo POSIX"),
@@ -39,6 +40,8 @@ def _config(tmp_path: Path, **kwargs: Any) -> ExecutorConfig:
         workspace_root=root,
         socket_path=tmp_path / "executor.sock",
         peer_uid=os.getuid(),
+        search_path=SEARCH_PATH,
+        extra_read_only=EXTRA_READ_ONLY,
         **kwargs,
     )
 
@@ -140,6 +143,8 @@ def test_foreign_uid_is_rejected(served: Any) -> None:
             workspace_root=config.workspace_root,
             socket_path=config.socket_path,
             peer_uid=os.getuid() + 12345,
+            search_path=SEARCH_PATH,
+            extra_read_only=EXTRA_READ_ONLY,
         ),
     )
     with pytest.raises(executor_client.ExecutorRejected) as excinfo:

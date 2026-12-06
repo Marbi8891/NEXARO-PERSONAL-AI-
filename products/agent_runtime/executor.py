@@ -45,6 +45,8 @@ from products.agent_runtime.executor_client import (
     send_message,
 )
 from products.agent_runtime.process import (
+    SAFE_PATH,
+    SYSTEM_READ_ONLY,
     FsPolicy,
     ProcessLimits,
     ProcessResult,
@@ -72,6 +74,16 @@ class ExecutorConfig:
     max_output_bytes: int = 256 * 1024
     memory_bytes: int = 512 * 1024 * 1024
     max_processes: int = 64
+    # En el contenedor el intérprete está en /usr/local (dentro de SYSTEM_READ_ONLY). Fuera de
+    # él (tests, CI) puede vivir en otro prefijo: hay que declararlo aquí de forma explícita.
+    search_path: str = SAFE_PATH
+    extra_read_only: tuple[str, ...] = ()
+
+    def env(self, home: str, extra: dict[str, str] | None = None) -> dict[str, str]:
+        return safe_env(home, {"PATH": self.search_path, **(extra or {})})
+
+    def fs_policy(self, read_write: str) -> FsPolicy:
+        return FsPolicy(read_write=(read_write,), read_only=SYSTEM_READ_ONLY + self.extra_read_only)
 
     @classmethod
     def from_env(cls) -> ExecutorConfig:
@@ -135,12 +147,14 @@ def _landlock_enforced(config: ExecutorConfig) -> bool:
             result = run_bounded(
                 ["python3", "-c", _PROBE, *targets],
                 cwd=probe,
-                env=safe_env(probe),
+                env=config.env(probe),
                 limits=ProcessLimits(timeout_seconds=10, cpu_seconds=5),
-                fs_policy=FsPolicy(read_write=(probe,)),
+                fs_policy=config.fs_policy(probe),
             )
         except ProcessSpawnError:
             return False
+    if result.exit_code != 0:
+        log.error("sonda de Landlock: exit=%s %s", result.exit_code, result.stderr[-300:])
     return result.exit_code == 0
 
 
@@ -205,9 +219,9 @@ class Executor:
             result = run_bounded(
                 argv,
                 cwd=str(workspace),
-                env=safe_env(str(workspace), {"TMPDIR": str(workspace)}),
+                env=self.config.env(str(workspace), {"TMPDIR": str(workspace)}),
                 limits=limits,
-                fs_policy=FsPolicy(read_write=(str(workspace),)),
+                fs_policy=self.config.fs_policy(str(workspace)),
                 umask=0o007,  # el backend (mismo grupo) debe poder leer lo que se genere
             )
         except ProcessSpawnError:

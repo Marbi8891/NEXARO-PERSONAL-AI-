@@ -92,5 +92,11 @@ Ambas se ven en la atestación.
 | `tests/integration/test_agent_executions_disabled.py` | 1 | Desactivado por defecto: 404 y la aprobación queda intacta |
 | `tests/unit/test_compose_stack.py` | — | El servicio es opcional (perfil `agents`), sin red, con uid 10002 y sin `/data` |
 
+**Intérprete en los tests.** El runner de GitHub (Ubuntu 26.04) no tiene un `python3` dentro de
+`/usr` que el PATH seguro encuentre, así que Landlock denegaba su `exec`: la primera CI de la PR
+falló por eso. La política por defecto no se amplía. Los tests declaran su intérprete y su
+prefijo (`tests/agent_sandbox.py`) con `ExecutorConfig.search_path` y `extra_read_only`. En el
+contenedor no hace falta, porque Python está en `/usr/local`.
+
 Los tests que necesitan Landlock se omiten si el kernel no lo ofrece. En la CI de Linux deben
 ejecutarse (VERIFY en la primera ejecución de la PR).

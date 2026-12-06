@@ -25,6 +25,7 @@ from nexaro_core.config import Settings
 from nexaro_core.database import Database
 from products.agent_runtime.executor import Attestation, Executor, ExecutorConfig, bind
 from products.agent_runtime.process import landlock_abi
+from tests.agent_sandbox import EXTRA_READ_ONLY, SEARCH_PATH
 from tests.conftest import HEADERS, ORIGIN, audit_actions
 
 pytestmark = [
@@ -56,6 +57,8 @@ def executor(settings: Settings) -> Iterator[Executor]:
         workspace_root=settings.workspace_root,
         socket_path=Path(settings.agent_executor_socket),
         peer_uid=os.getuid(),
+        search_path=SEARCH_PATH,
+        extra_read_only=EXTRA_READ_ONLY,
     )
     instance = Executor(config, Attestation({"test": True}))
     server = bind(config.socket_path)

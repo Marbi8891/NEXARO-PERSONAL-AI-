@@ -216,6 +216,8 @@ def test_no_api_module_uses_process_runner() -> None:
     assert offenders == []
 
 
+from tests.agent_sandbox import READ_ONLY, SEARCH_PATH  # noqa: E402
+
 needs_landlock = pytest.mark.skipif(landlock_abi() < 1, reason="el kernel no ofrece Landlock")
 
 
@@ -237,8 +239,8 @@ def test_landlock_confines_the_job_to_its_directory(tmp_path: Path) -> None:
     result = run_bounded(
         ["python3", "-c", code],
         cwd=str(mine),
-        env=safe_env(str(mine)),
-        fs_policy=FsPolicy(read_write=(str(mine),)),
+        env=safe_env(str(mine), {"PATH": SEARCH_PATH}),
+        fs_policy=FsPolicy(read_write=(str(mine),), read_only=READ_ONLY),
         umask=0o007,
     )
     assert result.exit_code == 0, result.stderr
@@ -256,7 +258,7 @@ def test_landlock_job_cannot_signal_its_parent(tmp_path: Path) -> None:
     result = run_bounded(
         ["python3", "-c", code],
         cwd=str(tmp_path),
-        env=safe_env(str(tmp_path)),
-        fs_policy=FsPolicy(read_write=(str(tmp_path),)),
+        env=safe_env(str(tmp_path), {"PATH": SEARCH_PATH}),
+        fs_policy=FsPolicy(read_write=(str(tmp_path),), read_only=READ_ONLY),
     )
     assert result.stdout == b"denied\n"
