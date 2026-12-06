@@ -59,6 +59,15 @@ class Settings(BaseSettings):
     )
     # Calidad medida por benchmarks internos: JSON {"modelo": {"temática": 0-1}}. Opcional.
     router_quality_file: Path | None = Field(default=None, alias="NEXARO_ROUTER_QUALITY_FILE")
+
+    @field_validator(
+        "router_confidence_threshold", "router_max_params_b", "router_quality_file", mode="before"
+    )
+    @classmethod
+    def _empty_router_value_is_unset(cls, value: object) -> object:
+        """Compose pasa «» cuando la variable no está en el .env: equivale a no configurarla."""
+        return None if isinstance(value, str) and not value.strip() else value
+
     # Fábrica de software (ADR-0036): valores iniciales de un encargo nuevo; cada encargo guarda
     # los suyos. IVA: tipo general vigente en España, 21 % (Ley 37/1992, art. 90.Uno; consultado
     # el 2026-11-29). VERIFY si cambia o si el servicio tiene otro tipo o exención.

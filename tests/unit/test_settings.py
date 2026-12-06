@@ -96,3 +96,28 @@ def test_unknown_or_empty_provider_order_is_rejected() -> None:
         Settings(ai_provider_order=())
     with pytest.raises(ValidationError, match="SAGEMAKER_ENDPOINT"):
         Settings(**{**CLOUD, "ai_provider_order": ("sagemaker",)})
+
+
+def test_router_settings_accept_empty_values_from_compose(monkeypatch: pytest.MonkeyPatch) -> None:
+    # compose.yaml pasa «» cuando la variable no está en el .env (ADR-0049).
+    for name in (
+        "NEXARO_ROUTER_CONFIDENCE_THRESHOLD",
+        "NEXARO_ROUTER_MAX_PARAMS_B",
+        "NEXARO_ROUTER_WEIGHTS",
+        "NEXARO_ROUTER_MODEL_DATA",
+    ):
+        monkeypatch.setenv(name, "")
+    settings = Settings()
+    assert settings.router_confidence_threshold is None
+    assert settings.router_max_params_b is None
+    assert settings.router_model_data == ""
+    monkeypatch.setenv("NEXARO_ROUTER_CONFIDENCE_THRESHOLD", "1.5")
+    with pytest.raises(ValueError):
+        Settings()
+
+
+def test_invalid_router_weights_stop_the_app(settings: Settings) -> None:
+    from nexaro_api.main import create_app
+
+    with pytest.raises(ValueError, match="Peso desconocido"):
+        create_app(settings.model_copy(update={"router_weights": "velocidad=1"}))
