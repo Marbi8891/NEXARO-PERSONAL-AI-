@@ -128,7 +128,7 @@ function routerCard(status) {
     h("td", { class: "numeric" }, model.measured.context_window ? model.measured.context_window.toLocaleString("es-ES") : "—"),
     h("td", {}, routerStatus(model)),
   ));
-  const weights = Object.entries(status.config.weights).map(([k, v]) => `${k} ${v}`).join(" · ");
+  const weights = Object.entries(status.config.weights).map(([k, v]) => `${k} ${v}`).join(", ");
   return h("section", { class: "card" },
     h("div", { class: "section-heading" },
       h("div", {},

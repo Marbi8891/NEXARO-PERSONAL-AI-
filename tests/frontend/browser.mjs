@@ -372,7 +372,15 @@ await scenario("selector de modelo: lista real agrupada y cambio sin salir de la
   assert.deepEqual(names, ["Automático", "Según la tarea", "qwen2.5:3b", "llama3.2:latest"], "solo los modelos que devuelve el proveedor, más el router (ADR-0032)");
   assert.match(await page.locator(".model-picker .picker-group").textContent(), /^Local, fake$/);
   await page.screenshot({ path: `${OUT}d-dark-model-picker.png` });
-  await page.locator(".model-picker label", { hasText: "llama3.2:latest" }).click();
+  // NEXARO Router (ADR-0049): con «Según la tarea» aparecen las preferencias por temática.
+  assert.equal(await page.locator(".router-box").isVisible(), false, "sin router no hay preferencias");
+  await page.locator(".model-picker .picker-option", { hasText: "Según la tarea" }).click();
+  await page.waitForSelector(".model-picker", { state: "hidden" });
+  await page.getByRole("button", { name: "Modelo", exact: true }).click();
+  await page.locator(".router-box summary").click();
+  assert.equal(await page.locator(".router-prefs select").count(), 8, "una preferencia por temática");
+  await page.screenshot({ path: `${OUT}d-dark-router-prefs.png` });
+  await page.locator(".model-picker .picker-option", { hasText: "llama3.2:latest" }).click();
   await page.waitForSelector(".model-picker", { state: "hidden" });
   assert.equal(await page.locator(".model-trigger .chip-label").textContent(), "llama3.2:latest");
 });
