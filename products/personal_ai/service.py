@@ -5,7 +5,6 @@ import logging
 import re
 import sqlite3
 import uuid
-from collections import OrderedDict
 from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -13,7 +12,7 @@ from typing import Any
 from ai_gateway.errors import PolicyError, ProviderError, describe_error
 from ai_gateway.gateway import model_installed
 from ai_gateway.providers.base import ChatProvider
-from ai_gateway.router import DEFAULT_PREFERENCES, ROUTER_MODEL, Routing, select_model
+from ai_gateway.router import ROUTER_MODEL, select_model
 from ai_gateway.schemas import ChatMessage, CompletionRequest
 from ai_gateway.streaming import stream_completion
 from nexaro_core.database import Database, begin_write
@@ -36,25 +35,6 @@ from products.personal_ai.prompts import build_system_prompt
 logger = logging.getLogger("nexaro.chat")
 
 HISTORY_LIMIT = 12
-# Conversaciones con modelo fijado por el router (ADR-0047). Acotado: las más antiguas se olvidan
-# y su siguiente turno vuelve a elegir.
-ROUTER_PIN_LIMIT = 2048
-PINNED_REASON = "Modelo fijado para esta conversación (aprovecha la caché del modelo)."
-GENERALIST_REASON = "Cambio a un modelo general: la conversación ya no es solo de código."
-# Familias que el router solo usa para código (ADR-0047, revisión B1): fijadas, responderían
-# también lo que no es código, y lo hacen mal (bucles y repeticiones medidos el 2026-12-06).
-_CODING_ONLY_FAMILIES = frozenset(DEFAULT_PREFERENCES["coding"]) - {
-    family
-    for task, families in DEFAULT_PREFERENCES.items()
-    if task != "coding"
-    for family in families
-}
-
-
-def _coding_specialist(model: str) -> bool:
-    return model.lower().split(":", 1)[0] in _CODING_ONLY_FAMILIES
-
-
 MAX_TITLE_CHARS = 120  # título propio de una conversación
 AUTO_MODEL = "auto"  # modelo configurado con sus rutas de respaldo (sin modelo fijado)
 DOCUMENT_FRAGMENTS = 4  # fragmentos que se pasan al modelo cuando el usuario activa documentos
@@ -205,7 +185,6 @@ class PersonalAIService:
         self._attachment_max_chars = attachment_max_chars
         self._router_overrides = dict(router_overrides or {})
         # conversación -> modelo elegido por el router en su primer turno (en memoria, ADR-0047)
-        self._router_pins: OrderedDict[str, str] = OrderedDict()
 
     @property
     def model(self) -> str:
@@ -346,50 +325,18 @@ class PersonalAIService:
     async def _resolve_model(
         self, choice: str | None, message: str, conversation_id: str | None = None
     ) -> tuple[str | None, dict[str, Any] | None]:
-        """Modelo fijado para el turno y, con «router», qué eligió NEXARO Router y por qué.
-        El router solo elige entre los modelos instalados; si no encuentra uno preferido (o el
-        proveedor no lista modelos), devuelve None: modelo configurado con sus respaldos.
+        """Con Router, selecciona el modelo por la temática del mensaje de cada turno.
 
-        ADR-0047: la conversación conserva el modelo que el router eligió en su primer turno
-        mientras siga instalado: cambiar de modelo a mitad de conversación obliga al proveedor a
-        releer todo el historial (cada modelo tiene su propia caché de prompt). Excepción
-        (revisión B1): si era un especialista de código y llega un mensaje que no es de código,
-        pasa una vez al modelo general y fija ese."""
+        El historial se conserva, pero el modelo no queda fijado a la conversación. Una elección
+        explícita del usuario mantiene prioridad y no pasa por este selector.
+        """
         if choice != ROUTER_MODEL:
             return choice, None
         lister = getattr(self._provider, "available_models", None)
         info: dict[str, Any] = await lister() if lister is not None else {}
         installed = info.get("models", []) if info.get("available") else []
         routing = select_model(message, installed, self._router_overrides)
-        pinned_now = False
-        if conversation_id is not None:
-            pinned = self._router_pins.get(conversation_id)
-            if pinned is not None and model_installed(pinned, installed):
-                if (
-                    _coding_specialist(pinned)
-                    and routing.task != "coding"
-                    and routing.model is not None
-                    and not _coding_specialist(routing.model)
-                ):
-                    # Una sola vez: del especialista de código al modelo general, que se fija.
-                    self._pin(conversation_id, routing.model)
-                    routing = Routing(routing.task, routing.model, GENERALIST_REASON)
-                else:
-                    self._router_pins.move_to_end(conversation_id)
-                    routing = Routing(routing.task, pinned, PINNED_REASON)
-                    pinned_now = True
-            elif routing.model is not None:
-                self._pin(conversation_id, routing.model)
-        view = routing.to_dict(self._model)
-        if pinned_now:
-            view["pinned"] = True  # campo aditivo: solo cuando se reutiliza el modelo fijado
-        return routing.model, view
-
-    def _pin(self, conversation_id: str, model: str) -> None:
-        self._router_pins[conversation_id] = model
-        self._router_pins.move_to_end(conversation_id)
-        while len(self._router_pins) > ROUTER_PIN_LIMIT:
-            self._router_pins.popitem(last=False)
+        return routing.model, routing.to_dict(self._model)
 
     def _build_request(
         self,
