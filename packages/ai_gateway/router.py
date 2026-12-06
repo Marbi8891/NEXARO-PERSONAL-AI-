@@ -98,7 +98,7 @@ _PATTERNS: tuple[tuple[Task, re.Pattern[str]], ...] = (
 
 DEFAULT_PREFERENCES: Mapping[Task, tuple[str, ...]] = {
     "cybersecurity": ("qwen2.5", "gemma3", "llama3.2"),
-    "coding": ("qwen2.5-coder", "deepseek-coder", "codellama", "qwen2.5"),
+    "coding": ("qwen2.5-coder", "deepseek-coder", "codellama"),
     "data": ("qwen2.5-coder", "qwen2.5", "gemma3", "llama3.2"),
     "science": ("qwen2.5", "gemma3", "llama3.2"),
     "research": ("gemma3", "qwen2.5", "llama3.2"),
