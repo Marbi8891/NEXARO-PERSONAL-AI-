@@ -26,7 +26,9 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'backup\common.ps1')
 
-$run = Get-Date -Format 'yyyyMMddHHmmss'
+# Id único por ejecución (fecha + 8 hex aleatorios): dos pruebas lanzadas en el mismo segundo
+# no comparten nombre ni etiqueta, así que ninguna puede borrar los recursos de la otra.
+$run = '{0}-{1}' -f (Get-Date -Format 'yyyyMMddHHmmss'), [guid]::NewGuid().ToString('N').Substring(0, 8)
 $name = "nexaro-smoke-$run"
 $volume = "nexaro-smoke-$run"
 $base = "http://127.0.0.1:$Port"
@@ -49,9 +51,23 @@ function Wait-Healthy {
     return $false
 }
 
+function Assert-PortFree([int]$PortNumber) {
+    $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $PortNumber)
+    try { $listener.Start() } catch { throw "El puerto 127.0.0.1:$PortNumber ya está en uso: elige otro con -Port" }
+    finally { $listener.Stop() }
+}
+
 try {
     Assert-Docker
+    # Antes de crear nada: si el nombre ya existe no es nuestro y no se toca ni se reutiliza.
+    if (Test-ContainerExists $name) { throw "Ya existe un contenedor ${name}: no se reutiliza" }
+    if (Test-VolumeExists $volume) { throw "Ya existe un volumen ${volume}: no se reutiliza" }
+    Assert-PortFree $Port
     Invoke-Docker @('volume', 'create', '--label', "nexaro.test=$run", $volume) | Out-Null
+    # `docker volume create` no falla si el volumen apareció entre la comprobación y la creación:
+    # se exige nuestra etiqueta para no escribir en datos ajenos.
+    $volumeRun = (Invoke-Docker @('volume', 'inspect', '-f', '{{ index .Labels "nexaro.test" }}', $volume))
+    if ($volumeRun -ne $run) { throw "El volumen $volume no es de esta prueba" }
     Invoke-Docker @('run', '-d', '--name', $name, '--label', "nexaro.test=$run", '--network', $Network,
         '-p', "127.0.0.1:${Port}:8000", '--read-only', '--tmpfs', '/tmp:size=64m', '--cap-drop', 'ALL',
         '--security-opt', 'no-new-privileges', '--pids-limit', '200', '--memory', '1g', '--cpus', '2',
@@ -108,8 +124,21 @@ with Database(Path("/data/nexaro.db")).connect() as c:
     $results['error'] = $_.Exception.Message
     Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red
 } finally {
-    & docker rm -f $name *> $null
-    foreach ($v in (& docker volume ls -q --filter "label=nexaro.test=$run")) { if ($v -like 'nexaro-smoke-*') { & docker volume rm $v *> $null } }
+    # No eliminar un contenedor ajeno si el nombre temporal ya existía y docker run falló.
+    $containerRun = (& docker inspect -f '{{ index .Config.Labels "nexaro.test" }}' $name 2>$null | Out-String).Trim()
+    if ($LASTEXITCODE -eq 0 -and $containerRun -eq $run) {
+        & docker rm -f $name *> $null
+    }
+    foreach ($v in (& docker volume ls -q --filter "label=nexaro.test=$run")) {
+        if ($v -like 'nexaro-smoke-*') { & docker volume rm $v *> $null }
+    }
+    # Informar de lo que quede (p. ej. un volumen aún en uso), sin reintentar borrados.
+    $leftContainers = @(& docker ps -aq --filter "label=nexaro.test=$run")
+    $leftVolumes = @(& docker volume ls -q --filter "label=nexaro.test=$run")
+    if ($leftContainers.Count -or $leftVolumes.Count) {
+        Write-Host "AVISO: quedan recursos de esta prueba (etiqueta nexaro.test=$run):" -ForegroundColor Yellow
+        $leftContainers + $leftVolumes | ForEach-Object { Write-Host "  $_" }
+    }
 }
 
 Write-Host ''
