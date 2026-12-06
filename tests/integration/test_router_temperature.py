@@ -57,11 +57,20 @@ def test_router_picks_an_installed_model_and_reports_it(
     conversation_id = body["conversation_id"]
     stored = alice.get(f"/api/conversations/{conversation_id}").json()["conversation"]
     assert stored["model"] == "router"
+    more_code = chat(alice, "Y ahora corrige este bug", conversation_id=conversation_id).json()
+    assert more_code["routing"]["model"] == "qwen2.5-coder:3b"
+    assert more_code["routing"]["pinned"] is True
+    assert provider.requests[-1].model == "qwen2.5-coder:3b"
+    # Revisión B1: un mensaje que no es de código deja el especialista una sola vez y fija el
+    # modelo general (fijado, el de código respondía mal a todo lo demás).
     follow = chat(alice, "¿Qué tal estás?", conversation_id=conversation_id).json()
     assert follow["routing"]["task"] == "general"  # la tarea se sigue clasificando
-    assert follow["routing"]["model"] == "qwen2.5-coder:3b"
-    assert follow["routing"]["pinned"] is True
-    assert provider.requests[-1].model == "qwen2.5-coder:3b"
+    assert follow["routing"]["model"] == "qwen2.5:3b"
+    assert "pinned" not in follow["routing"]
+    assert provider.requests[-1].model == "qwen2.5:3b"
+    back_to_code = chat(alice, "Depura otro script", conversation_id=conversation_id).json()
+    assert back_to_code["routing"]["model"] == "qwen2.5:3b"  # no vuelve al especialista
+    assert back_to_code["routing"]["pinned"] is True
     # Una conversación nueva vuelve a elegir según su primer mensaje.
     fresh = chat(alice, "¿Qué tal estás?", model="router").json()
     assert fresh["routing"]["model"] == "qwen2.5:3b"
@@ -86,6 +95,18 @@ def test_pinned_model_is_replaced_when_it_is_no_longer_installed(
     again = chat(alice, "Depura otra cosa", conversation_id=first["conversation_id"]).json()
     assert again["routing"]["model"] == "qwen2.5:3b"
     assert again["routing"]["pinned"] is True
+
+
+def test_conversation_started_in_general_keeps_the_general_model_for_code(
+    logged_in: Factory, provider: ListingFake
+) -> None:
+    alice = logged_in("alice@example.com")
+    first = chat(alice, "¿Qué tal estás?", model="router").json()
+    assert first["routing"]["model"] == "qwen2.5:3b"
+    code = chat(alice, "Depura este script", conversation_id=first["conversation_id"]).json()
+    assert code["routing"]["task"] == "coding"
+    assert code["routing"]["model"] == "qwen2.5:3b"
+    assert code["routing"]["pinned"] is True
 
 
 def test_explicit_model_choice_is_never_overridden_by_a_pin(

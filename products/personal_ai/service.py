@@ -13,7 +13,7 @@ from typing import Any
 from ai_gateway.errors import PolicyError, ProviderError, describe_error
 from ai_gateway.gateway import model_installed
 from ai_gateway.providers.base import ChatProvider
-from ai_gateway.router import ROUTER_MODEL, Routing, select_model
+from ai_gateway.router import DEFAULT_PREFERENCES, ROUTER_MODEL, Routing, select_model
 from ai_gateway.schemas import ChatMessage, CompletionRequest
 from ai_gateway.streaming import stream_completion
 from nexaro_core.database import Database, begin_write
@@ -40,6 +40,21 @@ HISTORY_LIMIT = 12
 # y su siguiente turno vuelve a elegir.
 ROUTER_PIN_LIMIT = 2048
 PINNED_REASON = "Modelo fijado para esta conversación (aprovecha la caché del modelo)."
+GENERALIST_REASON = "Cambio a un modelo general: la conversación ya no es solo de código."
+# Familias que el router solo usa para código (ADR-0047, revisión B1): fijadas, responderían
+# también lo que no es código, y lo hacen mal (bucles y repeticiones medidos el 2026-12-06).
+_CODING_ONLY_FAMILIES = frozenset(DEFAULT_PREFERENCES["coding"]) - {
+    family
+    for task, families in DEFAULT_PREFERENCES.items()
+    if task != "coding"
+    for family in families
+}
+
+
+def _coding_specialist(model: str) -> bool:
+    return model.lower().split(":", 1)[0] in _CODING_ONLY_FAMILIES
+
+
 MAX_TITLE_CHARS = 120  # título propio de una conversación
 AUTO_MODEL = "auto"  # modelo configurado con sus rutas de respaldo (sin modelo fijado)
 DOCUMENT_FRAGMENTS = 4  # fragmentos que se pasan al modelo cuando el usuario activa documentos
@@ -336,8 +351,10 @@ class PersonalAIService:
         proveedor no lista modelos), devuelve None: modelo configurado con sus respaldos.
 
         ADR-0047: la conversación conserva el modelo que el router eligió en su primer turno
-        mientras siga instalado. Cambiar de modelo a mitad de conversación obliga al proveedor a
-        releer todo el historial (cada modelo tiene su propia caché de prompt)."""
+        mientras siga instalado: cambiar de modelo a mitad de conversación obliga al proveedor a
+        releer todo el historial (cada modelo tiene su propia caché de prompt). Excepción
+        (revisión B1): si era un especialista de código y llega un mensaje que no es de código,
+        pasa una vez al modelo general y fija ese."""
         if choice != ROUTER_MODEL:
             return choice, None
         lister = getattr(self._provider, "available_models", None)
@@ -348,18 +365,31 @@ class PersonalAIService:
         if conversation_id is not None:
             pinned = self._router_pins.get(conversation_id)
             if pinned is not None and model_installed(pinned, installed):
-                self._router_pins.move_to_end(conversation_id)
-                routing = Routing(routing.task, pinned, PINNED_REASON)
-                pinned_now = True
+                if (
+                    _coding_specialist(pinned)
+                    and routing.task != "coding"
+                    and routing.model is not None
+                    and not _coding_specialist(routing.model)
+                ):
+                    # Una sola vez: del especialista de código al modelo general, que se fija.
+                    self._pin(conversation_id, routing.model)
+                    routing = Routing(routing.task, routing.model, GENERALIST_REASON)
+                else:
+                    self._router_pins.move_to_end(conversation_id)
+                    routing = Routing(routing.task, pinned, PINNED_REASON)
+                    pinned_now = True
             elif routing.model is not None:
-                self._router_pins[conversation_id] = routing.model
-                self._router_pins.move_to_end(conversation_id)
-                while len(self._router_pins) > ROUTER_PIN_LIMIT:
-                    self._router_pins.popitem(last=False)
+                self._pin(conversation_id, routing.model)
         view = routing.to_dict(self._model)
         if pinned_now:
             view["pinned"] = True  # campo aditivo: solo cuando se reutiliza el modelo fijado
         return routing.model, view
+
+    def _pin(self, conversation_id: str, model: str) -> None:
+        self._router_pins[conversation_id] = model
+        self._router_pins.move_to_end(conversation_id)
+        while len(self._router_pins) > ROUTER_PIN_LIMIT:
+            self._router_pins.popitem(last=False)
 
     def _build_request(
         self,
