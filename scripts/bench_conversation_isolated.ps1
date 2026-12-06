@@ -32,6 +32,10 @@ param(
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'backup\common.ps1')
 
+# Con `pwsh -File`, «-Images a,b» llega como UNA cadena: se separa aquí por comas.
+$Images = @($Images | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+if (-not $Images.Count) { throw 'Indica al menos una imagen con -Images' }
+
 # Preguntas sintéticas: alternan código y temas generales para que el router cambie de modelo
 # si no lo fija. Sin datos personales.
 $questions = @(

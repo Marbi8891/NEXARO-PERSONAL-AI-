@@ -56,3 +56,10 @@ def test_questions_reach_the_model_and_alternate_tasks() -> None:
     # El router cambiaría de modelo entre turnos si no lo fija: código y no código alternan.
     switches = sum((a == "coding") != (b == "coding") for a, b in pairwise(tasks))
     assert switches >= 10
+
+
+def test_comma_separated_images_work_with_pwsh_file() -> None:
+    # `pwsh -File script.ps1 -Images a,b` entrega "a,b" como una sola cadena.
+    body = _text().split("#>", 1)[1]
+    split = body.index("$_ -split ','")
+    assert split < body.index("foreach ($image in $Images)")
