@@ -1,6 +1,7 @@
 import asyncio
 import json
 from collections.abc import AsyncIterator, Callable
+from itertools import pairwise
 from typing import Any
 
 import httpx
@@ -200,6 +201,39 @@ def test_history_is_trimmed_to_the_character_budget(
     sent = provider.requests[-1].messages[1:-1]
     assert sum(len(m.content) for m in sent) <= 50 or len(sent) == 1
     assert sent[-1].role == "assistant"  # se conserva lo más reciente
+
+
+def test_history_start_stays_fixed_between_turns_for_the_prompt_cache(
+    database: Database, provider: StreamProvider, add_user: Callable[..., str]
+) -> None:
+    """Ollama reutiliza el prompt si su comienzo no cambia. Con el historial lleno, el primer
+    mensaje enviado debe mantenerse varios turnos seguidos en lugar de cambiar en cada uno."""
+    user_id = add_user("a@example.com")
+    service = PersonalAIService(database, provider, "m", history_max_chars=400)
+
+    async def scenario() -> None:
+        conversation_id = None
+        for turn in range(30):
+            provider.pieces = [f"respuesta {turn:02d} " + "r" * 28]  # cada turno, distinta
+            conversation_id, events = await service.open_stream(
+                user_id, f"pregunta {turn:02d} " + "x" * 30, conversation_id
+            )
+            _ = [e async for e in events]
+
+    asyncio.run(scenario())
+    histories = [request.messages[1:-1] for request in provider.requests]
+    for history in histories:  # nunca por encima del presupuesto
+        assert sum(len(m.content) for m in history) <= 400
+    # Mientras cabe, se envía la conversación completa, como antes.
+    assert [len(h) for h in histories[:5]] == [0, 2, 4, 6, 8]
+    first_sent = [h[0].content if h else None for h in histories]
+    changes = sum(a != b for a, b in pairwise(first_sent[1:]))
+    # Ventana deslizante: el primer mensaje cambiaba en cada turno una vez lleno (25 de 28).
+    # Ahora, con este presupuesto tan pequeño, solo cada 3 turnos.
+    assert changes <= len(first_sent) // 3, first_sent
+    for history in histories:  # siempre termina en la respuesta anterior (lo más reciente)
+        if history:
+            assert history[-1].role == "assistant"
 
 
 def test_output_budget_follows_the_kind_of_query(
