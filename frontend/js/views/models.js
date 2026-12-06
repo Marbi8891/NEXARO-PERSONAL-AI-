@@ -99,6 +99,53 @@ function routesCard(routes) {
   );
 }
 
+// NEXARO Router (ADR-0049): qué sabe el router de cada modelo. «Declarado» viene de la ficha del
+// fabricante; «medido», del proveedor y del uso real. Lo que no se sabe se muestra como «—».
+const TASKS = { cybersecurity: "ciberseguridad", coding: "programación", data: "datos", science: "ciencias", research: "investigación", writing: "redacción", reasoning: "razonamiento" };
+
+function specialtiesText(declared) {
+  const specialist = Object.entries(declared.specialties ?? {}).filter(([, level]) => level === "specialist").map(([task]) => TASKS[task] ?? task);
+  if (specialist.length) return `Especialista: ${specialist.join(", ")}${declared.general === "limited" ? " (uso general limitado)" : ""}`;
+  return declared.known ? "Generalista" : "Generalista (no declarado)";
+}
+
+function routerStatus(model) {
+  if (!model.available) return badge("En pausa tras fallos", "bad");
+  if (model.excluded) return badge(model.excluded, "warn");
+  return badge("Disponible", "ok");
+}
+
+function routerCard(status) {
+  if (!status?.available) {
+    return h("section", { class: "card" }, h("h2", {}, "NEXARO Router"), emptyState({ title: "Router no disponible", text: "El proveedor no responde o no permite elegir modelo." }));
+  }
+  const yesNo = (value) => (value === null || value === undefined ? "—" : value ? "Sí" : "No");
+  const rows = status.models.map((model) => h("tr", {},
+    h("td", {}, h("span", { class: "mono" }, model.name)),
+    h("td", {}, specialtiesText(model.declared)),
+    h("td", {}, yesNo(model.measured.loaded)),
+    h("td", { class: "numeric" }, model.measured.tokens_per_second ? `${model.measured.tokens_per_second} tok/s` : "—"),
+    h("td", { class: "numeric" }, model.measured.context_window ? model.measured.context_window.toLocaleString("es-ES") : "—"),
+    h("td", {}, routerStatus(model)),
+  ));
+  const weights = Object.entries(status.config.weights).map(([k, v]) => `${k} ${v}`).join(" · ");
+  return h("section", { class: "card" },
+    h("div", { class: "section-heading" },
+      h("div", {},
+        h("h2", {}, "NEXARO Router"),
+        h("p", { class: "hint" }, "Con «Según la tarea» elige en cada mensaje por temática entre estos modelos, y solo cambia de modelo si compensa releer la conversación."),
+      ),
+    ),
+    rows.length ? table("Modelos para el router", ["Modelo", "Capacidad declarada", "Cargado", "Velocidad observada", "Contexto", "Estado"], rows) : emptyState({ title: "Sin modelos", text: "No hay modelos instalados." }),
+    h("dl", { class: "details router-config" },
+      h("dt", {}, "Pesos"), h("dd", { class: "mono" }, weights),
+      h("dt", {}, "Confianza mínima"), h("dd", {}, String(status.config.confidence_threshold)),
+      h("dt", {}, "Tamaño máximo"), h("dd", {}, `${status.config.max_params_b} B parámetros`),
+      h("dt", {}, "Respaldo en la nube"), h("dd", {}, status.config.cloud_fallback.length ? status.config.cloud_fallback.join(", ") : "Desactivado"),
+    ),
+  );
+}
+
 export async function modelsView({ container, shell }) {
   shell.setTitle("Modelos");
   const header = pageHeader({ description: "Lo que hay instalado en el proveedor ahora mismo." });
@@ -110,8 +157,9 @@ export async function modelsView({ container, shell }) {
     clear(body).append(header, loadingState("Consultando el proveedor..."));
     try {
       // La parte de administración es independiente: si falla, la vista de usuario sigue.
-      const [info, admin] = await Promise.all([api.models(), isAdmin ? api.adminModels().catch(() => null) : null]);
+      const [info, admin, router] = await Promise.all([api.models(), isAdmin ? api.adminModels().catch(() => null) : null, api.routerModels().catch(() => null)]);
       clear(body).append(header, h("div", { class: "models-grid" }, summaryCard(info), installedCard(info)));
+      if (info.router?.available) body.append(routerCard(router));
       if (isAdmin) body.append(admin ? routesCard(admin.routes ?? []) : errorState("No se pudo cargar el estado de las rutas.", { onRetry: load }));
     } catch {
       clear(body).append(header, errorState("No se pudo consultar los modelos.", { onRetry: load }));

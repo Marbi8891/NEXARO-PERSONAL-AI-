@@ -293,6 +293,9 @@ await scenario("modelos: lista real del proveedor y rutas del gateway (admin)", 
   assert.equal(await page.locator(".model-default").count(), 1, "se marca el modelo predeterminado");
   await page.waitForSelector("text=Rutas del gateway");
   assert.ok((await page.locator("table").last().locator("tbody tr").count()) >= 1, "el admin ve las rutas");
+  // NEXARO Router (ADR-0049): declarado frente a medido y estado de cada modelo.
+  const routerTable = page.locator("table", { has: page.locator("caption", { hasText: "Modelos para el router" }) });
+  assert.ok((await routerTable.locator("tbody tr").count()) >= 2, "el router lista los instalados");
   assert.equal(await page.locator("a[data-nav='models']").getAttribute("aria-current"), "page");
   await page.screenshot({ path: `${OUT}d-light-models.png`, fullPage: true });
 });
