@@ -9,6 +9,7 @@
   | M1 | #132 | `feat/agent-runtime-workspace-api` |
   | M2 | #133 | `feat/agent-runtime-approvals` |
   | M3 | #134 | `feat/agent-runtime-execution` |
+  | M3, opción B (servicio ejecutor; integra #132-#134) | #136 | `feat/agent-runtime-executor` |
   | Este informe | — | `docs/apex-implementation-report` |
 
 - **Regla aplicada:** no se ha fusionado nada, no se ha tocado `main` y no se ha desplegado
@@ -27,12 +28,16 @@ la PR #130) tienen ya una corrección implementada y probada, cada una en su pro
   uso y ligadas a la operación exacta (#133).
 - **R3, captura sin límite:** M3 añade ejecución acotada en salida, tiempo y recursos (#134).
 
-La ejecución de herramientas que ejecutan código o modifican archivos **sigue desactivada**.
-No existe un sandbox con aislamiento de privilegios, red y sistema de archivos, y elegirlo es
-una decisión de seguridad e infraestructura (NEEDS_HUMAN, sección 15). Sin esa decisión:
+**Actualización (2026-12-06, decisión del usuario: opción B).** El sandbox ya existe en la PR
+#136. Es un servicio `executor` separado:
 
-- **M5 (framework de agentes):** no puede ejecutar acciones reales.
-- **M9 (release candidate):** no es alcanzable.
+- **Contenedor:** sin red, con uid propio y sin el volumen de datos.
+- **Por ejecución:** Landlock.
+- **Arranque:** el servicio comprueba su propio sandbox; si algo falla, no ejecuta nada.
+
+Está probado en contenedores reales. Admite dos operaciones tipadas, `python.run` y
+`python.unittest`, y cada una necesita una aprobación de M2. La ejecución sigue **desactivada
+por defecto**.
 
 M4 y M6 a M8 no se han tocado en esta tanda: la sección 14 da su estado real según el código.
 
@@ -156,6 +161,18 @@ Puede además escapar del grupo de procesos con `setsid`.
 **Documentación.** `docs/security/AGENT_EXECUTION.md` recoge los requisitos y las opciones
 A, B y C.
 
+**Opción B, PR #136.** El usuario eligió B, y está implementada en un servicio aislado; los
+detalles están en ADR-0051 y `docs/security/AGENT_EXECUTOR.md`:
+
+- **Comunicación:** socket Unix con comprobación del uid llamante (`SO_PEERCRED`).
+- **Por ejecución:** Landlock, aislamiento de señales y operaciones tipadas.
+- **Arranque:** atestación que incluye una sonda real de Landlock.
+- **Validación:**
+  - suite completa: 1447 pasados;
+  - contenedores reales: 6 de 6 comprobaciones de la atestación en verde y todos los intentos
+    de escape denegados;
+  - Docker Desktop: VERIFY.
+
 ## 8. M4: Rust Core
 
 **Estado actual.** Hay tres crates:
@@ -224,12 +241,13 @@ eventos de auditoría de M1 y M2 sí quedan registrados en la tabla de auditorí
 | Aprobaciones en servidor (R2) | Implementada y probada | #133; 36 tests; CI verde; SQLite y PostgreSQL |
 | Interfaz de aprobaciones | Pendiente | Solo API |
 | Ejecución acotada (R3) | Implementada y probada | #134; 26 tests |
-| Sandbox de privilegios, red y FS | Bloqueada | NEEDS_HUMAN: opción A, B o C |
-| Herramientas mutadoras (escribir, tests, build) | No segura para habilitar | Sin sandbox |
-| Consumo de aprobaciones por herramientas | Pendiente | Depende del sandbox |
+| Sandbox de privilegios, red y FS (opción B) | Implementada y probada | #136; contenedores reales; VERIFY en Docker Desktop (Landlock en WSL2) |
+| Ejecución `python.run` / `python.unittest` | Implementada y probada | #136; desactivada por defecto; aprobación por operación |
+| Otras herramientas mutadoras (git, build, red) | Pendiente | Sin operación tipada todavía |
+| Consumo de aprobaciones por herramientas | Implementada y probada | #136 |
 | Rust como decisor en producción | Bloqueada | Requiere autorización expresa |
 | Router Rust en sombra o verificación | Implementada y probada | `main`; fuzz diferencial en CI |
-| Orquestador de agentes con herramientas (M5) | Bloqueada | Depende de M3 completo |
+| Orquestador de agentes con herramientas (M5) | Pendiente | Ya no está bloqueado: hay sandbox (#136) |
 | Ventana de contexto estable (M6) | Implementada y probada | `main` (anterior a APEX) |
 | Plataforma de desarrollo (M7) | Pendiente | — |
 | Métricas de peticiones y logs (M8) | Implementada parcialmente | `main`; sin métricas de agentes |
@@ -237,7 +255,7 @@ eventos de auditoría de M1 y M2 sí quedan registrados en la tabla de auditorí
 
 ## 15. Riesgos y decisiones pendientes (NEEDS_HUMAN)
 
-1. **Sandbox (M3).** Hay que elegir entre tres opciones:
+1. **Sandbox (M3). DECIDIDO: opción B** (2026-12-06, PR #136). Estas eran las opciones:
    - **A.** Contenedor efímero lanzado por el backend. Requiere el socket de Docker, que
      equivale a root en el host. **No recomendado**.
    - **B.** Servicio ejecutor separado en compose, sin red y con uid propio.
