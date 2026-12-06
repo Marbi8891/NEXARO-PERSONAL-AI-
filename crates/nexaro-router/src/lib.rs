@@ -16,10 +16,14 @@ pub enum Task {
     Writing,
     Reasoning,
     General,
+    Cybersecurity,
+    Data,
+    Science,
+    Research,
 }
 
 impl Task {
-    pub const ALL: [Self; 4] = [Self::Coding, Self::Writing, Self::Reasoning, Self::General];
+    pub const ALL: [Self; 8] = [Self::Cybersecurity, Self::Coding, Self::Data, Self::Science, Self::Research, Self::Reasoning, Self::Writing, Self::General];
 
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -27,12 +31,20 @@ impl Task {
             Self::Writing => "writing",
             Self::Reasoning => "reasoning",
             Self::General => "general",
+            Self::Cybersecurity => "cybersecurity",
+            Self::Data => "data",
+            Self::Science => "science",
+            Self::Research => "research",
         }
     }
 
     fn preferences(self) -> &'static [&'static str] {
         match self {
-            Self::Coding => &["qwen2.5-coder", "deepseek-coder", "codellama"],
+            Self::Cybersecurity => &["qwen2.5", "gemma3", "llama3.2"],
+            Self::Coding => &["qwen2.5-coder", "deepseek-coder", "codellama", "qwen2.5"],
+            Self::Data => &["qwen2.5-coder", "qwen2.5", "gemma3", "llama3.2"],
+            Self::Science => &["qwen2.5", "gemma3", "llama3.2"],
+            Self::Research => &["gemma3", "qwen2.5", "llama3.2"],
             Self::Writing => &["llama3.2", "gemma3", "qwen2.5"],
             Self::Reasoning => &["gemma3", "qwen2.5", "llama3.2"],
             Self::General => &["qwen2.5", "llama3.2", "gemma3"],
@@ -45,8 +57,24 @@ fn patterns() -> &'static [(Task, Regex)] {
     PATTERNS.get_or_init(|| {
         [
             (
+                Task::Cybersecurity,
+                r"\b(ciberseguridad|cybersecurity|pentest(?:ing)?|red team|blue team|vulnerabil(?:idad|ity)|exploit|sql injection|sqli|xss|csrf|ssrf|inyección|malware|ransomware|forense|forensics|osint|nmap|wireshark|metasploit|burp suite|owasp|cve-\d{4}-\d+)\b",
+            ),
+            (
                 Task::Coding,
                 r"\x60{3}|\b(code|c[oó]digo|coding|program(?:a|ar|aci[oó]n|ming)?|python|javascript|typescript|java|sql|html|css|bug|debug|depura(?:r)?|traceback|script|funci[oó]n|function|api|regex|terminal|powershell|docker|git|linux)\b",
+            ),
+            (
+                Task::Data,
+                r"\b(csv|excel|spreadsheet|dataset|dataframe|pandas|datos|analítica de datos|visualización|dashboard|gráfica|estadística)\b",
+            ),
+            (
+                Task::Science,
+                r"\b(matemática|matemáticas|cálculo|álgebra|geometría|física|química|biología|ciencia|científico|ecuación|teorema|relatividad|cuántica)\b",
+            ),
+            (
+                Task::Research,
+                r"\b(investiga(?:r|ción)?|research|fuentes|bibliografía|estado del arte|revisión bibliográfica|paper|artículo científico)\b",
             ),
             (
                 Task::Writing,
