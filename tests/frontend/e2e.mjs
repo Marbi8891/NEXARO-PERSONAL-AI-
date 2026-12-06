@@ -1040,6 +1040,8 @@ await check("router y temperatura: se envían, el chat dice qué modelo eligió 
   const general = $(".router-prefs select[name=general]");
   general.value = "llama3.2:latest";
   general.dispatchEvent(new window.Event("change"));
+  // La nota aparece antes de que termine el turno: hay que esperar a poder enviar otra vez.
+  await until(() => $(".send-button").textContent === "Enviar", "turno terminado");
   $("#message").value = "quemodelo otra vez";
   submit($(".composer"));
   await until(() => text().includes("respondo con llama3.2:latest"), "preferencia del usuario aplicada");
