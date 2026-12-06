@@ -1,0 +1,32 @@
+# Model failover profiles (proposed)
+# This file documents the intended profile shape; it is not loaded by runtime yet.
+version: 1
+defaults:
+  cloud_fallback: false
+  explicit_model_fallback: false
+  max_fallback_hops: 2
+  require_declared_capabilities: true
+profiles:
+  general:
+    candidates:
+      - provider: ollama
+        model: qwen2.5:3b
+        capabilities: [chat, general, reasoning]
+        data_class: local
+      - provider: ollama
+        model: llama3.2:3b
+        capabilities: [chat, general]
+        data_class: local
+      - provider: ollama
+        model: gemma3:4b
+        capabilities: [chat, general, reasoning]
+        data_class: local
+  coding:
+    candidates:
+      - provider: ollama
+        model: qwen2.5-coder:3b
+        capabilities: [chat, coding]
+        data_class: local
+  cloud:
+    enabled: false
+    candidates: []
