@@ -80,6 +80,12 @@ class Gateway:
             name: breaker_factory(policy.breaker_threshold, policy.breaker_cooldown_seconds, clock)
             for name in providers
         }
+        # Cortacircuitos por modelo, solo para peticiones del router (ADR-0049): un modelo que
+        # falla una y otra vez (tiempo agotado, error del proveedor, respuesta vacía) deja de
+        # elegirse durante el cooldown sin pausar el proveedor entero.
+        self._breaker_factory = breaker_factory
+        self._clock = clock
+        self._model_breakers: dict[str, CircuitBreakerProtocol] = {}
 
     @property
     def name(self) -> str:
@@ -147,11 +153,37 @@ class Gateway:
         if lister is None:
             raise ModelNotAvailableError("El proveedor configurado no permite elegir modelo")
         installed = await lister()  # ProviderError si el proveedor está caído
-        if not model_installed(model, installed):
+        routes: list[Route] = []
+        seen: set[str] = set()
+        for name in [model, *(request.model_fallbacks or [])]:
+            key = _canonical_model(name)
+            if key not in seen and model_installed(name, installed):
+                seen.add(key)
+                routes.append(Route(self.name, name))
+        if not routes:
             raise ModelNotAvailableError(
                 f"El modelo «{model}» no está instalado. Elige otro o vuelve a «Automático»."
             )
-        return [Route(self.name, model)]
+        return routes
+
+    def _model_breaker(
+        self, request: CompletionRequest, route: Route
+    ) -> CircuitBreakerProtocol | None:
+        if request.model_fallbacks is None:
+            return None  # elección explícita: el usuario decide, no se pausa su modelo
+        key = _canonical_model(route.model)
+        breaker = self._model_breakers.get(key)
+        if breaker is None:
+            policy = self._policy
+            breaker = self._breaker_factory(
+                policy.breaker_threshold, policy.breaker_cooldown_seconds, self._clock
+            )
+            self._model_breakers[key] = breaker
+        return breaker
+
+    def paused_models(self) -> list[str]:
+        """Modelos con su cortacircuitos abierto: el router no los elige hasta el cooldown."""
+        return [name for name, breaker in self._model_breakers.items() if breaker.state == "open"]
 
     def protected_models(self) -> set[str]:
         """Modelos de las rutas configuradas: no se pueden borrar desde la aplicación."""
@@ -261,15 +293,32 @@ class Gateway:
     async def stream(self, request: CompletionRequest) -> AsyncIterator[StreamChunk]:
         """Como `complete`, pero entregando fragmentos. Reintentos y rutas de respaldo solo valen
         mientras no se haya emitido contenido: una vez empezada la respuesta, un fallo se propaga.
-        El uso se registra al terminar, fallar o cancelarse (cancelado = `ok` con error_kind)."""
+        El uso se registra al terminar, fallar o cancelarse (cancelado = `ok` con error_kind).
+        Con respaldo del router, un modelo que falla o termina sin respuesta deja paso al
+        siguiente; el fragmento final dice qué modelo respondió (`metrics.model`)."""
         self._check_input(request)
         last_error: ProviderError | None = None
-        for route in await self._routes_for(request):
+        routes = await self._routes_for(request)
+        for index, route in enumerate(routes):
+            model_breaker = self._model_breaker(request, route)
+            # Primero la consulta sin efectos: no se gasta la sonda del proveedor en un modelo
+            # en pausa.
+            if model_breaker is not None and model_breaker.state == "open":
+                await self._record(request, route, "denied", error_kind="model_circuit_open")
+                if last_error is None:
+                    last_error = ProviderUnavailableError("Modelo en pausa tras varios fallos")
+                continue
             denial = await self._denial(route)
             if denial is not None:
                 await self._record(request, route, "denied", error_kind=denial)
                 if denial == "circuit_open" and last_error is None:
                     last_error = ProviderUnavailableError("Proveedor en pausa tras varios fallos")
+                continue
+            if model_breaker is not None and not model_breaker.allow():
+                # Otra petición se llevó la única sonda del modelo entre la consulta y aquí.
+                self._breakers[route.provider].abandon_probe()
+                if last_error is None:
+                    last_error = ProviderUnavailableError("Modelo en pausa tras varios fallos")
                 continue
             routed = self._routed(route, request)
             provider = self._providers[route.provider]
@@ -283,16 +332,25 @@ class Gateway:
                 try:
                     async for chunk in stream_completion(provider, routed):
                         if chunk.done:
-                            final = chunk.metrics
+                            final = (chunk.metrics or InferenceMetrics()).model_copy(
+                                update={"model": route.model, "fallbacks_used": index}
+                            )
+                            chunk = chunk.model_copy(update={"metrics": final})
                         else:
                             emitted = True
                         yield chunk
+                    if final is None and not emitted and request.model_fallbacks is not None:
+                        raise ProviderError("El modelo terminó sin responder")
                 except ProviderError as exc:
                     latency = (time.perf_counter() - started) * 1000
                     if isinstance(exc, ProviderUnavailableError):
                         breaker.failure()
+                        if model_breaker is not None:
+                            model_breaker.abandon_probe()
                     else:
                         breaker.abandon_probe()
+                        if model_breaker is not None:
+                            model_breaker.failure()
                     await self._record(
                         request,
                         route,
@@ -314,6 +372,8 @@ class Gateway:
                     break
                 except ModelNotAvailableError as exc:
                     breaker.abandon_probe()
+                    if model_breaker is not None:
+                        model_breaker.abandon_probe()
                     await self._record(
                         request,
                         route,
@@ -322,19 +382,27 @@ class Gateway:
                         error_kind=type(exc).__name__,
                         error=exc,
                     )
+                    if request.model_fallbacks is not None and index < len(routes) - 1:
+                        break  # router: se prueba el siguiente modelo de la cadena
                     raise
                 except (asyncio.CancelledError, GeneratorExit):
                     # El cliente se fue o pulsó Detener: liberar la sonda sin contar un fallo.
                     breaker.abandon_probe()
+                    if model_breaker is not None:
+                        model_breaker.abandon_probe()
                     await asyncio.shield(
                         self._record_stream(request, route, started, final, "cancelled")
                     )
                     raise
                 except Exception:
                     breaker.abandon_probe()
+                    if model_breaker is not None:
+                        model_breaker.abandon_probe()
                     raise
                 else:
                     breaker.success()
+                    if model_breaker is not None:
+                        model_breaker.success()
                     await self._record_stream(request, route, started, final, None)
                     return
         if last_error is not None:
@@ -367,17 +435,54 @@ class Gateway:
             raise PolicyError("La entrada supera el límite permitido")
 
         last_error: ProviderError | None = None
-        for route in await self._routes_for(request):
+        routes = await self._routes_for(request)
+        for index, route in enumerate(routes):
+            model_breaker = self._model_breaker(request, route)
+            # Primero la consulta sin efectos: no se gasta la sonda del proveedor en un modelo
+            # en pausa.
+            if model_breaker is not None and model_breaker.state == "open":
+                await self._record(request, route, "denied", error_kind="model_circuit_open")
+                if last_error is None:
+                    last_error = ProviderUnavailableError("Modelo en pausa tras varios fallos")
+                continue
             denial = await self._denial(route)
             if denial is not None:
                 await self._record(request, route, "denied", error_kind=denial)
                 if denial == "circuit_open" and last_error is None:
                     last_error = ProviderUnavailableError("Proveedor en pausa tras varios fallos")
                 continue
+            if model_breaker is not None and not model_breaker.allow():
+                # Otra petición se llevó la única sonda del modelo entre la consulta y aquí.
+                self._breakers[route.provider].abandon_probe()
+                if last_error is None:
+                    last_error = ProviderUnavailableError("Modelo en pausa tras varios fallos")
+                continue
             try:
-                return await self._attempt(route, request)
+                result = await self._attempt(route, request)
             except ProviderError as exc:
+                if model_breaker is not None:
+                    if isinstance(exc, ProviderUnavailableError):
+                        model_breaker.abandon_probe()
+                    else:
+                        model_breaker.failure()
                 last_error = exc  # se prueba la siguiente ruta (si la hay y está permitida)
+                continue
+            except ModelNotAvailableError:
+                if model_breaker is not None:
+                    model_breaker.abandon_probe()
+                if request.model_fallbacks is not None and index < len(routes) - 1:
+                    continue
+                raise
+            except BaseException:
+                if model_breaker is not None:
+                    model_breaker.abandon_probe()
+                raise
+            if model_breaker is not None:
+                model_breaker.success()
+            metrics = (result.metrics or InferenceMetrics()).model_copy(
+                update={"model": route.model, "fallbacks_used": index}
+            )
+            return result.model_copy(update={"metrics": metrics})
 
         if last_error is not None:
             raise last_error

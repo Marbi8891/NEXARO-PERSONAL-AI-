@@ -9,7 +9,7 @@ import { toast } from "../components/toast.js";
 import { clear, h } from "../dom.js";
 import { renderMarkdown } from "../markdown.js";
 import { navigate } from "../router.js";
-import { rememberAgent, rememberConversation, rememberModel, rememberTemperature, rememberedAgent, rememberedConversation, rememberedModel, rememberedTemperature, setCareerPrefillUrl, takeChatDraft, takeChatProject } from "../state.js";
+import { rememberAgent, rememberConversation, rememberModel, rememberRouterPrefs, rememberTemperature, rememberedAgent, rememberedConversation, rememberedModel, rememberedRouterPrefs, rememberedTemperature, setCareerPrefillUrl, takeChatDraft, takeChatProject } from "../state.js";
 import { formatBytes } from "./models.js";
 import { ACCEPT as ATTACH_ACCEPT, formatBytes as fileSize } from "./files.js";
 
@@ -17,7 +17,9 @@ const PLACEHOLDERS = { tutor: "Cuéntame tu ejercicio o pega tu código..." };
 const DEFAULT_PLACEHOLDER = "Escribe un mensaje";
 const AGENT_ICONS = { general: "chat", developer: "developer", security: "security", research: "search", productivity: "dashboard", data: "finance", tutor: "library" };
 const TOOL_LABELS = { documents: "Consulta documentos" };
-const TASK_NAMES = { coding: "código", writing: "redacción", reasoning: "análisis", general: "general" };
+// Temáticas de NEXARO Router (ADR-0049). El servidor manda sus nombres en /api/models; estos
+// solo se usan si aún no han llegado.
+let TASK_NAMES = { cybersecurity: "ciberseguridad", coding: "programación", data: "datos", science: "ciencias", research: "investigación", writing: "redacción", reasoning: "razonamiento", general: "general" };
 const MAX_ATTACHMENTS = 5; // igual que el servidor (ADR-0030); los tipos y tamaños los valida /api/files
 const titleFrom = (text) => {
   const clean = String(text ?? "").replace(/\s+/g, " ").trim();
@@ -157,7 +159,38 @@ export async function chatView({ container, params, shell }) {
     temperatureReset.hidden = temperature === null;
   }
   renderTemperature();
-  modelPicker.panel.append(modelList, modelHint, temperatureBox, h("a", { class: "picker-footer", href: "#/models" }, "Ver todos los modelos"));
+  // Preferencias del router (ADR-0049): modelo por temática y respaldo. Locales por usuario; el
+  // servidor solo las aplica si el modelo está instalado.
+  // Se leen del almacenamiento cada vez (al pintar y al enviar): así valen igual en todas las
+  // pestañas y vistas abiertas, no solo en la que las cambió.
+  const routerFallback = h("input", { id: "router-fallback", type: "checkbox", onchange: () => saveRouterPrefs() });
+  const routerRows = h("div", { class: "router-prefs" });
+  const routerBox = h("details", { class: "router-box", hidden: true },
+    h("summary", {}, "Preferencias del router"),
+    h("p", { class: "picker-desc" }, "Elige un modelo para una temática o deja que decida el router."),
+    routerRows,
+    h("label", { class: "router-fallback" }, routerFallback, h("span", {}, "Si el modelo elegido falla, responder con otro instalado")),
+  );
+  function saveRouterPrefs() {
+    const preferences = {};
+    for (const select of routerRows.querySelectorAll("select")) if (select.value) preferences[select.name] = select.value;
+    rememberRouterPrefs({ preferences, fallback: routerFallback.checked });
+  }
+  function renderRouterPrefs() {
+    const routerPrefs = rememberedRouterPrefs();
+    routerFallback.checked = routerPrefs.fallback;
+    const installed = (modelInfo?.models ?? []).map((m) => m.name);
+    const tasks = modelInfo?.router?.tasks ?? Object.keys(TASK_NAMES);
+    routerRows.replaceChildren(...tasks.map((task) => {
+      const wanted = routerPrefs.preferences[task] ?? "";
+      const options = [h("option", { value: "" }, "Que decida el router"), ...installed.map((name) => h("option", { value: name, selected: name === wanted }, name))];
+      // Una preferencia guardada de un modelo que ya no está: se muestra y no se aplica.
+      if (wanted && !installed.includes(wanted)) options.push(h("option", { value: wanted, selected: true }, `${wanted} (no instalado)`));
+      return h("label", { class: "router-pref" }, h("span", {}, TASK_NAMES[task] ?? task), h("select", { name: task, onchange: saveRouterPrefs }, options));
+    }));
+    routerBox.hidden = model !== "router" || !modelInfo?.router?.available;
+  }
+  modelPicker.panel.append(modelList, modelHint, routerBox, temperatureBox, h("a", { class: "picker-footer", href: "#/models" }, "Ver todos los modelos"));
 
   function modelOption(value, name, details) {
     return h("label", { class: "picker-option" },
@@ -172,7 +205,8 @@ export async function chatView({ container, params, shell }) {
     const where = modelInfo?.cloud === true ? "Nube" : modelInfo?.cloud === false ? "Local" : null;
     const heading = [where, modelInfo?.provider].filter(Boolean).join(", ");
     const rows = [modelOption("auto", "Automático", `${modelInfo?.default_model ?? "Modelo predeterminado"}${modelInfo?.fallback?.length ? ", con respaldo" : ""}`)];
-    if (modelInfo?.router?.available) rows.push(modelOption("router", "Según la tarea", "NEXARO Router elige entre los instalados: código, redacción, análisis o general"));
+    if (modelInfo?.router?.task_names) TASK_NAMES = modelInfo.router.task_names;
+    if (modelInfo?.router?.available) rows.push(modelOption("router", "Según la tarea", "NEXARO Router elige en cada mensaje según la temática, entre los instalados"));
     for (const m of installed) rows.push(modelOption(m.name, m.name, [m.parameter_size, m.quantization, m.size_bytes > 1 ? formatBytes(m.size_bytes) : null].filter(Boolean).join(", ")));
     if (!["auto", "router"].includes(model) && !installed.some((m) => m.name === model)) rows.push(modelOption(model, model, "No instalado"));
     modelList.replaceChildren(modelList.firstChild, heading ? h("p", { class: "picker-group" }, heading) : null, ...rows);
@@ -186,7 +220,7 @@ export async function chatView({ container, params, shell }) {
       modelHint.textContent = `Activo: ${modelInfo?.default_model ?? "predeterminado"}${modelInfo?.fallback?.length ? ` (respaldo: ${modelInfo.fallback.join(", ")})` : ""}`;
       warning = false;
     } else if (model === "router") {
-      modelHint.textContent = modelInfo?.router?.available ? "NEXARO Router elige el modelo en cada mensaje; si no hay uno adecuado, usa el automático." : "Este proveedor no permite elegir modelo: se usa el automático.";
+      modelHint.textContent = modelInfo?.router?.available ? "NEXARO Router elige el modelo en cada mensaje según la temática y solo cambia si compensa; si no hay uno adecuado, usa el automático." : "Este proveedor no permite elegir modelo: se usa el automático.";
       warning = !modelInfo?.router?.available;
     } else if (!(modelInfo?.models ?? []).some((m) => m.name === model)) modelHint.textContent = `«${model}» no está instalado: elige otro.`;
     else {
@@ -196,6 +230,7 @@ export async function chatView({ container, params, shell }) {
     modelHint.classList.toggle("is-warning", warning);
     modelLabel.textContent = model === "auto" ? modelInfo?.default_model ?? "Modelo" : model === "router" ? "Según la tarea" : model;
     modelPicker.button.classList.toggle("is-warning", warning);
+    renderRouterPrefs();
   }
   function setModel(value) {
     model = value;
@@ -540,6 +575,36 @@ export async function chatView({ container, params, shell }) {
     );
   }
 
+  // Qué decidió NEXARO Router (ADR-0049): una línea y, al desplegarla, temática, confianza,
+  // motivo, respaldo y descartados. Solo metadatos: el servidor no devuelve el mensaje.
+  function addRouting(parent, routing, served) {
+    const task = TASK_NAMES[routing.task] ?? routing.task;
+    const answered = served?.model || routing.model;
+    const usedFallback = Boolean(served?.fallbacks_used);
+    const summary = routing.fallback
+      ? `Según la tarea (${task}): sin modelo compatible instalado, respondió ${answered}.`
+      : usedFallback
+        ? `Según la tarea (${task}): ${routing.model} falló y respondió ${answered} (respaldo).`
+        : `Según la tarea (${task}): respondió ${answered}${routing.switched ? ` (antes ${routing.previous})` : ""}.`;
+    let detected = task;
+    if (routing.ambiguous) detected = "general (mensaje ambiguo)";
+    else if (routing.mixed && routing.secondary) detected = `${task} y ${TASK_NAMES[routing.secondary] ?? routing.secondary}`;
+    const row = (label, value) => [h("dt", {}, label), h("dd", {}, value)];
+    parent.append(
+      h("details", { class: "message-sources message-routing" },
+        h("summary", {}, summary),
+        h("dl", { class: "details routing-details" },
+          ...row("Temática detectada", `${detected}, confianza ${Math.round((routing.confidence ?? 1) * 100)} %`),
+          ...row("Modelo seleccionado", routing.model),
+          ...row("Motivo", routing.reason),
+          ...row("Respaldo", routing.fallbacks?.length ? routing.fallbacks.join(", ") : "Sin respaldo"),
+          ...row("Estado", usedFallback ? `Respondió ${answered} tras ${served.fallbacks_used} respaldo(s)` : "Disponible"),
+          ...(routing.discarded?.length ? row("Descartados", routing.discarded.map((d) => `${d.model}: ${d.reason}`).join("; ")) : []),
+        ),
+      ),
+    );
+  }
+
   // Solo se repinta el mensaje en curso, como mucho cada ~60 ms, no todo el historial.
   function liveRenderer(node) {
     let text = "";
@@ -632,6 +697,7 @@ export async function chatView({ container, params, shell }) {
     let aborted = false;
     let sources = null;
     let routing = null; // NEXARO Router: qué modelo eligió (se muestra al terminar)
+    let served = null; // modelo que respondió y respaldos usados (fragmento final)
     const documentOrganizationId = !documentsBar.hidden && !useDocuments.disabled && useDocuments.checked ? documentsOrg.value : null;
     controller = new AbortController();
     try {
@@ -640,6 +706,7 @@ export async function chatView({ container, params, shell }) {
         documentOrganizationId,
         agent: agentId,
         model: modelPicker.element.hidden ? null : model,
+        router: rememberedRouterPrefs(),
         temperature,
         projectId: project?.id ?? null,
         fileIds,
@@ -669,7 +736,10 @@ export async function chatView({ container, params, shell }) {
               pending.replaceChildren();
             }
             live.push(item.content);
-          } else if (item.event === "done") truncated = Boolean(item.truncated);
+          } else if (item.event === "done") {
+            truncated = Boolean(item.truncated);
+            served = item.metrics ?? null;
+          }
           else if (item.event === "error") failure = aiErrorText(item);
         },
       });
@@ -692,11 +762,7 @@ export async function chatView({ container, params, shell }) {
       } else addNote(pending, failure, "error");
     } else if (truncated) addNote(pending, "Respuesta cortada por el límite de longitud. Pídeme que continúe.");
     if (sources && !failure) addSources(pending, sources);
-    if (routing && started) {
-      const task = TASK_NAMES[routing.task] ?? routing.task;
-      if (routing.pinned) addNote(pending, `Modelo fijado en esta conversación: respondió ${routing.model}.`);
-      else addNote(pending, routing.fallback ? `Según la tarea (${task}): sin modelo preferido instalado, respondió ${routing.model}.` : `Según la tarea (${task}): respondió ${routing.model}.`);
-    }
+    if (routing && started) addRouting(pending, routing, served);
     if (live.text) addCopy(pending, () => live.text);
     const link = firstUrl(text);
     if (link && !aborted) addLinkNotice(pending, link);

@@ -1023,12 +1023,27 @@ await check("router y temperatura: se envían, el chat dice qué modelo eligió 
   $("#chat-temperature").value = "0.3";
   $("#chat-temperature").dispatchEvent(new window.Event("input"));
   assert.equal($(".temperature-value").textContent, "0.3");
+  // ADR-0049: preferencia por temática. Una sola petición de chat: el E2E comparte el límite
+  // de mensajes por minuto y un segundo envío aquí lo superaba en CI (429).
+  assert.equal($(".router-box").hidden, false, "preferencias visibles con el router");
+  const general = $(".router-prefs select[name=general]");
+  general.value = "llama3.2:latest";
+  general.dispatchEvent(new window.Event("change"));
   $("#message").value = "quemodelo";
   submit($(".composer"));
-  await until(() => text().includes("respondo con qwen2.5:3b (temperatura 0.3)"), "respuesta con router y temperatura");
-  await until(() => [...document.querySelectorAll(".message-note")].some((n) => /Según la tarea \(general\): respondió qwen2\.5:3b/.test(n.textContent)), "nota del router");
+  await until(() => text().includes("respondo con llama3.2:latest (temperatura 0.3)"), "respuesta con router, preferencia y temperatura");
+  await until(() => [...document.querySelectorAll(".message-routing summary")].some((n) => /Según la tarea \(general\): respondió llama3\.2:latest/.test(n.textContent)), "nota del router");
+  // El detalle dice temática, confianza, motivo y respaldo (solo metadatos).
+  const detail = $(".message-routing .routing-details").textContent;
+  assert.match(detail, /Temática detectada/);
+  assert.match(detail, /confianza 100 %/);
+  assert.match(detail, /Tu preferencia para general/);
+  assert.match(detail, /Respaldo/);
+  assert.ok(!detail.includes("quemodelo"), "el detalle no repite el mensaje");
   const id = decodeURIComponent(location.hash.split("/").pop());
   assert.equal((await api.conversation(id)).conversation.model, "router", "la conversación recuerda el router");
+  general.value = "";
+  general.dispatchEvent(new window.Event("change"));
   // Vuelve a «la del modelo» y deja el estado como estaba para los pasos siguientes.
   [...document.querySelectorAll(".temperature-control button")].find((b) => b.textContent === "Usar la del modelo").click();
   assert.equal($(".temperature-value").textContent, "Del modelo");

@@ -36,12 +36,38 @@ class Settings(BaseSettings):
     # Texto de los adjuntos de un mensaje que va al modelo (ADR-0030). Además se recorta para no
     # pasar de AI_MAX_INPUT_CHARS con el prompt, el historial y el mensaje.
     chat_attachment_max_chars: int = Field(default=12_000, gt=0, alias="CHAT_ATTACHMENT_MAX_CHARS")
-    # NEXARO Router (ADR-0032): modelo exacto preferido por tarea. Vacío = preferencias por
-    # familia del router. Solo se usa si está instalado en el proveedor.
+    # NEXARO Router (ADR-0032, ADR-0049): modelo exacto preferido por temática. Vacío = lo decide
+    # la puntuación del router. Solo se usa si está instalado en el proveedor.
+    router_model_cybersecurity: str = Field(default="", alias="NEXARO_ROUTER_MODEL_CYBERSECURITY")
     router_model_coding: str = Field(default="", alias="NEXARO_ROUTER_MODEL_CODING")
+    router_model_data: str = Field(default="", alias="NEXARO_ROUTER_MODEL_DATA")
+    router_model_science: str = Field(default="", alias="NEXARO_ROUTER_MODEL_SCIENCE")
+    router_model_research: str = Field(default="", alias="NEXARO_ROUTER_MODEL_RESEARCH")
     router_model_writing: str = Field(default="", alias="NEXARO_ROUTER_MODEL_WRITING")
     router_model_reasoning: str = Field(default="", alias="NEXARO_ROUTER_MODEL_REASONING")
     router_model_general: str = Field(default="", alias="NEXARO_ROUTER_MODEL_GENERAL")
+    # Pesos de la puntuación («topic=1,quality=0.5,latency=0.2,memory=0.05,cost=0.1,switch=0.2»).
+    # Vacío = los de packages/ai_gateway/router_rules.json.
+    router_weights: str = Field(default="", alias="NEXARO_ROUTER_WEIGHTS")
+    # Confianza mínima de la clasificación; por debajo, el mensaje se trata como ambiguo.
+    router_confidence_threshold: float | None = Field(
+        default=None, ge=0, le=1, alias="NEXARO_ROUTER_CONFIDENCE_THRESHOLD"
+    )
+    # Tamaño máximo (miles de millones de parámetros) que el router elige por su cuenta.
+    router_max_params_b: float | None = Field(
+        default=None, gt=0, le=1000, alias="NEXARO_ROUTER_MAX_PARAMS_B"
+    )
+    # Calidad medida por benchmarks internos: JSON {"modelo": {"temática": 0-1}}. Opcional.
+    router_quality_file: Path | None = Field(default=None, alias="NEXARO_ROUTER_QUALITY_FILE")
+
+    @field_validator(
+        "router_confidence_threshold", "router_max_params_b", "router_quality_file", mode="before"
+    )
+    @classmethod
+    def _empty_router_value_is_unset(cls, value: object) -> object:
+        """Compose pasa «» cuando la variable no está en el .env: equivale a no configurarla."""
+        return None if isinstance(value, str) and not value.strip() else value
+
     # Fábrica de software (ADR-0036): valores iniciales de un encargo nuevo; cada encargo guarda
     # los suyos. IVA: tipo general vigente en España, 21 % (Ley 37/1992, art. 90.Uno; consultado
     # el 2026-11-29). VERIFY si cambia o si el servicio tiene otro tipo o exención.

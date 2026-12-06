@@ -7,7 +7,9 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from ai_gateway.model_catalog import load_quality
 from ai_gateway.providers.base import ChatProvider
+from ai_gateway.router import ROUTER_TASKS, Weights
 from nexaro_api.bootstrap import migrate
 from nexaro_api.context import AppContext
 from nexaro_api.gateway import build_gateway
@@ -129,14 +131,15 @@ def create_app(
             attachment_max_chars=settings.chat_attachment_max_chars,
             router_overrides={
                 task: value.strip()
-                for task, value in (
-                    ("coding", settings.router_model_coding),
-                    ("writing", settings.router_model_writing),
-                    ("reasoning", settings.router_model_reasoning),
-                    ("general", settings.router_model_general),
-                )
-                if value.strip()
+                for task in ROUTER_TASKS
+                if (value := getattr(settings, f"router_model_{task}", "")).strip()
             },
+            router_weights=Weights.parse(settings.router_weights)
+            if settings.router_weights
+            else None,
+            router_threshold=settings.router_confidence_threshold,
+            router_max_params_b=settings.router_max_params_b,
+            router_quality=load_quality(settings.router_quality_file),
         ),
         metrics=RequestMetrics(),
     )

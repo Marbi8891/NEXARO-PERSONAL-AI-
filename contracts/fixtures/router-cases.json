@@ -1,136 +1,1628 @@
 {
+  "_comment": "Generado por scripts/router_fixtures.py (referencia Python). No editar.",
   "classification_cases": [
     {
+      "message": "Escanea mi red con nmap y explica los puertos abiertos",
+      "task": "cybersecurity",
+      "confidence": 1.0,
+      "scores": {
+        "cybersecurity": 4
+      },
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
+    },
+    {
+      "message": "¿Cómo funciona un ataque XSS y cómo lo mitigo según OWASP?",
+      "task": "cybersecurity",
+      "confidence": 1.0,
+      "scores": {
+        "cybersecurity": 7
+      },
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
+    },
+    {
+      "message": "Explain the XSS vulnerability in this Python code",
+      "task": "cybersecurity",
+      "confidence": 0.5,
+      "scores": {
+        "coding": 6,
+        "cybersecurity": 6
+      },
+      "secondary": "coding",
+      "ambiguous": false,
+      "guess": null
+    },
+    {
       "message": "Ayúdame a depurar este código Python",
-      "task": "coding"
+      "task": "coding",
+      "confidence": 1.0,
+      "scores": {
+        "coding": 9
+      },
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
     },
     {
       "message": "```\nprint(1)\n```",
-      "task": "coding"
+      "task": "coding",
+      "confidence": 1.0,
+      "scores": {
+        "coding": 3
+      },
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
     },
     {
-      "message": "Redacta un correo formal para pedir una entrevista",
-      "task": "writing"
-    },
-    {
-      "message": "Resume este texto en tres frases",
-      "task": "writing"
-    },
-    {
-      "message": "Analiza la arquitectura y compara las alternativas",
-      "task": "reasoning"
-    },
-    {
-      "message": "¿Qué tal estás hoy?",
-      "task": "general"
-    },
-    {
-      "message": "Redacta un script en Python que lea un CSV",
-      "task": "coding"
+      "message": "Usa inyección de dependencias en FastAPI",
+      "task": "coding",
+      "confidence": 0.8571428571428571,
+      "scores": {
+        "coding": 6,
+        "cybersecurity": 1
+      },
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
     },
     {
       "message": "PROGRAMACIÓN en Python",
-      "task": "coding"
+      "task": "coding",
+      "confidence": 1.0,
+      "scores": {
+        "coding": 6
+      },
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
     },
     {
-      "message": "CORREO formal para solicitar una entrevista",
-      "task": "writing"
+      "message": "python script Python SCRIPT",
+      "task": "coding",
+      "confidence": 1.0,
+      "scores": {
+        "coding": 6
+      },
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
     },
     {
-      "message": "ANÁLISIS de arquitectura y alternativas",
-      "task": "reasoning"
+      "message": "Redacta un script en Python que lea un CSV",
+      "task": "coding",
+      "confidence": 0.5,
+      "scores": {
+        "coding": 6,
+        "data": 3,
+        "writing": 3
+      },
+      "secondary": "data",
+      "ambiguous": false,
+      "guess": null
     },
     {
-      "message": "microcódigoñ",
-      "task": "general"
+      "message": "Analiza este CSV de ventas con pandas",
+      "task": "data",
+      "confidence": 0.8571428571428571,
+      "scores": {
+        "data": 6,
+        "reasoning": 1
+      },
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
     },
     {
-      "message": "códigoñ",
-      "task": "general"
+      "message": "¿Qué es un índice en SQL y cuándo conviene crearlo?",
+      "task": "data",
+      "confidence": 0.75,
+      "scores": {
+        "coding": 1,
+        "data": 3
+      },
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
     },
     {
-      "message": "Redacta un script Python y explica su arquitectura",
-      "task": "coding"
+      "message": "Deriva la función f(x)=x^2+3x",
+      "task": "science",
+      "confidence": 0.8571428571428571,
+      "scores": {
+        "coding": 1,
+        "science": 6
+      },
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
     },
     {
-      "message": "Corrige el texto y analiza el argumento",
-      "task": "writing"
+      "message": "Demuestra el teorema de Pitágoras",
+      "task": "science",
+      "confidence": 1.0,
+      "scores": {
+        "science": 6
+      },
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
+    },
+    {
+      "message": "Investiga el estado del arte en RAG",
+      "task": "research",
+      "confidence": 1.0,
+      "scores": {
+        "research": 6
+      },
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
+    },
+    {
+      "message": "Busca bibliografía sobre aprendizaje federado",
+      "task": "research",
+      "confidence": 1.0,
+      "scores": {
+        "research": 3
+      },
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
+    },
+    {
+      "message": "Redacta un correo formal para pedir una entrevista",
+      "task": "writing",
+      "confidence": 1.0,
+      "scores": {
+        "writing": 6
+      },
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
+    },
+    {
+      "message": "CORREO a mi jefe",
+      "task": "writing",
+      "confidence": 1.0,
+      "scores": {
+        "writing": 3
+      },
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
+    },
+    {
+      "message": "Resume este texto en tres frases",
+      "task": "writing",
+      "confidence": 1.0,
+      "scores": {
+        "writing": 5
+      },
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
+    },
+    {
+      "message": "Escribe un email a mi jefe sobre el bug de producción",
+      "task": "writing",
+      "confidence": 0.75,
+      "scores": {
+        "coding": 1,
+        "writing": 3
+      },
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
+    },
+    {
+      "message": "Analiza la arquitectura y compara las alternativas",
+      "task": "reasoning",
+      "confidence": 1.0,
+      "scores": {
+        "reasoning": 8
+      },
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
+    },
+    {
+      "message": "Planifica paso a paso la migración",
+      "task": "reasoning",
+      "confidence": 1.0,
+      "scores": {
+        "reasoning": 6
+      },
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
+    },
+    {
+      "message": "Implementa una política de copias de seguridad para mi empresa",
+      "task": "general",
+      "confidence": 0.16666666666666666,
+      "scores": {
+        "coding": 1,
+        "cybersecurity": 1
+      },
+      "secondary": null,
+      "ambiguous": true,
+      "guess": "cybersecurity"
+    },
+    {
+      "message": "Calcula el IVA de 1200 euros",
+      "task": "general",
+      "confidence": 0.3333333333333333,
+      "scores": {
+        "science": 1
+      },
+      "secondary": null,
+      "ambiguous": true,
+      "guess": "science"
+    },
+    {
+      "message": "y si fuera con una tupla?",
+      "task": "general",
+      "confidence": 0.3333333333333333,
+      "scores": {
+        "coding": 1
+      },
+      "secondary": null,
+      "ambiguous": true,
+      "guess": "coding"
+    },
+    {
+      "message": "Explícame en un párrafo qué es la inflación",
+      "task": "general",
+      "confidence": 0.3333333333333333,
+      "scores": {
+        "writing": 1
+      },
+      "secondary": null,
+      "ambiguous": true,
+      "guess": "writing"
+    },
+    {
+      "message": "¿Qué tal estás hoy?",
+      "task": "general",
+      "confidence": 1.0,
+      "scores": {},
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
+    },
+    {
+      "message": "",
+      "task": "general",
+      "confidence": 1.0,
+      "scores": {},
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
+    },
+    {
+      "message": "Ǆython código",
+      "task": "coding",
+      "confidence": 1.0,
+      "scores": {
+        "coding": 3
+      },
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
+    },
+    {
+      "message": "código_python no es una palabra de la lista",
+      "task": "general",
+      "confidence": 0.3333333333333333,
+      "scores": {
+        "coding": 1
+      },
+      "secondary": null,
+      "ambiguous": true,
+      "guess": "coding"
+    },
+    {
+      "message": "sql-injection y SQL injection",
+      "task": "cybersecurity",
+      "confidence": 0.5,
+      "scores": {
+        "coding": 1,
+        "cybersecurity": 4,
+        "data": 3
+      },
+      "secondary": "data",
+      "ambiguous": false,
+      "guess": null
+    },
+    {
+      "message": "éxcel y excel",
+      "task": "data",
+      "confidence": 1.0,
+      "scores": {
+        "data": 3
+      },
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
+    },
+    {
+      "message": "C++ y C# no son señales; Kotlin sí",
+      "task": "coding",
+      "confidence": 1.0,
+      "scores": {
+        "coding": 3
+      },
+      "secondary": null,
+      "ambiguous": false,
+      "guess": null
     }
   ],
-  "selection_cases": [
+  "decision_cases": [
     {
-      "message": "Corrige este script Python",
-      "installed": [
-        "qwen2.5:3b",
-        "qwen2.5-coder:3b",
-        "llama3.2:latest",
-        "gemma3:4b"
-      ],
+      "task": null,
+      "current": null,
+      "preferences": {},
       "overrides": {},
-      "task_override": null,
-      "expected_task": "coding",
-      "expected_model": "qwen2.5-coder:3b",
-      "fallback": false,
-      "expected_reason": "Modelo instalado preferido para esta tarea."
-    },
-    {
-      "message": "hola",
-      "installed": [
-        "qwen2.5:3b",
-        "qwen2.5-coder:3b",
-        "llama3.2:latest",
-        "gemma3:4b"
+      "weights": null,
+      "threshold": null,
+      "needed_context": null,
+      "max_fallbacks": null,
+      "message": "Corrige este script Python",
+      "candidates": [
+        {
+          "name": "qwen2.5:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "qwen2.5-coder:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "llama3.2:3b",
+          "parameters_b": 3.2
+        },
+        {
+          "name": "gemma3:4b",
+          "parameters_b": 4.3
+        },
+        {
+          "name": "deepseek-r1:14b",
+          "parameters_b": 14.8
+        }
       ],
-      "overrides": {
-        "general": "gemma3:4b"
-      },
-      "task_override": null,
-      "expected_task": "general",
-      "expected_model": "gemma3:4b",
-      "fallback": false,
-      "expected_reason": "Modelo configurado para esta tarea."
+      "expected": {
+        "task": "coding",
+        "model": "qwen2.5-coder:3b",
+        "reason_code": "specialist",
+        "reason": "Modelo especializado en programación.",
+        "fallbacks": [
+          "qwen2.5:3b",
+          "llama3.2:3b"
+        ],
+        "discarded": [
+          [
+            "deepseek-r1:14b",
+            "reasoning_trace"
+          ]
+        ],
+        "ranking": [
+          [
+            "qwen2.5-coder:3b",
+            1.480625
+          ],
+          [
+            "qwen2.5:3b",
+            1.080625
+          ],
+          [
+            "llama3.2:3b",
+            1.08
+          ],
+          [
+            "gemma3:4b",
+            1.0731249999999999
+          ]
+        ]
+      }
     },
     {
-      "message": "hola",
-      "installed": [
-        "qwen2.5:3b",
-        "qwen2.5-coder:3b",
-        "llama3.2:latest",
-        "gemma3:4b"
+      "task": null,
+      "current": "qwen2.5:3b",
+      "preferences": {},
+      "overrides": {},
+      "weights": null,
+      "threshold": null,
+      "needed_context": null,
+      "max_fallbacks": null,
+      "message": "Corrige este script Python",
+      "candidates": [
+        {
+          "name": "qwen2.5:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "qwen2.5-coder:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "llama3.2:3b",
+          "parameters_b": 3.2
+        },
+        {
+          "name": "gemma3:4b",
+          "parameters_b": 4.3
+        },
+        {
+          "name": "deepseek-r1:14b",
+          "parameters_b": 14.8
+        }
       ],
-      "overrides": {
-        "general": "mistral:7b"
-      },
-      "task_override": null,
-      "expected_task": "general",
-      "expected_model": "qwen2.5:3b",
-      "fallback": false,
-      "expected_reason": "Modelo instalado preferido para esta tarea."
+      "expected": {
+        "task": "coding",
+        "model": "qwen2.5-coder:3b",
+        "reason_code": "switched",
+        "reason": "Cambio de modelo: es más adecuado para programación.",
+        "fallbacks": [
+          "qwen2.5:3b",
+          "llama3.2:3b"
+        ],
+        "discarded": [
+          [
+            "deepseek-r1:14b",
+            "reasoning_trace"
+          ]
+        ],
+        "ranking": [
+          [
+            "qwen2.5-coder:3b",
+            1.480625
+          ],
+          [
+            "qwen2.5:3b",
+            1.280625
+          ],
+          [
+            "llama3.2:3b",
+            1.08
+          ],
+          [
+            "gemma3:4b",
+            1.0731249999999999
+          ]
+        ]
+      }
     },
     {
+      "task": null,
+      "current": "qwen2.5-coder:3b",
+      "preferences": {},
+      "overrides": {},
+      "weights": null,
+      "threshold": null,
+      "needed_context": null,
+      "max_fallbacks": null,
+      "message": "¿Qué tal estás?",
+      "candidates": [
+        {
+          "name": "qwen2.5:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "qwen2.5-coder:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "llama3.2:3b",
+          "parameters_b": 3.2
+        },
+        {
+          "name": "gemma3:4b",
+          "parameters_b": 4.3
+        },
+        {
+          "name": "deepseek-r1:14b",
+          "parameters_b": 14.8
+        }
+      ],
+      "expected": {
+        "task": "general",
+        "model": "qwen2.5:3b",
+        "reason_code": "switched",
+        "reason": "Cambio de modelo: es más adecuado para general.",
+        "fallbacks": [
+          "llama3.2:3b",
+          "gemma3:4b"
+        ],
+        "discarded": [
+          [
+            "deepseek-r1:14b",
+            "reasoning_trace"
+          ]
+        ],
+        "ranking": [
+          [
+            "qwen2.5:3b",
+            1.080625
+          ],
+          [
+            "llama3.2:3b",
+            1.08
+          ],
+          [
+            "gemma3:4b",
+            1.0731249999999999
+          ],
+          [
+            "qwen2.5-coder:3b",
+            0.780625
+          ]
+        ]
+      }
+    },
+    {
+      "task": null,
+      "current": "qwen2.5:3b",
+      "preferences": {},
+      "overrides": {},
+      "weights": null,
+      "threshold": null,
+      "needed_context": null,
+      "max_fallbacks": null,
+      "message": "Redacta un correo formal",
+      "candidates": [
+        {
+          "name": "qwen2.5:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "qwen2.5-coder:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "llama3.2:3b",
+          "parameters_b": 3.2
+        },
+        {
+          "name": "gemma3:4b",
+          "parameters_b": 4.3
+        },
+        {
+          "name": "deepseek-r1:14b",
+          "parameters_b": 14.8
+        }
+      ],
+      "expected": {
+        "task": "writing",
+        "model": "qwen2.5:3b",
+        "reason_code": "kept",
+        "reason": "Se mantiene el modelo de la conversación: sirve para redacción y conserva la caché.",
+        "fallbacks": [
+          "llama3.2:3b",
+          "gemma3:4b"
+        ],
+        "discarded": [
+          [
+            "deepseek-r1:14b",
+            "reasoning_trace"
+          ]
+        ],
+        "ranking": [
+          [
+            "qwen2.5:3b",
+            1.280625
+          ],
+          [
+            "llama3.2:3b",
+            1.08
+          ],
+          [
+            "gemma3:4b",
+            1.0731249999999999
+          ],
+          [
+            "qwen2.5-coder:3b",
+            0.5806250000000001
+          ]
+        ]
+      }
+    },
+    {
+      "task": null,
+      "current": "qwen2.5-coder:3b",
+      "preferences": {},
+      "overrides": {},
+      "weights": null,
+      "threshold": null,
+      "needed_context": null,
+      "max_fallbacks": null,
+      "message": "y si fuera con una tupla?",
+      "candidates": [
+        {
+          "name": "qwen2.5:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "qwen2.5-coder:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "llama3.2:3b",
+          "parameters_b": 3.2
+        },
+        {
+          "name": "gemma3:4b",
+          "parameters_b": 4.3
+        },
+        {
+          "name": "deepseek-r1:14b",
+          "parameters_b": 14.8
+        }
+      ],
+      "expected": {
+        "task": "general",
+        "model": "qwen2.5-coder:3b",
+        "reason_code": "ambiguous_kept",
+        "reason": "Mensaje ambiguo: se mantiene el modelo de la conversación.",
+        "fallbacks": [
+          "qwen2.5:3b",
+          "llama3.2:3b"
+        ],
+        "discarded": [
+          [
+            "deepseek-r1:14b",
+            "reasoning_trace"
+          ]
+        ],
+        "ranking": [
+          [
+            "qwen2.5-coder:3b",
+            1.230625
+          ],
+          [
+            "qwen2.5:3b",
+            1.080625
+          ],
+          [
+            "llama3.2:3b",
+            1.08
+          ],
+          [
+            "gemma3:4b",
+            1.0731249999999999
+          ]
+        ]
+      }
+    },
+    {
+      "task": null,
+      "current": "qwen2.5-coder:3b",
+      "preferences": {},
+      "overrides": {},
+      "weights": null,
+      "threshold": null,
+      "needed_context": null,
+      "max_fallbacks": null,
+      "message": "Explícame en un párrafo qué es la inflación",
+      "candidates": [
+        {
+          "name": "qwen2.5:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "qwen2.5-coder:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "llama3.2:3b",
+          "parameters_b": 3.2
+        },
+        {
+          "name": "gemma3:4b",
+          "parameters_b": 4.3
+        },
+        {
+          "name": "deepseek-r1:14b",
+          "parameters_b": 14.8
+        }
+      ],
+      "expected": {
+        "task": "general",
+        "model": "qwen2.5:3b",
+        "reason_code": "switched",
+        "reason": "Cambio de modelo: es más adecuado para general.",
+        "fallbacks": [
+          "llama3.2:3b",
+          "gemma3:4b"
+        ],
+        "discarded": [
+          [
+            "deepseek-r1:14b",
+            "reasoning_trace"
+          ]
+        ],
+        "ranking": [
+          [
+            "qwen2.5:3b",
+            1.080625
+          ],
+          [
+            "llama3.2:3b",
+            1.08
+          ],
+          [
+            "gemma3:4b",
+            1.0731249999999999
+          ],
+          [
+            "qwen2.5-coder:3b",
+            0.780625
+          ]
+        ]
+      }
+    },
+    {
+      "task": null,
+      "current": null,
+      "preferences": {},
+      "overrides": {},
+      "weights": null,
+      "threshold": null,
+      "needed_context": null,
+      "max_fallbacks": null,
+      "message": "Explain the XSS vulnerability in this Python code",
+      "candidates": [
+        {
+          "name": "qwen2.5:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "qwen2.5-coder:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "llama3.2:3b",
+          "parameters_b": 3.2
+        },
+        {
+          "name": "gemma3:4b",
+          "parameters_b": 4.3
+        },
+        {
+          "name": "deepseek-r1:14b",
+          "parameters_b": 14.8
+        }
+      ],
+      "expected": {
+        "task": "cybersecurity",
+        "model": "qwen2.5:3b",
+        "reason_code": "best_match",
+        "reason": "El más adecuado para ciberseguridad entre los instalados.",
+        "fallbacks": [
+          "llama3.2:3b",
+          "gemma3:4b"
+        ],
+        "discarded": [
+          [
+            "deepseek-r1:14b",
+            "reasoning_trace"
+          ]
+        ],
+        "ranking": [
+          [
+            "qwen2.5:3b",
+            1.080625
+          ],
+          [
+            "llama3.2:3b",
+            1.08
+          ],
+          [
+            "gemma3:4b",
+            1.0731249999999999
+          ],
+          [
+            "qwen2.5-coder:3b",
+            0.850625
+          ]
+        ]
+      }
+    },
+    {
+      "task": null,
+      "current": null,
+      "preferences": {},
+      "overrides": {},
+      "weights": null,
+      "threshold": null,
+      "needed_context": null,
+      "max_fallbacks": null,
+      "message": "Analiza este CSV de ventas con pandas",
+      "candidates": [
+        {
+          "name": "qwen2.5:3b",
+          "parameters_b": 3.1,
+          "loaded": true,
+          "tokens_per_second": 7.1
+        },
+        {
+          "name": "qwen2.5-coder:3b",
+          "parameters_b": 3.1,
+          "loaded": false,
+          "tokens_per_second": 7.3
+        },
+        {
+          "name": "llama3.2:latest",
+          "parameters_b": 3.2,
+          "loaded": false,
+          "tokens_per_second": 8.0
+        },
+        {
+          "name": "gemma3:4b",
+          "parameters_b": 4.3,
+          "loaded": false,
+          "context_window": 131072
+        }
+      ],
+      "expected": {
+        "task": "data",
+        "model": "qwen2.5:3b",
+        "reason_code": "best_match",
+        "reason": "El más adecuado para datos entre los instalados.",
+        "fallbacks": [
+          "llama3.2:latest",
+          "qwen2.5-coder:3b"
+        ],
+        "discarded": [],
+        "ranking": [
+          [
+            "qwen2.5:3b",
+            1.169375
+          ],
+          [
+            "llama3.2:latest",
+            1.08
+          ],
+          [
+            "qwen2.5-coder:3b",
+            1.071875
+          ],
+          [
+            "gemma3:4b",
+            1.023125
+          ]
+        ]
+      }
+    },
+    {
+      "task": null,
+      "current": "llama3.2",
+      "preferences": {},
+      "overrides": {},
+      "weights": null,
+      "threshold": null,
+      "needed_context": null,
+      "max_fallbacks": null,
       "message": "Redacta un correo",
-      "installed": [
-        "mistral:7b"
+      "candidates": [
+        {
+          "name": "qwen2.5:3b",
+          "parameters_b": 3.1,
+          "loaded": true,
+          "tokens_per_second": 7.1
+        },
+        {
+          "name": "qwen2.5-coder:3b",
+          "parameters_b": 3.1,
+          "loaded": false,
+          "tokens_per_second": 7.3
+        },
+        {
+          "name": "llama3.2:latest",
+          "parameters_b": 3.2,
+          "loaded": false,
+          "tokens_per_second": 8.0
+        },
+        {
+          "name": "gemma3:4b",
+          "parameters_b": 4.3,
+          "loaded": false,
+          "context_window": 131072
+        }
       ],
-      "overrides": {},
-      "task_override": null,
-      "expected_task": "writing",
-      "expected_model": null,
-      "fallback": true,
-      "expected_reason": "No hay un modelo preferido instalado: se usa el configurado."
+      "expected": {
+        "task": "writing",
+        "model": "llama3.2:latest",
+        "reason_code": "kept",
+        "reason": "Se mantiene el modelo de la conversación: sirve para redacción y conserva la caché.",
+        "fallbacks": [
+          "qwen2.5:3b",
+          "gemma3:4b"
+        ],
+        "discarded": [],
+        "ranking": [
+          [
+            "llama3.2:latest",
+            1.28
+          ],
+          [
+            "qwen2.5:3b",
+            1.169375
+          ],
+          [
+            "gemma3:4b",
+            1.023125
+          ],
+          [
+            "qwen2.5-coder:3b",
+            0.571875
+          ]
+        ]
+      }
     },
     {
-      "message": "Corrige este script Python",
-      "installed": [
-        "llama3.2:latest",
-        "gemma3:4b"
-      ],
+      "task": null,
+      "current": null,
+      "preferences": {},
       "overrides": {},
-      "task_override": "writing",
-      "expected_task": "writing",
-      "expected_model": "llama3.2:latest",
-      "fallback": false,
-      "expected_reason": "Modelo instalado preferido para esta tarea."
+      "weights": null,
+      "threshold": null,
+      "needed_context": null,
+      "max_fallbacks": null,
+      "message": "Razona paso a paso este acertijo",
+      "candidates": [
+        {
+          "name": "qwen2.5:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "qwen2.5-coder:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "llama3.2:3b",
+          "parameters_b": 3.2
+        },
+        {
+          "name": "gemma3:4b",
+          "parameters_b": 4.3
+        },
+        {
+          "name": "deepseek-r1:14b",
+          "parameters_b": 14.8
+        }
+      ],
+      "expected": {
+        "task": "reasoning",
+        "model": "qwen2.5:3b",
+        "reason_code": "best_match",
+        "reason": "El más adecuado para razonamiento entre los instalados.",
+        "fallbacks": [
+          "llama3.2:3b",
+          "gemma3:4b"
+        ],
+        "discarded": [
+          [
+            "deepseek-r1:14b",
+            "reasoning_trace"
+          ]
+        ],
+        "ranking": [
+          [
+            "qwen2.5:3b",
+            1.080625
+          ],
+          [
+            "llama3.2:3b",
+            1.08
+          ],
+          [
+            "gemma3:4b",
+            1.0731249999999999
+          ],
+          [
+            "qwen2.5-coder:3b",
+            0.5806250000000001
+          ]
+        ]
+      }
+    },
+    {
+      "task": null,
+      "current": null,
+      "preferences": {
+        "reasoning": "deepseek-r1:14b"
+      },
+      "overrides": {},
+      "weights": null,
+      "threshold": null,
+      "needed_context": null,
+      "max_fallbacks": null,
+      "message": "Razona paso a paso este acertijo",
+      "candidates": [
+        {
+          "name": "qwen2.5:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "qwen2.5-coder:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "llama3.2:3b",
+          "parameters_b": 3.2
+        },
+        {
+          "name": "gemma3:4b",
+          "parameters_b": 4.3
+        },
+        {
+          "name": "deepseek-r1:14b",
+          "parameters_b": 14.8
+        }
+      ],
+      "expected": {
+        "task": "reasoning",
+        "model": "deepseek-r1:14b",
+        "reason_code": "user_preference",
+        "reason": "Tu preferencia para razonamiento.",
+        "fallbacks": [
+          "qwen2.5:3b",
+          "llama3.2:3b"
+        ],
+        "discarded": [],
+        "ranking": [
+          [
+            "deepseek-r1:14b",
+            1.45
+          ],
+          [
+            "qwen2.5:3b",
+            1.080625
+          ],
+          [
+            "llama3.2:3b",
+            1.08
+          ],
+          [
+            "gemma3:4b",
+            1.0731249999999999
+          ],
+          [
+            "qwen2.5-coder:3b",
+            0.5806250000000001
+          ]
+        ]
+      }
+    },
+    {
+      "task": null,
+      "current": null,
+      "preferences": {
+        "coding": "codellama:7b"
+      },
+      "overrides": {
+        "coding": "llama3.2:3b"
+      },
+      "weights": null,
+      "threshold": null,
+      "needed_context": null,
+      "max_fallbacks": null,
+      "message": "Corrige este script",
+      "candidates": [
+        {
+          "name": "qwen2.5:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "qwen2.5-coder:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "llama3.2:3b",
+          "parameters_b": 3.2
+        },
+        {
+          "name": "gemma3:4b",
+          "parameters_b": 4.3
+        },
+        {
+          "name": "deepseek-r1:14b",
+          "parameters_b": 14.8
+        }
+      ],
+      "expected": {
+        "task": "coding",
+        "model": "llama3.2:3b",
+        "reason_code": "configured",
+        "reason": "Modelo configurado para programación.",
+        "fallbacks": [
+          "qwen2.5-coder:3b",
+          "qwen2.5:3b"
+        ],
+        "discarded": [
+          [
+            "deepseek-r1:14b",
+            "reasoning_trace"
+          ]
+        ],
+        "ranking": [
+          [
+            "qwen2.5-coder:3b",
+            1.480625
+          ],
+          [
+            "qwen2.5:3b",
+            1.080625
+          ],
+          [
+            "llama3.2:3b",
+            1.08
+          ],
+          [
+            "gemma3:4b",
+            1.0731249999999999
+          ]
+        ]
+      }
+    },
+    {
+      "task": null,
+      "current": null,
+      "preferences": {},
+      "overrides": {},
+      "weights": null,
+      "threshold": null,
+      "needed_context": 20000,
+      "max_fallbacks": null,
+      "message": "Corrige este script Python",
+      "candidates": [
+        {
+          "name": "codellama:7b"
+        },
+        {
+          "name": "qwen2.5:3b"
+        }
+      ],
+      "expected": {
+        "task": "coding",
+        "model": "qwen2.5:3b",
+        "reason_code": "best_match",
+        "reason": "El más adecuado para programación entre los instalados.",
+        "fallbacks": [],
+        "discarded": [
+          [
+            "codellama:7b",
+            "context"
+          ]
+        ],
+        "ranking": [
+          [
+            "qwen2.5:3b",
+            1.075
+          ]
+        ]
+      }
+    },
+    {
+      "task": null,
+      "current": null,
+      "preferences": {},
+      "overrides": {},
+      "weights": null,
+      "threshold": null,
+      "needed_context": null,
+      "max_fallbacks": null,
+      "message": "Corrige este script Python",
+      "candidates": [
+        {
+          "name": "qwen2.5-coder:3b",
+          "available": false
+        },
+        {
+          "name": "qwen2.5:3b"
+        },
+        {
+          "name": "mistral:7b",
+          "parameters_b": 7.2
+        }
+      ],
+      "expected": {
+        "task": "coding",
+        "model": "qwen2.5:3b",
+        "reason_code": "best_match",
+        "reason": "El más adecuado para programación entre los instalados.",
+        "fallbacks": [
+          "mistral:7b"
+        ],
+        "discarded": [
+          [
+            "qwen2.5-coder:3b",
+            "unavailable"
+          ]
+        ],
+        "ranking": [
+          [
+            "qwen2.5:3b",
+            1.075
+          ],
+          [
+            "mistral:7b",
+            1.055
+          ]
+        ]
+      }
+    },
+    {
+      "task": null,
+      "current": null,
+      "preferences": {},
+      "overrides": {},
+      "weights": null,
+      "threshold": null,
+      "needed_context": null,
+      "max_fallbacks": null,
+      "message": "Redacta un correo formal",
+      "candidates": [
+        {
+          "name": "qwen2.5:3b"
+        },
+        {
+          "name": "llama3.2:3b",
+          "quality": {
+            "writing": 0.9
+          }
+        },
+        {
+          "name": "gpt-x",
+          "cost_per_1k_tokens": 0.002
+        }
+      ],
+      "expected": {
+        "task": "writing",
+        "model": "llama3.2:3b",
+        "reason_code": "best_match",
+        "reason": "El más adecuado para redacción entre los instalados.",
+        "fallbacks": [
+          "qwen2.5:3b",
+          "gpt-x"
+        ],
+        "discarded": [],
+        "ranking": [
+          [
+            "llama3.2:3b",
+            1.275
+          ],
+          [
+            "qwen2.5:3b",
+            1.075
+          ],
+          [
+            "gpt-x",
+            1.0583333333333333
+          ]
+        ]
+      }
+    },
+    {
+      "task": null,
+      "current": null,
+      "preferences": {},
+      "overrides": {},
+      "weights": null,
+      "threshold": null,
+      "needed_context": null,
+      "max_fallbacks": null,
+      "message": "hola",
+      "candidates": [
+        {
+          "name": "mistral-large:123b",
+          "parameters_b": 123.0
+        }
+      ],
+      "expected": {
+        "task": "general",
+        "model": null,
+        "reason_code": "no_candidate",
+        "reason": "No hay un modelo compatible instalado: se usa el configurado.",
+        "fallbacks": [],
+        "discarded": [
+          [
+            "mistral-large:123b",
+            "too_large"
+          ]
+        ],
+        "ranking": []
+      }
+    },
+    {
+      "task": null,
+      "current": null,
+      "preferences": {},
+      "overrides": {},
+      "weights": null,
+      "threshold": null,
+      "needed_context": null,
+      "max_fallbacks": null,
+      "message": "Analiza esto",
+      "candidates": [],
+      "expected": {
+        "task": "general",
+        "model": null,
+        "reason_code": "no_candidate",
+        "reason": "No hay un modelo compatible instalado: se usa el configurado.",
+        "fallbacks": [],
+        "discarded": [],
+        "ranking": []
+      }
+    },
+    {
+      "task": null,
+      "current": null,
+      "preferences": {},
+      "overrides": {},
+      "weights": null,
+      "threshold": null,
+      "needed_context": null,
+      "max_fallbacks": 0,
+      "message": "Corrige este script",
+      "candidates": [
+        {
+          "name": "qwen2.5:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "qwen2.5-coder:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "llama3.2:3b",
+          "parameters_b": 3.2
+        },
+        {
+          "name": "gemma3:4b",
+          "parameters_b": 4.3
+        },
+        {
+          "name": "deepseek-r1:14b",
+          "parameters_b": 14.8
+        }
+      ],
+      "expected": {
+        "task": "coding",
+        "model": "qwen2.5-coder:3b",
+        "reason_code": "specialist",
+        "reason": "Modelo especializado en programación.",
+        "fallbacks": [],
+        "discarded": [
+          [
+            "deepseek-r1:14b",
+            "reasoning_trace"
+          ]
+        ],
+        "ranking": [
+          [
+            "qwen2.5-coder:3b",
+            1.480625
+          ],
+          [
+            "qwen2.5:3b",
+            1.080625
+          ],
+          [
+            "llama3.2:3b",
+            1.08
+          ],
+          [
+            "gemma3:4b",
+            1.0731249999999999
+          ]
+        ]
+      }
+    },
+    {
+      "task": null,
+      "current": "qwen2.5:3b",
+      "preferences": {},
+      "overrides": {},
+      "weights": "switch=0,latency=0",
+      "threshold": null,
+      "needed_context": null,
+      "max_fallbacks": null,
+      "message": "Redacta un correo",
+      "candidates": [
+        {
+          "name": "qwen2.5:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "qwen2.5-coder:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "llama3.2:3b",
+          "parameters_b": 3.2
+        },
+        {
+          "name": "gemma3:4b",
+          "parameters_b": 4.3
+        },
+        {
+          "name": "deepseek-r1:14b",
+          "parameters_b": 14.8
+        }
+      ],
+      "expected": {
+        "task": "writing",
+        "model": "qwen2.5:3b",
+        "reason_code": "kept",
+        "reason": "Se mantiene el modelo de la conversación: sirve para redacción y conserva la caché.",
+        "fallbacks": [
+          "llama3.2:3b",
+          "gemma3:4b"
+        ],
+        "discarded": [
+          [
+            "deepseek-r1:14b",
+            "reasoning_trace"
+          ]
+        ],
+        "ranking": [
+          [
+            "qwen2.5:3b",
+            0.980625
+          ],
+          [
+            "llama3.2:3b",
+            0.98
+          ],
+          [
+            "gemma3:4b",
+            0.973125
+          ],
+          [
+            "qwen2.5-coder:3b",
+            0.480625
+          ]
+        ]
+      }
+    },
+    {
+      "task": "writing",
+      "current": null,
+      "preferences": {},
+      "overrides": {},
+      "weights": null,
+      "threshold": null,
+      "needed_context": null,
+      "max_fallbacks": null,
+      "message": "Lo que sea",
+      "candidates": [
+        {
+          "name": "qwen2.5:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "qwen2.5-coder:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "llama3.2:3b",
+          "parameters_b": 3.2
+        },
+        {
+          "name": "gemma3:4b",
+          "parameters_b": 4.3
+        },
+        {
+          "name": "deepseek-r1:14b",
+          "parameters_b": 14.8
+        }
+      ],
+      "expected": {
+        "task": "writing",
+        "model": "qwen2.5:3b",
+        "reason_code": "best_match",
+        "reason": "El más adecuado para redacción entre los instalados.",
+        "fallbacks": [
+          "llama3.2:3b",
+          "gemma3:4b"
+        ],
+        "discarded": [
+          [
+            "deepseek-r1:14b",
+            "reasoning_trace"
+          ]
+        ],
+        "ranking": [
+          [
+            "qwen2.5:3b",
+            1.080625
+          ],
+          [
+            "llama3.2:3b",
+            1.08
+          ],
+          [
+            "gemma3:4b",
+            1.0731249999999999
+          ],
+          [
+            "qwen2.5-coder:3b",
+            0.5806250000000001
+          ]
+        ]
+      }
+    },
+    {
+      "task": null,
+      "current": null,
+      "preferences": {},
+      "overrides": {},
+      "weights": null,
+      "threshold": 0.3,
+      "needed_context": null,
+      "max_fallbacks": null,
+      "message": "Calcula el IVA de 1200 euros",
+      "candidates": [
+        {
+          "name": "qwen2.5:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "qwen2.5-coder:3b",
+          "parameters_b": 3.1
+        },
+        {
+          "name": "llama3.2:3b",
+          "parameters_b": 3.2
+        },
+        {
+          "name": "gemma3:4b",
+          "parameters_b": 4.3
+        },
+        {
+          "name": "deepseek-r1:14b",
+          "parameters_b": 14.8
+        }
+      ],
+      "expected": {
+        "task": "science",
+        "model": "qwen2.5:3b",
+        "reason_code": "best_match",
+        "reason": "El más adecuado para ciencias entre los instalados.",
+        "fallbacks": [
+          "llama3.2:3b",
+          "gemma3:4b"
+        ],
+        "discarded": [
+          [
+            "deepseek-r1:14b",
+            "reasoning_trace"
+          ]
+        ],
+        "ranking": [
+          [
+            "qwen2.5:3b",
+            1.080625
+          ],
+          [
+            "llama3.2:3b",
+            1.08
+          ],
+          [
+            "gemma3:4b",
+            1.0731249999999999
+          ],
+          [
+            "qwen2.5-coder:3b",
+            0.5806250000000001
+          ]
+        ]
+      }
     }
   ]
 }

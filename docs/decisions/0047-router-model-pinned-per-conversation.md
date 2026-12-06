@@ -1,6 +1,6 @@
 # ADR-0047: El router fija el modelo durante toda la conversación
 
-- **Estado:** Propuesta (PR pendiente de revisión)
+- **Estado:** Sustituida por [ADR-0049](0049-router-topic-per-turn-with-switch-cost.md) (2026-12-06)
 - **Fecha:** 2026-12-06
 - **Revisa:** ADR-0032 («cada turno vuelve a elegir»)
 

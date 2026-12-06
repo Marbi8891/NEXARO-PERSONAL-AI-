@@ -293,6 +293,9 @@ await scenario("modelos: lista real del proveedor y rutas del gateway (admin)", 
   assert.equal(await page.locator(".model-default").count(), 1, "se marca el modelo predeterminado");
   await page.waitForSelector("text=Rutas del gateway");
   assert.ok((await page.locator("table").last().locator("tbody tr").count()) >= 1, "el admin ve las rutas");
+  // NEXARO Router (ADR-0049): declarado frente a medido y estado de cada modelo.
+  const routerTable = page.locator("table", { has: page.locator("caption", { hasText: "Modelos para el router" }) });
+  assert.ok((await routerTable.locator("tbody tr").count()) >= 2, "el router lista los instalados");
   assert.equal(await page.locator("a[data-nav='models']").getAttribute("aria-current"), "page");
   await page.screenshot({ path: `${OUT}d-light-models.png`, fullPage: true });
 });
@@ -369,7 +372,15 @@ await scenario("selector de modelo: lista real agrupada y cambio sin salir de la
   assert.deepEqual(names, ["Automático", "Según la tarea", "qwen2.5:3b", "llama3.2:latest"], "solo los modelos que devuelve el proveedor, más el router (ADR-0032)");
   assert.match(await page.locator(".model-picker .picker-group").textContent(), /^Local, fake$/);
   await page.screenshot({ path: `${OUT}d-dark-model-picker.png` });
-  await page.locator(".model-picker label", { hasText: "llama3.2:latest" }).click();
+  // NEXARO Router (ADR-0049): con «Según la tarea» aparecen las preferencias por temática.
+  assert.equal(await page.locator(".router-box").isVisible(), false, "sin router no hay preferencias");
+  await page.locator(".model-picker .picker-option", { hasText: "Según la tarea" }).click();
+  await page.waitForSelector(".model-picker", { state: "hidden" });
+  await page.getByRole("button", { name: "Modelo", exact: true }).click();
+  await page.locator(".router-box summary").click();
+  assert.equal(await page.locator(".router-prefs select").count(), 8, "una preferencia por temática");
+  await page.screenshot({ path: `${OUT}d-dark-router-prefs.png` });
+  await page.locator(".model-picker .picker-option", { hasText: "llama3.2:latest" }).click();
   await page.waitForSelector(".model-picker", { state: "hidden" });
   assert.equal(await page.locator(".model-trigger .chip-label").textContent(), "llama3.2:latest");
 });

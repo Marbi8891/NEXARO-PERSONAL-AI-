@@ -1,5 +1,27 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/topic-aware-model-routing` (PR #129)
+
+### Cambiado
+- **NEXARO Router elige modelo por temática en cada mensaje** (ADR-0049, sustituye a ADR-0047).
+  - Ocho temáticas, con confianza, mensajes ambiguos y tareas mixtas.
+  - La puntuación tiene en cuenta el coste de cambiar de modelo a mitad de conversación.
+  - El historial se envía siempre completo al modelo elegido.
+
+### Añadido
+- Inventario de modelos para el router: lo declarado por el fabricante y lo medido (cargado, parámetros, contexto, velocidad observada, en pausa). `GET /api/router/models` y tarjeta en Modelos.
+- **Respaldo por modelo** del router, solo antes de emitir contenido, con cortacircuitos por modelo. Una elección manual nunca se sustituye.
+- Preferencias por temática y opción de desactivar el respaldo en el selector de modelo. Bajo cada respuesta, el detalle de la decisión (temática, confianza, motivo, respaldo, descartados).
+- Variables `NEXARO_ROUTER_MODEL_<TEMÁTICA>` para las 8 temáticas, y `NEXARO_ROUTER_WEIGHTS`, `NEXARO_ROUTER_CONFIDENCE_THRESHOLD`, `NEXARO_ROUTER_MAX_PARAMS_B` y `NEXARO_ROUTER_QUALITY_FILE`.
+- Port Rust completo con las mismas reglas, fixtures generados desde Python, fuzz diferencial en CI y benchmark (`docs/development/ROUTER.md`).
+
+### Corregido
+- `compose.yaml` no pasaba `NEXARO_ROUTER_MODEL_*` al contenedor: esas variables del `.env` no tenían efecto.
+- Falsos positivos del clasificador de la primera versión de la PR. Ahora se clasifican bien:
+  - «inyección de dependencias» (antes salía como ciberseguridad);
+  - una «función» matemática (antes, programación);
+  - un «email sobre el bug» (antes, programación).
+
 ## [Sin publicar] — rama `security/hardening`
 
 ### Seguridad (ADR-0040, informe en `docs/security/HARDENING_2026-11-30.md`)

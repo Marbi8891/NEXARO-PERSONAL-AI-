@@ -3,8 +3,13 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
+from ai_gateway.router import Task as RouterTask
 from nexaro_core.api_keys import DEFAULT_SCOPES
 from products.personal_ai.prompts import AgentId, Mode
+
+ModelName = Annotated[
+    str, Field(min_length=1, max_length=200, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$")
+]
 
 
 class ChatRequest(BaseModel):
@@ -27,6 +32,11 @@ class ChatRequest(BaseModel):
     # Temperatura de este mensaje (ADR-0032). Sin ella, la del modelo: no cambia el
     # comportamiento de los clientes que no la envían.
     temperature: float | None = Field(default=None, ge=0.0, le=2.0)
+    # NEXARO Router (ADR-0049), solo con model="router": modelo preferido por temática (debe
+    # estar instalado; si no, decide el router) y si puede usar otro modelo cuando el elegido
+    # falla. No amplían permisos: solo eligen entre los modelos que ya podría elegir a mano.
+    router_preferences: dict[RouterTask, ModelName] | None = Field(default=None, max_length=8)
+    router_fallback: bool = True
 
     # Adjuntos (ADR-0030): ids de archivos PROPIOS del almacenamiento común. Se comprueban con
     # el usuario autenticado; uno ajeno o inexistente da 404 y no se procesa nada.

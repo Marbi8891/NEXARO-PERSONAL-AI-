@@ -92,6 +92,29 @@ export function rememberedTemperature() {
   }
 }
 
+// NEXARO Router (ADR-0049): modelo preferido por temática y si puede usar otro modelo cuando el
+// elegido falla. Preferencia local por usuario; el servidor la valida y solo elige instalados.
+const routerKey = () => `nexaro_router_prefs:${user?.id ?? "anon"}`;
+export function rememberRouterPrefs({ preferences, fallback }) {
+  try {
+    localStorage.setItem(routerKey(), JSON.stringify({ preferences, fallback }));
+  } catch {
+    // Sin almacenamiento: vale solo para esta pantalla.
+  }
+}
+export function rememberedRouterPrefs() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(routerKey()) ?? "null");
+    const preferences = {};
+    for (const [task, model] of Object.entries(saved?.preferences ?? {})) {
+      if (typeof model === "string" && model) preferences[task] = model;
+    }
+    return { preferences, fallback: saved?.fallback !== false };
+  } catch {
+    return { preferences: {}, fallback: true };
+  }
+}
+
 // Proyecto para la próxima conversación nueva (página del proyecto → chat). Solo en memoria: se
 // consume una vez; las conversaciones existentes ya guardan su proyecto en el servidor.
 let chatProject = null;
