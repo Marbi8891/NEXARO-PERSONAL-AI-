@@ -1,32 +1,25 @@
 //! Advanced deterministic routing port with a coarse JSON boundary.
-use regex::{Regex, RegexBuilder};
+use regex::Regex;
 use serde_json::{Value, json};
+
+use crate::pycompat::{count_words, split_count, word_regex};
+use crate::{CODE_FENCE, CODING_WORDS, REASONING_WORDS, WRITING_WORDS};
 use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-fn rx(pattern: &str) -> Regex {
-    RegexBuilder::new(pattern)
-        .case_insensitive(true)
-        .build()
-        .expect("static regex")
-}
+/// Extra reasoning keywords of the advanced Python router (PR #79).
+const ADVANCED_REASONING_WORDS: &str = r"auditor[ií]a|audit|diseña(?:r)?|design";
 
 fn patterns() -> &'static [(&'static str, Regex)] {
     static PATTERNS: OnceLock<Vec<(&'static str, Regex)>> = OnceLock::new();
     PATTERNS.get_or_init(|| {
         vec![
-            (
-                "coding",
-                rx(r"\x60{3}|\b(code|c[oó]digo|coding|program(?:a|ar|aci[oó]n|ming)?|python|javascript|typescript|java|sql|html|css|bug|debug|depura(?:r)?|traceback|script|funci[oó]n|function|api|regex|terminal|powershell|docker|git|linux)\b"),
-            ),
-            (
-                "writing",
-                rx(r"\b(write|rewrite|redact[ae]?|redactar|draft|borrador|email|correo|carta|letter|art[ií]culo|article|essay|ensayo|resume|resumir|resumen|summary|summarize|traduc(?:e|ir)|translate|corrige el texto|proofread|tono|tone)\b"),
-            ),
+            ("coding", word_regex(CODE_FENCE, CODING_WORDS)),
+            ("writing", word_regex("", WRITING_WORDS)),
             (
                 "reasoning",
-                rx(r"\b(analy[sz]e|analysis|anali[zc]a(?:r)?|an[aá]lisis|compar(?:e|a|ar)|eval[uú]a(?:r)?|evaluate|razona(?:r|miento)?|reason|estrategia|strategy|arquitectura|architecture|trade-?offs|pros y contras|pros and cons|decisi[oó]n|decision|investiga(?:r)?|research|auditor[ií]a|audit|diseña(?:r)?|design)\b"),
+                word_regex("", &format!("{REASONING_WORDS}|{ADVANCED_REASONING_WORDS}")),
             ),
         ]
     })
@@ -44,10 +37,11 @@ fn complexity(message: &str) -> &'static str {
     static SIGNAL: OnceLock<Regex> = OnceLock::new();
     static CONNECTORS: OnceLock<Regex> = OnceLock::new();
     let signal = SIGNAL.get_or_init(|| {
-        rx(r"\b(architecture|arquitectura|refactor|migrate|migrar|audit|auditor[ií]a|security|seguridad|integrate|integrar|compare|comparar|trade-?offs|end-to-end|completo|completa|production|producci[oó]n|multi-?step|varios archivos|multiple files|plan de implementaci[oó]n)\b")
+        word_regex("", r"architecture|arquitectura|refactor|migrate|migrar|audit|auditor[ií]a|security|seguridad|integrate|integrar|compare|comparar|trade-?offs|end-to-end|completo|completa|production|producci[oó]n|multi-?step|varios archivos|multiple files|plan de implementaci[oó]n")
     });
-    let connectors = CONNECTORS.get_or_init(|| rx(r"\b(and|y|además|also|then|después|luego)\b"));
-    let words = message.split_whitespace().count();
+    let connectors =
+        CONNECTORS.get_or_init(|| word_regex("", r"and|y|además|also|then|después|luego"));
+    let words = split_count(message);
     let mut score = 0;
     if words >= 120 {
         score += 1;
@@ -55,7 +49,7 @@ fn complexity(message: &str) -> &'static str {
     if words >= 350 {
         score += 1;
     }
-    if connectors.find_iter(message).count() >= 3 {
+    if count_words(connectors, message) >= 3 {
         score += 1;
     }
     if message.matches("```").count() >= 2 || message.chars().count() >= 5000 {
@@ -78,24 +72,28 @@ fn family(name: &str) -> String {
         .to_lowercase()
 }
 
-fn key(name: &str) -> String {
-    let normalized = name.to_lowercase();
-    if normalized.contains(':') {
-        normalized
+fn canonical_model(name: &str) -> String {
+    if name.contains(':') {
+        name.to_owned()
     } else {
-        format!("{normalized}:latest")
+        format!("{name}:latest")
     }
 }
 
-fn model_names(value: &Value) -> Vec<String> {
+fn key(name: &str) -> String {
+    canonical_model(name).to_lowercase()
+}
+
+/// All declared model names, including empty ones.
+fn all_model_names(value: &Value) -> Vec<String> {
     value
         .as_array()
         .into_iter()
         .flatten()
         .filter_map(|item| {
             item.as_str()
+                .or_else(|| item.get("name").and_then(Value::as_str))
                 .map(str::to_owned)
-                .or_else(|| item.get("name").and_then(Value::as_str).map(str::to_owned))
         })
         .collect()
 }
@@ -118,7 +116,14 @@ pub fn route(input: &Value) -> Result<Value, String> {
         }
     };
     let complexity = complexity(message);
-    let installed = model_names(input.get("installed").ok_or("installed is required")?);
+    // Python's gateway.model_installed() checks every entry, empty names included, while
+    // the candidate list skips falsy names (`if model.get("name")`). Keep both views.
+    let declared = all_model_names(input.get("installed").ok_or("installed is required")?);
+    let installed: Vec<String> = declared
+        .iter()
+        .filter(|name| !name.is_empty())
+        .cloned()
+        .collect();
     let metadata_items = input
         .get("model_metadata")
         .and_then(Value::as_array)
@@ -128,7 +133,11 @@ pub fn route(input: &Value) -> Result<Value, String> {
         .unwrap_or_default();
     let mut metadata: HashMap<String, Value> = HashMap::new();
     for item in metadata_items {
-        if let Some(name) = item.get("name").and_then(Value::as_str) {
+        if let Some(name) = item
+            .get("name")
+            .and_then(Value::as_str)
+            .filter(|name| !name.is_empty())
+        {
             metadata.insert(key(name), item);
         }
     }
@@ -155,10 +164,12 @@ pub fn route(input: &Value) -> Result<Value, String> {
         .and_then(Value::as_object)
         .and_then(|overrides| overrides.get(task))
         .and_then(Value::as_str)
+        // Python ignores an empty override (`if configured and ...`).
+        .filter(|name| !name.is_empty())
     {
-        if installed
+        if declared
             .iter()
-            .any(|name| key(name) == key(override_model))
+            .any(|name| canonical_model(name) == canonical_model(override_model))
             && supports(override_model)
         {
             let mut candidates = vec![override_model.to_owned()];
@@ -202,15 +213,24 @@ pub fn route(input: &Value) -> Result<Value, String> {
             }
         }
     }
-    let required_context = 2048usize.max((message.chars().count() + 3) / 4 + 1024);
+    let required_context = 2048usize.max(message.chars().count().div_ceil(4) + 1024);
     ordered.sort_by_key(|name| {
         Reverse({
             let item = metadata.get(&key(name));
             let context = item
                 .and_then(|value| value.get("context_length"))
-                .and_then(Value::as_u64)
-                .map(|value| value as usize);
-            let context_fit = i32::from(context.is_none_or(|value| value >= required_context));
+                .and_then(|value| {
+                    // Python's isinstance(value, int) also accepts bool and negative integers.
+                    if let Some(boolean) = value.as_bool() {
+                        Some(i128::from(boolean))
+                    } else if let Some(integer) = value.as_i64() {
+                        Some(i128::from(integer))
+                    } else {
+                        value.as_u64().map(i128::from)
+                    }
+                });
+            let context_fit =
+                i32::from(context.is_none_or(|value| value >= required_context as i128));
             let loaded = i32::from(
                 item.and_then(|value| value.get("loaded"))
                     .and_then(Value::as_bool)

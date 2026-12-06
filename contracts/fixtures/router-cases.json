@@ -55,6 +55,30 @@
     {
       "message": "Corrige el texto y analiza el argumento",
       "task": "writing"
+    },
+    {
+      "message": "La apí falla al arrancar",
+      "task": "coding"
+    },
+    {
+      "message": "Revisa este git́",
+      "task": "coding"
+    },
+    {
+      "message": "Necesito un draft̀ del correo",
+      "task": "writing"
+    },
+    {
+      "message": "el_api no responde",
+      "task": "general"
+    },
+    {
+      "message": "api‍",
+      "task": "coding"
+    },
+    {
+      "message": "Usa ²api² en la prueba",
+      "task": "general"
     }
   ],
   "selection_cases": [
@@ -360,6 +384,100 @@
           "gemma3:4b",
           "qwen2.5:3b",
           "llama3.2:latest"
+        ]
+      }
+    },
+    {
+      "name": "combining_mark_keeps_python_word_boundary",
+      "input": {
+        "message": "Revisa la apí y luego ý además",
+        "installed": [
+          "qwen2.5-coder:3b",
+          "qwen2.5:3b"
+        ],
+        "overrides": {}
+      },
+      "expected": {
+        "task": "coding",
+        "complexity": "medium",
+        "model": "qwen2.5-coder:3b",
+        "fallback": false,
+        "reason": "Modelo instalado preferido para esta tarea.",
+        "candidates": [
+          "qwen2.5-coder:3b",
+          "qwen2.5:3b"
+        ]
+      }
+    },
+    {
+      "name": "control_separators_split_words_like_python",
+      "input": {
+        "message": "palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra",
+        "installed": [
+          "qwen2.5:3b",
+          "gemma3:4b"
+        ],
+        "overrides": {},
+        "task_override": "general"
+      },
+      "expected": {
+        "task": "general",
+        "complexity": "low",
+        "model": "qwen2.5:3b",
+        "fallback": false,
+        "reason": "Modelo instalado preferido para esta tarea.",
+        "candidates": [
+          "qwen2.5:3b",
+          "gemma3:4b"
+        ]
+      }
+    },
+    {
+      "name": "empty_installed_names_are_not_candidates",
+      "input": {
+        "message": "hola",
+        "installed": [
+          "",
+          "qwen2.5:3b"
+        ],
+        "overrides": {
+          "general": ""
+        },
+        "task_override": "general"
+      },
+      "expected": {
+        "task": "general",
+        "complexity": "low",
+        "model": "qwen2.5:3b",
+        "fallback": false,
+        "reason": "Modelo instalado preferido para esta tarea.",
+        "candidates": [
+          "qwen2.5:3b"
+        ]
+      }
+    },
+    {
+      "name": "empty_name_entry_counts_for_override_lookup_like_python",
+      "input": {
+        "message": "hola",
+        "installed": [
+          "",
+          "llama3.2:3b"
+        ],
+        "overrides": {
+          "general": ":latest"
+        },
+        "task_override": "general"
+      },
+      "expected": {
+        "task": "general",
+        "complexity": "low",
+        "model": ":latest",
+        "fallback": false,
+        "reason": "Modelo configurado para esta tarea.",
+        "candidates": [
+          ":latest",
+          "llama3.2:3b"
         ]
       }
     }
