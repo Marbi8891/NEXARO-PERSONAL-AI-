@@ -144,6 +144,28 @@ class Settings(BaseSettings):
     # /api/files se permite superar MAX_BODY_BYTES) y cuota total por usuario.
     file_max_bytes: int = Field(default=10 * 1024 * 1024, gt=0, alias="FILE_MAX_BYTES")
     file_quota_bytes: int = Field(default=500 * 1024 * 1024, gt=0, alias="FILE_QUOTA_BYTES")
+    # Workspaces de proyecto para el runtime de agentes (APEX M1): un directorio privado por
+    # usuario y proyecto. Vacío = junto a la base de datos (<DATABASE_PATH>/../agent-workspaces).
+    agent_workspace_root: Path | None = Field(default=None, alias="AGENT_WORKSPACE_ROOT")
+    agent_workspace_max_file_bytes: int = Field(
+        default=1024 * 1024, gt=0, le=16 * 1024 * 1024, alias="AGENT_WORKSPACE_MAX_FILE_BYTES"
+    )
+    agent_workspace_quota_bytes: int = Field(
+        default=50 * 1024 * 1024, gt=0, alias="AGENT_WORKSPACE_QUOTA_BYTES"
+    )
+    agent_workspace_max_entries: int = Field(
+        default=2000, gt=0, le=100_000, alias="AGENT_WORKSPACE_MAX_ENTRIES"
+    )
+
+    @field_validator("agent_workspace_root", mode="before")
+    @classmethod
+    def _empty_workspace_root_is_default(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @property
+    def workspace_root(self) -> Path:
+        return self.agent_workspace_root or self.database_path.parent / "agent-workspaces"
+
     # None = solo en desarrollo. Swagger/OpenAPI describen toda la superficie de la API.
     api_docs: bool | None = Field(default=None, alias="API_DOCS")
 

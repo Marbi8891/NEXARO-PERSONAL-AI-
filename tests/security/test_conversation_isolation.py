@@ -373,6 +373,14 @@ def test_12e_no_route_exposes_agents_tasks_or_embeddings_without_a_scoped_test(a
         ("GET", "/api/approvals/{approval_id}"),
         ("POST", "/api/approvals/{approval_id}/approve"),
         ("POST", "/api/approvals/{approval_id}/reject"),
+        # Workspaces de proyecto (APEX M1): aislamiento entre usuarios y proyectos en
+        # tests/integration/test_agent_workspace_api.py (404 en las 6 operaciones ajenas).
+        ("POST", "/api/projects/{project_id}/workspace"),
+        ("GET", "/api/projects/{project_id}/workspace"),
+        ("GET", "/api/projects/{project_id}/workspace/files"),
+        ("GET", "/api/projects/{project_id}/workspace/file"),
+        ("PUT", "/api/projects/{project_id}/workspace/file"),
+        ("DELETE", "/api/projects/{project_id}/workspace/file"),
         ("GET", "/api/v1/conversations/{conversation_id}"),
         ("GET", "/api/organizations/{organization_id}/documents"),
         ("POST", "/api/organizations/{organization_id}/documents"),

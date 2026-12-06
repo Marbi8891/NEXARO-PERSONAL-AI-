@@ -292,6 +292,14 @@ class ApprovalRequest(BaseModel):
     ttl_seconds: int = Field(default=600, ge=30, le=24 * 3600)
 
 
+class WorkspaceWriteRequest(BaseModel):
+    """Escribir un archivo de texto en el workspace del proyecto (APEX M1). La ruta es relativa
+    al workspace; el servidor la valida componente a componente."""
+
+    path: str = Field(min_length=1, max_length=512)
+    content: str = Field(max_length=16 * 1024 * 1024)
+
+
 MODEL_NAME = r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$"
 
 
