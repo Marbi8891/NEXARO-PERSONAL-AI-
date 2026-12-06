@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from ai_gateway.errors import PolicyError, ProviderError
-from ai_gateway.router import ROUTER_TASKS
+from ai_gateway.router import ROUTER_TASKS, TASK_NAMES
 from nexaro_api.assist import ai_http_error
 from nexaro_api.deps import (
     Ctx,
@@ -95,12 +95,28 @@ async def list_models(user: CurrentUser, ctx: Ctx) -> dict[str, Any]:
             "default_installed": None,
             "fallback": [],
             "models": [],
-            "router": {"available": False, "tasks": list(ROUTER_TASKS)},
+            "router": _router_info(False),
         }
     info: dict[str, Any] = await describe()
     # NEXARO Router (ADR-0032): disponible si el proveedor sabe listar modelos.
-    info["router"] = {"available": bool(info.get("selectable")), "tasks": list(ROUTER_TASKS)}
+    info["router"] = _router_info(bool(info.get("selectable")))
     return info
+
+
+def _router_info(available: bool) -> dict[str, Any]:
+    return {
+        "available": available,
+        "tasks": list(ROUTER_TASKS),
+        "task_names": {task: TASK_NAMES[task] for task in ROUTER_TASKS},
+    }
+
+
+@router.get("/router/models")
+async def router_models(user: CurrentUser, ctx: Ctx) -> dict[str, Any]:
+    """Estado de los modelos para NEXARO Router (ADR-0049): lo declarado por el fabricante y lo
+    medido (contexto, si está cargado, velocidad observada, en pausa por fallos), y qué se
+    descartaría y por qué. Sin datos de conversaciones."""
+    return await ctx.personal_ai.router_status()
 
 
 @router.post("/chat")
@@ -124,6 +140,8 @@ async def chat(request: Request, body: ChatRequest, user: CurrentUser, ctx: Ctx)
             project_id=body.project_id,
             attachments=files,
             temperature=body.temperature,
+            router_preferences=body.router_preferences,
+            router_fallback=body.router_fallback,
         )
     except ConversationNotFoundError:
         raise NOT_FOUND from None
@@ -255,6 +273,8 @@ async def chat_stream(
             project_id=body.project_id,
             attachments=files,
             temperature=body.temperature,
+            router_preferences=body.router_preferences,
+            router_fallback=body.router_fallback,
         )
         # Qué usa este mensaje (ADR-0027): proyecto, documentos, agente y modelo. Va en `start`
         # (campo aditivo) para no cambiar la secuencia de eventos que ya consumen los clientes.

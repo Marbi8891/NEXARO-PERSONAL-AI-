@@ -124,9 +124,10 @@ def test_temperature_and_router_reach_the_gateway(
     body = post(user, temperature=0.4, model="router").json()
     sent = provider.requests[-1]
     assert sent.temperature == 0.4
-    # Writing pide «redacción» al router: llama3.2 es la familia preferida para esa tarea.
-    assert body["routing"]["task"] == "writing" and body["routing"]["model"] == "llama3.2:latest"
-    assert sent.model == "llama3.2:latest" and body["model_used"] == "llama3.2:latest"
+    # Writing pide «redacción» al router (ADR-0049). Sin calidad medida, los dos generalistas
+    # instalados son igual de adecuados y gana el primero de la lista del proveedor.
+    assert body["routing"]["task"] == "writing" and body["routing"]["model"] == "qwen2.5:3b"
+    assert sent.model == "qwen2.5:3b" and body["model_used"] == "qwen2.5:3b"
 
 
 def test_provider_errors_do_not_leak(logged_in: Factory, provider: EditingFake) -> None:
