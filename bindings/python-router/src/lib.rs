@@ -44,8 +44,7 @@ fn select_model_native(
 fn route_advanced_json(input_json: &str) -> PyResult<String> {
     let input: serde_json::Value = serde_json::from_str(input_json)
         .map_err(|error| PyValueError::new_err(format!("Invalid router JSON: {error}")))?;
-    let output = nexaro_router::advanced::route(&input)
-        .map_err(PyValueError::new_err)?;
+    let output = nexaro_router::advanced::route(&input).map_err(PyValueError::new_err)?;
     serde_json::to_string(&output)
         .map_err(|error| PyValueError::new_err(format!("Cannot serialize router result: {error}")))
 }
