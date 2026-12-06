@@ -121,3 +121,13 @@ def test_invalid_router_weights_stop_the_app(settings: Settings) -> None:
 
     with pytest.raises(ValueError, match="Peso desconocido"):
         create_app(settings.model_copy(update={"router_weights": "velocidad=1"}))
+
+
+def test_agent_workspace_root_defaults_next_to_the_database(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("AGENT_WORKSPACE_ROOT", "")  # compose pasa «» si no se configura
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "nexaro.db"))
+    assert Settings().workspace_root == tmp_path / "agent-workspaces"
+    monkeypatch.setenv("AGENT_WORKSPACE_ROOT", str(tmp_path / "ws"))
+    assert Settings().workspace_root == tmp_path / "ws"
