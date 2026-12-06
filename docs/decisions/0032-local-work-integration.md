@@ -32,7 +32,8 @@ integra a mano sobre la cadena actual, sin aplicar el parche.
   turno va por la cadena configurada **con sus respaldos** (el trabajo local fijaba el modelo por
   defecto como modelo elegido, lo que desactivaba los respaldos).
 - `model: "router"` es un valor más del selector. La conversación guarda «router», no el modelo
-  concreto: cada turno vuelve a elegir. Precedencia sin cambios: modelo pedido > de la
+  concreto: cada turno vuelve a elegir. **Revisado por [ADR-0047](0047-router-model-pinned-per-conversation.md)
+  (2026-12-06): el modelo elegido en el primer turno se mantiene durante la conversación.** Precedencia sin cambios: modelo pedido > de la
   conversación > del agente/proyecto > automático.
 - Preferencias por tarea: `NEXARO_ROUTER_MODEL_{CODING,WRITING,REASONING,GENERAL}` en `Settings`
   (no `os.getenv` en cada petición); se ignoran si el modelo no está instalado.
