@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from typing import Any
 
 from ai_gateway.errors import PolicyError, ProviderError, describe_error
-from ai_gateway.gateway import model_installed
 from ai_gateway.providers.base import ChatProvider
 from ai_gateway.router import ROUTER_MODEL, select_model
 from ai_gateway.schemas import ChatMessage, CompletionRequest
@@ -36,7 +35,7 @@ logger = logging.getLogger("nexaro.chat")
 
 HISTORY_LIMIT = 12
 MAX_TITLE_CHARS = 120  # título propio de una conversación
-AUTO_MODEL = "auto"  # modelo configurado con sus rutas de respaldo (sin modelo fijado)
+AUTO_MODEL = "auto"  # modelo configurado con sus rutas de respaldo
 DOCUMENT_FRAGMENTS = 4  # fragmentos que se pasan al modelo cuando el usuario activa documentos
 SHORT_QUERY_CHARS = 80
 _CODE_HINTS = re.compile(
