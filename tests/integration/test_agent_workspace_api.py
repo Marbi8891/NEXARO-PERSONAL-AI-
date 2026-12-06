@@ -18,7 +18,7 @@ def _create_project(client: TestClient, name: str) -> str:
 
 
 def test_workspace_is_provisioned_only_for_project_owner(
-    logged_in: Factory, tmp_path: Path
+    logged_in: Factory
 ) -> None:
     owner = logged_in("workspace-owner@example.com")
     outsider = logged_in("workspace-outsider@example.com")
