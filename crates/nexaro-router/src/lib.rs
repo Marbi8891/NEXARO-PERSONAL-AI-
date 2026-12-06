@@ -23,7 +23,16 @@ pub enum Task {
 }
 
 impl Task {
-    pub const ALL: [Self; 8] = [Self::Cybersecurity, Self::Coding, Self::Data, Self::Science, Self::Research, Self::Reasoning, Self::Writing, Self::General];
+    pub const ALL: [Self; 8] = [
+        Self::Cybersecurity,
+        Self::Coding,
+        Self::Data,
+        Self::Science,
+        Self::Research,
+        Self::Reasoning,
+        Self::Writing,
+        Self::General,
+    ];
 
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -58,7 +67,12 @@ fn patterns() -> &'static [(Task, Regex)] {
         [
             (
                 Task::Cybersecurity,
-                r"\b(ciberseguridad|cybersecurity|pentest(?:ing)?|red team|blue team|vulnerabil(?:idad|ity)|exploit|sql injection|sqli|xss|csrf|ssrf|inyección|malware|ransomware|forense|forensics|osint|nmap|wireshark|metasploit|burp suite|owasp|cve-\d{4}-\d+)\b",
+                concat!(
+                    r"\b(ciberseguridad|cybersecurity|pentest(?:ing)?|red team|blue team|",
+                    r"vulnerabil(?:idad|ity)|exploit|sql injection|sqli|xss|csrf|ssrf|",
+                    r"inyección|malware|ransomware|forense|forensics|osint|nmap|",
+                    r"wireshark|metasploit|burp suite|owasp|cve-\d{4}-\d+)\b"
+                ),
             ),
             (
                 Task::Coding,
@@ -66,15 +80,24 @@ fn patterns() -> &'static [(Task, Regex)] {
             ),
             (
                 Task::Data,
-                r"\b(csv|excel|spreadsheet|dataset|dataframe|pandas|datos|analítica de datos|visualización|dashboard|gráfica|estadística)\b",
+                concat!(
+                    r"\b(csv|excel|spreadsheet|dataset|dataframe|pandas|datos|",
+                    r"analítica de datos|visualización|dashboard|gráfica|estadística)\b"
+                ),
             ),
             (
                 Task::Science,
-                r"\b(matemática|matemáticas|cálculo|álgebra|geometría|física|química|biología|ciencia|científico|ecuación|teorema|relatividad|cuántica)\b",
+                concat!(
+                    r"\b(matemática|matemáticas|cálculo|álgebra|geometría|física|química|",
+                    r"biología|ciencia|científico|ecuación|teorema|relatividad|cuántica)\b"
+                ),
             ),
             (
                 Task::Research,
-                r"\b(investiga(?:r|ción)?|research|fuentes|bibliografía|estado del arte|revisión bibliográfica|paper|artículo científico)\b",
+                concat!(
+                    r"\b(investiga(?:r|ción)?|research|fuentes|bibliografía|estado del arte|",
+                    r"revisión bibliográfica|paper|artículo científico)\b"
+                ),
             ),
             (
                 Task::Writing,
