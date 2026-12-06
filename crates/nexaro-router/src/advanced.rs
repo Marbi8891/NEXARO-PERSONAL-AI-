@@ -78,13 +78,16 @@ fn family(name: &str) -> String {
         .to_lowercase()
 }
 
-fn key(name: &str) -> String {
-    let normalized = name.to_lowercase();
-    if normalized.contains(':') {
-        normalized
+fn canonical_model(name: &str) -> String {
+    if name.contains(':') {
+        name.to_owned()
     } else {
-        format!("{normalized}:latest")
+        format!("{name}:latest")
     }
+}
+
+fn key(name: &str) -> String {
+    canonical_model(name).to_lowercase()
 }
 
 fn model_names(value: &Value) -> Vec<String> {
@@ -158,7 +161,7 @@ pub fn route(input: &Value) -> Result<Value, String> {
     {
         if installed
             .iter()
-            .any(|name| key(name) == key(override_model))
+            .any(|name| canonical_model(name) == canonical_model(override_model))
             && supports(override_model)
         {
             let mut candidates = vec![override_model.to_owned()];
@@ -208,9 +211,18 @@ pub fn route(input: &Value) -> Result<Value, String> {
             let item = metadata.get(&key(name));
             let context = item
                 .and_then(|value| value.get("context_length"))
-                .and_then(Value::as_u64)
-                .map(|value| value as usize);
-            let context_fit = i32::from(context.is_none_or(|value| value >= required_context));
+                .and_then(|value| {
+                    // Python's isinstance(value, int) also accepts bool and negative integers.
+                    if let Some(boolean) = value.as_bool() {
+                        Some(i128::from(boolean))
+                    } else if let Some(integer) = value.as_i64() {
+                        Some(i128::from(integer))
+                    } else {
+                        value.as_u64().map(i128::from)
+                    }
+                });
+            let context_fit =
+                i32::from(context.is_none_or(|value| value >= required_context as i128));
             let loaded = i32::from(
                 item.and_then(|value| value.get("loaded"))
                     .and_then(Value::as_bool)
