@@ -65,3 +65,7 @@ coverage/
 
 # Vault de Obsidian por defecto de compose.yaml (notas personales: nunca al repositorio)
 obsidian-vault/
+
+# Rust: artefactos de compilación (workspace y extensiones PyO3 fuera del workspace).
+# Los Cargo.lock SÍ se versionan: fijan las dependencias de las extensiones nativas.
+target/
