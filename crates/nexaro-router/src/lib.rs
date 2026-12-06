@@ -50,7 +50,7 @@ impl Task {
     fn preferences(self) -> &'static [&'static str] {
         match self {
             Self::Cybersecurity => &["qwen2.5", "gemma3", "llama3.2"],
-            Self::Coding => &["qwen2.5-coder", "deepseek-coder", "codellama", "qwen2.5"],
+            Self::Coding => &["qwen2.5-coder", "deepseek-coder", "codellama"],
             Self::Data => &["qwen2.5-coder", "qwen2.5", "gemma3", "llama3.2"],
             Self::Science => &["qwen2.5", "gemma3", "llama3.2"],
             Self::Research => &["gemma3", "qwen2.5", "llama3.2"],
