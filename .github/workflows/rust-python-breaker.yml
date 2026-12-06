@@ -2,7 +2,7 @@ name: Optional Rust Python Breaker
 
 on:
   push:
-    branches: ["feat/**", "refactor/**"]
+    branches: [main, "feat/**", "refactor/**"]
     paths:
       - "bindings/python-breaker/**"
       - "crates/nexaro-breaker/**"
