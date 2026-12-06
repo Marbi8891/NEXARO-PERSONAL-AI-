@@ -1,8 +1,11 @@
-import importlib.util
+import importlib
 import json
+import os
 import sys
 import types
 from pathlib import Path
+
+import pytest
 
 from ai_gateway.router import select_model
 from ai_gateway.rust_router import (
@@ -11,6 +14,15 @@ from ai_gateway.rust_router import (
 )
 
 FIXTURE = Path(__file__).parents[2] / "contracts" / "fixtures" / "router-cases.json"
+
+
+def _native_or_skip():
+    """Skip without the extension, except in the native workflow, where it must be present."""
+    if os.environ.get("NEXARO_REQUIRE_NATIVE_ROUTER") == "1":
+        return importlib.import_module("nexaro_router_native")
+    return pytest.importorskip(
+        "nexaro_router_native", reason="Native extension is built in the dedicated Rust workflow"
+    )
 
 
 def _fixture():
@@ -67,10 +79,7 @@ def test_optional_adapter_calls_native_implementation(monkeypatch):
 
 
 def test_native_adapter_matches_shared_cross_language_fixtures():
-    try:
-        import nexaro_router_native as native
-    except ImportError:
-        return
+    native = _native_or_skip()
 
     for case in _fixture()["classification_cases"]:
         assert native.classify_task(case["message"]) == case["task"]
@@ -90,8 +99,7 @@ def test_native_adapter_matches_shared_cross_language_fixtures():
 
 
 def test_python_and_native_results_match_for_shared_fixtures():
-    if importlib.util.find_spec("nexaro_router_native") is None:
-        return
+    _native_or_skip()
 
     for case in _fixture()["selection_cases"]:
         installed = [{"name": name} for name in case["installed"]]
@@ -112,10 +120,7 @@ def test_python_and_native_results_match_for_shared_fixtures():
 
 
 def test_advanced_native_router_matches_golden_contract_cases():
-    try:
-        import nexaro_router_native as native
-    except ImportError:
-        return
+    native = _native_or_skip()
 
     for case in _fixture()["advanced_native_cases"]:
         result = json.loads(native.route_advanced_json(json.dumps(case["input"])))

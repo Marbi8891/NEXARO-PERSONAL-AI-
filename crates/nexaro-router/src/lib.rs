@@ -5,12 +5,14 @@
 
 //! The caller supplies the installed model names and task-specific overrides.
 
-use regex::{Regex, RegexBuilder};
+use pycompat::word_regex;
+use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
 pub mod advanced;
+mod pycompat;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -43,32 +45,20 @@ impl Task {
     }
 }
 
+pub(crate) const CODING_WORDS: &str = r"code|c[oó]digo|coding|program(?:a|ar|aci[oó]n|ming)?|python|javascript|typescript|java|sql|html|css|bug|debug|depura(?:r)?|traceback|script|funci[oó]n|function|api|regex|terminal|powershell|docker|git|linux";
+pub(crate) const WRITING_WORDS: &str = r"write|rewrite|redact[ae]?|redactar|draft|borrador|email|correo|carta|letter|art[ií]culo|article|essay|ensayo|resume|resumir|resumen|summary|summarize|traduc(?:e|ir)|translate|corrige el texto|proofread|tono|tone";
+pub(crate) const REASONING_WORDS: &str = r"analy[sz]e|analysis|anali[zc]a(?:r)?|an[aá]lisis|compar(?:e|a|ar)|eval[uú]a(?:r)?|evaluate|razona(?:r|miento)?|reason|estrategia|strategy|arquitectura|architecture|trade-?offs|pros y contras|pros and cons|decisi[oó]n|decision|investiga(?:r)?|research";
+/// A fenced code block marks a coding request even without keywords.
+pub(crate) const CODE_FENCE: &str = r"\x60{3}|";
+
 fn patterns() -> &'static [(Task, Regex)] {
     static PATTERNS: OnceLock<Vec<(Task, Regex)>> = OnceLock::new();
     PATTERNS.get_or_init(|| {
-        [
-            (
-                Task::Coding,
-                r"\x60{3}|\b(code|c[oó]digo|coding|program(?:a|ar|aci[oó]n|ming)?|python|javascript|typescript|java|sql|html|css|bug|debug|depura(?:r)?|traceback|script|funci[oó]n|function|api|regex|terminal|powershell|docker|git|linux)\b",
-            ),
-            (
-                Task::Writing,
-                r"\b(write|rewrite|redact[ae]?|redactar|draft|borrador|email|correo|carta|letter|art[ií]culo|article|essay|ensayo|resume|resumir|resumen|summary|summarize|traduc(?:e|ir)|translate|corrige el texto|proofread|tono|tone)\b",
-            ),
-            (
-                Task::Reasoning,
-                r"\b(analy[sz]e|analysis|anali[zc]a(?:r)?|an[aá]lisis|compar(?:e|a|ar)|eval[uú]a(?:r)?|evaluate|razona(?:r|miento)?|reason|estrategia|strategy|arquitectura|architecture|trade-?offs|pros y contras|pros and cons|decisi[oó]n|decision|investiga(?:r)?|research)\b",
-            ),
+        vec![
+            (Task::Coding, word_regex(CODE_FENCE, CODING_WORDS)),
+            (Task::Writing, word_regex("", WRITING_WORDS)),
+            (Task::Reasoning, word_regex("", REASONING_WORDS)),
         ]
-        .into_iter()
-        .map(|(task, pattern)| {
-            let regex = RegexBuilder::new(pattern)
-                .case_insensitive(true)
-                .build()
-                .expect("router patterns must compile");
-            (task, regex)
-        })
-        .collect()
     })
 }
 
