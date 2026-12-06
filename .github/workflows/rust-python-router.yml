@@ -2,7 +2,7 @@ name: Optional Rust Python Router
 
 on:
   push:
-    branches: ["feat/**", "refactor/**"]
+    branches: [main, "feat/**", "refactor/**"]
     paths:
       - "bindings/python-router/**"
       - "crates/nexaro-router/**"
@@ -34,12 +34,16 @@ jobs:
           python-version: "3.12"
       - name: Install Rust toolchain
         run: |
-          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.85.0
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain 1.85.0 --component rustfmt --component clippy
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - name: Create virtual environment and install build tools
         run: |
           python -m venv .venv
           .venv/bin/python -m pip install -r requirements/dev.txt "maturin>=1.9.4,<2.0"
+      - name: Format and lint the binding (outside the Cargo workspace)
+        run: |
+          cargo fmt --manifest-path bindings/python-router/Cargo.toml -- --check
+          cargo clippy --manifest-path bindings/python-router/Cargo.toml --all-targets -- -D warnings
       - name: Build and install optional extension
         run: |
           source .venv/bin/activate
@@ -47,4 +51,6 @@ jobs:
       - name: Test native extension and Python fallback
         env:
           PYTHONPATH: packages
-        run: .venv/bin/python -m pytest -q tests/unit/test_rust_router_adapter.py tests/unit/test_cross_language_router.py
+          # Here the extension must import: a build problem fails instead of skipping.
+          NEXARO_REQUIRE_NATIVE_ROUTER: "1"
+        run: .venv/bin/python -m pytest -q -rs tests/unit/test_rust_router_adapter.py tests/unit/test_cross_language_router.py
