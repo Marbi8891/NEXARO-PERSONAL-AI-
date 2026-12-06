@@ -21,6 +21,9 @@ class CompletionRequest(BaseModel):
     # Modelo elegido por el usuario. El gateway lo usa en el proveedor principal y nunca lo
     # cambia por otro: si no está instalado falla con ModelNotAvailableError (sin respaldo).
     model_override: str | None = Field(default=None, min_length=1, max_length=200)
+    # Respaldo del router (ADR-0049): otros modelos instalados, en orden, si `model_override` falla
+    # antes de emitir contenido. None = elección explícita del usuario: nunca se sustituye.
+    model_fallbacks: list[str] | None = Field(default=None, max_length=3)
     # Solo para el registro de uso; los proveedores los ignoran.
     user_id: str | None = None
     organization_id: str | None = None
@@ -45,6 +48,9 @@ class InferenceMetrics(BaseModel):
     prompt_cached_tokens: int | None = None
     tokens: int | None = None
     done_reason: str | None = None  # «stop», «length» (cortada por num_predict)...
+    # Modelo que respondió y cuántos respaldos hicieron falta (0 = el elegido). Lo pone el gateway.
+    model: str | None = None
+    fallbacks_used: int | None = None
 
     @property
     def tokens_per_second(self) -> float | None:
