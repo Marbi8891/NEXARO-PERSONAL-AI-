@@ -38,7 +38,14 @@ def test_models_endpoint_reports_the_router(logged_in: Factory) -> None:
     body = logged_in("alice@example.com").get("/api/models").json()
     assert body["router"]["available"] is True
     assert set(body["router"]["tasks"]) == {
-        "cybersecurity", "coding", "data", "science", "research", "reasoning", "writing", "general"
+        "cybersecurity",
+        "coding",
+        "data",
+        "science",
+        "research",
+        "reasoning",
+        "writing",
+        "general",
     }
 
 
