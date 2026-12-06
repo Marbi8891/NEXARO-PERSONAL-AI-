@@ -55,6 +55,30 @@
     {
       "message": "Corrige el texto y analiza el argumento",
       "task": "writing"
+    },
+    {
+      "message": "La apí falla al arrancar",
+      "task": "coding"
+    },
+    {
+      "message": "Revisa este git́",
+      "task": "coding"
+    },
+    {
+      "message": "Necesito un draft̀ del correo",
+      "task": "writing"
+    },
+    {
+      "message": "el_api no responde",
+      "task": "general"
+    },
+    {
+      "message": "api‍",
+      "task": "coding"
+    },
+    {
+      "message": "Usa ²api² en la prueba",
+      "task": "general"
     }
   ],
   "selection_cases": [
@@ -131,6 +155,331 @@
       "expected_model": "llama3.2:latest",
       "fallback": false,
       "expected_reason": "Modelo instalado preferido para esta tarea."
+    }
+  ],
+  "advanced_native_cases": [
+    {
+      "name": "coding_prefers_coder_and_returns_alternatives",
+      "input": {
+        "message": "Corrige este script Python",
+        "installed": [
+          "qwen2.5:3b",
+          "qwen2.5-coder:3b"
+        ],
+        "model_metadata": [
+          {
+            "name": "qwen2.5:3b",
+            "capabilities": [
+              "completion"
+            ],
+            "context_length": 8192
+          },
+          {
+            "name": "qwen2.5-coder:3b",
+            "capabilities": [
+              "completion"
+            ],
+            "context_length": 8192
+          }
+        ],
+        "overrides": {}
+      },
+      "expected": {
+        "task": "coding",
+        "complexity": "low",
+        "model": "qwen2.5-coder:3b",
+        "fallback": false,
+        "reason": "Modelo instalado preferido para esta tarea.",
+        "candidates": [
+          "qwen2.5-coder:3b",
+          "qwen2.5:3b"
+        ]
+      }
+    },
+    {
+      "name": "coding_generic_preferred_family_is_selected",
+      "input": {
+        "message": "Corrige este script Python",
+        "installed": [
+          "qwen2.5:3b"
+        ],
+        "model_metadata": [
+          {
+            "name": "qwen2.5:3b",
+            "capabilities": [
+              "completion"
+            ]
+          }
+        ],
+        "overrides": {}
+      },
+      "expected": {
+        "task": "coding",
+        "complexity": "low",
+        "model": "qwen2.5:3b",
+        "fallback": false,
+        "reason": "Modelo instalado preferido para esta tarea.",
+        "candidates": [
+          "qwen2.5:3b"
+        ]
+      }
+    },
+    {
+      "name": "writing_loaded_model_outranks_preference_order",
+      "input": {
+        "message": "Redacta un correo formal",
+        "installed": [
+          "llama3.2:latest",
+          "gemma3:4b",
+          "qwen2.5:3b"
+        ],
+        "model_metadata": [
+          {
+            "name": "llama3.2:latest",
+            "capabilities": [
+              "completion"
+            ],
+            "context_length": 8192
+          },
+          {
+            "name": "gemma3:4b",
+            "capabilities": [
+              "completion"
+            ],
+            "context_length": 8192,
+            "loaded": true
+          },
+          {
+            "name": "qwen2.5:3b",
+            "capabilities": [
+              "completion"
+            ],
+            "context_length": 8192
+          }
+        ],
+        "overrides": {}
+      },
+      "expected": {
+        "task": "writing",
+        "complexity": "low",
+        "model": "gemma3:4b",
+        "fallback": false,
+        "reason": "Modelo instalado preferido para esta tarea.",
+        "candidates": [
+          "gemma3:4b",
+          "llama3.2:latest",
+          "qwen2.5:3b"
+        ]
+      }
+    },
+    {
+      "name": "valid_override_is_first_and_keeps_chat_alternatives",
+      "input": {
+        "message": "Redacta un correo formal",
+        "installed": [
+          "llama3.2:latest",
+          "gemma3:4b",
+          "embed:latest"
+        ],
+        "model_metadata": [
+          {
+            "name": "llama3.2:latest",
+            "capabilities": [
+              "completion"
+            ]
+          },
+          {
+            "name": "gemma3:4b",
+            "capabilities": [
+              "completion"
+            ]
+          },
+          {
+            "name": "embed:latest",
+            "capabilities": [
+              "embedding"
+            ]
+          }
+        ],
+        "overrides": {
+          "writing": "gemma3:4b"
+        }
+      },
+      "expected": {
+        "task": "writing",
+        "complexity": "low",
+        "model": "gemma3:4b",
+        "fallback": false,
+        "reason": "Modelo configurado para esta tarea.",
+        "candidates": [
+          "gemma3:4b",
+          "llama3.2:latest"
+        ]
+      }
+    },
+    {
+      "name": "embedding_only_inventory_falls_back",
+      "input": {
+        "message": "Redacta un correo formal",
+        "installed": [
+          "nomic-embed-text:latest"
+        ],
+        "model_metadata": [
+          {
+            "name": "nomic-embed-text:latest",
+            "capabilities": [
+              "embedding"
+            ]
+          }
+        ],
+        "overrides": {}
+      },
+      "expected": {
+        "task": "writing",
+        "complexity": "low",
+        "model": null,
+        "fallback": true,
+        "reason": "No hay un modelo preferido instalado: se usa el configurado.",
+        "candidates": []
+      }
+    },
+    {
+      "name": "high_complexity_general_uses_high_preference_order",
+      "input": {
+        "message": "production y seguridad y luego varios archivos y completa",
+        "installed": [
+          "qwen2.5:3b",
+          "llama3.2:latest",
+          "gemma3:4b"
+        ],
+        "model_metadata": [
+          {
+            "name": "qwen2.5:3b",
+            "capabilities": [
+              "completion"
+            ]
+          },
+          {
+            "name": "llama3.2:latest",
+            "capabilities": [
+              "completion"
+            ]
+          },
+          {
+            "name": "gemma3:4b",
+            "capabilities": [
+              "completion"
+            ]
+          }
+        ],
+        "overrides": {}
+      },
+      "expected": {
+        "task": "general",
+        "complexity": "high",
+        "model": "gemma3:4b",
+        "fallback": false,
+        "reason": "Modelo instalado preferido para esta tarea.",
+        "candidates": [
+          "gemma3:4b",
+          "qwen2.5:3b",
+          "llama3.2:latest"
+        ]
+      }
+    },
+    {
+      "name": "combining_mark_keeps_python_word_boundary",
+      "input": {
+        "message": "Revisa la apí y luego ý además",
+        "installed": [
+          "qwen2.5-coder:3b",
+          "qwen2.5:3b"
+        ],
+        "overrides": {}
+      },
+      "expected": {
+        "task": "coding",
+        "complexity": "medium",
+        "model": "qwen2.5-coder:3b",
+        "fallback": false,
+        "reason": "Modelo instalado preferido para esta tarea.",
+        "candidates": [
+          "qwen2.5-coder:3b",
+          "qwen2.5:3b"
+        ]
+      }
+    },
+    {
+      "name": "control_separators_split_words_like_python",
+      "input": {
+        "message": "palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra",
+        "installed": [
+          "qwen2.5:3b",
+          "gemma3:4b"
+        ],
+        "overrides": {},
+        "task_override": "general"
+      },
+      "expected": {
+        "task": "general",
+        "complexity": "low",
+        "model": "qwen2.5:3b",
+        "fallback": false,
+        "reason": "Modelo instalado preferido para esta tarea.",
+        "candidates": [
+          "qwen2.5:3b",
+          "gemma3:4b"
+        ]
+      }
+    },
+    {
+      "name": "empty_installed_names_are_not_candidates",
+      "input": {
+        "message": "hola",
+        "installed": [
+          "",
+          "qwen2.5:3b"
+        ],
+        "overrides": {
+          "general": ""
+        },
+        "task_override": "general"
+      },
+      "expected": {
+        "task": "general",
+        "complexity": "low",
+        "model": "qwen2.5:3b",
+        "fallback": false,
+        "reason": "Modelo instalado preferido para esta tarea.",
+        "candidates": [
+          "qwen2.5:3b"
+        ]
+      }
+    },
+    {
+      "name": "empty_name_entry_counts_for_override_lookup_like_python",
+      "input": {
+        "message": "hola",
+        "installed": [
+          "",
+          "llama3.2:3b"
+        ],
+        "overrides": {
+          "general": ":latest"
+        },
+        "task_override": "general"
+      },
+      "expected": {
+        "task": "general",
+        "complexity": "low",
+        "model": ":latest",
+        "fallback": false,
+        "reason": "Modelo configurado para esta tarea.",
+        "candidates": [
+          ":latest",
+          "llama3.2:3b"
+        ]
+      }
     }
   ]
 }
