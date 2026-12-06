@@ -45,4 +45,4 @@ Una decisión aceptada no se cambia en silencio: se propone un *DECISION REVIEW*
 | [0038](0038-career-offers-from-url.md) | Empleo: ofertas desde su enlace (con defensa SSRF) | Aceptada |
 | [0039](0039-ai-error-diagnostics.md) | Diagnóstico de los fallos de IA (causa por código, log por intento) | Aceptada |
 | [0040](0040-security-hardening-2026-11.md) | Hardening de seguridad: CSRF en dos capas, configuración de Docker, cadena de suministro | Aceptada |
-| [0047](0047-router-model-pinned-per-conversation.md) | El router fija el modelo durante toda la conversación (revisa ADR-0032) | Propuesta |
+| [0047](0047-router-model-pinned-per-conversation.md) | Selección de modelo por temática en cada turno | En implementación |
