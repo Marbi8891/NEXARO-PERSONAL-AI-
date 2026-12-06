@@ -28,11 +28,13 @@ from products.personal_ai import projects
 from products.personal_ai.agents import get_agent
 from products.personal_ai.custom_agents import AgentProfile
 from products.personal_ai.guard import REFUSAL, restricted_topic
+from products.personal_ai.history import stable_window_start
 from products.personal_ai.prompts import build_system_prompt
 
 logger = logging.getLogger("nexaro.chat")
 
 HISTORY_LIMIT = 12
+
 MAX_TITLE_CHARS = 120  # título propio de una conversación
 AUTO_MODEL = "auto"  # modelo configurado con sus rutas de respaldo (sin modelo fijado)
 DOCUMENT_FRAGMENTS = 4  # fragmentos que se pasan al modelo cuando el usuario activa documentos
@@ -135,6 +137,10 @@ def get_conversation_for_user(
     if row is None:
         raise ConversationNotFoundError
     return row
+
+
+def _files_note(files: str) -> str:
+    return f"\n[Adjuntos de este mensaje: {files}]"
 
 
 @dataclass(frozen=True)
@@ -620,42 +626,40 @@ class PersonalAIService:
     def _recent_history(
         db: sqlite3.Connection, conversation_id: str, max_chars: int | None = None
     ) -> list[ChatMessage]:
+        """Historial que se envía al modelo: como mucho HISTORY_LIMIT mensajes y `max_chars`
+        caracteres, con un inicio estable entre turnos para aprovechar la caché de prompt
+        (`history.stable_window_start`)."""
         # Los adjuntos de mensajes anteriores no se reenvían (su texto ocuparía el contexto en
         # cada turno): el historial solo dice qué archivos acompañaron a cada mensaje.
-        rows = db.execute(
-            """
-            SELECT m.role, m.content,
-                   (SELECT group_concat(COALESCE(f.name, 'archivo eliminado'), ', ')
-                      FROM message_files mf LEFT JOIN files f ON f.id = mf.file_id
-                     WHERE mf.message_id = m.id) AS files
-            FROM messages m
-            WHERE m.conversation_id = ?
-            ORDER BY m.id DESC
-            LIMIT ?
-            """,
-            (conversation_id, HISTORY_LIMIT),
+        files_sql = """(SELECT group_concat(COALESCE(f.name, 'archivo eliminado'), ', ')
+                          FROM message_files mf LEFT JOIN files f ON f.id = mf.file_id
+                         WHERE mf.message_id = m.id)"""
+        # 1) Solo longitudes (sin el texto) para decidir desde qué mensaje se envía.
+        sizes = db.execute(
+            f"SELECT m.id, length(m.content) AS chars, {files_sql} AS files "  # noqa: S608  # nosec B608 - SQL fijo
+            "FROM messages m WHERE m.conversation_id = ? ORDER BY m.id",
+            (conversation_id,),
         ).fetchall()
-        history = [
+        if not sizes:
+            return []
+        lengths = [
+            int(row["chars"] or 0) + (len(_files_note(row["files"])) if row["files"] else 0)
+            for row in sizes
+        ]
+        first = sizes[stable_window_start(lengths, HISTORY_LIMIT, max_chars)]["id"]
+        # 2) El texto solo de los mensajes que se envían (acotado al último leído en 1).
+        rows = db.execute(
+            f"SELECT m.role, m.content, {files_sql} AS files "  # noqa: S608  # nosec B608 - SQL fijo
+            "FROM messages m WHERE m.conversation_id = ? AND m.id BETWEEN ? AND ? ORDER BY m.id",
+            (conversation_id, first, sizes[-1]["id"]),
+        ).fetchall()
+        return [
             ChatMessage(
                 role=row["role"],
-                content=(
-                    f"{row['content']}\n[Adjuntos de este mensaje: {row['files']}]"
-                    if row["files"]
-                    else row["content"]
-                ),
+                content=row["content"] + (_files_note(row["files"]) if row["files"] else ""),
             )
             for row in rows
         ]
-        if max_chars is not None:  # de los más recientes hacia atrás, hasta el presupuesto
-            kept: list[ChatMessage] = []
-            used = 0
-            for item in history:
-                used += len(item.content)
-                if used > max_chars and kept:
-                    break
-                kept.append(item)
-            history = kept
-        return list(reversed(history))
 
     def list_conversations(
         self, user_id: str, limit: int | None = None, organization_id: str | None = None
