@@ -60,8 +60,9 @@ demostrado.
   ejecutor pueda trabajar a través del grupo.
 - **Ubicación.** Los workspaces se mueven a su propio volumen (`/workspaces`) y salen de
   `/data`.
-- **Requisito de kernel.** Docker Desktop (WSL2) tiene que ofrecer Landlock. Si no lo ofrece,
-  la atestación falla y no se ejecuta nada (VERIFY en el equipo del usuario).
+- **Requisito de kernel.** Docker Desktop (WSL2) tiene que ofrecer Landlock; si no lo ofreciera,
+  la atestación fallaría y no se ejecutaría nada. Comprobado el 2026-12-07 en el equipo del
+  usuario: ABI 7.
 - **Riesgos que quedan:**
   - Un trabajo puede llenar el disco del volumen de workspaces: la cuota de M1 solo se aplica a
     las escrituras por la API.

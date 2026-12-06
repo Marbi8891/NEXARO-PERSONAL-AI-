@@ -64,12 +64,14 @@ M1 y el cliente.
 - **`sh -c id`:** rechazado con `program_not_allowed`.
 - **Healthcheck:** `healthy`, sin reinicios.
 
-**VERIFY.** Falta comprobar dos cosas en tu equipo:
+**Verificado después:**
 
-- que el `Dockerfile` real construye con `python:3.12-slim`;
-- que Docker Desktop (kernel WSL2) ofrece Landlock.
+- **El `Dockerfile` real construye.** Lo comprobó el job `docker` de la CI de la PR #136.
+- **Docker Desktop (WSL2) del usuario ofrece Landlock ABI 7.** Comprobado el 2026-12-07 con
+  `python:3.12-slim` y el seccomp por defecto. Incluye el aislamiento de señales (ABI ≥ 6).
 
-Ambas se ven en la atestación.
+Falta la atestación del servicio desplegado (`GET /api/agent/execution`), que se ve al
+activarlo.
 
 ## Riesgos que quedan
 
