@@ -213,7 +213,7 @@ pub fn select_model(
             return Routing {
                 task,
                 model: Some(configured.clone()),
-                reason: "Modelo configurado para esta tarea.",
+                reason: "Modelo configurado para esta temática.",
             };
         }
     }
@@ -223,7 +223,7 @@ pub fn select_model(
             return Routing {
                 task,
                 model: Some(found.clone()),
-                reason: "Modelo instalado preferido para esta tarea.",
+                reason: "Modelo instalado preferido para esta temática.",
             };
         }
     }
