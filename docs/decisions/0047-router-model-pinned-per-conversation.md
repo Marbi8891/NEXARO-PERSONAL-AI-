@@ -35,3 +35,15 @@ Con «Según la tarea» (`model: "router"`), ADR-0032 hacía que cada turno elig
 - Un mensaje de código dentro de una conversación general no se enviará a `qwen2.5-coder`. Para eso, el usuario puede elegir el modelo explícitamente o abrir otra conversación.
 - **ASSUMPTION:** el backend corre en un solo proceso (`uvicorn` sin `--workers`, como en `compose.yaml` y el `Dockerfile`). Con varios procesos, cada uno tendría su propia memoria y el efecto se diluiría. En ese caso, pasar a la opción C.
 - El modo sombra de Rust (PR #116) compara la decisión del router **antes** de aplicar el modelo fijado, que no forma parte del contrato de paridad.
+
+## Revisión B1 (2026-12-06): no fijar un especialista de código para todo
+
+**Evidencia.** Prueba real en el equipo de despliegue, ya con este ADR aplicado: una conversación que empezó con una pregunta de código quedó fijada a `qwen2.5-coder:3b`, y ese modelo respondió también las preguntas generales. Dos respuestas generales salieron degradadas, con repeticiones y una enumeración en bucle de diez líneas casi idénticas.
+
+**Decisión** (aprobada por el propietario):
+
+- Si el modelo fijado es de una familia que el router solo usa para código (`qwen2.5-coder`, `deepseek-coder`, `codellama`: las de `DEFAULT_PREFERENCES["coding"]` que no aparecen en ninguna otra tarea) y llega un mensaje que no es de código, la conversación pasa **una sola vez** al modelo que el router elige para ese mensaje y fija ese.
+- Las preguntas de código posteriores siguen con el modelo general: no se vuelve al especialista, porque cada cambio relee todo el historial.
+- Si no hay ningún modelo general instalado, se conserva el especialista.
+- Coste: como mucho un fallo de caché adicional por conversación.
+- Un override de código (`NEXARO_ROUTER_MODEL_CODING`) que no pertenezca a esas familias no se trata como especialista.

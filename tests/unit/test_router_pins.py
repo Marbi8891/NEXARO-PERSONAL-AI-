@@ -43,3 +43,25 @@ def test_without_router_nothing_is_pinned() -> None:
     model, routing = asyncio.run(service._resolve_model("qwen2.5:3b", "Depura", "a"))
     assert (model, routing) == ("qwen2.5:3b", None)
     assert not service._router_pins
+
+
+def test_only_coding_only_families_count_as_specialists() -> None:
+    assert module._coding_specialist("qwen2.5-coder:3b")
+    assert module._coding_specialist("DeepSeek-Coder:6.7b")
+    assert module._coding_specialist("codellama")
+    assert not module._coding_specialist("qwen2.5:3b")
+    assert not module._coding_specialist("llama3.2:3b")
+
+
+def test_specialist_pin_is_kept_when_no_general_model_is_installed() -> None:
+    class CoderOnly:
+        async def available_models(self) -> dict[str, Any]:
+            return {"available": True, "models": [{"name": "qwen2.5-coder:3b"}]}
+
+    service = _service()
+    service._provider = CoderOnly()  # type: ignore[assignment]
+    asyncio.run(service._resolve_model("router", "Depura este script", "a"))
+    model, routing = asyncio.run(service._resolve_model("router", "hola", "a"))
+    # Sin modelo general instalado no hay a qué cambiar: se conserva el fijado.
+    assert model == "qwen2.5-coder:3b"
+    assert routing is not None and routing["pinned"] is True
