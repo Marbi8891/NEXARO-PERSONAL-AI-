@@ -248,3 +248,24 @@ def test_backups_fall_back_when_the_running_container_image_is_gone(
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert proc.stdout.strip() == expected
+
+
+def test_smoke_never_reuses_or_removes_resources_it_did_not_create() -> None:
+    text = (SCRIPTS / "smoke_isolated.ps1").read_text(encoding="utf-8-sig")
+    body = text.split("#>", 1)[1]
+    # Id único: dos ejecuciones en el mismo segundo no comparten etiqueta.
+    assert "[guid]::NewGuid()" in body
+    # Comprobaciones previas antes de crear el volumen o el contenedor.
+    create = body.index("'volume', 'create'")
+    guards = ("Test-ContainerExists $name", "Test-VolumeExists $volume", "Assert-PortFree $Port")
+    for guard in guards:
+        assert body.index(guard) < create, guard
+    # El volumen usado debe llevar la etiqueta de esta ejecución.
+    assert "if ($volumeRun -ne $run)" in body
+    # El contenedor solo se borra si su etiqueta es la de esta ejecución.
+    cleanup = body.split("} finally {", 1)[1]
+    assert cleanup.index("if ($LASTEXITCODE -eq 0 -and $containerRun -eq $run)") < cleanup.index(
+        "docker rm -f $name"
+    )
+    # "$var:" en una cadena es una variable con ámbito en PowerShell: hay que usar ${var}.
+    assert re.search(r'"[^"]*\$(name|volume|run):', body) is None
