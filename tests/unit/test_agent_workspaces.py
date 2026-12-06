@@ -98,7 +98,7 @@ def test_users_and_projects_get_separate_private_directories(root: Path) -> None
     dirs = sorted(p.name for p in root.iterdir())
     assert len(dirs) == 3
     for name in dirs:
-        assert stat.S_IMODE((root / name).stat().st_mode) == 0o700
+        assert stat.S_IMODE((root / name).stat().st_mode) == 0o770
 
 
 def test_opening_without_create_does_not_provision(root: Path) -> None:
@@ -178,7 +178,9 @@ def test_write_read_list_delete_round_trip(root: Path) -> None:
     assert [(e.name, e.kind) for e in workspace.list_dir()] == [("src", "dir")]
     assert [(e.name, e.size) for e in workspace.list_dir("src")] == [("app.py", 9)]
     file_path = root / workspace_key("alice", "p1") / "src" / "app.py"
-    assert stat.S_IMODE(file_path.stat().st_mode) == 0o600
+    assert stat.S_IMODE(file_path.stat().st_mode) == 0o660
+    assert stat.S_IMODE(file_path.parent.stat().st_mode) == 0o770
+    assert stat.S_IMODE(root.stat().st_mode) == 0o710  # el grupo atraviesa, no lista
     workspace.delete("src/app.py")
     workspace.delete("src")
     assert workspace.list_dir() == []
@@ -232,3 +234,15 @@ def test_failed_write_leaves_no_temporary_files(
     with pytest.raises(OSError):
         workspace.write_file("a.txt", b"x")
     assert os.listdir(root / workspace_key("alice", "p1")) == []
+
+
+def test_modes_do_not_depend_on_process_umask(root: Path) -> None:
+    previous = os.umask(0o077)
+    try:
+        workspace = ws(root, "umask", "p1")
+        workspace.write_file("a/b.txt", b"x")
+    finally:
+        os.umask(previous)
+    base = root / workspace_key("umask", "p1")
+    assert stat.S_IMODE((base / "a").stat().st_mode) == 0o770
+    assert stat.S_IMODE((base / "a" / "b.txt").stat().st_mode) == 0o660

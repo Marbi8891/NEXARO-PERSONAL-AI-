@@ -32,8 +32,12 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-_DIR_MODE = 0o700
-_FILE_MODE = 0o600
+# Compartido solo con el grupo del backend: en Docker, ese grupo lo forman el backend (uid 10001)
+# y el servicio ejecutor (uid 10002, docs/security/AGENT_EXECUTOR.md). La raíz solo permite
+# atravesarla (0710): el grupo no puede listar los workspaces de otros proyectos.
+_ROOT_MODE = 0o710
+_DIR_MODE = 0o770
+_FILE_MODE = 0o660
 _MAX_ID_LENGTH = 200
 MAX_PATH_CHARS = 512
 MAX_DEPTH = 16
@@ -104,12 +108,12 @@ def _checked_root(workspace_root: Path) -> Path:
 
 
 def ensure_root(workspace_root: Path) -> Path:
-    """Crea la raíz (0700) si no existe y comprueba que es un directorio real, no un enlace."""
-    workspace_root.mkdir(mode=_DIR_MODE, parents=True, exist_ok=True)
+    """Crea la raíz (0710) si no existe y comprueba que es un directorio real, no un enlace."""
+    workspace_root.mkdir(mode=_ROOT_MODE, parents=True, exist_ok=True)
     if stat.S_ISLNK(os.lstat(workspace_root).st_mode):
         raise ValueError("La raíz de workspaces no puede ser un enlace simbólico")
     root = _checked_root(workspace_root)
-    os.chmod(root, _DIR_MODE)
+    os.chmod(root, _ROOT_MODE)
     return root
 
 
@@ -201,9 +205,11 @@ class Workspace:
             raise WorkspaceNotFoundError("Workspace no provisionado") from None
         try:
             for part in parts:
+                created = False
                 if create:
                     with contextlib.suppress(FileExistsError):
                         os.mkdir(part, mode=_DIR_MODE, dir_fd=fd)
+                        created = True
                 try:
                     child = os.open(part, flags, dir_fd=fd)
                 except FileNotFoundError:
@@ -213,6 +219,8 @@ class Workspace:
                     if exc.errno in (errno.ELOOP, errno.ENOTDIR):
                         raise WorkspacePathError("Ruta no permitida") from None
                     raise
+                if created:
+                    os.fchmod(child, _DIR_MODE)  # independiente de la umask del proceso
                 os.close(fd)
                 fd = child
             yield fd
@@ -328,6 +336,7 @@ class Workspace:
                 dir_fd=parent,
             )
             try:
+                os.fchmod(fd, _FILE_MODE)  # independiente de la umask del proceso
                 view = memoryview(data)
                 while view:
                     written = os.write(fd, view)

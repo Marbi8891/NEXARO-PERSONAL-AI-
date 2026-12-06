@@ -156,6 +156,18 @@ class Settings(BaseSettings):
     agent_workspace_max_entries: int = Field(
         default=2000, gt=0, le=100_000, alias="AGENT_WORKSPACE_MAX_ENTRIES"
     )
+    # Ejecución en el servicio `executor` (APEX M3, docs/security/AGENT_EXECUTOR.md). Desactivada
+    # por defecto; aun activada, cada ejecución consume una aprobación de M2.
+    agent_execution_enabled: bool = Field(default=False, alias="AGENT_EXECUTION_ENABLED")
+    agent_executor_socket: str = Field(
+        default="/run/nexaro-executor/executor.sock", alias="AGENT_EXECUTOR_SOCKET"
+    )
+    agent_execution_timeout_seconds: int = Field(
+        default=60, ge=1, le=120, alias="AGENT_EXECUTION_TIMEOUT_SECONDS"
+    )
+    agent_execution_max_output_bytes: int = Field(
+        default=64 * 1024, ge=1024, le=256 * 1024, alias="AGENT_EXECUTION_MAX_OUTPUT_BYTES"
+    )
 
     @field_validator("agent_workspace_root", mode="before")
     @classmethod

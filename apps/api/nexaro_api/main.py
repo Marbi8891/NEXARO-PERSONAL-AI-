@@ -17,8 +17,9 @@ from nexaro_api.limits import BodyLimitMiddleware
 from nexaro_api.request_context import RequestContextMiddleware
 from nexaro_api.routers import (
     admin,
-    agent_workspaces,
     agent_approvals,
+    agent_executions,
+    agent_workspaces,
     agents,
     api_keys,
     auth,
@@ -246,6 +247,7 @@ def create_app(
         agents,
         agent_workspaces,
         agent_approvals,
+        agent_executions,
         dashboard,
         documents,
         expenses,

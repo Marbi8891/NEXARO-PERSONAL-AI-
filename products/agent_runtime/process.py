@@ -33,20 +33,93 @@ import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-# Se ejecuta en el hijo con ``python -I -S``: fija los límites y hace exec del comando real.
-# Hacerlo así evita ``preexec_fn``, que no es seguro con hilos (el backend usa hilos).
-_LIMITER = """\
-import json, os, resource, sys
+# Se ejecuta en el hijo con ``python -I -S``: aplica umask, Landlock y límites, y hace exec del
+# comando real. Hacerlo así evita ``preexec_fn``, que no es seguro con hilos (el backend usa
+# hilos). Si se pide Landlock y el kernel no lo aplica, el hijo NO ejecuta nada (exit 126).
+_LAUNCHER = """\
+import ctypes, json, os, resource, struct, sys
 spec = json.loads(sys.argv[1])
-for name, value in spec.items():
-    resource.setrlimit(getattr(resource, name), (value, value))
 argv = sys.argv[2:]
+
+def fail(msg):
+    sys.stderr.write("nexaro-exec: %s\\n" % msg)
+    os._exit(126)
+
+if spec.get("umask") is not None:
+    os.umask(spec["umask"])
+fs = spec.get("landlock")
+if fs is not None:
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.syscall.restype = ctypes.c_long
+    CREATE, ADD_RULE, RESTRICT = 444, 445, 446  # iguales en x86_64 y arm64
+    abi = libc.syscall(CREATE, None, 0, 1)
+    if abi < 1:
+        fail("landlock no disponible")
+    handled = (1 << 13) - 1
+    if abi >= 2: handled |= 1 << 13
+    if abi >= 3: handled |= 1 << 14
+    if abi >= 5: handled |= 1 << 15
+    ro = (1 << 0) | (1 << 2) | (1 << 3)  # EXECUTE, READ_FILE, READ_DIR
+    if abi >= 6:
+        # Además aísla señales y sockets abstractos del resto de procesos (incl. el ejecutor).
+        attr = struct.pack("=QQQ", handled, 0, 0x1 | 0x2)
+    else:
+        attr = struct.pack("=Q", handled)
+    buf = ctypes.create_string_buffer(attr, len(attr))
+    ruleset = libc.syscall(CREATE, buf, len(attr), 0)
+    if ruleset < 0:
+        fail("landlock_create_ruleset: %s" % os.strerror(ctypes.get_errno()))
+    for path, access in [(p, ro) for p in fs["ro"]] + [(p, handled) for p in fs["rw"]]:
+        try:
+            fd = os.open(path, os.O_PATH | os.O_CLOEXEC)
+        except FileNotFoundError:
+            continue
+        if not os.path.isdir(path):
+            access &= (1 << 0) | (1 << 1) | (1 << 2) | ((1 << 14) | (1 << 15))
+        rule = ctypes.create_string_buffer(struct.pack("=Qi", access, fd), 12)
+        if libc.syscall(ADD_RULE, ruleset, 1, rule, 0) < 0:
+            fail("landlock_add_rule %s: %s" % (path, os.strerror(ctypes.get_errno())))
+        os.close(fd)
+    if libc.prctl(38, 1, 0, 0, 0) != 0:  # PR_SET_NO_NEW_PRIVS
+        fail("no_new_privs")
+    if libc.syscall(RESTRICT, ruleset, 0) < 0:
+        fail("landlock_restrict_self: %s" % os.strerror(ctypes.get_errno()))
+    os.close(ruleset)
+for name, value in spec["rlimits"].items():
+    resource.setrlimit(getattr(resource, name), (value, value))
 try:
     os.execvp(argv[0], argv)
 except OSError as exc:
     sys.stderr.write("nexaro-exec: %s: %s\\n" % (argv[0], exc.strerror))
     os._exit(127)
 """
+
+# Rutas de solo lectura que un intérprete necesita dentro del contenedor ejecutor.
+SYSTEM_READ_ONLY = ("/usr", "/lib", "/lib64", "/bin", "/sbin", "/etc", "/dev/urandom", "/dev/zero")
+
+
+def landlock_abi() -> int:
+    """Versión de la ABI de Landlock que ofrece el kernel (0 si no hay)."""
+    if not sys.platform.startswith("linux"):
+        return 0
+    import ctypes
+
+    libc = ctypes.CDLL(None, use_errno=True)
+    libc.syscall.restype = ctypes.c_long
+    return max(0, int(libc.syscall(444, None, 0, 1)))
+
+
+@dataclass(frozen=True)
+class FsPolicy:
+    """Sistema de archivos visible para el hijo (Landlock). Todo lo demás queda denegado:
+    otros workspaces, ``/proc``, ``/app``, el socket del ejecutor, etc."""
+
+    read_write: tuple[str, ...]
+    read_only: tuple[str, ...] = SYSTEM_READ_ONLY
+
+    def spec(self) -> dict[str, list[str]]:
+        return {"ro": list(self.read_only), "rw": [*self.read_write, "/dev/null"]}
+
 
 _CHUNK = 64 * 1024
 _REAP_GRACE_SECONDS = 0.5
@@ -137,6 +210,8 @@ def run_bounded(
     cwd: str,
     env: Mapping[str, str],
     limits: ProcessLimits | None = None,
+    fs_policy: FsPolicy | None = None,
+    umask: int | None = None,
 ) -> ProcessResult:
     """Ejecuta ``argv`` con salida, tiempo y recursos acotados. Ver docstring del módulo."""
     if os.name != "posix":
@@ -144,7 +219,12 @@ def run_bounded(
     if not argv or any(not isinstance(a, str) or "\x00" in a for a in argv):
         raise ValueError("argv inválido")
     limits = limits or ProcessLimits()
-    command = [sys.executable, "-I", "-S", "-c", _LIMITER, json.dumps(limits.rlimits()), *argv]
+    spec = {
+        "rlimits": limits.rlimits(),
+        "umask": umask,
+        "landlock": fs_policy.spec() if fs_policy else None,
+    }
+    command = [sys.executable, "-I", "-S", "-c", _LAUNCHER, json.dumps(spec), *argv]
 
     started = time.monotonic()
     deadline = started + limits.timeout_seconds

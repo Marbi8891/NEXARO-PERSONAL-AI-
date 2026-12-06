@@ -39,13 +39,19 @@ services:
       MAX_BODY_BYTES: "${MAX_BODY_BYTES:-2097152}"
       FILE_MAX_BYTES: "${FILE_MAX_BYTES:-10485760}"
       FILE_QUOTA_BYTES: "${FILE_QUOTA_BYTES:-524288000}"
-      # Workspaces de proyecto del runtime de agentes (APEX M1). Vacío = /data/agent-workspaces,
-      # dentro del volumen de datos. OJO: scripts/backup_nexaro.ps1 solo copia la base de datos;
-      # estos archivos no entran en esa copia (pendiente, ver docs/security/AGENT_WORKSPACES.md).
-      AGENT_WORKSPACE_ROOT: "${AGENT_WORKSPACE_ROOT:-}"
+      # Workspaces de proyecto del runtime de agentes (APEX M1), en su propio volumen: el servicio
+      # `executor` los monta sin ver nunca /data. OJO: scripts/backup_nexaro.ps1 solo copia la base
+      # de datos; estos archivos no entran en esa copia (ver docs/security/AGENT_WORKSPACES.md).
+      AGENT_WORKSPACE_ROOT: "/workspaces"
       AGENT_WORKSPACE_MAX_FILE_BYTES: "${AGENT_WORKSPACE_MAX_FILE_BYTES:-1048576}"
       AGENT_WORKSPACE_QUOTA_BYTES: "${AGENT_WORKSPACE_QUOTA_BYTES:-52428800}"
       AGENT_WORKSPACE_MAX_ENTRIES: "${AGENT_WORKSPACE_MAX_ENTRIES:-2000}"
+      # Ejecución en el servicio aislado `executor` (APEX M3, docs/security/AGENT_EXECUTOR.md).
+      # Requiere además el perfil `agents`; cada ejecución consume una aprobación humana.
+      AGENT_EXECUTION_ENABLED: "${AGENT_EXECUTION_ENABLED:-false}"
+      AGENT_EXECUTOR_SOCKET: "/run/nexaro-executor/executor.sock"
+      AGENT_EXECUTION_TIMEOUT_SECONDS: "${AGENT_EXECUTION_TIMEOUT_SECONDS:-60}"
+      AGENT_EXECUTION_MAX_OUTPUT_BYTES: "${AGENT_EXECUTION_MAX_OUTPUT_BYTES:-65536}"
       AI_MAX_INPUT_CHARS: "${AI_MAX_INPUT_CHARS:-32000}"
       AI_MAX_OUTPUT_TOKENS: "${AI_MAX_OUTPUT_TOKENS:-2048}"
       OBSIDIAN_REQUESTS_PER_MINUTE: "${OBSIDIAN_REQUESTS_PER_MINUTE:-60}"
@@ -79,6 +85,8 @@ services:
       HEALTH_CACHE_SECONDS: "5"
     volumes:
       - nexaro_data:/data
+      - nexaro_workspaces:/workspaces
+      - nexaro_executor:/run/nexaro-executor
       # El frontend se sirve desde la imagen construida (Dockerfile: COPY frontend ./frontend).
       # Obsidian Vault: bind mount explicitly configured by the user, read-only.
       - ${OBSIDIAN_VAULT_HOST_PATH:-./obsidian-vault}:/knowledge/obsidian:ro
@@ -106,6 +114,52 @@ services:
       options:
         max-size: "10m"
         max-file: "5"
+
+  # Servicio ejecutor del runtime de agentes (APEX M3, opción B; docs/security/AGENT_EXECUTOR.md).
+  # Solo con el perfil `agents`. Misma imagen que el backend, pero:
+  #   - sin red y con otro uid (10002, grupo compartido 10001);
+  #   - sin el volumen de datos: solo monta los workspaces y el socket;
+  #   - Landlock en cada ejecución.
+  # Al arrancar comprueba su propio sandbox; si algo falla, rechaza toda ejecución.
+  executor:
+    profiles: ["agents"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nexaro-executor
+    restart: unless-stopped
+    user: "10002:10001"
+    command: ["python", "-m", "products.agent_runtime.executor"]
+    network_mode: none
+    environment:
+      EXECUTOR_WORKSPACE_ROOT: "/workspaces"
+      EXECUTOR_SOCKET: "/run/nexaro-executor/executor.sock"
+      EXECUTOR_PEER_UID: "10001"
+    volumes:
+      - nexaro_workspaces:/workspaces
+      - nexaro_executor:/run/nexaro-executor
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 768m
+    cpus: 1.0
+    healthcheck:
+      # La imagen trae el healthcheck HTTP del backend; aquí basta con que exista el socket.
+      test: ["CMD", "python", "-c", "import os,stat,sys; sys.exit(0 if stat.S_ISSOCK(os.stat('/run/nexaro-executor/executor.sock').st_mode) else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   ollama:
     profiles: ["ollama"]
@@ -144,6 +198,8 @@ services:
 
 volumes:
   nexaro_data:
+  nexaro_workspaces:
+  nexaro_executor:
   ollama_models:
 
 networks:

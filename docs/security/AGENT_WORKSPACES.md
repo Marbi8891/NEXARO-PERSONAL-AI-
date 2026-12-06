@@ -24,7 +24,7 @@ Un usuario autenticado intenta:
 | Rutas de archivo | `split_path` solo admite nombres corrientes separados por `/`. Rechaza rutas absolutas, `.`, `..`, componentes vacíos, `\`, NUL y caracteres de control, más de 16 niveles, nombres de más de 255 bytes y el prefijo temporal interno. |
 | Enlaces simbólicos | Cada operación recorre la ruta desde un descriptor del workspace con `O_NOFOLLOW` y `dir_fd`. Un enlace en cualquier componente da 400; nunca se sigue.<br>Al listar, un enlace aparece como `other`, sin tamaño.<br>Escribir sobre un enlace reemplaza el enlace, no su destino; borrarlo borra solo el enlace.<br>No se usa `Path.resolve()` sobre rutas del usuario. |
 | Archivos especiales | Solo se leen archivos regulares (`O_NONBLOCK` + `fstat`): un FIFO no bloquea la petición. |
-| Permisos | Directorios 0700, archivos 0600, raíz 0700. La raíz no puede ser un enlace, ni `/`, ni el home. |
+| Permisos | Directorios 0770, archivos 0660 y raíz 0710: el grupo puede atravesar la raíz, pero no listarla. Se aplican con `fchmod`, así que no dependen de la umask. En Docker, el grupo 10001 lo comparten el backend (10001) y el ejecutor (10002, `AGENT_EXECUTOR.md`). La raíz no puede ser un enlace, ni `/`, ni el home. |
 | Escritura atómica | Archivo temporal con `O_CREAT\|O_EXCL\|O_NOFOLLOW` y `rename` relativo al descriptor. Si falla, no deja restos. |
 | Límites | `AGENT_WORKSPACE_MAX_FILE_BYTES` (1 MiB), `AGENT_WORKSPACE_QUOTA_BYTES` (50 MiB) y `AGENT_WORKSPACE_MAX_ENTRIES` (2 000) por workspace. La lectura también está acotada aunque el archivo crezca mientras se lee. |
 | Auditoría | `agent_workspace.provision`, `.write` y `.delete` con usuario, proyecto, IP, ruta y tamaño. **Nunca el contenido.** |

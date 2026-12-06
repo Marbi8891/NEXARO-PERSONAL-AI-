@@ -381,6 +381,10 @@ def test_12e_no_route_exposes_agents_tasks_or_embeddings_without_a_scoped_test(a
         ("GET", "/api/approvals/{approval_id}"),
         ("POST", "/api/approvals/{approval_id}/approve"),
         ("POST", "/api/approvals/{approval_id}/reject"),
+        # Ejecución de agentes (APEX M3): proyecto ajeno = 404 en
+        # tests/integration/test_agent_executions_api.py
+        # (test_another_user_cannot_run_in_my_project).
+        ("POST", "/api/projects/{project_id}/executions"),
         ("GET", "/api/v1/conversations/{conversation_id}"),
         ("GET", "/api/organizations/{organization_id}/documents"),
         ("POST", "/api/organizations/{organization_id}/documents"),

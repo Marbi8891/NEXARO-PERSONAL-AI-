@@ -300,6 +300,15 @@ class ApprovalRequest(BaseModel):
     ttl_seconds: int = Field(default=600, ge=30, le=24 * 3600)
 
 
+class ExecutionRequest(BaseModel):
+    """Ejecutar una operación tipada en el workspace (APEX M3). Exige una aprobación ya decidida
+    para EXACTAMENTE esta operación (`tool` = "python", `operation` y `params` idénticos)."""
+
+    approval_id: str = Field(min_length=1, max_length=64)
+    operation: Literal["python.run", "python.unittest"]
+    params: dict[str, Any] = Field(default_factory=dict)
+
+
 MODEL_NAME = r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$"
 
 

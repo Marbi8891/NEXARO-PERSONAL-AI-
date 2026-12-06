@@ -15,7 +15,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 COMPOSE = (ROOT / "compose.yaml").read_text(encoding="utf-8")
-BACKEND = COMPOSE.split("\n  backend:\n", 1)[1].split("\n  ollama:\n", 1)[0]
+BACKEND = COMPOSE.split("\n  backend:\n", 1)[1].split("\n  executor:\n", 1)[0]
+EXECUTOR = COMPOSE.split("\n  executor:\n", 1)[1].split("\n  ollama:\n", 1)[0]
 OLLAMA = COMPOSE.split("\n  ollama:\n", 1)[1].split("\nvolumes:\n", 1)[0]
 STACK = ROOT / "scripts" / "stack.sh"
 MAKEFILE = (ROOT / "Makefile").read_text(encoding="utf-8")
@@ -52,11 +53,34 @@ def test_ollama_is_optional_and_never_published() -> None:
     assert re.search(r"aliases:\s+- ollama", OLLAMA)  # misma URL que el Ollama externo
 
 
+def test_executor_is_opt_in_isolated_and_never_sees_the_data_volume() -> None:
+    # APEX M3, opción B (docs/security/AGENT_EXECUTOR.md).
+    assert 'profiles: ["agents"]' in EXECUTOR
+    assert "network_mode: none" in EXECUTOR and "ports:" not in EXECUTOR
+    assert 'user: "10002:10001"' in EXECUTOR
+    assert "read_only: true" in EXECUTOR and "- ALL" in EXECUTOR
+    assert "no-new-privileges:true" in EXECUTOR and "pids_limit:" in EXECUTOR
+    assert "mem_limit:" in EXECUTOR
+    assert "/data" not in EXECUTOR and "nexaro_data" not in EXECUTOR
+    assert "- nexaro_workspaces:/workspaces" in EXECUTOR
+    assert "- nexaro_executor:/run/nexaro-executor" in EXECUTOR
+    assert 'EXECUTOR_PEER_UID: "10001"' in EXECUTOR
+    # El backend comparte los workspaces y el socket, y la ejecución sigue apagada por defecto.
+    assert "- nexaro_workspaces:/workspaces" in BACKEND
+    assert 'AGENT_EXECUTION_ENABLED: "${AGENT_EXECUTION_ENABLED:-false}"' in BACKEND
+    assert "useradd --uid 10002 --gid nexaro" in DOCKERFILE
+    assert "chmod 0710 /workspaces" in DOCKERFILE
+
+
 def test_ollama_has_a_real_healthcheck_and_persistent_models() -> None:
     assert 'test: ["CMD", "ollama", "list"]' in OLLAMA  # consulta la API del servidor
     assert "start_period:" in OLLAMA
     assert "- ollama_models:/root/.ollama" in OLLAMA
-    assert re.search(r"^volumes:\n  nexaro_data:\n  ollama_models:$", COMPOSE, re.MULTILINE)
+    assert re.search(
+        r"^volumes:\n  nexaro_data:\n  nexaro_workspaces:\n  nexaro_executor:\n  ollama_models:$",
+        COMPOSE,
+        re.MULTILINE,
+    )
     assert "restart: unless-stopped" in OLLAMA
 
 
