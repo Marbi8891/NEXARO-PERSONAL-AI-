@@ -1,1 +1,1 @@
-"""Runtime de agentes de NEXARO APEX: workspaces, aprobaciones y ejecución controlada."""
+"""Runtime aislado de agentes de NEXARO."""
