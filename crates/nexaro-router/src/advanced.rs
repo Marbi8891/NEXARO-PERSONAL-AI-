@@ -221,9 +221,8 @@ pub fn route(input: &Value) -> Result<Value, String> {
                         value.as_u64().map(i128::from)
                     }
                 });
-            let context_fit = i32::from(
-                context.is_none_or(|value| value >= required_context as i128),
-            );
+            let context_fit =
+                i32::from(context.is_none_or(|value| value >= required_context as i128));
             let loaded = i32::from(
                 item.and_then(|value| value.get("loaded"))
                     .and_then(Value::as_bool)
