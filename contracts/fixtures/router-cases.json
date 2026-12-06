@@ -55,6 +55,34 @@
     {
       "message": "Corrige el texto y analiza el argumento",
       "task": "writing"
+    },
+    {
+      "message": "Analiza esta vulnerabilidad SQL injection",
+      "task": "cybersecurity"
+    },
+    {
+      "message": "Haz un pentest de esta aplicación web",
+      "task": "cybersecurity"
+    },
+    {
+      "message": "Escribe una función Python para procesar un CSV",
+      "task": "coding"
+    },
+    {
+      "message": "Analiza este CSV con pandas y crea un dashboard",
+      "task": "data"
+    },
+    {
+      "message": "Resuelve esta ecuación de álgebra",
+      "task": "science"
+    },
+    {
+      "message": "Investiga el estado del arte sobre agentes autónomos",
+      "task": "research"
+    },
+    {
+      "message": "Compara las alternativas y evalúa sus riesgos",
+      "task": "reasoning"
     }
   ],
   "selection_cases": [
@@ -71,7 +99,7 @@
       "expected_task": "coding",
       "expected_model": "qwen2.5-coder:3b",
       "fallback": false,
-      "expected_reason": "Modelo instalado preferido para esta tarea."
+      "expected_reason": "Modelo instalado preferido para esta temática."
     },
     {
       "message": "hola",
@@ -88,7 +116,7 @@
       "expected_task": "general",
       "expected_model": "gemma3:4b",
       "fallback": false,
-      "expected_reason": "Modelo configurado para esta tarea."
+      "expected_reason": "Modelo configurado para esta temática."
     },
     {
       "message": "hola",
@@ -105,7 +133,7 @@
       "expected_task": "general",
       "expected_model": "qwen2.5:3b",
       "fallback": false,
-      "expected_reason": "Modelo instalado preferido para esta tarea."
+      "expected_reason": "Modelo instalado preferido para esta temática."
     },
     {
       "message": "Redacta un correo",
@@ -130,7 +158,37 @@
       "expected_task": "writing",
       "expected_model": "llama3.2:latest",
       "fallback": false,
-      "expected_reason": "Modelo instalado preferido para esta tarea."
+      "expected_reason": "Modelo instalado preferido para esta temática."
+    },
+    {
+      "message": "Analiza esta vulnerabilidad XSS",
+      "installed": [
+        "qwen2.5:3b",
+        "qwen2.5-coder:3b",
+        "llama3.2:latest",
+        "gemma3:4b"
+      ],
+      "overrides": {},
+      "task_override": null,
+      "expected_task": "cybersecurity",
+      "expected_model": "qwen2.5:3b",
+      "fallback": false,
+      "expected_reason": "Modelo instalado preferido para esta temática."
+    },
+    {
+      "message": "Analiza este CSV con pandas",
+      "installed": [
+        "qwen2.5:3b",
+        "qwen2.5-coder:3b",
+        "llama3.2:latest",
+        "gemma3:4b"
+      ],
+      "overrides": {},
+      "task_override": null,
+      "expected_task": "data",
+      "expected_model": "qwen2.5-coder:3b",
+      "fallback": false,
+      "expected_reason": "Modelo instalado preferido para esta temática."
     }
   ]
 }
