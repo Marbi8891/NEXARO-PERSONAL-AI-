@@ -290,6 +290,16 @@ class WorkspaceWriteRequest(BaseModel):
     content: str = Field(max_length=16 * 1024 * 1024)
 
 
+class ApprovalRequest(BaseModel):
+    """Pedir la aprobación de una operación de agente (APEX M2). Pedirla no autoriza nada: la
+    decide una persona y la consume el servidor una sola vez, con estos parámetros exactos."""
+
+    tool: str = Field(pattern=r"^[a-z][a-z0-9_.-]{0,63}$")
+    operation: str = Field(pattern=r"^[a-z][a-z0-9_.-]{0,63}$")
+    params: dict[str, Any] = Field(default_factory=dict)
+    ttl_seconds: int = Field(default=600, ge=30, le=24 * 3600)
+
+
 MODEL_NAME = r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$"
 
 
