@@ -47,3 +47,4 @@ Una decisión aceptada no se cambia en silencio: se propone un *DECISION REVIEW*
 | [0040](0040-security-hardening-2026-11.md) | Hardening de seguridad: CSRF en dos capas, configuración de Docker, cadena de suministro | Aceptada |
 | [0047](0047-router-model-pinned-per-conversation.md) | El router fija el modelo durante toda la conversación (revisa ADR-0032) | Sustituida por 0049 |
 | [0049](0049-router-topic-per-turn-with-switch-cost.md) | Router por temática en cada turno, con coste de cambio, inventario declarado/medido y respaldo por modelo | Propuesta |
+| [0050](0050-agent-approvals-server-side.md) | Aprobaciones de operaciones de agentes en el servidor, de un solo uso y ligadas a la operación exacta | Propuesta |
