@@ -1,49 +1,51 @@
-# ADR-0047: El router fija el modelo durante toda la conversación
+# ADR-0047: Selección de modelo por temática en cada turno
 
-- **Estado:** Propuesta (PR pendiente de revisión)
+- **Estado:** Sustituye la propuesta de fijación por conversación
 - **Fecha:** 2026-12-06
-- **Revisa:** ADR-0032 («cada turno vuelve a elegir»)
-
-## Contexto
-
-Con «Según la tarea» (`model: "router"`), ADR-0032 hacía que cada turno eligiera modelo de nuevo. Las medidas del 6 de diciembre en el equipo de despliegue (i7-8565U, `qwen2.5:3b` y `qwen2.5-coder:3b` en CPU) muestran el coste:
-
-- Ollama reutiliza el prompt ya evaluado si empieza igual, pero **cada modelo tiene su propia caché**.
-- En las conversaciones reales, el router alternaba `qwen2.5` y `qwen2.5-coder` entre turnos. Cada cambio obligaba a releer el prompt completo, hasta unos 2 700 tokens a unos 23 tokens/s, es decir, **40–160 s hasta la primera palabra** frente a 0,4–2 s con la caché.
-
-## Opciones
-
-| | Opción | Ventajas | Inconvenientes |
-|---|---|---|---|
-| A | Mantener ADR-0032: elegir en cada turno | El modelo más adecuado para cada mensaje | Releer todo el historial en cada cambio de modelo |
-| B | Fijar el modelo del primer turno, **en memoria** | Sin migración; elimina los cambios de modelo dentro de la conversación | Tras reiniciar el backend, el siguiente turno vuelve a elegir una vez |
-| C | Fijar el modelo del primer turno, **en la base** (columna nueva) | Sobrevive a reinicios | Migración de esquema (SQLite y PostgreSQL) para un beneficio marginal frente a B |
+- **Revisa:** ADR-0032 y la propuesta anterior de este ADR
 
 ## Decisión
 
-**B**, aprobada por el propietario el 2026-12-06 tras el diagnóstico de rendimiento.
+Cuando el usuario selecciona Router, NEXARO clasifica el mensaje actual y selecciona de nuevo un modelo para cada turno, incluso dentro de una conversación existente. El historial se mantiene y se envía al modelo elegido para ese turno. No se fija el modelo en memoria ni en la base de datos.
 
-- La conversación guarda `router` como hasta ahora. El servicio recuerda, en memoria, el modelo que eligió el router en el primer turno con modelo preferido.
-- Los turnos siguientes usan ese modelo **mientras siga instalado**. Si se desinstala, el router vuelve a elegir y fija el nuevo.
-- La tarea se sigue clasificando en cada turno: se muestra al usuario y la usan las preferencias por tarea al fijar el modelo.
-- La respuesta añade `routing.pinned: true` solo cuando se reutiliza el modelo fijado. Es un campo aditivo y la interfaz lo indica.
-- Un modelo elegido explícitamente por el usuario tiene prioridad, como antes (precedencia de ADR-0032).
-- Memoria acotada a 2 048 conversaciones (LRU): las menos recientes se olvidan y su siguiente turno vuelve a elegir.
+La selección manual de un modelo tiene prioridad y no la modifica el router.
 
-## Trade-offs y consecuencias
+## Temáticas iniciales
 
-- Un mensaje de código dentro de una conversación general no se enviará a `qwen2.5-coder`. Para eso, el usuario puede elegir el modelo explícitamente o abrir otra conversación.
-- **ASSUMPTION:** el backend corre en un solo proceso (`uvicorn` sin `--workers`, como en `compose.yaml` y el `Dockerfile`). Con varios procesos, cada uno tendría su propia memoria y el efecto se diluiría. En ese caso, pasar a la opción C.
-- El modo sombra de Rust (PR #116) compara la decisión del router **antes** de aplicar el modelo fijado, que no forma parte del contrato de paridad.
+- `cybersecurity`: ciberseguridad, pentesting, vulnerabilidades, malware, OSINT y herramientas de seguridad.
+- `coding`: desarrollo, depuración, lenguajes, APIs y código.
+- `data`: CSV, hojas de cálculo, pandas, análisis y visualización de datos.
+- `science`: matemáticas y ciencias.
+- `research`: investigación y búsqueda bibliográfica.
+- `reasoning`: comparación, evaluación, planificación y estrategia.
+- `writing`: redacción, resumen, traducción y corrección de textos.
+- `general`: consultas sin una especialidad detectada.
 
-## Revisión B1 (2026-12-06): no fijar un especialista de código para todo
+La clasificación es local y determinista. No utiliza un LLM para decidir qué LLM llamar, no envía el mensaje a un servicio externo y no registra su contenido. Las reglas se ejecutan por orden de prioridad; ciberseguridad precede a términos técnicos generales.
 
-**Evidencia.** Prueba real en el equipo de despliegue, ya con este ADR aplicado: una conversación que empezó con una pregunta de código quedó fijada a `qwen2.5-coder:3b`, y ese modelo respondió también las preguntas generales. Dos respuestas generales salieron degradadas, con repeticiones y una enumeración en bucle de diez líneas casi idénticas.
+## Selección del modelo
 
-**Decisión** (aprobada por el propietario):
+1. Si existe un override para la temática y está instalado, se usa.
+2. En otro caso, se recorre la preferencia de familias de modelos para esa temática.
+3. Solo se elige un modelo que el proveedor informe como instalado.
+4. Si no hay candidato, se deja que el gateway use el modelo predeterminado y sus rutas de respaldo.
+5. Los nombres de familias son preferencias, no garantía de calidad. La configuración puede sustituirlas y deben validarse con evaluaciones.
 
-- Si el modelo fijado es de una familia que el router solo usa para código (`qwen2.5-coder`, `deepseek-coder`, `codellama`: las de `DEFAULT_PREFERENCES["coding"]` que no aparecen en ninguna otra tarea) y llega un mensaje que no es de código, la conversación pasa **una sola vez** al modelo que el router elige para ese mensaje y fija ese.
-- Las preguntas de código posteriores siguen con el modelo general: no se vuelve al especialista, porque cada cambio relee todo el historial.
-- Si no hay ningún modelo general instalado, se conserva el especialista.
-- Coste: como mucho un fallo de caché adicional por conversación.
-- Un override de código (`NEXARO_ROUTER_MODEL_CODING`) que no pertenezca a esas familias no se trata como especialista.
+## Contexto y rendimiento
+
+El historial de la conversación se mantiene en el servicio de conversaciones y se vuelve a enviar al modelo elegido. Como cada modelo puede tener su propia caché de prompt, un cambio de temática puede aumentar el tiempo hasta el primer token. Es un coste aceptado para priorizar la adecuación del modelo a cada pregunta. La ventana de historial existente y los límites del gateway siguen aplicándose.
+
+## Rust y Python
+
+Python sigue siendo la referencia funcional y aplica políticas, inventario de modelos y permisos. Rust conserva paridad con las reglas de clasificación y selección mediante el fixture compartido; no se activa como motor de producción por esta decisión.
+
+## Seguridad y privacidad
+
+- El router solo inspecciona el mensaje actual ya recibido por la aplicación.
+- No envía prompts a un modelo clasificador ni a proveedores externos.
+- No altera permisos de herramientas, guardias de seguridad, políticas del gateway o permisos cloud.
+- Un modelo explícito elegido por el usuario no se sustituye automáticamente.
+
+## Validación
+
+Las pruebas cubren cambios de tema dentro de una misma conversación, selección manual, modelos ausentes, overrides, clasificación multilingüe y paridad Python/Rust.
