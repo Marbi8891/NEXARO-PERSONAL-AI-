@@ -40,6 +40,9 @@ class InferenceMetrics(BaseModel):
     generation_ms: float | None = None
     total_ms: float | None = None
     prompt_tokens: int | None = None
+    # Tokens del prompt reutilizados de la caché del proveedor (Ollama: prompt_eval_cached_count).
+    # prompt_tokens - prompt_cached_tokens = tokens que se han vuelto a leer en esta petición.
+    prompt_cached_tokens: int | None = None
     tokens: int | None = None
     done_reason: str | None = None  # «stop», «length» (cortada por num_predict)...
 

@@ -614,10 +614,14 @@ class PersonalAIService:
                 }
                 if metrics:
                     logger.info(
-                        "chat model=%s ttft_ms=%s load_ms=%s tokens=%s tps=%s total_ms=%s",
+                        "chat model=%s ttft_ms=%s load_ms=%s prompt_tokens=%s"
+                        " prompt_cached_tokens=%s prompt_eval_ms=%s tokens=%s tps=%s total_ms=%s",
                         request.model_override or self._model,
                         metrics.ttft_ms,
                         metrics.load_ms,
+                        metrics.prompt_tokens,
+                        metrics.prompt_cached_tokens,
+                        metrics.prompt_eval_ms,
                         metrics.tokens,
                         metrics.tokens_per_second,
                         metrics.total_ms,

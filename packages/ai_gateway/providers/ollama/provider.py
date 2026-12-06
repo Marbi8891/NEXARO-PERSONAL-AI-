@@ -146,6 +146,7 @@ class OllamaProvider:
             generation_ms=_ms(body.get("eval_duration")),
             total_ms=round(total_ms, 1),
             prompt_tokens=body.get("prompt_eval_count"),
+            prompt_cached_tokens=body.get("prompt_eval_cached_count"),
             tokens=body.get("eval_count"),
             done_reason=body.get("done_reason"),
         )

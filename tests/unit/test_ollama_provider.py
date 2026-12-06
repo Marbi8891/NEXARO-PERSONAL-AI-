@@ -258,3 +258,28 @@ def test_show_model_without_optional_fields_says_unknown() -> None:
     }
     with pytest.raises(ProviderError):
         asyncio.run(provider_with(lambda r: httpx.Response(404)).show_model("x"))
+
+
+def test_complete_reports_prompt_tokens_reused_from_the_cache() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = {
+            "message": {"content": "ok"},
+            "prompt_eval_count": 1800,
+            "prompt_eval_cached_count": 1650,
+            "eval_count": 3,
+        }
+        return httpx.Response(200, json=body)
+
+    metrics = asyncio.run(provider_with(handler).complete(REQUEST)).metrics
+    assert metrics is not None
+    assert (metrics.prompt_tokens, metrics.prompt_cached_tokens) == (1800, 1650)
+
+
+def test_cache_count_is_unknown_with_older_ollama() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200, json={"message": {"content": "ok"}, "prompt_eval_count": 7, "eval_count": 3}
+        )
+
+    metrics = asyncio.run(provider_with(handler).complete(REQUEST)).metrics
+    assert metrics is not None and metrics.prompt_cached_tokens is None  # desconocido, no 0
