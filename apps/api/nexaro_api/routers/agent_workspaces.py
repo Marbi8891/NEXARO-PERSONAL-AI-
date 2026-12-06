@@ -2,7 +2,6 @@
 
 import os
 import stat
-from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
