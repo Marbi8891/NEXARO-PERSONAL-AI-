@@ -1,67 +1,69 @@
-"""Modelo fijado por conversación (ADR-0047): memoria acotada y sin efecto fuera del router."""
+"""El router vuelve a seleccionar el modelo por temática en cada turno."""
 
 import asyncio
 from typing import Any
 
-from products.personal_ai import service as module
 from products.personal_ai.service import PersonalAIService
 
 
 class Provider:
     async def available_models(self) -> dict[str, Any]:
-        return {"available": True, "models": [{"name": "qwen2.5:3b"}, {"name": "qwen2.5-coder:3b"}]}
+        return {
+            "available": True,
+            "models": [
+                {"name": "qwen2.5:3b"},
+                {"name": "qwen2.5-coder:3b"},
+                {"name": "llama3.2:latest"},
+                {"name": "gemma3:4b"},
+            ],
+        }
 
 
 def _service() -> PersonalAIService:
     service = object.__new__(PersonalAIService)
     service._provider = Provider()  # type: ignore[assignment]
     service._router_overrides = {}
-    service._router_pins = module.OrderedDict()
     service._model = "qwen2.5:3b"
     return service
 
 
-def test_pins_are_bounded_and_forget_the_least_recent(monkeypatch: Any) -> None:
-    monkeypatch.setattr(module, "ROUTER_PIN_LIMIT", 3)
+def test_router_switches_model_when_topic_changes_in_same_conversation() -> None:
     service = _service()
 
-    async def route(conversation: str, message: str) -> str | None:
-        model, _ = await service._resolve_model("router", message, conversation)
-        return model
+    async def route(message: str) -> tuple[str | None, dict[str, Any] | None]:
+        return await service._resolve_model("router", message, "same-conversation")
 
-    for name in ("a", "b", "c"):
-        asyncio.run(route(name, "Depura este script"))
-    asyncio.run(route("a", "hola"))  # «a» pasa a ser la más reciente
-    asyncio.run(route("d", "hola"))  # entra «d» y sale la menos reciente: «b»
-    assert list(service._router_pins) == ["c", "a", "d"]
-    # «b» se olvidó: su siguiente turno vuelve a elegir según el mensaje.
-    assert asyncio.run(route("b", "hola")) == "qwen2.5:3b"
+    coding, coding_info = asyncio.run(route("Depura este script Python"))
+    general, general_info = asyncio.run(route("¿Qué tiempo hace hoy?"))
+    cyber, cyber_info = asyncio.run(route("Analiza esta vulnerabilidad SQL injection"))
+
+    assert coding == "qwen2.5-coder:3b"
+    assert coding_info is not None and coding_info["task"] == "coding"
+    assert general == "qwen2.5:3b"
+    assert general_info is not None and general_info["task"] == "general"
+    assert cyber == "qwen2.5:3b"
+    assert cyber_info is not None and cyber_info["task"] == "cybersecurity"
 
 
-def test_without_router_nothing_is_pinned() -> None:
+def test_explicit_model_is_not_overridden_by_topic_router() -> None:
     service = _service()
-    model, routing = asyncio.run(service._resolve_model("qwen2.5:3b", "Depura", "a"))
-    assert (model, routing) == ("qwen2.5:3b", None)
-    assert not service._router_pins
+    model, routing = asyncio.run(
+        service._resolve_model("llama3.2:latest", "Depura este script", "conversation")
+    )
+    assert model == "llama3.2:latest"
+    assert routing is None
 
 
-def test_only_coding_only_families_count_as_specialists() -> None:
-    assert module._coding_specialist("qwen2.5-coder:3b")
-    assert module._coding_specialist("DeepSeek-Coder:6.7b")
-    assert module._coding_specialist("codellama")
-    assert not module._coding_specialist("qwen2.5:3b")
-    assert not module._coding_specialist("llama3.2:3b")
-
-
-def test_specialist_pin_is_kept_when_no_general_model_is_installed() -> None:
-    class CoderOnly:
+def test_router_uses_configured_default_when_no_topic_model_is_installed() -> None:
+    class EmptyProvider:
         async def available_models(self) -> dict[str, Any]:
-            return {"available": True, "models": [{"name": "qwen2.5-coder:3b"}]}
+            return {"available": True, "models": [{"name": "mistral:7b"}]}
 
     service = _service()
-    service._provider = CoderOnly()  # type: ignore[assignment]
-    asyncio.run(service._resolve_model("router", "Depura este script", "a"))
-    model, routing = asyncio.run(service._resolve_model("router", "hola", "a"))
-    # Sin modelo general instalado no hay a qué cambiar: se conserva el fijado.
-    assert model == "qwen2.5-coder:3b"
-    assert routing is not None and routing["pinned"] is True
+    service._provider = EmptyProvider()  # type: ignore[assignment]
+    model, routing = asyncio.run(
+        service._resolve_model("router", "Analiza una vulnerabilidad XSS", "conversation")
+    )
+    assert model is None
+    assert routing is not None and routing["fallback"] is True
+    assert routing["model"] == "qwen2.5:3b"
