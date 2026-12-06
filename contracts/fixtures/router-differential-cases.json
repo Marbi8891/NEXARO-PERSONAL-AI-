@@ -718,6 +718,85 @@
         ],
         "overrides": {}
       }
+    },
+    {
+      "name": "combining_mark_after_keyword_is_word_boundary",
+      "input": {
+        "message": "Revisa la apí y luego ý además",
+        "installed": [
+          {
+            "name": "qwen2.5-coder:3b"
+          },
+          {
+            "name": "qwen2.5:3b"
+          }
+        ],
+        "overrides": {}
+      }
+    },
+    {
+      "name": "zero_width_joiner_after_keyword",
+      "input": {
+        "message": "api‍",
+        "installed": [
+          {
+            "name": "qwen2.5-coder:3b"
+          }
+        ],
+        "overrides": {}
+      }
+    },
+    {
+      "name": "control_separators_split_words",
+      "input": {
+        "message": "palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra \u001c palabra",
+        "installed": [
+          {
+            "name": "qwen2.5:3b"
+          },
+          {
+            "name": "gemma3:4b"
+          }
+        ],
+        "overrides": {},
+        "task_override": "general"
+      }
+    },
+    {
+      "name": "empty_installed_name_is_not_a_candidate",
+      "input": {
+        "message": "hola",
+        "installed": [
+          {
+            "name": ""
+          },
+          {
+            "name": "qwen2.5:3b"
+          }
+        ],
+        "overrides": {
+          "general": ""
+        },
+        "task_override": "general"
+      }
+    },
+    {
+      "name": "empty_name_entry_counts_for_override_lookup",
+      "input": {
+        "message": "hola",
+        "installed": [
+          {
+            "name": ""
+          },
+          {
+            "name": "llama3.2:3b"
+          }
+        ],
+        "overrides": {
+          "general": ":latest"
+        },
+        "task_override": "general"
+      }
     }
   ]
 }

@@ -46,4 +46,4 @@ jobs:
           maturin develop --release --manifest-path bindings/python-router/Cargo.toml
       - name: Compare advanced Python and Rust decisions
         run: |
-          .venv/bin/python scripts/router_differential.py --python-reference python-reference
+          .venv/bin/python scripts/router_differential.py --python-reference python-reference --random 5000

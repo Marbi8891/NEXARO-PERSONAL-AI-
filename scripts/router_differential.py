@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import random
 import subprocess
 import sys
 from pathlib import Path
@@ -43,6 +44,102 @@ json.dump(results, sys.stdout, ensure_ascii=False)
 """
 
 
+# Vocabulary for seeded random cases: keywords, accents in NFC and NFD, joiners, control
+# separators and model names with tag and case variants. Every value is synthetic.
+_WORDS = (
+    "hola",
+    "código",
+    "CÓDIGO",
+    "co\u0301digo",
+    "Python",
+    "script",
+    "api",
+    "api\u0301",
+    "api\u200d",
+    "git\u0301",
+    "el_api",
+    "redacta",
+    "email",
+    "draft\u0300",
+    "analiza",
+    "arquitectura",
+    "AUDITORÍA",
+    "diseña",
+    "compare",
+    "y",
+    "y\u0301",
+    "and",
+    "luego",
+    "además",
+    "```",
+    "producción",
+    "refactor",
+    "trade-offs",
+    "\u001c",
+    "\u00a0",
+    "\u2028",
+    "\u0085",
+    "\u017fcript",  # long s: folds to "s" under IGNORECASE
+    "\u212aode",
+    "İ",
+    "²",
+    "naïve",
+    "plan de implementación",
+)
+_FAMILIES = (
+    "qwen2.5-coder",
+    "deepseek-coder",
+    "codellama",
+    "qwen2.5",
+    "gemma3",
+    "llama3.2",
+    "QWEN2.5",
+    "Gemma3",
+    "mistral",
+    "embed",
+    "",
+)
+_TAGS = ("", ":latest", ":LATEST", ":3b", ":7B")
+_TASKS = ("coding", "writing", "reasoning", "general")
+
+
+def random_cases(count: int, seed: int) -> list[dict[str, Any]]:
+    """Seeded inputs that explore names, overrides, metadata and text edge cases."""
+    rng = random.Random(seed)  # noqa: S311 - reproducible test data, not security
+
+    def name() -> str:
+        return rng.choice(_FAMILIES) + rng.choice(_TAGS)
+
+    cases = []
+    for index in range(count):
+        size = rng.choice((0, 1, 3, 8, 40, 130, 400))
+        message = rng.choice((" ", "\n", "\t")).join(rng.choice(_WORDS) for _ in range(size))
+        installed = [{"name": name()} for _ in range(rng.randint(0, 6))]
+        metadata = []
+        for item in installed:
+            entry: dict[str, Any] = {"name": item["name"]}
+            if rng.random() < 0.3:
+                entry["capabilities"] = rng.choice((["completion"], ["embedding"], []))
+            if rng.random() < 0.3:
+                entry["context_length"] = rng.choice((1024, 2048, 131072, True, -1, None, "8192"))
+            if rng.random() < 0.3:
+                entry["loaded"] = rng.choice((True, False, 1, "true"))
+            metadata.append(entry)
+        overrides = {task: name() for task in _TASKS if rng.random() < 0.3}
+        if rng.random() < 0.15:
+            overrides[rng.choice(_TASKS)] = ""
+        data: dict[str, Any] = {
+            "message": message,
+            "installed": installed,
+            "overrides": overrides,
+            "task_override": rng.choice((None, None, *_TASKS)),
+        }
+        if rng.random() < 0.7:
+            data["model_metadata"] = metadata
+        cases.append({"name": f"random_{seed}_{index}", "input": data})
+    return cases
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--python-reference", required=True, type=Path)
@@ -51,11 +148,14 @@ def main() -> int:
         type=Path,
         default=Path("contracts/fixtures/router-differential-cases.json"),
     )
+    parser.add_argument("--random", type=int, default=0, help="extra seeded random cases")
+    parser.add_argument("--seed", type=int, default=20261206)
     args = parser.parse_args()
 
     reference = args.python_reference.resolve()
     cases_path = args.cases.resolve()
     cases = json.loads(cases_path.read_text(encoding="utf-8"))["cases"]
+    cases += random_cases(args.random, args.seed)
     inputs = [case["input"] for case in cases]
 
     env = os.environ.copy()
@@ -102,7 +202,7 @@ def main() -> int:
             )
 
     if mismatches:
-        print(json.dumps(mismatches, ensure_ascii=False, indent=2), file=sys.stderr)
+        print(json.dumps(mismatches[:10], ensure_ascii=False, indent=2), file=sys.stderr)
         print(
             f"FAILED: {len(mismatches)}/{len(cases)} differential cases differ",
             file=sys.stderr,
