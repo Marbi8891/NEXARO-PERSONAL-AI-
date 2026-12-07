@@ -158,7 +158,7 @@ def test_admin_notifications_are_derived_from_real_state(
 
     notes = {n["id"]: n for n in admin.get("/api/notifications").json()["notifications"]}
 
-    assert notes["pending-approvals"]["href"] == "#/admin"
+    assert notes["pending-approvals"]["href"] == "#/control/usuarios"
     assert "1 " in notes["pending-approvals"]["title"]
     assert notes["failed-logins"]["severity"] == "warning"
     assert "registration-open" not in notes  # el registro público nace cerrado

@@ -1,10 +1,10 @@
-// Módulo Security: resumen de seguridad derivado de la auditoría real. Solo administradores.
+// Resumen de seguridad derivado de la auditoría real. Sección «Seguridad» del Control Center
+// (ADR-0052); el servidor exige rol de administrador.
 import { api } from "../api.js";
 import { barChart } from "../components/chart.js";
 import { field } from "../components/form.js";
 import { emptyState, errorState, loadingState } from "../components/states.js";
 import { dataTable } from "../components/table.js";
-import { pageHeader } from "../components/page-header.js";
 import { append, clear, formatDate, h } from "../dom.js";
 
 const PERIODS = [["7", "7 días"], ["14", "14 días"], ["30", "30 días"], ["90", "90 días"]];
@@ -12,15 +12,14 @@ const OUTCOME = { failure: ["bad", "Fallo"], denied: ["warn", "Denegado"] };
 
 const stat = (label, value, hint) => h("div", { class: "stat" }, h("dt", {}, label), h("dd", {}, String(value)), hint ? h("small", {}, hint) : null);
 
-export async function securityView({ container, shell }) {
-  shell.setTitle("Seguridad");
-  const body = h("div", { class: "page-body stack" });
+export async function securityPanel(panel, { extra = null } = {}) {
+  const body = h("div", { class: "stack" });
   const content = h("div", { class: "stack" });
   const period = field({ id: "sec-days", label: "Periodo", options: PERIODS, value: "14" });
   period.input.addEventListener("change", load);
-  container.append(body);
-  body.append(pageHeader({ description: "Accesos fallidos, acciones denegadas y bloqueos del registro de auditoría." }));
+  clear(panel).append(body);
   append(body, [
+    extra,
     h("section", { class: "card security-controls" },
       h("div", { class: "section-heading" },
         h("div", {}, h("h2", {}, "Periodo de análisis")),

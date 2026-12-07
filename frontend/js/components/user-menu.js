@@ -1,6 +1,6 @@
 // Cuenta, en la parte inferior de la barra lateral. Reúne los ajustes y los módulos que no son la
 // conversación (Modelos, Documentos, Finanzas...): siguen todos disponibles, pero fuera de la
-// navegación principal. Seguridad y Administración solo aparecen para administradores.
+// navegación principal. El Control Center (toda la administración) solo aparece para administradores.
 import { h } from "../dom.js";
 import { icon } from "./icons.js";
 import { popover } from "./popover.js";
@@ -11,7 +11,7 @@ export function userMenu({ user, onLogout }) {
   const groups = [
     [["#/settings", "Ajustes", "settings"], ["#/models", "Modelos", "models"], ["#/documents", "Documentos", "documents"]],
     [["#/dashboard", "Actividad", "dashboard"], ["#/organizations", "Organizaciones", "organizations"], ["#/finance", "Finanzas", "finance"], ["#/developer", "Desarrollador", "developer"]],
-    admin ? [["#/security", "Seguridad", "security"], ["#/admin", "Administración", "admin"]] : [],
+    admin ? [["#/control", "Control Center", "admin"]] : [],
   ].filter((group) => group.length);
 
   const menu = popover({
