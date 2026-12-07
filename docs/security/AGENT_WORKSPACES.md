@@ -57,5 +57,15 @@ Un usuario autenticado intenta:
 - **Ejecución.** Ningún agente ni herramienta opera aún sobre estos workspaces. Cuando lo hagan, el proceso tendrá que estar aislado (M3): este módulo protege las operaciones de la API, no un proceso arbitrario con acceso al sistema de archivos.
 - **Separación por usuario del sistema operativo.** Todos los workspaces pertenecen al mismo usuario del contenedor (`nexaro`). El aislamiento es lógico: rutas opacas, propiedad comprobada y operaciones sin seguir enlaces. Nada impide que un proceso del propio backend lea otro workspace. La separación real de procesos es trabajo de M3.
 - **Carreras con procesos concurrentes.** El recorrido por descriptores evita seguir un enlace aunque se cree entre la validación y el uso. Pero el cálculo de la cuota no es atómico respecto a escrituras simultáneas del mismo usuario, que pueden superarla ligeramente.
-- **NEEDS_HUMAN: borrado al eliminar el proyecto.** Hoy, borrar un proyecto no borra su workspace: queda huérfano e inaccesible por la API, porque la comprobación de propiedad falla. Borrarlo automáticamente es eliminar datos del usuario. Hay que decidir la política: borrar junto con el proyecto, papelera con plazo o borrado manual.
-- **Copias de seguridad.** `scripts/backup_nexaro.ps1` solo copia la base de datos. Los workspaces, en `/data/agent-workspaces`, no entran en esa copia.
+- **DECISIÓN (2026-12-07): al eliminar un proyecto no se borra nada.**
+  - El workspace se conserva, aunque queda inaccesible por la API, porque la comprobación de
+    propiedad falla.
+  - Ningún código del backend borra workspaces enteros.
+  - Si algún día se quiere liberar espacio, se hará a mano, con una copia previa.
+- **DECISIÓN (2026-12-07): los workspaces entran en todas las copias.**
+  - `scripts/backup_nexaro.ps1` guarda el volumen `nexaro_workspaces` en `workspaces.tar.gz`.
+  - `verify_backup.ps1` lo comprueba.
+  - `restore_nexaro.ps1` lo restaura sin borrar lo que hubiera: lo existente se mueve a
+    `.replaced-<fecha>/`.
+
+  Detalles en `BACKUP_RESTORE.md`.

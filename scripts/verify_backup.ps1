@@ -26,7 +26,7 @@ $dir = Resolve-BackupPath $Path $BackupRoot
 Write-Step "Copia: $dir"
 $manifest = Get-Content -LiteralPath (Join-Path $dir 'manifest.json') -Raw | ConvertFrom-Json
 
-Write-Step '1/3 Sumas SHA-256'
+Write-Step '1/4 Sumas SHA-256'
 $sumsFile = Join-Path $dir 'SHA256SUMS'
 if (-not (Test-Path -LiteralPath $sumsFile)) { Fail 'falta SHA256SUMS' } else {
     $listed = @{}
@@ -42,7 +42,7 @@ if (-not (Test-Path -LiteralPath $sumsFile)) { Fail 'falta SHA256SUMS' } else {
     if (@($manifest.files).Count -ne $listed.Count) { Fail 'el manifiesto y SHA256SUMS no coinciden' }
 }
 
-Write-Step '2/3 Integridad SQLite y claves foráneas (contenedor sin red, copia en solo lectura)'
+Write-Step '2/4 Integridad SQLite y claves foráneas (contenedor sin red, copia en solo lectura)'
 Assert-Docker
 $img = Get-ContainerImage $Container $Image
 $check = Invoke-HelperInContainer -Image $img -Mounts @("$(ConvertTo-DockerPath $dir):/backup:ro") `
@@ -52,13 +52,33 @@ if ($null -eq $report) { Fail "no se pudo inspeccionar la base: $($check.Output)
     if ($report.integrity -ne 'ok') { Fail "integrity_check: $($report.integrity)" } else { Write-Ok 'integrity_check = ok' }
     if ($report.foreign_key_errors -ne 0) { Fail "$($report.foreign_key_errors) errores de claves foráneas" } else { Write-Ok 'foreign_key_check sin errores' }
 
-    Write-Step '3/3 Coincidencia con el manifiesto'
+    Write-Step '3/4 Coincidencia con el manifiesto'
     if ($report.schema_version -ne $manifest.database.schema_version) { Fail 'versión de esquema distinta del manifiesto' } else { Write-Ok "esquema v$($report.schema_version)" }
     foreach ($prop in $manifest.database.counts.PSObject.Properties) {
         $now = $report.counts.($prop.Name)
         if ($now -ne $prop.Value) { Fail "$($prop.Name): $now filas (manifiesto: $($prop.Value))" }
     }
     if ($failures -eq 0) { Write-Ok "recuentos: $($report.counts | ConvertTo-Json -Compress)" }
+}
+
+Write-Step '4/4 Workspaces de agentes'
+$wsFile = Join-Path $dir 'workspaces.tar.gz'
+$wsManifest = $manifest.workspaces
+if ($null -eq $wsManifest) {
+    Write-Ok 'copia anterior a los workspaces (sin sección en el manifiesto)'
+} elseif (-not $wsManifest.present) {
+    if (Test-Path -LiteralPath $wsFile) { Fail 'hay workspaces.tar.gz pero el manifiesto dice que no' } else { Write-Ok 'sin workspaces en el momento de la copia' }
+} elseif (-not (Test-Path -LiteralPath $wsFile)) {
+    Fail 'falta workspaces.tar.gz'
+} else {
+    $ws = Invoke-HelperInContainer -Image $img -Mounts @("$(ConvertTo-DockerPath $dir):/backup:ro") `
+        -HelperArgs @('inspect-archive', '/backup/workspaces.tar.gz') -AllowFailure
+    try { $wsReport = $ws.Output | ConvertFrom-Json } catch { $wsReport = $null }
+    $expected = $wsManifest.report
+    if ($null -eq $wsReport -or -not $wsReport.safe) { Fail "workspaces.tar.gz no es seguro o no se puede leer: $($ws.Output)" }
+    elseif ($wsReport.bytes -ne $expected.bytes -or $wsReport.entries -ne ($expected.files + $expected.dirs + $expected.symlinks)) {
+        Fail "workspaces.tar.gz no coincide con el manifiesto ($($ws.Output))"
+    } else { Write-Ok "workspaces: $($wsReport.entries) entradas, $($wsReport.bytes) bytes" }
 }
 
 Write-Host ''

@@ -16,6 +16,7 @@ Cada copia es una carpeta `nexaro-<AAAAMMDD-HHMMSS>-<motivo>` con:
 | Archivo | Contenido |
 |---|---|
 | `nexaro.db` | Base SQLite completa (usuarios, sesiones, conversaciones, mensajes, organizaciones, **documentos y sus fragmentos**, claves de API (solo hash), gastos, auditoría, uso del modelo). Copia consistente con la API de backup de SQLite. |
+| `workspaces.tar.gz` | Workspaces de los agentes (volumen `nexaro_workspaces`), leídos en solo lectura y con sus permisos. Entran siempre en la copia (decisión del 2026-12-07). Si el volumen aún no existe, el manifiesto lo anota (`workspaces.present = false`). Con el ejecutor en marcha, un archivo que esté escribiendo un trabajo puede quedar a medias en la copia. |
 | `config/compose.yaml`, `config/.env.example` | Configuración del despliegue. |
 | `config/env.redacted` | Tu `.env` con los valores de claves sensibles (`*SECRET*`, `*TOKEN*`, `*PASSWORD*`, `*KEY*`, credenciales) sustituidos por `<redacted>`. |
 | `container.json` | Imagen del backend y variables de entorno **no sensibles** del contenedor. |
@@ -112,9 +113,20 @@ pwsh -File C:\Users\pc\NEXARO-PERSONAL-AI-\scripts\restore_nexaro.ps1 -Path C:\U
 docker start nexaro-backend
 ```
 
-Con `-IntoLiveVolume` el script: exige el backend parado → hace una copia `pre-restore` del estado
-actual → pide que escribas `RESTAURAR` → **renombra** (no borra) la base anterior a
-`nexaro.replaced-<fecha>.db` dentro del volumen → copia la restaurada. No admite `-Yes`.
+Con `-IntoLiveVolume` el script hace esto, en orden (no admite `-Yes`):
+
+1. Exige el backend parado, y también el ejecutor (`docker stop nexaro-executor`) si está en marcha.
+2. Hace una copia `pre-restore` del estado actual, con los workspaces incluidos.
+3. Pide que escribas `RESTAURAR`.
+4. **Renombra** la base anterior a `nexaro.replaced-<fecha>.db` dentro del volumen, sin borrarla, y
+   copia la restaurada.
+5. Si la copia trae workspaces, **mueve** los actuales a `.replaced-<fecha>/` dentro del volumen,
+   sin borrarlos; después extrae los de la copia y reaplica los permisos de M1 (0770 y 0660).
+
+En la restauración de prueba, los workspaces van a un volumen nuevo,
+`nexaro-restore-<fecha>-workspaces`. Antes de extraer nada, el archivo se inspecciona: se rechaza
+cualquier entrada que salga del destino o que no sea un archivo, un directorio o un enlace. Un
+enlace que apunte fuera del destino se omite, y el informe lo cuenta en `skipped`.
 
 Si la copia es de un esquema más antiguo, el backend aplica las migraciones pendientes al arrancar.
 Si es de un esquema **más nuevo** que el código (o de una rama con otra numeración de migraciones),

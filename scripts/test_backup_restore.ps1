@@ -33,6 +33,8 @@ $ErrorActionPreference = 'Stop'
 $run = Get-Date -Format 'yyyyMMddHHmmss'
 $srcVolume = "nexaro-bkptest-src-$run"
 $dstVolume = "nexaro-bkptest-dst-$run"
+$srcWsVolume = "nexaro-bkptest-srcws-$run"
+$dstWsVolume = "nexaro-bkptest-dstws-$run"
 $srcName = "nexaro-bkptest-src-$run"
 $dstName = "nexaro-bkptest-dst-$run"
 $backupRoot = Join-Path $WorkDir $run
@@ -78,6 +80,12 @@ try {
     Write-Step "Entorno temporal $run (imagen $Image)"
     Invoke-Docker @('volume', 'create', '--label', "nexaro.test=$run", $srcVolume) | Out-Null
     Invoke-Docker @('volume', 'create', '--label', "nexaro.test=$run", $dstVolume) | Out-Null
+    Invoke-Docker @('volume', 'create', '--label', "nexaro.test=$run", $srcWsVolume) | Out-Null
+    Invoke-Docker @('volume', 'create', '--label', "nexaro.test=$run", $dstWsVolume) | Out-Null
+    # Un workspace sintético (uid 10001, como el backend) para comprobar que entra en la copia.
+    $wsKey = 'a' * 64
+    Invoke-Docker @('run', '--rm', '--network', 'none', '--entrypoint', 'python', '-v', "${srcWsVolume}:/workspaces", $Image,
+        '-c', "import os; os.makedirs('/workspaces/$wsKey/src', mode=0o770); open('/workspaces/$wsKey/src/app.py', 'w').write('print(42)')") | Out-Null
     Check 'arranque-origen' (Start-Backend $srcName $srcVolume $PortA)
 
     # Datos sintéticos: usuario y conversación por Python (el chat real necesitaría Ollama);
@@ -113,14 +121,14 @@ print(cid)
     Check 'datos-sinteticos' (@($before.messages).Count -eq 2) "conversación $conversationId"
 
     Write-Step 'Copia con el backend en marcha'
-    & (Join-Path $PSScriptRoot 'backup_nexaro.ps1') -BackupRoot $backupRoot -Reason manual -Container $srcName -Volume $srcVolume -Image $Image -NoPrune -OllamaContainer 'no-existe'
+    & (Join-Path $PSScriptRoot 'backup_nexaro.ps1') -BackupRoot $backupRoot -Reason manual -Container $srcName -Volume $srcVolume -WorkspacesVolume $srcWsVolume -Image $Image -NoPrune -OllamaContainer 'no-existe'
     Check 'backup-en-marcha' ($LASTEXITCODE -eq 0)
     $hot = (Get-BackupDirectories $backupRoot)[-1].FullName
 
     Write-Step 'Copia con el backend parado (volumen en solo lectura)'
     Invoke-Docker @('stop', $srcName) | Out-Null
     Start-Sleep -Seconds 1  # el nombre de la copia lleva segundos
-    & (Join-Path $PSScriptRoot 'backup_nexaro.ps1') -BackupRoot $backupRoot -Reason pre-update -Container $srcName -Volume $srcVolume -Image $Image -NoPrune -OllamaContainer 'no-existe'
+    & (Join-Path $PSScriptRoot 'backup_nexaro.ps1') -BackupRoot $backupRoot -Reason pre-update -Container $srcName -Volume $srcVolume -WorkspacesVolume $srcWsVolume -Image $Image -NoPrune -OllamaContainer 'no-existe'
     Check 'backup-parado' ($LASTEXITCODE -eq 0)
     $cold = (Get-BackupDirectories $backupRoot | Where-Object { $_.Name -like '*-pre-update' })[-1].FullName
 
@@ -141,14 +149,17 @@ print(cid)
     Check 'manipulacion-detectada' ($LASTEXITCODE -ne 0)
 
     Write-Step 'Restauración en un volumen temporal distinto'
-    & (Join-Path $PSScriptRoot 'restore_nexaro.ps1') -Path $hot -TargetVolume $dstVolume -LiveVolume $srcVolume -Image $Image -Container $srcName
+    & (Join-Path $PSScriptRoot 'restore_nexaro.ps1') -Path $hot -TargetVolume $dstVolume -TargetWorkspacesVolume $dstWsVolume -LiveVolume $srcVolume -LiveWorkspacesVolume $srcWsVolume -Image $Image -Container $srcName
     Check 'restauracion' ($LASTEXITCODE -eq 0)
     $refused = $false
     try {
-        & (Join-Path $PSScriptRoot 'restore_nexaro.ps1') -Path $hot -TargetVolume $dstVolume -LiveVolume $srcVolume -Image $Image -Container $srcName *> $null
+        & (Join-Path $PSScriptRoot 'restore_nexaro.ps1') -Path $hot -TargetVolume $dstVolume -TargetWorkspacesVolume $dstWsVolume -LiveVolume $srcVolume -LiveWorkspacesVolume $srcWsVolume -Image $Image -Container $srcName *> $null
         $refused = ($LASTEXITCODE -ne 0)
     } catch { $refused = $_.Exception.Message -like '*ya tiene nexaro.db*' }
     Check 'no-sobrescribe-destino' $refused
+    $restoredWs = & docker run --rm --network none --entrypoint python -v "${dstWsVolume}:/workspaces:ro" $Image `
+        -c "import os; p='/workspaces/$wsKey/src/app.py'; print(open(p).read(), oct(os.stat(p).st_mode & 0o777))"
+    Check 'workspaces-recuperados' ((($restoredWs | Out-String).Trim()) -eq 'print(42) 0o660') "$restoredWs"
 
     Write-Step 'Arranque, login y datos sobre la copia restaurada'
     Check 'arranque-restaurado' (Start-Backend $dstName $dstVolume $PortB)

@@ -5,6 +5,8 @@
 .DESCRIPTION
   Crea <BackupRoot>\nexaro-<fecha>-<motivo>\ con:
     nexaro.db            copia consistente (API de backup de SQLite; segura con la app en marcha)
+    workspaces.tar.gz    workspaces de agentes (volumen nexaro_workspaces, leído en solo lectura);
+                         si el volumen no existe, el manifiesto lo indica (workspaces.present=false)
     config\              compose.yaml, .env.example y .env REDACTADO (sin valores sensibles)
     models.txt           `ollama list` y modelo configurado
     container.json       imagen, versión del esquema y variables NO sensibles del backend
@@ -28,6 +30,7 @@ param(
     [string]$Reason = 'manual',
     [string]$Container = 'nexaro-backend',
     [string]$Volume = 'nexaro-personal-ai_nexaro_data',
+    [string]$WorkspacesVolume = 'nexaro-personal-ai_nexaro_workspaces',
     [string]$Image = 'nexaro-personal-ai-backend',
     [string]$OllamaContainer = 'ollama',
     [string]$EnvFile = '',
@@ -62,7 +65,7 @@ try {
     $img = Get-ContainerImage $Container $Image
     $running = Test-ContainerRunning $Container
 
-    Write-Step "1/5 Copia consistente de la base ($(if ($running) { 'backend en marcha' } else { 'backend parado: volumen en solo lectura' }))"
+    Write-Step "1/6 Copia consistente de la base ($(if ($running) { 'backend en marcha' } else { 'backend parado: volumen en solo lectura' }))"
     $dbCopy = Join-Path $work 'nexaro.db'
     if ($running) {
         $tmpName = ".nexaro-backup-$stamp.db"
@@ -79,7 +82,7 @@ try {
     }
     if (-not (Test-Path -LiteralPath $dbCopy)) { throw 'La copia de la base no se ha creado' }
 
-    Write-Step '2/5 Integridad de la copia'
+    Write-Step '2/6 Integridad de la copia'
     $check = Invoke-HelperInContainer -Image $img -Mounts @("$(ConvertTo-DockerPath $work):/backup:ro") `
         -HelperArgs @('inspect', '/backup/nexaro.db', '--immutable') -AllowFailure
     $report = $check.Output | ConvertFrom-Json
@@ -88,7 +91,20 @@ try {
     }
     Write-Ok "integrity=ok, esquema v$($report.schema_version), $($report.counts | ConvertTo-Json -Compress)"
 
-    Write-Step '3/5 Configuración (sin secretos) y modelos'
+    Write-Step '3/6 Workspaces de agentes'
+    # Decisión 2026-12-07: los workspaces entran en todas las copias. El volumen se monta en solo
+    # lectura; con trabajos en marcha en el ejecutor la copia puede pillar un archivo a medias.
+    if (Test-VolumeExists $WorkspacesVolume) {
+        $ws = Invoke-HelperInContainer -Image $img -Mounts @("${WorkspacesVolume}:/workspaces:ro", "$(ConvertTo-DockerPath $work):/backup") `
+            -HelperArgs @('archive', '/workspaces', '/backup/workspaces.tar.gz')
+        $workspaces = [ordered]@{ present = $true; volume = $WorkspacesVolume; report = ($ws.Output | ConvertFrom-Json) }
+        Write-Ok "workspaces: $($ws.Output)"
+    } else {
+        $workspaces = [ordered]@{ present = $false; volume = $WorkspacesVolume }
+        Write-Warn2 "no existe el volumen $WorkspacesVolume (aún no hay workspaces): se anota en el manifiesto"
+    }
+
+    Write-Step '4/6 Configuración (sin secretos) y modelos'
     foreach ($file in @('compose.yaml', '.env.example')) {
         $src = Join-Path $script:RepoRoot $file
         if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination (Join-Path $work 'config') }
@@ -115,7 +131,7 @@ try {
     }
     [System.IO.File]::WriteAllText((Join-Path $work 'models.txt'), $models)
 
-    Write-Step '4/5 Manifiesto y sumas SHA-256'
+    Write-Step '5/6 Manifiesto y sumas SHA-256'
     $commit = (& git -C $script:RepoRoot rev-parse HEAD 2>$null | Out-String).Trim()
     $files = Get-ChildItem -LiteralPath $work -Recurse -File | Sort-Object FullName
     $sums = foreach ($f in $files) {
@@ -134,6 +150,7 @@ try {
         volume = $Volume
         backend_running = $running
         database = $report
+        workspaces = $workspaces
         files = @($sums)
     }
     [System.IO.File]::WriteAllText((Join-Path $work 'manifest.json'), ($manifest | ConvertTo-Json -Depth 6))
@@ -142,7 +159,7 @@ try {
     Set-TreeReadOnly $target $true
     Write-Ok "copia en $target"
 
-    Write-Step '5/5 Retención'
+    Write-Step '6/6 Retención'
     if ($NoPrune) {
         Write-Ok 'retención omitida (-NoPrune)'
     } else {
@@ -165,6 +182,7 @@ try {
     $result.schema_version = $report.schema_version
     $result.counts = $report.counts
     $result.size_bytes = $report.size_bytes
+    $result.workspaces = $workspaces
 } catch {
     $result.error = $_.Exception.Message
     # Un intento fallido no deja copias parciales de datos personales por ahí.

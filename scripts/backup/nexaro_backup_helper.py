@@ -9,6 +9,12 @@ host needs neither Python nor sqlite3. It can also be imported by the tests.
     inspect PATH [--immutable] JSON: integrity, foreign keys, schema version and row counts
     status-write PATH B64     writes the backup status (base64-encoded JSON) for the ops panel
     remove PATH               deletes a temporary snapshot created by `snapshot` (name-checked)
+    archive SRC DST           tar.gz of the agent workspaces (SRC read-only); never overwrites DST
+    inspect-archive PATH      JSON: entries, sizes, and whether every entry is safe to extract
+    restore-workspaces ARCHIVE ROOT STAMP
+                              extracts into ROOT. Anything already there is MOVED to
+                              ROOT/.replaced-STAMP; nothing is deleted. The M1 modes are
+                              re-applied (dirs 0770, files 0660)
 
 It never modifies SRC: `snapshot` only reads it; `inspect --immutable` opens the file read-only and
 without locks (only for copies or for a database nobody is writing to).
@@ -21,6 +27,7 @@ import json
 import os
 import sqlite3
 import sys
+import tarfile
 from pathlib import Path
 from typing import Any
 
@@ -107,6 +114,96 @@ def status_write(path: Path, payload_b64: str) -> None:
     os.replace(tmp, path)
 
 
+# --- agent workspaces (APEX M1; decision 2026-12-07: they are part of every backup) ----------
+
+DIR_MODE, FILE_MODE = 0o770, 0o660  # same as products/agent_runtime/workspaces.py
+_SAFE_TYPES = (tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE, tarfile.SYMTYPE)
+
+
+def archive(source: Path, destination: Path) -> dict[str, Any]:
+    if destination.exists():
+        raise SystemExit(f"{destination} ya existe: no se sobrescribe")
+    partial = destination.with_name(destination.name + ".partial")
+    counts = {"files": 0, "dirs": 0, "symlinks": 0, "bytes": 0}
+    with tarfile.open(partial, "w:gz") as tar:
+        for current, dirs, files in os.walk(source, followlinks=False):
+            dirs.sort()
+            for name in sorted(dirs) + sorted(files):
+                path = Path(current, name)
+                info = tar.gettarinfo(str(path), arcname=str(path.relative_to(source)))
+                if info.issym():
+                    counts["symlinks"] += 1
+                elif info.isdir():
+                    counts["dirs"] += 1
+                elif info.isfile():
+                    counts["files"] += 1
+                    counts["bytes"] += info.size
+                else:
+                    continue  # FIFOs, sockets, devices: never part of a workspace backup
+                if info.isfile():
+                    with open(path, "rb") as handle:
+                        tar.addfile(info, handle)
+                else:
+                    tar.addfile(info)
+    os.replace(partial, destination)
+    return counts
+
+
+def _member_problem(member: tarfile.TarInfo) -> str | None:
+    name = member.name
+    if name.startswith("/") or ".." in Path(name).parts or "\\" in name or "\x00" in name:
+        return "ruta fuera del destino"
+    if member.type not in _SAFE_TYPES:
+        return "tipo de entrada no permitido"
+    return None
+
+
+def inspect_archive(path: Path) -> dict[str, Any]:
+    entries, total, problems = 0, 0, []
+    with tarfile.open(path, "r:gz") as tar:
+        for member in tar:
+            entries += 1
+            total += member.size if member.isfile() else 0
+            problem = _member_problem(member)
+            if problem:
+                problems.append(f"{member.name}: {problem}")
+    return {"entries": entries, "bytes": total, "safe": not problems, "problems": problems[:20]}
+
+
+def restore_workspaces(archive_path: Path, root: Path, stamp: str) -> dict[str, Any]:
+    report = inspect_archive(archive_path)
+    if not report["safe"]:
+        raise SystemExit(f"archivo no seguro: {report['problems']}")
+    if not stamp.replace("-", "").isalnum():
+        raise SystemExit("sello invalido")
+    existing = [p for p in root.iterdir() if not p.name.startswith(".replaced-")]
+    moved = 0
+    if existing:
+        aside = root / f".replaced-{stamp}"
+        aside.mkdir(mode=DIR_MODE)  # falla si ya existe: nunca mezcla dos restauraciones
+        for entry in existing:
+            os.replace(entry, aside / entry.name)
+            moved += 1
+    skipped = 0
+    with tarfile.open(archive_path, "r:gz") as tar:
+        for member in tar:
+            try:
+                tar.extract(member, root, filter="data")
+            except tarfile.FilterError:
+                skipped += 1  # e.g. a symlink pointing outside: M1 never follows them anyway
+    for current, dirs, files in os.walk(root, followlinks=False):
+        here = Path(current)
+        if here == root:
+            dirs[:] = [d for d in dirs if not d.startswith(".replaced-")]  # set aside as-is
+        else:
+            os.chmod(here, DIR_MODE)
+        for name in files:
+            target = here / name
+            if not target.is_symlink():
+                os.chmod(target, FILE_MODE)
+    return {**report, "moved_aside": moved, "skipped": skipped}
+
+
 def main(argv: list[str]) -> int:
     if len(argv) >= 3 and argv[0] == "snapshot":
         immutable = "--immutable" in argv[3:]
@@ -126,6 +223,17 @@ def main(argv: list[str]) -> int:
         if not target.name.startswith(".nexaro-backup-") or not target.name.endswith(".db"):
             raise SystemExit(f"se niega a borrar {target}")
         target.unlink(missing_ok=True)
+        return 0
+    if len(argv) == 3 and argv[0] == "archive":
+        print(json.dumps(archive(Path(argv[1]), Path(argv[2])), sort_keys=True))
+        return 0
+    if len(argv) == 2 and argv[0] == "inspect-archive":
+        report = inspect_archive(Path(argv[1]))
+        print(json.dumps(report, sort_keys=True))
+        return 0 if report["safe"] else 1
+    if len(argv) == 4 and argv[0] == "restore-workspaces":
+        report = restore_workspaces(Path(argv[1]), Path(argv[2]), argv[3])
+        print(json.dumps(report, sort_keys=True))
         return 0
     print(__doc__, file=sys.stderr)
     return 2
