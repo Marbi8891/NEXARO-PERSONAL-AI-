@@ -248,3 +248,100 @@ def test_backups_fall_back_when_the_running_container_image_is_gone(
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert proc.stdout.strip() == expected
+
+
+# --- workspaces de agentes (decisión 2026-12-07: entran en los backups; nada se borra) --------
+
+
+def _workspaces(root: Path) -> Path:
+    key = "a" * 64
+    (root / key / "src").mkdir(parents=True)
+    (root / key / "src" / "app.py").write_text("print('hola')\n")
+    (root / key / "notas.txt").write_text("x" * 1000)
+    (root / key / "link").symlink_to("src/app.py")
+    (root / ("b" * 64)).mkdir()
+    return root
+
+
+def test_workspaces_archive_round_trip_keeps_content_and_m1_modes(tmp_path: Path) -> None:
+    source = _workspaces(tmp_path / "src")
+    counts = helper.archive(source, tmp_path / "workspaces.tar.gz")
+    assert counts == {"files": 2, "dirs": 3, "symlinks": 1, "bytes": 1014}
+    report = helper.inspect_archive(tmp_path / "workspaces.tar.gz")
+    assert report["safe"] and report["entries"] == 6 and report["bytes"] == 1014
+    restored = tmp_path / "restored"
+    restored.mkdir(mode=0o710)
+    result = helper.restore_workspaces(tmp_path / "workspaces.tar.gz", restored, "20261207-010000")
+    assert result["moved_aside"] == 0 and result["skipped"] == 0
+    ws = restored / ("a" * 64)
+    assert (ws / "src" / "app.py").read_text() == "print('hola')\n"
+    assert (ws / "link").is_symlink() and (ws / "link").readlink() == Path("src/app.py")
+    assert (ws / "src").stat().st_mode & 0o777 == 0o770
+    assert (ws / "notas.txt").stat().st_mode & 0o777 == 0o660
+    assert (restored / ("b" * 64)).is_dir()
+
+
+def test_archive_never_overwrites_and_skips_special_files(tmp_path: Path) -> None:
+    import os
+
+    source = _workspaces(tmp_path / "src")
+    os.mkfifo(source / ("a" * 64) / "fifo")
+    dest = tmp_path / "w.tar.gz"
+    assert helper.archive(source, dest)["files"] == 2  # el FIFO no entra
+    with pytest.raises(SystemExit):
+        helper.archive(source, dest)
+
+
+def test_restore_moves_existing_workspaces_aside_and_deletes_nothing(tmp_path: Path) -> None:
+    helper.archive(_workspaces(tmp_path / "src"), tmp_path / "w.tar.gz")
+    live = tmp_path / "live"
+    (live / ("c" * 64)).mkdir(parents=True)
+    (live / ("c" * 64) / "trabajo.txt").write_text("no se pierde")
+    result = helper.restore_workspaces(tmp_path / "w.tar.gz", live, "20261207-020000")
+    assert result["moved_aside"] == 1
+    aside = live / ".replaced-20261207-020000" / ("c" * 64) / "trabajo.txt"
+    assert aside.read_text() == "no se pierde"
+    assert (live / ("a" * 64) / "src" / "app.py").exists()
+    with pytest.raises(FileExistsError):  # nunca mezcla dos restauraciones con el mismo sello
+        helper.restore_workspaces(tmp_path / "w.tar.gz", live, "20261207-020000")
+
+
+def test_unsafe_archive_is_rejected_before_touching_the_destination(tmp_path: Path) -> None:
+    import io
+    import tarfile
+
+    evil = tmp_path / "evil.tar.gz"
+    with tarfile.open(evil, "w:gz") as tar:
+        info = tarfile.TarInfo("../fuera.txt")
+        info.size = 2
+        tar.addfile(info, io.BytesIO(b"no"))
+    assert helper.inspect_archive(evil)["safe"] is False
+    live = tmp_path / "live"
+    (live / ("c" * 64)).mkdir(parents=True)
+    with pytest.raises(SystemExit):
+        helper.restore_workspaces(evil, live, "20261207-030000")
+    assert not (tmp_path / "fuera.txt").exists()
+    assert (live / ("c" * 64)).is_dir() and not any(live.glob(".replaced-*"))
+
+
+def test_symlink_pointing_outside_is_skipped_on_restore(tmp_path: Path) -> None:
+    source = tmp_path / "src"
+    (source / ("a" * 64)).mkdir(parents=True)
+    (source / ("a" * 64) / "escape").symlink_to("/etc/passwd")
+    helper.archive(source, tmp_path / "w.tar.gz")
+    restored = tmp_path / "restored"
+    restored.mkdir()
+    result = helper.restore_workspaces(tmp_path / "w.tar.gz", restored, "20261207-040000")
+    assert result["skipped"] == 1
+    assert not (restored / ("a" * 64) / "escape").exists()
+
+
+def test_backup_script_includes_the_workspaces_volume_and_restore_handles_it() -> None:
+    backup = (SCRIPTS / "backup_nexaro.ps1").read_text(encoding="utf-8-sig")
+    assert "nexaro-personal-ai_nexaro_workspaces" in backup
+    assert "'archive', '/workspaces', '/backup/workspaces.tar.gz'" in backup
+    assert "${WorkspacesVolume}:/workspaces:ro" in backup  # el volumen vivo, en solo lectura
+    verify = (SCRIPTS / "verify_backup.ps1").read_text(encoding="utf-8-sig")
+    assert "'inspect-archive', '/backup/workspaces.tar.gz'" in verify
+    restore = (SCRIPTS / "restore_nexaro.ps1").read_text(encoding="utf-8-sig")
+    assert "'restore-workspaces'" in restore and "nexaro-restore-$stamp-workspaces" in restore

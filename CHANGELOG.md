@@ -1,5 +1,14 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/backup-agent-workspaces`
+
+### Añadido
+- **Los workspaces de agentes entran en todas las copias de seguridad** (decisión del 2026-12-07).
+  - `backup_nexaro.ps1` guarda el volumen en `workspaces.tar.gz` y lo anota en el manifiesto.
+  - `verify_backup.ps1` comprueba que el archivo es seguro y coincide con el manifiesto.
+  - `restore_nexaro.ps1` lo restaura sin borrar lo existente, que se mueve a `.replaced-<fecha>/`.
+- **Política de borrado** (decisión del 2026-12-07): al eliminar un proyecto no se borra su workspace.
+
 ## [Sin publicar] — rama `feat/agent-runtime-executor` (APEX M3, opción B)
 
 ### Añadido
