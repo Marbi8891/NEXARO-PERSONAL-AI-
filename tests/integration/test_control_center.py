@@ -310,3 +310,24 @@ def test_scrub_patterns() -> None:
     assert "abcdefghij" not in logbuffer.scrub("Authorization: Bearer abcdefghij")
     assert "abcdefghij" not in logbuffer.scrub("Bearer abcdefghij")
     assert logbuffer.scrub("todo normal") == "todo normal"
+
+
+@pytest.mark.parametrize(
+    ("text", "stream", "level"),
+    [
+        ('time=2026-12-07 level=ERROR source=server.go msg="load failed"', "stderr", "ERROR"),
+        ("time=2026-12-07 level=WARN msg=slow", "stderr", "WARNING"),
+        ("ERROR Authorization: Bearer abcdefghijklmnop123456", "stderr", "ERROR"),
+        ("Traceback (most recent call last):", "stderr", "ERROR"),
+        ("algo por stderr sin nivel", "stderr", "WARNING"),
+        ("arranque normal", "stdout", "INFO"),
+        ('{"level": "error", "logger": "nexaro", "message": "x"}', "stdout", "ERROR"),
+    ],
+)
+def test_container_log_levels_are_detected(text: str, stream: str, level: str) -> None:
+    # Visto con Docker real: «ERROR ...» por stderr salía como WARNING.
+    from nexaro_api.routers.control import _parse_container_line
+
+    entry = _parse_container_line({"ts": "t", "stream": stream, "text": text})
+    assert entry["level"] == level
+    assert "abcdefghijklmnop123456" not in entry["message"]

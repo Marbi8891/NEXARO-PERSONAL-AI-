@@ -20,6 +20,9 @@ class FakeDocker:
         self.calls: list[tuple[str, str]] = []
         self.fail: dict[tuple[str, str], int] = {}  # (acción, nombre) -> estado HTTP
         self.never_healthy: set[str] = set()
+        self.unhealthy: set[str] = set()  # el healthcheck agota sus reintentos y falla
+        self.crashes: set[str] = set()  # sin healthcheck; el proceso muere tras arrancar
+        self.no_restart_policy: set[str] = set()
         self.block: threading.Event | None = None
         self.log_lines: list[dict[str, Any]] = []
 
@@ -30,6 +33,10 @@ class FakeDocker:
         c = self.containers.get(name)
         if c is None:
             return None
+        if c["state"] == "running" and name in self.crashes:
+            c.update(state="exited", health=None)
+        if c["state"] == "running" and c["health"] == "starting" and name in self.unhealthy:
+            c["health"] = "unhealthy"
         if c["state"] == "running" and c["health"] == "starting" and name not in self.never_healthy:
             c["checks_to_healthy"] -= 1
             if c["checks_to_healthy"] <= 0:
@@ -44,7 +51,11 @@ class FakeDocker:
             },
             "RestartCount": 0,
             "Config": {"Image": "nexaro"},
-            "HostConfig": {"RestartPolicy": {"Name": "unless-stopped"}},
+            "HostConfig": {
+                "RestartPolicy": {
+                    "Name": "no" if name in self.no_restart_policy else "unless-stopped"
+                }
+            },
         }
 
     def _act(self, action: str, name: str) -> None:
@@ -58,7 +69,11 @@ class FakeDocker:
     def start(self, name: str) -> None:
         self._act("start", name)
         c = self.containers[name]
-        c.update(state="running", health="starting", checks_to_healthy=2)
+        c.update(
+            state="running",
+            health=None if name in self.crashes else "starting",
+            checks_to_healthy=2,
+        )
 
     def stop(self, name: str, grace: int = 30) -> None:
         self._act("stop", name)

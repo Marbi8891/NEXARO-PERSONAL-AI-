@@ -100,6 +100,45 @@ def test_timeout_is_reported_not_hidden(tmp_path: Path) -> None:
     assert 10 <= clock.now <= 12
 
 
+def test_unhealthy_fails_fast_instead_of_waiting_for_the_timeout(tmp_path: Path) -> None:
+    # Encontrado en el e2e con Docker real: `unhealthy` es definitivo y no debe agotar el plazo.
+    lifecycle, docker, clock = _lifecycle(tmp_path, action_timeout=120.0)
+    docker.unhealthy.add("ollama")
+    result = lifecycle.act("restart", "ollama", "admin", "test")
+    assert result["ok"] is False and result["results"][0]["error"] == "no_sano"
+    assert clock.now < 5
+
+
+def test_a_container_that_dies_right_after_start_is_not_reported_as_started(
+    tmp_path: Path,
+) -> None:
+    # Encontrado en el e2e con Docker real: sin healthcheck, «running» justo tras arrancar no
+    # prueba nada. Sin política de reinicio el fallo es inmediato; con ella, se espera al plazo.
+    lifecycle, docker, clock = _lifecycle(tmp_path, action_timeout=20.0)
+    docker.containers["ollama"].update(state="exited", health=None)
+    docker.crashes.add("ollama")
+    docker.no_restart_policy.add("ollama")
+    result = lifecycle.act("start", "ollama", "admin", "test")
+    assert result["ok"] is False and result["results"][0]["error"] == "no_arranca"
+    assert clock.now < 2
+    docker.no_restart_policy.clear()
+    result = lifecycle.act("start", "ollama", "admin", "test")
+    assert result["ok"] is False and result["results"][0]["error"] == "no_arranca"
+
+
+def test_running_without_healthcheck_must_stay_up_before_counting_as_started(
+    tmp_path: Path,
+) -> None:
+    lifecycle, docker, clock = _lifecycle(tmp_path, settle_seconds=3.0)
+    docker.containers["ollama"].update(state="exited", health=None)
+    docker.unhealthy.clear()
+    lifecycle.docker.start = lambda name: docker.containers[name].update(  # type: ignore[method-assign]
+        state="running", health=None
+    )
+    result = lifecycle.act("start", "ollama", "admin", "test")
+    assert result["ok"] is True and clock.now >= 3
+
+
 def test_docker_error_is_reported(tmp_path: Path) -> None:
     lifecycle, docker, _ = _lifecycle(tmp_path)
     docker.fail[("stop", "ollama")] = 500

@@ -77,6 +77,9 @@ class Config:
     backups_dir: Path | None
     action_timeout: float
     allowed_origins: frozenset[str] = field(default_factory=frozenset)
+    # Sin healthcheck, «en marcha» justo tras arrancar no prueba nada: un proceso que muere al
+    # instante aparece `running` unos milisegundos. Se exige seguir en marcha este tiempo.
+    settle_seconds: float = 3.0
 
     @classmethod
     def from_env(cls) -> Config:
@@ -105,6 +108,7 @@ class Config:
             port=port,
             backups_dir=Path(backups) if backups else None,
             action_timeout=float(env.get("CONTROLLER_ACTION_TIMEOUT", "180")),
+            settle_seconds=float(env.get("CONTROLLER_SETTLE_SECONDS", "3")),
             allowed_origins=frozenset(
                 env.get(
                     "CONTROLLER_ALLOWED_ORIGINS", f"http://127.0.0.1:{port},http://localhost:{port}"
@@ -232,14 +236,33 @@ class Lifecycle:
 
     def _wait(self, name: str, want_running: bool, deadline: float) -> dict[str, Any]:
         """Espera el estado real: parado, o en marcha y sano (si tiene healthcheck)."""
+        running_since: float | None = None
         while True:
             info = self.describe(name)
             state, health = info.get("state"), info.get("health")
-            if want_running and state == "running" and health in (None, "healthy"):
+            if want_running and state == "running" and health == "healthy":
                 return {**info, "ok": True}
+            if want_running and state == "running" and health is None:
+                now = self._clock()
+                running_since = now if running_since is None else running_since
+                if now - running_since >= self.config.settle_seconds:
+                    return {**info, "ok": True}
+            else:
+                running_since = None
             if not want_running and state in ("exited", "created", "missing", "dead"):
                 return {**info, "ok": True}
-            if want_running and state in ("exited", "dead") and self._clock() > deadline - 1:
+            # `unhealthy` es definitivo (el healthcheck ya agotó sus reintentos tras arrancar):
+            # esperar hasta el plazo solo retrasaría el fallo.
+            if want_running and state == "running" and health == "unhealthy":
+                return {**info, "ok": False, "error": "no_sano"}
+            # Parado tras arrancar: sin política de reinicio no volverá solo, así que es definitivo;
+            # con política, Docker puede reintentarlo y se espera hasta el plazo.
+            no_retry = info.get("restart_policy") in (None, "", "no")
+            if (
+                want_running
+                and state in ("exited", "dead")
+                and (no_retry or self._clock() > deadline - 1)
+            ):
                 return {**info, "ok": False, "error": "no_arranca"}
             if self._clock() >= deadline:
                 return {**info, "ok": False, "error": "timeout"}

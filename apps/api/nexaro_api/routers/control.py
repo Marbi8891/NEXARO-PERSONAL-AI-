@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any, Literal
@@ -283,6 +284,21 @@ def _query_logs(
     return list(reversed(lines))[:limit]
 
 
+# Texto plano: `level=error` (Ollama y otros en Go) o la palabra al principio de la línea. Si no se
+# reconoce nada, stderr cuenta como WARNING y stdout como INFO.
+_LEVEL_FIELD = re.compile(r"\blevel=\"?(debug|info|warn|warning|error|fatal|critical)\b", re.I)
+_LEVEL_WORD = re.compile(r"^\W*(DEBUG|INFO|WARN|WARNING|ERROR|FATAL|CRITICAL|Traceback)\b")
+_LEVEL_NAMES = {"WARN": "WARNING", "FATAL": "CRITICAL", "TRACEBACK": "ERROR"}
+
+
+def _text_level(text: str, stderr: bool) -> str:
+    found = _LEVEL_FIELD.search(text) or _LEVEL_WORD.search(text)
+    if found:
+        word = found.group(1).upper()
+        return _LEVEL_NAMES.get(word, word)
+    return "WARNING" if stderr else "INFO"
+
+
 def _parse_container_line(line: dict[str, Any]) -> dict[str, Any]:
     """Una línea de `docker logs` (el controller ya la redacta; se vuelve a redactar aquí). Si es
     JSON de NEXARO se aprovechan nivel, logger y request_id."""
@@ -306,8 +322,8 @@ def _parse_container_line(line: dict[str, Any]) -> dict[str, Any]:
                 message=str(data.get("message", text)),
                 request_id=data.get("request_id"),
             )
-    elif line.get("stream") == "stderr":
-        entry["level"] = "WARNING"
+    else:
+        entry["level"] = _text_level(text, line.get("stream") == "stderr")
     entry["message"] = logbuffer.scrub(entry["message"])[:4000]
     return entry
 
