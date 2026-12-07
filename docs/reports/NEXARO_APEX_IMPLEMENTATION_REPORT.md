@@ -2,7 +2,9 @@
 
 - **Fecha:** 2026-12-06
 - **Base:** `main` en `a9264a5`, tras la PR #129 (router por temática).
-- **Ramas y PR de este trabajo:** todas son draft y ninguna está fusionada.
+- **Ramas y PR de este trabajo:** se abrieron como draft. El 2026-12-07 el usuario autorizó
+  fusionarlas en orden: #132, #133, #134 y #136 ya están en `main` (merge commits, CI en verde
+  antes de cada fusión), y después este informe (#135).
 
   | Hito | PR | Rama |
   |---|---|---|
@@ -12,7 +14,8 @@
   | M3, opción B (servicio ejecutor; integra #132-#134) | #136 | `feat/agent-runtime-executor` |
   | Este informe | — | `docs/apex-implementation-report` |
 
-- **Regla aplicada:** no se ha fusionado nada, no se ha tocado `main` y no se ha desplegado
+- **Regla aplicada:** nada se fusionó sin autorización expresa; `main` no se tocó directamente
+  y no se ha desplegado
   nada. Tampoco se han tocado secretos ni datos reales.
 
 > ASSUMPTION: los títulos de las 16 secciones siguen el orden de los hitos del prompt APEX
@@ -79,9 +82,10 @@ sección 16 son los observados en GitHub Actions. Ningún resultado es estimado.
 |---|---|---|---|
 | #93 | Runtime de agentes original | Abierta; no fusionar | Calidad en rojo (anterior) |
 | #130 | Revisión de #93 | Draft | — |
-| #132 | M1 workspaces | Draft | Verde en `93f5f80` |
-| #133 | M2 aprobaciones | Draft | Verde en `3051400` |
-| #134 | M3 ejecución acotada | Draft | En curso al redactar (ver sección 16) |
+| #132 | M1 workspaces | Fusionada (`e6b5c87`) | Verde |
+| #133 | M2 aprobaciones | Fusionada (`6066f5f`) | Verde |
+| #134 | M3 ejecución acotada | Fusionada (`7b54fc4`) | Verde |
+| #136 | M3 opción B, servicio ejecutor | Fusionada (`aada577`) | Verde |
 
 ## 5. M1: aislamiento de workspaces (#132)
 
@@ -270,7 +274,9 @@ eventos de auditoría de M1 y M2 sí quedan registrados en la tabla de auditorí
    una copia automática previa; se recomienda además la manual.
 5. **Numeración de migraciones.** Lo que se porte de #93 tendrá que renumerarse (24 en
    adelante).
-6. **Fusión de las PR.** Ninguna PR se fusiona sin tu autorización.
+6. **Fusión de las PR.** Autorizada el 2026-12-07; hecha en el orden acordado.
+7. **Workspaces (decidido el 2026-12-07).** Al borrar un proyecto no se borra su workspace, y
+   los workspaces entran en los backups (PR aparte).
 
 ## 16. Verificación
 
