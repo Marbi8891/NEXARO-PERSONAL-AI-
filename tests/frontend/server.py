@@ -203,9 +203,102 @@ def start_controller(state: Path) -> str:
     return str(config.socket_path)
 
 
+def write_network_snapshot(folder: Path) -> str:
+    """Estado de Tailscale como lo escribiría el agente de Windows (ADR-0053): datos de prueba."""
+    import datetime as dt
+    import json
+
+    dns = "thinkpad.tail1234.ts.net"
+    now = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def node(name: str, os_name: str, online: bool, is_self: bool = False) -> dict[str, object]:
+        return {
+            "name": name,
+            "dns_name": dns if is_self else f"{name}.tail1234.ts.net",
+            "ips": ["100.64.0.1" if is_self else "100.64.0.2"],
+            "os": os_name,
+            "online": online,
+            "last_seen": None if online else "2026-12-07T20:15:00Z",
+            "is_self": is_self,
+            "exit_node": False,
+            "tags": [],
+        }
+
+    snapshot = {
+        "schema": 1,
+        "generated_at": now,
+        "agent": {"host": "THINKPAD", "interval_minutes": 1},
+        "nexaro": {
+            "port": 8002,
+            "port_source": "docker",
+            "backend": "nexaro-backend",
+            "backend_ports": ["8000/tcp -> 127.0.0.1:8002"],
+            "backend_loopback_only": True,
+            "controller_ports": ["8003/tcp -> 127.0.0.1:8005"],
+            "health": {
+                "url": "http://127.0.0.1:8002/api/health/live",
+                "ok": True,
+                "status": 200,
+                "ms": 9,
+                "error": None,
+            },
+        },
+        "ollama": [{"name": "ollama", "published": False, "ports": ""}],
+        "docker": {"available": True},
+        "tailscale": {
+            "installed": True,
+            "version": "1.90.0",
+            "backend_state": "Running",
+            "magic_dns_suffix": "tail1234.ts.net",
+            "cert_domains": [dns],
+            "health": [],
+            "self": node("thinkpad", "windows", True, True),
+            "peers": [node("pixel", "android", True), node("macbook", "macOS", False)],
+            "peers_truncated": False,
+        },
+        "serve": {
+            "available": True,
+            "targets": [{"host": f"{dns}:443", "path": "/", "proxy": "http://127.0.0.1:8002"}],
+            "funnel_hosts": [],
+        },
+        "checks": {
+            "dns": {"name": dns, "resolved": True, "addresses": ["100.64.0.1"], "error": None},
+            "https": {
+                "url": f"https://{dns}/api/health/live",
+                "ok": True,
+                "status": 200,
+                "ms": 41,
+                "error": None,
+            },
+        },
+    }
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "status.json").write_text(json.dumps(snapshot), encoding="utf-8")
+    ops = [
+        {
+            "ts": "2026-12-07T21:00:00Z",
+            "action": "install-task",
+            "result": "ok",
+            "detail": "cada 1 min",
+        },
+        {
+            "ts": "2026-12-07T21:02:00Z",
+            "action": "enable",
+            "result": "ok",
+            "detail": f"https://{dns} -> 127.0.0.1:8002",
+        },
+    ]
+    (folder / "operations.jsonl").write_text(
+        "\n".join(json.dumps(o) for o in ops), encoding="utf-8"
+    )
+    return str(folder / "status.json")
+
+
 def main() -> None:
     repo = Path(os.environ["REPO"])
-    controller_socket = start_controller(Path(tempfile.mkdtemp()))
+    state = Path(tempfile.mkdtemp())
+    controller_socket = start_controller(state)
+    network_status = write_network_snapshot(state / "network")
     settings = Settings(
         database_path=Path(tempfile.mkdtemp()) / "e2e.db",
         frontend_path=repo / "frontend",
@@ -214,6 +307,10 @@ def main() -> None:
         CONTROL_SAMPLE_SECONDS=2,
         CONTROLLER_SOCKET=controller_socket,
         CONTROLLER_ACTION_TIMEOUT=30,
+        # Red privada: datos de prueba que no caducan durante la batería de pruebas.
+        NETWORK_STATUS_PATH=network_status,
+        NETWORK_STALE_SECONDS=86400,
+        NETWORK_KNOWN_DEVICES="thinkpad,pixel",
     )
     database = Database(settings.database_path)
     migrate(database)

@@ -29,6 +29,7 @@ const GROUPS = [
     ["agentes", "Agentes", agentsSection, true],
     ["backups", "Backups", backupsSection, false],
     ["sistema", "Sistema", systemSection, true],
+    ["red", "Red privada", networkSection, true],
   ]],
   ["Gobierno", [
     ["seguridad", "Seguridad", securitySection, false],
@@ -41,7 +42,7 @@ const REFRESH = [["0", "Sin actualizar"], ["15", "Cada 15 s"], ["30", "Cada 30 s
 const REFRESH_KEY = "nexaro_control_refresh";
 
 // Estado de la interfaz que sobrevive a los refrescos (no a recargar la página).
-const ui = { range: "1h", alertFilter: "active", logs: { source: "backend", level: "", q: "", request_id: "", since: "", limit: "200" }, aiTab: "estado" };
+const ui = { range: "1h", alertFilter: "active", logs: { source: "backend", level: "", q: "", request_id: "", since: "", limit: "200" }, aiTab: "estado", netTab: "resumen" };
 
 function storedRefresh() {
   try {
@@ -786,3 +787,214 @@ async function securitySection(panel) {
   await securityPanel(panel, { extra });
 }
 
+// --- Red privada (ADR-0053) --------------------------------------------------------------------
+// Datos del agente de Windows (scripts/remote_access.ps1 snapshot). El panel no cambia la red:
+// activar o retirar Serve se hace con el script; aquí se preparan los comandos exactos.
+
+// Como clear().append(), pero sin los huecos condicionales (append nativo escribiría «null»).
+const fill = (node, ...children) => clear(node).append(...children.filter((child) => child !== null && child !== undefined && child !== false));
+
+const NET_STATE = {
+  disabled: ["", "Módulo desactivado"],
+  no_data: ["warn", "Sin datos del agente"],
+  invalid: ["bad", "Estado no válido"],
+  stale: ["warn", "Datos antiguos"],
+  ok: ["ok", "Al día"],
+};
+const SERVE_TEXT = { active: ["ok", "Activo, solo en la tailnet"], off: ["", "Desactivado: solo local"], other: ["bad", "Publica otro destino"], funnel: ["bad", "Funnel activo: en Internet"] };
+const TS_TEXT = { Running: ["ok", "Conectado"], Stopped: ["warn", "Detenido"], NeedsLogin: ["warn", "Sin sesión"], Starting: ["warn", "Arrancando"], not_installed: ["warn", "No instalado"] };
+const CHECK_TEXT = { ok: "Correcto", info: "Información", warning: "Revisar", critical: "Crítico", unknown: "Sin datos" };
+const POLICY_KEYS = ["funnel", "serve", "backend_bind", "ollama_private", "certificates", "origins", "cookies", "devices"];
+
+const ago = (iso) => {
+  if (!iso) return "—";
+  const seconds = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
+  return seconds < 90 ? `hace ${seconds} s` : seconds < 5400 ? `hace ${Math.round(seconds / 60)} min` : formatDate(iso);
+};
+
+function copyButton(text) {
+  if (!navigator.clipboard) return null;
+  return h("button", {
+    class: "button secondary small",
+    type: "button",
+    onclick: async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+        toast("Comando copiado.");
+      } catch {
+        toast("No se pudo copiar: selecciónalo a mano.", { error: true });
+      }
+    },
+  }, "Copiar");
+}
+
+function planCard(steps) {
+  return card("Plan de activación",
+    h("p", { class: "hint" }, "Los cambios de red los haces tú desde la carpeta del repositorio, en PowerShell 7: el panel no puede cambiar Tailscale ni dejarte sin acceso. Los pasos ya hechos se marcan solos con el siguiente estado del agente."),
+    h("ol", { class: "net-plan" }, steps.map((step) =>
+      h("li", { class: step.done === true ? "done" : "" },
+        h("div", { class: "net-plan-head" },
+          step.done === true ? badge("ok", "Hecho") : step.done === false ? badge("warn", "Pendiente") : badge("", "Comprobar"),
+          h("strong", {}, step.title),
+        ),
+        step.note ? h("p", { class: "hint" }, step.note) : null,
+        step.command ? h("div", { class: "net-command" }, h("pre", { class: "code-block" }, step.command), copyButton(step.command)) : null,
+        step.link ? h("a", { class: "text-link", href: step.link, target: "_blank", rel: "noopener noreferrer" }, "Abrir en Tailscale") : null,
+      ))),
+  );
+}
+
+async function networkSection(panel, { reload }) {
+  const data = await api.controlNetwork();
+  const stateText = (NET_STATE[data.state] ?? ["", data.state])[1];
+  const o = data.overview;
+  const status = h("section", { class: `control-status ${TONE[data.state === "ok" ? "ok" : data.state === "invalid" ? "critical" : "warning"]}`, role: "status" },
+    h("strong", {}, `Red privada: ${stateText}`),
+    h("span", {}, o ? `Último estado del agente ${ago(o.generated_at)}, desde ${o.agent_host ?? "Windows"}. Se considera antiguo pasados ${Math.round(data.stale_after_seconds / 60)} min.` : "El agente de Windows escribe el estado de Tailscale cada minuto; el panel lo lee."),
+  );
+
+  if (!o) {
+    const plan = data.state === "disabled" ? null : await api.controlNetworkPlan();
+    fill(panel, 
+      status,
+      data.state === "disabled"
+        ? card("Red privada", emptyState({ title: "Módulo desactivado", text: "NETWORK_STATUS_PATH está vacío. En compose se fija a /network/status.json; consulta REMOTE_ACCESS.md." }))
+        : data.state === "invalid"
+          ? card("Estado del agente", h("p", { class: "form-error" }, data.error ?? "La instantánea no es válida."), h("p", { class: "hint" }, "Vuelve a generarla con el comando «snapshot» o reprograma la tarea."))
+          : card("Sin datos todavía", emptyState({ title: "El agente aún no ha escrito ningún estado", text: "Programa la tarea del paso 1. El acceso local a NEXARO no depende de Tailscale y sigue funcionando." })),
+      plan ? planCard(plan.steps) : null,
+    );
+    return;
+  }
+
+  const tabs = [["resumen", "Resumen"], ["dispositivos", "Dispositivos"], ["servicios", "Servicios"], ["diagnostico", "Diagnóstico"], ["seguridad", "Seguridad"]];
+  const body = h("div", { class: "stack" });
+  const buttons = tabs.map(([key, text]) => h("button", { type: "button", role: "tab", "aria-selected": String(key === ui.netTab), onclick: () => select(key) }, text));
+  async function select(key) {
+    ui.netTab = key;
+    tabs.forEach(([k], index) => buttons[index].setAttribute("aria-selected", String(k === key)));
+    fill(body, loadingState());
+    try {
+      await NET_TABS[key](body, data, reload);
+    } catch (error) {
+      fill(body, errorState(error.message, { onRetry: () => select(key) }));
+    }
+  }
+  fill(panel, 
+    status,
+    data.state === "stale" ? h("p", { class: "notice warning", role: "status" }, "Sin conexión con el agente: estos datos pueden no reflejar el estado actual. Comprueba la tarea «NEXARO Network Snapshot» en el Programador de tareas.") : null,
+    h("div", { class: "tabs", role: "tablist", "aria-label": "Red privada" }, buttons),
+    body,
+  );
+  await select(tabs.some(([k]) => k === ui.netTab) ? ui.netTab : "resumen");
+}
+
+const NET_TABS = {
+  async resumen(body, data, reload) {
+    const o = data.overview;
+    const [tsTone, tsText] = TS_TEXT[o.tailscale] ?? ["warn", o.tailscale];
+    const [serveTone, serveText] = SERVE_TEXT[o.serve] ?? ["", o.serve];
+    const plan = await api.controlNetworkPlan();
+    fill(body, 
+      card(null, h("dl", { class: "stats" },
+        stat("Tailscale", badge(tsTone, tsText), o.version),
+        stat("Serve", badge(serveTone, serveText)),
+        stat("Nodo principal", o.node ?? "—", o.ips.join(", ") || null),
+        stat("Dispositivos", `${o.online} de ${o.devices}`, "en línea"),
+        stat("Conectividad", o.connectivity === null ? "—" : o.connectivity ? badge("ok", "Responde") : badge("bad", "No responde"), "por la URL privada"),
+        stat("Último diagnóstico", ago(o.generated_at)),
+      )),
+      card("Acceso",
+        h("dl", { class: "net-access" },
+          h("dt", {}, "URL privada"),
+          h("dd", {}, o.private_url ? h("a", { class: "text-link mono", href: o.private_url, target: "_blank", rel: "noopener noreferrer" }, o.private_url) : "—", h("span", { class: "hint" }, o.private_url ? " Solo desde tus dispositivos de la tailnet." : " Serve no publica NEXARO.")),
+          h("dt", {}, "Acceso local"),
+          h("dd", {}, h("span", { class: "mono" }, o.local_url), h("span", { class: "hint" }, ` Puerto detectado por ${o.port_source}. No depende de Tailscale.`)),
+        ),
+      ),
+      alertList(data.alerts ?? [], reload, "Alertas de la red privada"),
+      planCard(plan.steps),
+      h("p", { class: "hint" }, h("a", { class: "text-link", href: data.console_url, target: "_blank", rel: "noopener noreferrer" }, "Abrir la consola de administración de Tailscale")),
+    );
+  },
+
+  async dispositivos(body, data) {
+    fill(body, 
+      data.known_devices_configured ? null : h("p", { class: "notice", role: "note" }, "Para marcar los equipos que no reconozcas, define NETWORK_KNOWN_DEVICES en .env con los nombres de los tuyos (por ejemplo: thinkpad,pixel,macbook)."),
+      dataTable({
+        caption: "Dispositivos de la tailnet (según Tailscale en este equipo)",
+        rows: data.devices,
+        toolbar: data.devices.length > 10,
+        pageSize: 50,
+        empty: { title: "Sin dispositivos", text: "Tailscale no informa de ningún equipo: comprueba que está conectado." },
+        columns: [
+          { key: "name", label: "Nombre", render: (d) => h("div", {}, h("strong", {}, d.name), d.is_self ? " " : null, d.is_self ? badge("", "Este equipo") : null, h("div", { class: "hint mono" }, d.dns_name)) },
+          { key: "ips", label: "IP de Tailscale", className: "mono", value: (d) => d.ips.join(", ") || "—" },
+          { key: "os", label: "Sistema", value: (d) => d.os || "—" },
+          { key: "online", label: "Estado", render: (d) => badge(d.online ? "ok" : "", d.online ? "En línea" : "Desconectado") },
+          { key: "last_seen", label: "Última actividad", value: (d) => (d.online ? "Ahora" : d.last_seen ? formatDate(d.last_seen) : "—") },
+          { key: "known", label: "Reconocido", render: (d) => (d.known === null ? "—" : badge(d.known ? "ok" : "warn", d.known ? "Sí" : "No")) },
+          { key: "actions", label: "Acciones", sortable: false, search: false, render: () => h("a", { class: "text-link", href: data.console_url, target: "_blank", rel: "noopener noreferrer" }, "Gestionar en Tailscale") },
+        ],
+      }).element,
+      data.peers_truncated ? h("p", { class: "hint" }, "Se muestran los 200 primeros dispositivos.") : null,
+      h("p", { class: "hint" }, "Solo aparecen los equipos autorizados en tu tailnet. Quitar uno o cambiar sus permisos se hace en la consola de Tailscale: NEXARO no guarda claves de Tailscale."),
+    );
+  },
+
+  async servicios(body, data) {
+    fill(body, dataTable({
+      caption: "Servicios de NEXARO y cómo se llega a cada uno",
+      rows: data.services,
+      toolbar: false,
+      pageSize: 50,
+      columns: [
+        { key: "name", label: "Servicio", render: (s) => h("div", {}, h("strong", {}, s.name), h("div", { class: "hint" }, s.detail)) },
+        { key: "local", label: "Acceso local", className: "mono", value: (s) => s.local ?? "—" },
+        { key: "private", label: "URL privada", className: "mono", value: (s) => s.private ?? "—" },
+        { key: "exposure", label: "Exposición" },
+        { key: "status", label: "Estado", render: (s) => badge(TONE[s.status], { ok: "Correcto", down: "Caído", critical: "Expuesto", disabled: "No activo", unknown: "Sin datos" }[s.status] ?? s.status) },
+      ],
+    }).element);
+  },
+
+  async diagnostico(body, data, reload) {
+    fill(body, card("Comprobaciones",
+      h("p", { class: "hint" }, `Hechas por el agente en Windows (${ago(data.overview.generated_at)}) y por el backend con su configuración. «Volver a comprobar» lee el último estado; el agente lo renueva cada minuto.`),
+      h("ul", { class: "control-checks" }, data.diagnostics.map((d) =>
+        h("li", {}, badge(TONE[d.status], CHECK_TEXT[d.status] ?? d.status), " ", h("strong", {}, d.label), h("span", { class: "hint" }, ` ${d.detail}`)))),
+      h("div", { class: "actions" },
+        h("button", { class: "button secondary small", type: "button", onclick: reload }, "Volver a comprobar"),
+      ),
+      h("p", { class: "hint" }, "Para forzar un estado nuevo ahora: pwsh -File .\\scripts\\remote_access.ps1 snapshot"),
+    ));
+  },
+
+  async seguridad(body, data) {
+    const policies = data.diagnostics.filter((d) => POLICY_KEYS.includes(d.key));
+    fill(body, 
+      card("Políticas de acceso privado",
+        h("ul", { class: "control-checks" }, policies.map((d) => h("li", {}, badge(TONE[d.status], CHECK_TEXT[d.status] ?? d.status), " ", h("strong", {}, d.label), h("span", { class: "hint" }, ` ${d.detail}`)))),
+        h("p", { class: "hint" }, "Tailscale decide qué dispositivos llegan; NEXARO sigue exigiendo su propia sesión y el rol de administrador para el Control Center. Funnel no se usa nunca."),
+      ),
+      card("Certificados",
+        data.overview.certificates.length
+          ? h("ul", { class: "control-checks" }, data.overview.certificates.map((c) => h("li", {}, badge("ok", "Emitido por Tailscale"), " ", h("span", { class: "mono" }, c))))
+          : h("p", { class: "hint" }, "Sin certificados: activa MagicDNS y HTTPS Certificates en la consola de Tailscale."),
+      ),
+      dataTable({
+        caption: "Últimas operaciones de red (remote_access.ps1)",
+        rows: data.operations,
+        toolbar: false,
+        pageSize: 50,
+        empty: { title: "Sin operaciones", text: "Aquí aparecen enable, disable e install-task cuando los ejecutes." },
+        columns: [
+          { key: "ts", label: "Fecha", value: (op) => formatDate(op.ts) },
+          { key: "action", label: "Operación", className: "mono" },
+          { key: "result", label: "Resultado", render: (op) => badge(op.result === "ok" ? "ok" : "bad", op.result === "ok" ? "Correcto" : "Fallo") },
+          { key: "detail", label: "Detalle", value: (op) => op.detail || "—" },
+        ],
+      }).element,
+    );
+  },
+};

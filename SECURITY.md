@@ -15,7 +15,7 @@
 - Claves de API con scopes (`chat:write`, `conversations:read`) y límite por minuto por clave.
 - Cambio de contraseña con la actual; revoca las demás sesiones (`POST /api/auth/password`).
 - Vault de Obsidian: solo lectura, solo administradores y `OBSIDIAN_ALLOWED_EMAILS`, con topes de tamaño, archivos y peticiones.
-- Copias de seguridad verificadas fuera del repositorio ([BACKUP_RESTORE.md](BACKUP_RESTORE.md)); acceso remoto solo por Tailscale Serve, nunca Funnel ([REMOTE_ACCESS.md](REMOTE_ACCESS.md)).
+- Copias de seguridad verificadas fuera del repositorio ([BACKUP_RESTORE.md](BACKUP_RESTORE.md)); acceso remoto solo por Tailscale Serve, nunca Funnel, con el estado y las alertas en el Control Center y sin que el panel pueda cambiar la red ([REMOTE_ACCESS.md](REMOTE_ACCESS.md), ADR-0053).
 
 - Aislamiento entre organizaciones: `organization_id NOT NULL` + claves foráneas compuestas
   (la base rechaza referencias entre organizaciones), acceso por membresía y permiso (404 si no

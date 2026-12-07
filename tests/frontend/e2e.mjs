@@ -199,6 +199,7 @@ await check("usuario normal no accede al Control Center (ni a la vista ni a la A
   assert.equal(res.status, 403);
   const action = await fetch("/api/control/system/actions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "shutdown", confirm: "CONFIRMAR" }) });
   assert.equal(action.status, 403);
+  assert.equal((await fetch("/api/control/network")).status, 403);
 });
 await check("usuario normal no accede a #/security", async () => {
   location.hash = "#/security";
@@ -476,6 +477,26 @@ await check("control center: logs y estadísticas de contenedores a través del 
   await until(() => $("#log-source").value === "backend" && !text().includes("fallo de prueba"), "vuelta al backend");
   await navTo("infraestructura", () => text().includes("Contenedores en marcha"), "estadísticas de Docker");
 });
+await check("control center: red privada con estado del agente, dispositivos, servicios y plan", async () => {
+  const tab = (name) => [...document.querySelectorAll("[role=tab]")].find((b) => b.textContent === name);
+  await navTo("red", () => tab("Resumen") && text().includes("Plan de activación"), "red privada");
+  assert.ok(text().includes("Activo, solo en la tailnet") && text().includes("thinkpad.tail1234.ts.net"));
+  assert.ok(text().includes("http://127.0.0.1:8002"), "acceso local con el puerto real");
+  assert.ok([...document.querySelectorAll(".net-plan li.done")].length >= 3, "pasos hechos marcados");
+  assert.ok(!/funnel\s/i.test([...document.querySelectorAll(".net-command pre")].map((p) => p.textContent).join(" ")), "ningún comando usa Funnel");
+  tab("Dispositivos").click();
+  await until(() => text().includes("macbook") && text().includes("Este equipo"), "dispositivos");
+  const unknown = [...document.querySelectorAll("tbody tr")].find((tr) => tr.textContent.includes("macbook"));
+  assert.ok(unknown.textContent.includes("No"), "macbook no está en NETWORK_KNOWN_DEVICES");
+  tab("Servicios").click();
+  await until(() => text().includes("Página de recuperación (controller)") && text().includes("Solo red interna de Docker"), "servicios");
+  tab("Diagnóstico").click();
+  await until(() => text().includes("Funnel desactivado") && text().includes("Acceso por la URL privada"), "diagnóstico");
+  tab("Seguridad").click();
+  await until(() => text().includes("Últimas operaciones de red") && text().includes("install-task"), "seguridad y operaciones");
+  tab("Resumen").click();
+});
+
 await check("control center: agentes e IA con datos reales", async () => {
   await navTo("agentes", () => text().includes("Ejecución de herramientas"), "agentes");
   assert.ok(text().includes("Desactivada") && text().includes("no ofrece una cancelación segura"));
