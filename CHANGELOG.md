@@ -1,5 +1,11 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/agent-runtime-execution` (APEX M3)
+
+### Añadido
+- `products/agent_runtime/process.py`: ejecución acotada de procesos. Sin shell y con entorno limpio. La salida se lee en streaming con un tope por flujo. Al vencer el plazo, se mata todo el grupo de procesos. Límites del kernel para CPU, memoria, tamaño de archivo y descriptores (hallazgo R3 de la PR #93).
+- No hay endpoint ni herramienta que la use: la ejecución sigue desactivada hasta tener un sandbox (`docs/security/AGENT_EXECUTION.md`).
+
 ## [Sin publicar] — rama `feat/topic-aware-model-routing` (PR #129)
 
 ### Cambiado
