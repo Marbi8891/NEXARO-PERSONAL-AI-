@@ -673,7 +673,7 @@ def plan(snapshot: dict[str, Any], settings: Settings) -> list[dict[str, Any]]:
             (url in settings.allowed_origins and settings.cookie_secure) if mine else None,
             command=f"{origins}\nCOOKIE_SECURE=true",
             note="En .env (no se versiona). Después recrea el backend: "
-            "docker compose up -d --no-deps backend",
+            "docker compose up -d --build --no-deps backend",
         ),
         step(
             "Comprobar",

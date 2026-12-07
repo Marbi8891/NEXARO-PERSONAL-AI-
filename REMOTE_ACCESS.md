@@ -103,7 +103,7 @@ y que responde. Así se evita publicar en la tailnet otro servicio por error.
    Después, recrea solo el backend. Los datos están en el volumen y no se pierden:
 
    ```powershell
-   docker compose --profile agents --profile control up -d --no-deps backend
+   docker compose --profile agents --profile control up -d --build --no-deps backend
    ```
 
    Con `COOKIE_SECURE=true` la cookie solo viaja por HTTPS. Usa también la URL de Tailscale en el

@@ -323,7 +323,7 @@ Puerto de NEXARO detectado: 127.0.0.1:$LocalPortReal ($($port.source)).
 6. En $($envFile):
      ALLOWED_ORIGINS=$url,http://127.0.0.1:$LocalPortReal,http://localhost:$LocalPortReal
      COOKIE_SECURE=true
-   y recrea el backend:  docker compose -f "$composeFile" up -d --no-deps backend
+   y recrea el backend:  docker compose -f "$composeFile" up -d --build --no-deps backend
 7. Comprueba:  pwsh -File "$PSCommandPath" check
 8. Desde Android (Tailscale conectado): abre $url en Chrome > menú > Instalar aplicación.
 "@ | Write-Host
