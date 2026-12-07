@@ -117,7 +117,7 @@ def usage(organization_id: str, access: CanReadUsage, ctx: Ctx, days: int = 30) 
 async def public_chat(body: ServiceChatRequest, key: ChatKey, ctx: Ctx) -> dict[str, Any]:
     """Chat de servicio (ADR-0029, ADR-0054). Respuesta uniforme sea cual sea el modelo:
     `request_id`, `agent`, `model`, `routing`, `latency_ms` y `usage` además de la respuesta.
-    Con `store=false` no queda nada de la conversación en NEXARO (sí el uso por clave)."""
+    Con `store=false` no queda nada de la conversación en NEXARO."""
     if body.file_ids:  # los archivos son de un usuario, no de la organización de la clave
         raise HTTPException(status_code=422, detail="Los adjuntos solo se admiten en el chat web")
     # El mismo filtro que el chat web: una clave de servicio no es una vía para saltárselo.

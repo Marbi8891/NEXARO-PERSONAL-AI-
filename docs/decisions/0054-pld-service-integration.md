@@ -59,7 +59,7 @@ Tenía tres carencias para este uso:
    - Devuelve `conversation_id: null`.
    - Si se envía `conversation_id`, responde 422.
    - El cliente manda el historial que necesite dentro del mensaje.
-   - El uso por clave (tokens y errores) sí se registra, porque no contiene texto.
+   - `store=false` no toca el registro de uso por clave (`model_usage`), que no contiene texto.
 4. **Respuesta uniforme**, la misma para cualquier modelo: `request_id`, `conversation_id`,
    `answer`, `agent`, `model`, `routing`, `latency_ms` y `usage`. `request_id` es el de la
    petición, así que repite el `X-Request-ID` del cliente. Con eso se correlacionan los logs de
