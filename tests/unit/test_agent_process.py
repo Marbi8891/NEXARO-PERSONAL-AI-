@@ -10,8 +10,10 @@ from pathlib import Path
 import pytest
 
 from products.agent_runtime.process import (
+    FsPolicy,
     ProcessLimits,
     ProcessSpawnError,
+    landlock_abi,
     run_bounded,
     safe_env,
 )
@@ -200,12 +202,63 @@ def test_invalid_limits_rejected(kwargs: dict) -> None:
 
 
 def test_no_api_module_uses_process_runner() -> None:
-    # Ejecución desactivada hasta tener sandbox (docs/security/AGENT_EXECUTION.md).
+    # El backend nunca crea procesos: solo el servicio ejecutor (otro contenedor) usa este
+    # módulo (docs/security/AGENT_EXECUTOR.md).
     root = Path(__file__).resolve().parents[2]
     offenders = [
         str(p.relative_to(root))
         for base in ("apps", "products", "packages")
         for p in (root / base).rglob("*.py")
-        if "agent_runtime.process" in p.read_text(encoding="utf-8") and p.name != "process.py"
+        if "agent_runtime.process" in p.read_text(encoding="utf-8")
+        and p.relative_to(root).as_posix()
+        not in {"products/agent_runtime/process.py", "products/agent_runtime/executor.py"}
     ]
     assert offenders == []
+
+
+from tests.agent_sandbox import READ_ONLY, SEARCH_PATH  # noqa: E402
+
+needs_landlock = pytest.mark.skipif(landlock_abi() < 1, reason="el kernel no ofrece Landlock")
+
+
+@needs_landlock
+def test_landlock_confines_the_job_to_its_directory(tmp_path: Path) -> None:
+    mine, sibling = tmp_path / "mine", tmp_path / "sibling"
+    mine.mkdir()
+    sibling.mkdir()
+    (sibling / "secret").write_text("x")
+    code = (
+        "import os\n"
+        "open('w.txt', 'w').write('ok')\n"
+        "for t in ['../sibling/secret', '/proc/self/environ']:\n"
+        "    try: open(t).read(); print('LEAK')\n"
+        "    except OSError: print('denied')\n"
+        "try: os.listdir('..'); print('LEAK')\n"
+        "except OSError: print('denied')\n"
+    )
+    result = run_bounded(
+        ["python3", "-c", code],
+        cwd=str(mine),
+        env=safe_env(str(mine), {"PATH": SEARCH_PATH}),
+        fs_policy=FsPolicy(read_write=(str(mine),), read_only=READ_ONLY),
+        umask=0o007,
+    )
+    assert result.exit_code == 0, result.stderr
+    assert result.stdout == b"denied\ndenied\ndenied\n"
+    assert (mine / "w.txt").stat().st_mode & 0o777 == 0o660
+
+
+@needs_landlock
+def test_landlock_job_cannot_signal_its_parent(tmp_path: Path) -> None:
+    if landlock_abi() < 6:
+        pytest.skip("aislamiento de señales requiere Landlock ABI 6")
+    code = (
+        "import os\ntry: os.kill(os.getppid(), 0); print('LEAK')\nexcept OSError: print('denied')"
+    )
+    result = run_bounded(
+        ["python3", "-c", code],
+        cwd=str(tmp_path),
+        env=safe_env(str(tmp_path), {"PATH": SEARCH_PATH}),
+        fs_policy=FsPolicy(read_write=(str(tmp_path),), read_only=READ_ONLY),
+    )
+    assert result.stdout == b"denied\n"

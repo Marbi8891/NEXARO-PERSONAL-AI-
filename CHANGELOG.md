@@ -1,5 +1,20 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/agent-runtime-executor` (APEX M3, opción B)
+
+### Añadido
+- **Servicio `executor`** en compose, perfil `agents`.
+  - Aislamiento: sin red, uid 10002, sin acceso al volumen de datos, raíz de solo lectura y sin capacidades.
+  - En cada ejecución, Landlock limita el acceso a su propio workspace. Al arrancar, el servicio comprueba su propio sandbox y, si algo falla, no ejecuta nada (ADR-0051, `docs/security/AGENT_EXECUTOR.md`).
+- **`POST /api/projects/{id}/executions`** con dos operaciones tipadas, `python.run` y `python.unittest`.
+  - Cada ejecución consume una aprobación de M2 para esa operación exacta.
+  - El backend nunca crea procesos: delega en el ejecutor por un socket Unix.
+- **`GET /api/agent/execution`**: indica si la ejecución está activada y muestra la comprobación de sandbox del ejecutor.
+- **Variables nuevas**, con la ejecución desactivada por defecto: `AGENT_EXECUTION_ENABLED` (por defecto `false`), `AGENT_EXECUTOR_SOCKET`, `AGENT_EXECUTION_TIMEOUT_SECONDS` y `AGENT_EXECUTION_MAX_OUTPUT_BYTES`.
+
+### Cambiado
+- **Workspaces:** pasan a su propio volumen (`/workspaces`), con permisos 0770/0660 y raíz 0710, compartidos con el ejecutor por el grupo 10001.
+
 ## [Sin publicar] — rama `feat/agent-runtime-execution` (APEX M3)
 
 ### Añadido

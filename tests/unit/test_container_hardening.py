@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 COMPOSE = (ROOT / "compose.yaml").read_text(encoding="utf-8")
 # Bloque del servicio backend (el de Ollama incluido se prueba en test_compose_stack.py).
-BACKEND = COMPOSE.split("\n  backend:\n", 1)[1].split("\n  ollama:\n", 1)[0]
+BACKEND = COMPOSE.split("\n  backend:\n", 1)[1].split("\n  executor:\n", 1)[0]
 DOCKERFILE = (ROOT / "Dockerfile").read_text(encoding="utf-8")
 
 
@@ -15,7 +15,10 @@ def test_backend_runs_with_minimal_privileges() -> None:
         assert required in COMPOSE, required
     assert re.search(r"^\s+mem_limit:\s*\S+", COMPOSE, re.MULTILINE)
     assert re.search(r"^\s+cpus:\s*[\d.]+", COMPOSE, re.MULTILINE)
-    assert "privileged" not in COMPOSE and "network_mode" not in COMPOSE
+    assert "privileged" not in COMPOSE
+    # El único network_mode admitido es `none` (servicio executor, ADR-0051): nunca `host`.
+    assert set(re.findall(r"network_mode:\s*(\S+)", COMPOSE)) <= {"none"}
+    assert "network_mode" not in BACKEND
     assert "docker.sock" not in COMPOSE
 
 
@@ -41,5 +44,11 @@ def test_image_is_pinned_by_digest_and_runs_as_non_root() -> None:
 def test_data_volume_is_the_only_writable_mount() -> None:
     mounts = re.findall(r"^\s+- (\S+:/\S+)$", BACKEND, re.MULTILINE)
     assert any(m.startswith("nexaro_data:/data") for m in mounts)
-    others = [m for m in mounts if not m.startswith("nexaro_data:")]
+    # Además de /data, solo los volúmenes compartidos con el ejecutor (ADR-0051).
+    shared = (
+        "nexaro_data:",
+        "nexaro_workspaces:/workspaces",
+        "nexaro_executor:/run/nexaro-executor",
+    )
+    others = [m for m in mounts if not m.startswith(shared)]
     assert all(m.endswith(":ro") for m in others), others  # p. ej. ./frontend:/app/frontend:ro

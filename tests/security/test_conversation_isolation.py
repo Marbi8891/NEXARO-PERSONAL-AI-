@@ -367,12 +367,6 @@ def test_12e_no_route_exposes_agents_tasks_or_embeddings_without_a_scoped_test(a
     covered = {
         ("GET", "/api/conversations/{conversation_id}"),
         ("DELETE", "/api/conversations/{conversation_id}"),
-        # Aprobaciones de agentes (APEX M2): ajenas = 404 en
-        # tests/integration/test_agent_approvals_api.py::test_another_user_cannot_see_or_decide.
-        ("POST", "/api/projects/{project_id}/approvals"),
-        ("GET", "/api/approvals/{approval_id}"),
-        ("POST", "/api/approvals/{approval_id}/approve"),
-        ("POST", "/api/approvals/{approval_id}/reject"),
         # Workspaces de proyecto (APEX M1): aislamiento entre usuarios y proyectos en
         # tests/integration/test_agent_workspace_api.py (404 en las 6 operaciones ajenas).
         ("POST", "/api/projects/{project_id}/workspace"),
@@ -381,6 +375,16 @@ def test_12e_no_route_exposes_agents_tasks_or_embeddings_without_a_scoped_test(a
         ("GET", "/api/projects/{project_id}/workspace/file"),
         ("PUT", "/api/projects/{project_id}/workspace/file"),
         ("DELETE", "/api/projects/{project_id}/workspace/file"),
+        # Aprobaciones de agentes (APEX M2): ajenas = 404 en
+        # tests/integration/test_agent_approvals_api.py::test_another_user_cannot_see_or_decide.
+        ("POST", "/api/projects/{project_id}/approvals"),
+        ("GET", "/api/approvals/{approval_id}"),
+        ("POST", "/api/approvals/{approval_id}/approve"),
+        ("POST", "/api/approvals/{approval_id}/reject"),
+        # Ejecución de agentes (APEX M3): proyecto ajeno = 404 en
+        # tests/integration/test_agent_executions_api.py
+        # (test_another_user_cannot_run_in_my_project).
+        ("POST", "/api/projects/{project_id}/executions"),
         ("GET", "/api/v1/conversations/{conversation_id}"),
         ("GET", "/api/organizations/{organization_id}/documents"),
         ("POST", "/api/organizations/{organization_id}/documents"),

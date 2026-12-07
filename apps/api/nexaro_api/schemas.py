@@ -282,6 +282,14 @@ class FileUpdateRequest(BaseModel):
     project_id: str | None = Field(default=None, max_length=64)
 
 
+class WorkspaceWriteRequest(BaseModel):
+    """Escribir un archivo de texto en el workspace del proyecto (APEX M1). La ruta es relativa
+    al workspace; el servidor la valida componente a componente."""
+
+    path: str = Field(min_length=1, max_length=512)
+    content: str = Field(max_length=16 * 1024 * 1024)
+
+
 class ApprovalRequest(BaseModel):
     """Pedir la aprobación de una operación de agente (APEX M2). Pedirla no autoriza nada: la
     decide una persona y la consume el servidor una sola vez, con estos parámetros exactos."""
@@ -292,12 +300,13 @@ class ApprovalRequest(BaseModel):
     ttl_seconds: int = Field(default=600, ge=30, le=24 * 3600)
 
 
-class WorkspaceWriteRequest(BaseModel):
-    """Escribir un archivo de texto en el workspace del proyecto (APEX M1). La ruta es relativa
-    al workspace; el servidor la valida componente a componente."""
+class ExecutionRequest(BaseModel):
+    """Ejecutar una operación tipada en el workspace (APEX M3). Exige una aprobación ya decidida
+    para EXACTAMENTE esta operación (`tool` = "python", `operation` y `params` idénticos)."""
 
-    path: str = Field(min_length=1, max_length=512)
-    content: str = Field(max_length=16 * 1024 * 1024)
+    approval_id: str = Field(min_length=1, max_length=64)
+    operation: Literal["python.run", "python.unittest"]
+    params: dict[str, Any] = Field(default_factory=dict)
 
 
 MODEL_NAME = r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$"

@@ -15,8 +15,11 @@ RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
+# 10002: servicio ejecutor de agentes (compose, perfil `agents`). Comparte el grupo 10001 con el
+# backend para los workspaces, pero no es el mismo usuario (docs/security/AGENT_EXECUTOR.md).
 RUN groupadd --gid 10001 nexaro \
-    && useradd --uid 10001 --gid nexaro --create-home nexaro
+    && useradd --uid 10001 --gid nexaro --create-home nexaro \
+    && useradd --uid 10002 --gid nexaro --no-create-home --shell /usr/sbin/nologin nexaro-exec
 
 # boto3 (~70 MB) solo si se van a usar Bedrock/SageMaker: docker build --build-arg INSTALL_AWS=1
 ARG INSTALL_AWS=0
@@ -34,8 +37,13 @@ COPY frontend ./frontend
 # /data pertenece a nexaro: Docker copia ese propietario al crear un volumen nuevo (sin esto, en
 # una instalación desde cero el volumen sería de root y la base no se podría crear). Un volumen
 # con datos no cambia.
+# /workspaces (0710: el grupo atraviesa, no lista) y el directorio del socket del ejecutor siguen
+# la misma regla: Docker copia propietario y permisos al crear el volumen.
 RUN chmod -R a+rX /app \
-    && mkdir -p /data && chown 10001:10001 /data
+    && mkdir -p /data && chown 10001:10001 /data \
+    && mkdir -p /workspaces && chown 10001:10001 /workspaces && chmod 0710 /workspaces \
+    && mkdir -p /run/nexaro-executor && chown 10002:10001 /run/nexaro-executor \
+    && chmod 0750 /run/nexaro-executor
 
 USER 10001:10001
 

@@ -1,9 +1,16 @@
 # Ejecución de procesos del runtime de agentes (APEX M3)
 
-Estado: **ejecución desactivada**. Existe una función de ejecución acotada,
-`products/agent_runtime/process.py::run_bounded`, pero ningún endpoint, agente ni herramienta
-la llama. Este documento explica qué garantiza y por qué todavía no basta para habilitar
-herramientas que ejecuten código o modifiquen archivos.
+Estado: **ejecución disponible solo a través del servicio aislado `executor`**, que se elige
+en la opción B ([ADR-0051](../decisions/0051-agent-executor-service.md)) y se describe en
+[AGENT_EXECUTOR.md](AGENT_EXECUTOR.md).
+
+- **Desactivada por defecto.** Hacen falta `AGENT_EXECUTION_ENABLED=true` y el perfil
+  `agents`.
+- **El backend nunca crea procesos.** Solo el ejecutor llama a `run_bounded`, y un test lo
+  impide en cualquier otro módulo.
+
+Este documento describe la capa de ejecución acotada. La sección «Por qué no es un sandbox» se
+refiere a usar `run_bounded` directamente en el backend; ese caso queda descartado.
 
 ## Qué corrige
 
@@ -84,7 +91,7 @@ La elección afecta a la seguridad y a la infraestructura: **NEEDS_HUMAN**.
 
 | Elemento | Estado |
 |---|---|
-| Ejecución acotada (`run_bounded`) | Implementada y probada (25 tests) |
-| Sandbox de privilegios, red y sistema de archivos | Pendiente (NEEDS_HUMAN: opción A, B o C) |
-| Herramientas mutadoras (escritura, tests, build) | No segura para habilitar |
-| Integración con aprobaciones (M2) | Pendiente: depende del sandbox |
+| Ejecución acotada (`run_bounded`) | Implementada y probada |
+| Landlock por ejecución (`FsPolicy`) | Implementada y probada |
+| Sandbox: servicio `executor`, opción B | Implementada y probada en contenedores; VERIFY en Docker Desktop |
+| Herramientas mutadoras | Solo `python.run` y `python.unittest`, con aprobación por operación y desactivadas por defecto |

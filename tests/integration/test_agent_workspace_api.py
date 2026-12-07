@@ -72,7 +72,7 @@ def test_owner_provisions_writes_reads_lists_and_deletes(owner: TestClient) -> N
 
     directories = list(_root(owner).iterdir())
     assert len(directories) == 1
-    assert stat.S_IMODE(directories[0].stat().st_mode) == 0o700
+    assert stat.S_IMODE(directories[0].stat().st_mode) == 0o770  # grupo: ejecutor (ADR-0051)
 
 
 def test_other_user_gets_404_on_every_operation_and_nothing_is_created(
