@@ -1,7 +1,7 @@
 # ADR-0052: NEXARO Control Center y servicio `controller`
 
-- **Estado:** Aceptada. El usuario eligió el contenedor `controller` el 2026-12-07. La
-  implementación está en curso en `feat/control-center`.
+- **Estado:** Aceptada e implementada en `feat/control-center` (pendiente de revisión y fusión).
+  El usuario eligió el contenedor `controller` el 2026-12-07.
 - **Fecha:** 2026-12-07
 - **Relacionado:** ADR-0051 (servicio `executor`), `docs/OPERATIONS.md`, `BACKUP_RESTORE.md`.
 
@@ -118,21 +118,26 @@ y `#/security`. Las rutas antiguas redirigen a la nueva.
 **Módulos:** Overview, Infraestructura, IA y modelos, Agentes, Rendimiento, Logs, Backups,
 Seguridad y Sistema.
 
-**Servicios.** Viven en `products/control_center/` y no se concentran en `admin.py`:
+**Servicios.** Los del backend viven en `apps/api/nexaro_api/control/` (el router es
+`routers/control.py`) y el controller en `products/control_center/`; nada se concentra en
+`admin.py`:
 
 | Servicio | Qué hace |
 |---|---|
-| `metrics.py` | Muestreo periódico (`CONTROL_SAMPLE_SECONDS`, 60 s por defecto) en la tabla `metric_samples`. Retención de `CONTROL_RETENTION_DAYS` días |
+| `metrics.py` + `monitor.py` | Muestreo periódico (`CONTROL_SAMPLE_SECONDS`, 60 s por defecto) en la tabla `metric_samples`. Retención de `CONTROL_RETENTION_DAYS` días |
 | `alerts.py` | Reglas sobre métricas reales. Umbrales editables en `control_thresholds`. Una sola alerta abierta por regla y objetivo (deduplicación). Se resuelve sola al desaparecer la condición. Reconocible y con historial |
 | `services.py` | Inventario y estado: backend, frontend, base de datos, Ollama, ejecutor y controller, más los contenedores que informa el controller. Guarda los cambios de estado en `service_events` |
-| `logs.py` | Búfer en memoria de los logs del backend, ya redactados, más los logs de contenedores vía controller, redactados otra vez. Filtros por servicio, nivel, texto, intervalo e id de petición. Exportación auditada |
+| `logbuffer.py` | Búfer en memoria de los logs del backend, ya redactados, más los logs de contenedores vía controller, redactados otra vez. Filtros por servicio, nivel, texto, intervalo e id de petición. Exportación auditada |
 
 ### Alcance que queda fuera de esta decisión
 
 - **Detener ejecuciones de agentes:** el ejecutor procesa una cada vez y no tiene cancelación
   segura. Se muestra como «no soportado», sin simularlo.
-- **Restaurar desde la interfaz:** fase 7. Necesita parar el backend, así que la hace el
-  controller con comprobaciones previas y confirmación explícita.
+- **Restaurar desde la interfaz:** descartado en esta versión (fase 7). Restaurar sustituye la
+  base de datos y los workspaces de la instalación real; es una decisión que afecta a datos y,
+  por las reglas del proyecto, la toma el propietario (NEEDS_HUMAN). Mientras tanto, el Control
+  Center verifica las copias y muestra el procedimiento con `restore_nexaro.ps1`, que ya hace las
+  comprobaciones previas, la copia «pre-restore» y la confirmación escrita.
 
 ## Consecuencias
 
@@ -147,3 +152,15 @@ Seguridad y Sistema.
 - **Opcional.** Sin el perfil `control`, el Control Center funciona igual, pero las
   operaciones de ciclo de vida y los logs de contenedores aparecen como «controller no
   disponible».
+
+## Verificación con Docker real (fase 6)
+
+Con Docker Engine en Linux, el servicio `controller` de `compose.yaml` (imagen de prueba con el
+mismo código) gestionó contenedores reales: parada y arranque en orden, cerrojo (409), uid ajeno
+rechazado, servicio fuera de la lista rechazado, logs con secretos redactados, página de
+recuperación (Origin, token, límite de intentos) y diario. La prueba encontró dos fallos, ya
+corregidos y con test:
+
+- un contenedor `unhealthy` agotaba el plazo entero antes de informar: ahora falla en el acto;
+- un proceso que muere al arrancar se daba por arrancado: sin healthcheck se exige seguir en
+  marcha `CONTROLLER_SETTLE_SECONDS` y, sin política de reinicio, el fallo es inmediato.

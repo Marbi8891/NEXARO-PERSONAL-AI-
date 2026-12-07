@@ -82,6 +82,12 @@ pwsh -File C:\Users\pc\NEXARO-PERSONAL-AI-\scripts\register_backup_task.ps1 -Reg
 Crea la tarea «NEXARO Backup diario» para tu usuario (sin privilegios elevados), con
 `StartWhenAvailable` (si el portátil estaba apagado, se ejecuta al volver).
 
+
+Con el controller activo (perfil `control`), Control Center → Backups lista las copias y comprueba
+las sumas SHA-256 de cualquiera de ellas (el mismo paso 1 de `verify_backup.ps1`). La
+restauración no se lanza desde el navegador: se hace con `restore_nexaro.ps1` (ver
+[docs/CONTROL_CENTER.md](docs/CONTROL_CENTER.md), sección 8).
+
 ## Restauración
 
 `restore_nexaro.ps1` verifica la copia antes de escribir nada.

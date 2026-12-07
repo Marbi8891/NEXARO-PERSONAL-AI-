@@ -44,7 +44,7 @@ NEXARO usa una arquitectura de marca corporativa con productos bajo una marca ma
 | Tareas, embeddings | Solo esquema (sin API) |
 | Migraciones versionadas | Implementado (SQLite, hasta la 13), con copia verificada antes de migrar; actualización desde versiones anteriores probada |
 | Copias de seguridad y restauración (Windows, PowerShell) | Implementado; prueba completa de restauración en entorno temporal: PASS ([BACKUP_RESTORE.md](BACKUP_RESTORE.md)) |
-| Operaciones: estado de servicios, recursos, errores y copias (Administración → Operaciones) | Implementado y probado |
+| Control Center: estado, rendimiento con histórico, alertas, logs, copias, seguridad y control de servicios ([docs/CONTROL_CENTER.md](docs/CONTROL_CENTER.md)) | Implementado y probado; control de servicios con el perfil `control` |
 | Obsidian (solo lectura, solo propietario) | Implementado y probado |
 | Acceso remoto privado (Tailscale Serve) | Preparado, **no activado** ([REMOTE_ACCESS.md](REMOTE_ACCESS.md)) |
 | PostgreSQL | DDL validado con un servidor real; la app aún no ejecuta sobre él |
@@ -89,6 +89,7 @@ La documentación de la aplicación está centralizada en [docs/README.md](docs/
 - [Desarrollo](DEVELOPMENT.md)
 - [Despliegue y operación](docs/OPERATIONS.md) · [Despliegue](DEPLOYMENT.md)
 - [Copias de seguridad y restauración](BACKUP_RESTORE.md)
+- [Control Center: administración, monitorización y control de servicios](docs/CONTROL_CENTER.md)
 - [Acceso remoto privado](REMOTE_ACCESS.md)
 - [Evaluación de la IA](AI_EVALUATION.md)
 - v1.0: [auditoría](AUDIT_V1.md) · [revisión de seguridad](SECURITY_REVIEW_V1.md) · [checklist de release](RELEASE_CHECKLIST_V1.md) · [notas de versión](RELEASE_NOTES_V1.md)
