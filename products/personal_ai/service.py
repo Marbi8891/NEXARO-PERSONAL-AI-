@@ -171,6 +171,11 @@ class ChatOutcome:
     sources: list[dict[str, Any]] | None = None  # None: no se consultaron documentos
     attachments: list[dict[str, Any]] | None = None  # None: mensaje sin adjuntos
     routing: dict[str, Any] | None = None  # None: no se usó NEXARO Router (ADR-0032)
+    # Modelo que respondió y tokens (None: turno rechazado sin consultar al modelo o el proveedor
+    # no los informa). Los expone la API de servicio (ADR-0054).
+    model: str | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
 
 
 @dataclass(frozen=True)
@@ -307,7 +312,16 @@ class PersonalAIService:
             answer = OUTPUT_BLOCK_MESSAGE
         await asyncio.to_thread(self._save_answer, conv_id, answer, record, model)
         sources = None if hits is None else [_source(h) for h in hits]
-        return ChatOutcome(conv_id, answer, sources, summary, routing)
+        return ChatOutcome(
+            conv_id,
+            answer,
+            sources,
+            summary,
+            routing,
+            model=(result.metrics.model if result.metrics else None) or result.model,
+            input_tokens=result.input_tokens,
+            output_tokens=result.output_tokens,
+        )
 
     async def open_stream(
         self,

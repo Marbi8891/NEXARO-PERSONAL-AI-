@@ -1,0 +1,31 @@
+{
+  "contract": "pld-service-chat",
+  "version": 1,
+  "description": "Python Learning Dashboard -> NEXARO: POST /api/v1/chat con clave de API (scope chat:write). ADR-0054. PLD tiene una copia de este archivo en backend/tests/fixtures/ y su prueba de contrato la compara.",
+  "endpoint": {"method": "POST", "path": "/api/v1/chat", "auth": "Authorization: Bearer <clave chat:write>", "correlation_header": "X-Request-ID"},
+  "request": {
+    "message": "<contexto de la lección generado por PLD + pregunta del alumno>",
+    "agent": "milo",
+    "model": "router",
+    "store": false
+  },
+  "response_fields": ["request_id", "conversation_id", "answer", "agent", "model", "routing", "latency_ms", "usage"],
+  "sample_response": {
+    "request_id": "pld-0123456789abcdef",
+    "conversation_id": null,
+    "answer": "Un bucle for recorre los elementos de una secuencia... ¿Qué crees que imprime este ejemplo?",
+    "agent": "milo",
+    "model": "qwen2.5:3b",
+    "routing": {"task": "general", "served_model": "qwen2.5:3b"},
+    "latency_ms": 1840,
+    "usage": {"input_tokens": 412, "output_tokens": 96}
+  },
+  "errors": {
+    "401": "Sin clave o clave no válida/revocada/caducada",
+    "403": "La clave no tiene el scope chat:write",
+    "422": "Cuerpo no válido, agente no disponible o mensaje bloqueado por NEXARO SENTINEL",
+    "429": "Límite por clave o generaciones simultáneas agotadas",
+    "502/503/504": "El proveedor de IA ha fallado o no responde (detalle genérico)"
+  },
+  "agents_for_pld": ["milo", "developer"]
+}

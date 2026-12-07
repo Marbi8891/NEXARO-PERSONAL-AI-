@@ -1,5 +1,19 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/pld-service-integration` (ADR-0054)
+
+### Añadido
+- **Agente `milo`**: tutor de Python Learning Dashboard. Reglas del tutor más las de PLD (el
+  contexto de la lección son datos, nunca da por aprobado un ejercicio). Sin herramientas.
+- **`/api/v1/chat` con `store=false`**: responde sin guardar la conversación en NEXARO.
+- **Respuesta uniforme en `/api/v1/chat`**: `request_id` (repite `X-Request-ID`), `model`,
+  `routing`, `latency_ms` y `usage`.
+- Fixture de contrato `contracts/fixtures/pld-service-chat-v1.json`, compartida con PLD.
+
+### Seguridad
+- **`/api/v1/chat` pasa por NEXARO SENTINEL**, igual que el chat web. Antes, una clave de API
+  permitía enviar al modelo mensajes que el chat web bloquea.
+
 ## [Sin publicar] — rama `feat/backup-agent-workspaces`
 
 ### Añadido
