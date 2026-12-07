@@ -267,3 +267,30 @@ def test_stale_socket_is_replaced(tmp_path: Path) -> None:
     second.close()
     with pytest.raises(OSError), socket.socket(socket.AF_UNIX) as client:
         client.connect(str(path))
+
+
+def test_empty_image_directory_is_not_a_data_volume(tmp_path: Path) -> None:
+    # La imagen crea /data vacío para el backend: en el ejecutor no expone nada (fallo real del
+    # 2026-12-07: la atestación lo daba por volumen montado y bloqueaba toda ejecución).
+    empty = tmp_path / "data"
+    empty.mkdir()
+    assert executor_module._holds_data(str(empty)) is False
+    assert executor_module._holds_data(str(tmp_path / "no-existe")) is False
+    (empty / "nexaro.db").write_bytes(b"x")
+    assert executor_module._holds_data(str(empty)) is True
+    link = tmp_path / "enlace"
+    link.symlink_to(empty)
+    assert executor_module._holds_data(str(link)) is True
+    checks = executor_module.attest(
+        _config(tmp_path, forbidden_paths=(str(tmp_path / "vacio"),))
+    ).checks
+    assert checks["no_data_volume"] is True
+
+
+def test_mount_point_counts_as_data_even_if_empty(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    empty = tmp_path / "data"
+    empty.mkdir()
+    monkeypatch.setattr(executor_module.os.path, "ismount", lambda p: str(p) == str(empty))
+    assert executor_module._holds_data(str(empty)) is True

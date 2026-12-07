@@ -35,7 +35,7 @@ probable es que el kernel de Docker Desktop no ofrezca Landlock.
 | `not_root` | El ejecutor no corre como root |
 | `uid_differs_from_backend` | Su uid es distinto del uid del backend |
 | `no_network` | Solo existe la interfaz `lo` |
-| `no_data_volume` | `/data`, con la base de datos, no existe dentro del contenedor |
+| `no_data_volume` | En `/data` no hay montado ningún volumen ni bind, y tampoco hay contenido. La imagen crea `/data` vacío para el backend; eso no expone nada. Hasta el 2026-12-07 solo se comprobaba si existía, y en el primer despliegue real eso bloqueó toda ejecución: fallo cerrado, corregido en la PR posterior a #137. |
 | `workspace_root_is_dir` | La raíz de los workspaces es un directorio real, no un enlace |
 | `landlock_enforced` | Una sonda con la misma política que un trabajo real no puede leer un archivo hermano ni el `/proc/<pid>/environ` del ejecutor, ni enviarle señales. Así se demuestra la aplicación real de Landlock, no solo que el kernel diga ofrecerlo |
 
