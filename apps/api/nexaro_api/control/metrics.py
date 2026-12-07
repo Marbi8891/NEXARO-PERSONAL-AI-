@@ -112,7 +112,8 @@ def history(database: Database, range_key: str, now: float | None = None) -> dic
         rows = [
             dict(r)
             for r in db.execute(
-                f"SELECT {', '.join(COLUMNS)} FROM metric_samples "  # noqa: S608
+                # COLUMNS es una tupla constante del módulo: no entra nada del usuario.
+                f"SELECT {', '.join(COLUMNS)} FROM metric_samples "  # noqa: S608  # nosec B608
                 "WHERE ts >= ? ORDER BY ts",
                 (int(now) - seconds,),
             )

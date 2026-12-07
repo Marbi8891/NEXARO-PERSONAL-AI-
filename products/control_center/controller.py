@@ -678,7 +678,7 @@ def main() -> int:
     token = load_token(config.state_dir)
     log.info("servicios permitidos (orden de arranque): %s", ", ".join(config.services))
     # 0.0.0.0 dentro del contenedor; compose solo lo publica en 127.0.0.1 del equipo.
-    bind_all = "0.0.0.0"  # noqa: S104
+    bind_all = "0.0.0.0"  # noqa: S104  # nosec B104 - el host solo publica 127.0.0.1
     http_server = ThreadingHTTPServer(
         (bind_all, config.port), recovery_handler(lifecycle, token, config)
     )
