@@ -7,6 +7,7 @@ sustituyen y JSON escapa los saltos de línea (no se puede falsificar una línea
 
 import json
 import logging
+import re
 import sys
 from contextvars import ContextVar
 from datetime import datetime, timezone
@@ -97,3 +98,26 @@ def configure_logging(level: str = "INFO", fmt: str = "json") -> None:
     root.handlers[:] = [handler]
     root.setLevel(level.upper())
     logging.getLogger("uvicorn.access").disabled = True
+
+
+# Secretos que podrían aparecer dentro del propio texto de un mensaje (no solo en claves). Lo usan
+# el búfer de logs del Control Center y el controller (ADR-0052).
+_SECRET_PATTERNS = [
+    (re.compile(r"(?i)\b(bearer)\s+[A-Za-z0-9._~+/=-]{8,}"), r"\1 [REDACTED]"),
+    (re.compile(r"\bnxr_[A-Za-z0-9_-]{6,}"), "nxr_[REDACTED]"),
+    (re.compile(r"\bsk-[A-Za-z0-9_-]{16,}"), "sk-[REDACTED]"),
+    (
+        re.compile(
+            r"(?i)\b(password|passwd|secret|token|api[_-]?key|authorization|cookie|session)"
+            r"(\"?\s*[:=]\s*\"?)[^\s\",;&]+"
+        ),
+        r"\1\2[REDACTED]",
+    ),
+]
+
+
+def scrub(text: str) -> str:
+    """Oculta secretos dentro de un texto libre (tokens Bearer, claves, ``password=``...)."""
+    for pattern, replacement in _SECRET_PATTERNS:
+        text = pattern.sub(replacement, text)
+    return text

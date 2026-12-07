@@ -59,6 +59,28 @@ def test_every_endpoint_requires_an_admin_session(
     assert logged_in(f"normal-{abs(hash(path))}@example.com").get(path).status_code == 403
 
 
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("PUT", "/api/control/thresholds/cpu_percent"),
+        ("POST", "/api/control/alerts/cualquiera/acknowledge"),
+        ("POST", "/api/control/backups/nexaro-20261207-000000-daily/verify"),
+        ("POST", "/api/control/system/actions"),
+        ("GET", "/api/control/system"),
+        ("GET", "/api/control/system/stats"),
+    ],
+)
+def test_control_routes_with_ids_or_actions_are_admin_only(
+    method: str, path: str, client: TestClient, logged_in: Callable[..., TestClient]
+) -> None:
+    # Inventario de rutas con id (tests/security/test_conversation_isolation.py::test_12e): no
+    # son recursos de un usuario, sino de la plataforma; cualquier no administrador recibe 403.
+    body = {"warning": 1, "critical": 2} if method == "PUT" else {"action": "startup"}
+    assert client.request(method, path, json=body, headers=HEADERS).status_code == 401
+    user = logged_in(f"normal-id-{abs(hash(path))}@example.com")
+    assert user.request(method, path, json=body, headers=HEADERS).status_code == 403
+
+
 def test_mutations_require_admin_and_origin(
     admin: TestClient, logged_in: Callable[..., TestClient], database: Database
 ) -> None:
@@ -278,6 +300,13 @@ def test_logs_filter_by_request_id_and_reject_bad_input(admin: TestClient) -> No
         admin.get("/api/control/logs?source=container:ollama").status_code == 404
     )  # sin controller
     assert admin.get("/api/control/logs?since=ayer").status_code == 422
+
+
+def test_log_text_search_covers_structured_fields(admin: TestClient) -> None:
+    # Los registros de acceso dicen «request»; la ruta y el estado van en campos estructurados.
+    admin.get("/api/control/thresholds")
+    found = admin.get("/api/control/logs?q=/api/control/thresholds&limit=50").json()["entries"]
+    assert found and all(e["fields"]["path"].startswith("/api/control/thresholds") for e in found)
 
 
 def test_rate_limit_applies_per_admin(

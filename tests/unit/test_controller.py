@@ -313,7 +313,8 @@ def recovery(tmp_path: Path) -> Any:
 
 def _post(port: int, body: str, origin: str | None = "http://127.0.0.1:8003") -> tuple[int, str]:
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
-    headers = {"Content-Type": "application/x-www-form-urlencoded"}
+    # El puerto de la prueba es efímero; el Host es el que vería el navegador en 127.0.0.1:8003.
+    headers = {"Content-Type": "application/x-www-form-urlencoded", "Host": "127.0.0.1:8003"}
     if origin:
         headers["Origin"] = origin
     connection.request("POST", "/startup", body=body, headers=headers)
@@ -324,7 +325,7 @@ def _post(port: int, body: str, origin: str | None = "http://127.0.0.1:8003") ->
 def test_recovery_page_shows_status_and_starts_only_with_token(recovery: Any) -> None:
     port, token, docker, lifecycle = recovery
     connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
-    connection.request("GET", "/")
+    connection.request("GET", "/", headers={"Host": "127.0.0.1:8003"})
     response = connection.getresponse()
     page = response.read().decode()
     assert response.status == 200 and "nexaro-backend" in page and "exited" in page
@@ -341,6 +342,17 @@ def test_recovery_page_shows_status_and_starts_only_with_token(recovery: Any) ->
     assert status == 200 and "Plataforma arrancada" in page
     assert [c[0] for c in docker.calls] == ["start", "start", "start"]
     assert all(c["state"] == "running" for c in docker.containers.values())
+
+
+def test_recovery_page_rejects_foreign_host_headers(recovery: Any) -> None:
+    # DNS rebinding: una web externa que apunte su dominio a 127.0.0.1 llega con su propio Host.
+    port, token, docker, _ = recovery
+    for method, path in (("GET", "/status.json"), ("GET", "/"), ("POST", "/startup")):
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        headers = {"Host": "evil.example:8003", "Origin": "http://127.0.0.1:8003"}
+        connection.request(method, path, body=f"token={token}", headers=headers)
+        assert connection.getresponse().status == 421, path
+    assert docker.calls == []
 
 
 def test_recovery_page_rate_limits_token_attempts(recovery: Any) -> None:

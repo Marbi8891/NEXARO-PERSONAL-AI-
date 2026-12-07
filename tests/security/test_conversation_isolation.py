@@ -409,6 +409,12 @@ def test_12e_no_route_exposes_agents_tasks_or_embeddings_without_a_scoped_test(a
         ("POST", "/api/admin/users/{user_id}/approve"),
         ("POST", "/api/admin/users/{user_id}/reject"),
         ("PATCH", "/api/admin/users/{user_id}/active"),
+        # Control Center (ADR-0052): recursos de la plataforma, no de un usuario; solo
+        # administradores (tests/integration/test_control_center.py, 401/403 en todas).
+        ("GET", "/api/control/services/{name}/events"),
+        ("PUT", "/api/control/thresholds/{key}"),
+        ("POST", "/api/control/alerts/{alert_id}/acknowledge"),
+        ("POST", "/api/control/backups/{name}/verify"),
         ("GET", "/api/obsidian/note/{note_path:path}"),
         # Integración v1.0 (PRs #8-#11). Aislamiento probado en tests/security/
         # test_v1_route_isolation.py y en test_custom_agents, test_org_agents, test_prompt_library

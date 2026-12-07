@@ -9,38 +9,26 @@ piden al controller.
 from __future__ import annotations
 
 import logging
-import re
 import threading
 from collections import deque
 from datetime import datetime, timezone
 from typing import Any
 
-from nexaro_core.observability.logs import redact, request_id_var
+from nexaro_core.observability.logs import redact, request_id_var, scrub
 
-# Secretos que podrían aparecer dentro del propio texto de un mensaje (no solo en claves).
-_SECRET_PATTERNS = [
-    (re.compile(r"(?i)\b(bearer)\s+[A-Za-z0-9._~+/=-]{8,}"), r"\1 [REDACTED]"),
-    (re.compile(r"\bnxr_[A-Za-z0-9_-]{6,}"), "nxr_[REDACTED]"),
-    (re.compile(r"\bsk-[A-Za-z0-9_-]{16,}"), "sk-[REDACTED]"),
-    (
-        re.compile(
-            r"(?i)\b(password|passwd|secret|token|api[_-]?key|authorization|cookie|session)"
-            r"(\"?\s*[:=]\s*\"?)[^\s\",;&]+"
-        ),
-        r"\1\2[REDACTED]",
-    ),
-]
+__all__ = ["LEVELS", "LogBuffer", "current", "install", "level_number", "scrub"]
+
 LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
-
-
-def scrub(text: str) -> str:
-    for pattern, replacement in _SECRET_PATTERNS:
-        text = pattern.sub(replacement, text)
-    return text
 
 
 def level_number(name: str) -> int:
     return logging.getLevelName(name.upper()) if name.upper() in LEVELS else 0
+
+
+def _haystack(entry: dict[str, Any]) -> str:
+    """Texto en el que busca el filtro: el mensaje y los campos (ruta, estado...) ya redactados."""
+    fields = entry.get("fields") or {}
+    return " ".join([entry["message"], *(f"{k}={v}" for k, v in fields.items())]).lower()
 
 
 class LogBuffer(logging.Handler):
@@ -97,7 +85,7 @@ class LogBuffer(logging.Handler):
                 continue
             if until and entry["ts"] > until:
                 continue
-            if needle and needle not in entry["message"].lower():
+            if needle and needle not in _haystack(entry):
                 continue
             result.append(entry)
             if len(result) >= limit:

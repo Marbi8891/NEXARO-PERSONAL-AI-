@@ -44,14 +44,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs
 
-from nexaro_api.control.logbuffer import scrub
-from products.agent_runtime.executor_client import (
-    MAX_REQUEST_BYTES,
-    PROTOCOL_VERSION,
-    ExecutorError,
-    recv_message,
-    send_message,
-)
+from nexaro_core.ipc import MAX_REQUEST_BYTES, PROTOCOL_VERSION, recv_message, send_message
+from nexaro_core.ipc import IpcError as ExecutorError
+from nexaro_core.observability.logs import scrub
 from products.control_center.docker_api import DockerClient, DockerError, cpu_memory, summarize
 
 log = logging.getLogger("nexaro.controller")
@@ -565,6 +560,13 @@ def recovery_handler(
 ) -> type[BaseHTTPRequestHandler]:
     attempts: list[float] = []
     lock = threading.Lock()
+    # Defensa frente a DNS rebinding: una web externa que resuelva su dominio a 127.0.0.1 llegaría
+    # con su propio Host. Solo se atienden los Host locales (los de los orígenes permitidos y el
+    # puerto interno, que usa el healthcheck).
+    hosts = {o.split("://", 1)[-1] for o in config.allowed_origins} | {
+        f"127.0.0.1:{config.port}",
+        f"localhost:{config.port}",
+    }
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "nexaro-controller"
@@ -603,7 +605,15 @@ def recovery_handler(
                 rows=rows, message=f"<p class='msg'>{message}</p>" if message else ""
             )
 
+        def _host_ok(self) -> bool:
+            if self.headers.get("Host") in hosts:
+                return True
+            self._send(421, "Host no permitido", "text/plain; charset=utf-8")
+            return False
+
         def do_GET(self) -> None:
+            if not self._host_ok():
+                return
             if self.path.split("?")[0] == "/status.json":
                 self._send(200, json.dumps(lifecycle.status()), "application/json")
             elif self.path.split("?")[0] == "/":
@@ -612,6 +622,8 @@ def recovery_handler(
                 self._send(404, "No encontrado", "text/plain; charset=utf-8")
 
         def do_POST(self) -> None:
+            if not self._host_ok():
+                return
             if self.path != "/startup":
                 self._send(404, "No encontrado", "text/plain; charset=utf-8")
                 return
