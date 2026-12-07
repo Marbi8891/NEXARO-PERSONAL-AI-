@@ -1,8 +1,13 @@
+import os
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
+
+# El bucle de supervisión del Control Center no corre en segundo plano en los tests: escribiría
+# en la base y llamaría al proveedor a destiempo. Sus tests lo ejecutan de forma explícita.
+os.environ.setdefault("CONTROL_SAMPLE_SECONDS", "0")
 from fastapi.testclient import TestClient
 
 from ai_gateway.schemas import CompletionRequest, CompletionResult
