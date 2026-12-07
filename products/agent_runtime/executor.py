@@ -158,6 +158,19 @@ def _landlock_enforced(config: ExecutorConfig) -> bool:
     return result.exit_code == 0
 
 
+def _holds_data(path: str) -> bool:
+    """True si ``path`` puede exponer datos: es un punto de montaje (volumen o bind) o tiene
+    contenido. La imagen crea ``/data`` vacío para el backend; eso no expone nada."""
+    if not os.path.lexists(path):
+        return False
+    if os.path.islink(path) or not os.path.isdir(path) or os.path.ismount(path):
+        return True
+    try:
+        return any(os.scandir(path))
+    except OSError:
+        return True  # sin poder mirar dentro, no se puede afirmar que esté vacío
+
+
 def attest(config: ExecutorConfig) -> Attestation:
     try:
         interfaces = set(os.listdir("/sys/class/net"))
@@ -168,7 +181,7 @@ def attest(config: ExecutorConfig) -> Attestation:
         "not_root": uid != 0,
         "uid_differs_from_backend": uid != config.peer_uid,
         "no_network": interfaces <= {"lo"},
-        "no_data_volume": not any(os.path.exists(p) for p in config.forbidden_paths),
+        "no_data_volume": not any(_holds_data(p) for p in config.forbidden_paths),
         "workspace_root_is_dir": config.workspace_root.is_dir()
         and not config.workspace_root.is_symlink(),
         "landlock_enforced": _landlock_enforced(config),
