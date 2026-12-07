@@ -57,6 +57,11 @@ services:
       CONTROLLER_SOCKET: "${CONTROLLER_SOCKET:-}"
       CONTROL_SAMPLE_SECONDS: "${CONTROL_SAMPLE_SECONDS:-60}"
       CONTROL_RETENTION_DAYS: "${CONTROL_RETENTION_DAYS:-7}"
+      # NEXARO Private Network (ADR-0053): estado de Tailscale que escribe el agente de Windows
+      # (scripts/remote_access.ps1 install-task). Sin agente, el panel dice «sin datos».
+      NETWORK_STATUS_PATH: "/network/status.json"
+      NETWORK_STALE_SECONDS: "${NETWORK_STALE_SECONDS:-180}"
+      NETWORK_KNOWN_DEVICES: "${NETWORK_KNOWN_DEVICES:-}"
       AI_MAX_INPUT_CHARS: "${AI_MAX_INPUT_CHARS:-32000}"
       AI_MAX_OUTPUT_TOKENS: "${AI_MAX_OUTPUT_TOKENS:-2048}"
       OBSIDIAN_REQUESTS_PER_MINUTE: "${OBSIDIAN_REQUESTS_PER_MINUTE:-60}"
@@ -93,6 +98,8 @@ services:
       - nexaro_workspaces:/workspaces
       - nexaro_executor:/run/nexaro-executor
       - nexaro_controller:/run/nexaro-controller
+      # Solo lectura: el backend lee el estado de la red privada, nunca lo escribe (ADR-0053).
+      - ${NEXARO_NETWORK_ROOT:-~/NEXARO-Network}:/network:ro
       # El frontend se sirve desde la imagen construida (Dockerfile: COPY frontend ./frontend).
       # Obsidian Vault: bind mount explicitly configured by the user, read-only.
       - ${OBSIDIAN_VAULT_HOST_PATH:-./obsidian-vault}:/knowledge/obsidian:ro

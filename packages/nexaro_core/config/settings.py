@@ -180,6 +180,21 @@ class Settings(BaseSettings):
     controller_action_timeout: int = Field(
         default=180, ge=10, le=900, alias="CONTROLLER_ACTION_TIMEOUT"
     )
+    # NEXARO Private Network (ADR-0053): instantánea de Tailscale que escribe el agente de Windows
+    # (scripts/remote_access.ps1 snapshot). Vacío: módulo desactivado.
+    network_status_path: str = Field(default="", alias="NETWORK_STATUS_PATH")
+    network_stale_seconds: int = Field(default=180, ge=30, le=86400, alias="NETWORK_STALE_SECONDS")
+    # Nombres de equipo (HostName de Tailscale) que reconoces; los demás se marcan. Vacío: ninguno.
+    network_known_devices: Annotated[frozenset[str], NoDecode] = Field(
+        default=frozenset(), alias="NETWORK_KNOWN_DEVICES"
+    )
+
+    @field_validator("network_known_devices", mode="before")
+    @classmethod
+    def _split_devices(cls, value: object) -> object:
+        if isinstance(value, str):
+            return frozenset(item.strip().lower() for item in value.split(",") if item.strip())
+        return value
 
     @field_validator("agent_workspace_root", mode="before")
     @classmethod
