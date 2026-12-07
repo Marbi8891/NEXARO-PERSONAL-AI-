@@ -244,11 +244,12 @@ def test_logs_are_redacted_filtered_and_exported_with_audit(
 ) -> None:
     log = logging.getLogger("nexaro.test.control")
     log.warning(
-        "conexión fallida password=hunter2 token: abc123 "
+        "marcador-cc-7f3 fallida password=hunter2 token: abc123 "
         "Bearer eyJhbGciOiJIUzI1NiJ9.x nxr_SECRETO1234"
     )
     log.info("mensaje informativo corriente")
-    body = admin.get("/api/control/logs?level=WARNING&q=conexión").json()
+    # El búfer es único por proceso: un marcador propio evita mezclar registros de otros tests.
+    body = admin.get("/api/control/logs?level=WARNING&q=marcador-cc-7f3").json()
     [entry] = body["entries"]
     for secret in ("hunter2", "abc123", "eyJhbGciOiJIUzI1NiJ9", "SECRETO1234"):
         assert secret not in entry["message"]
