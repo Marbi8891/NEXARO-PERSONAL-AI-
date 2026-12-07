@@ -542,3 +542,157 @@ def security(admin: Admin, ctx: Ctx, days: int = Query(14, ge=1, le=90)) -> dict
         "sessions": {"active": sessions["n"], "users": sessions["users"]},
         "controls": controls,
     }
+
+
+# --- Sistema (ciclo de vida vía controller) -------------------------------------------------
+
+DESTRUCTIVE = {"stop", "restart", "shutdown"}
+CONFIRM_WORD = "CONFIRMAR"
+
+
+class SystemAction(BaseModel):
+    action: Literal["start", "stop", "restart", "recover", "shutdown", "startup"]
+    service: str | None = Field(
+        default=None, max_length=100, pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
+    )
+    # Las acciones destructivas exigen escribir la palabra de confirmación: un clic no basta.
+    confirm: str | None = Field(default=None, max_length=20)
+
+
+def _controller_or_503(ctx: Ctx) -> None:
+    if not ctx.settings.controller_socket:
+        raise HTTPException(status_code=503, detail="Controller no configurado (perfil `control`)")
+
+
+@router.get("/system")
+async def system(admin: Admin, ctx: Ctx) -> dict[str, Any]:
+    if not ctx.settings.controller_socket:
+        return {"configured": False, "status": None, "journal": []}
+    try:
+        status = await asyncio.to_thread(services.controller_call, ctx, {"op": "status"}, 10)
+        journal = await asyncio.to_thread(
+            services.controller_call, ctx, {"op": "journal", "limit": 30}, 10
+        )
+    except executor_client.ExecutorError:
+        return {
+            "configured": True,
+            "status": None,
+            "journal": [],
+            "error": "El controller no responde",
+        }
+    return {
+        "configured": True,
+        "status": status,
+        "journal": journal.get("journal", []),
+        "destructive": sorted(DESTRUCTIVE),
+        "confirm_word": CONFIRM_WORD,
+    }
+
+
+@router.get("/system/stats")
+async def system_stats(admin: Admin, ctx: Ctx) -> dict[str, Any]:
+    _controller_or_503(ctx)
+    try:
+        response = await asyncio.to_thread(services.controller_call, ctx, {"op": "stats"}, 30)
+    except executor_client.ExecutorError:
+        raise HTTPException(status_code=503, detail="El controller no responde") from None
+    return {"stats": response.get("stats", [])}
+
+
+@router.post("/system/actions")
+async def system_action(
+    body: SystemAction, request: Request, admin: Admin, ctx: Ctx
+) -> dict[str, Any]:
+    """Arranca, para, reinicia o recupera servicios de la lista cerrada del controller.
+
+    - **Origen y confirmación.** Exige `Origin` válido y, en las acciones destructivas, la
+      palabra de confirmación.
+    - **Auditoría.** Se audita la petición ANTES de llamar al controller, porque parar o
+      reiniciar el backend corta esta misma petición; el resultado lo registra el diario del
+      controller. Si la respuesta llega, se audita también el resultado.
+    """
+    validate_origin(request, ctx)
+    _controller_or_503(ctx)
+    if body.action in DESTRUCTIVE and body.confirm != CONFIRM_WORD:
+        raise HTTPException(status_code=422, detail=f"Escribe {CONFIRM_WORD} para confirmar")
+    details = {"action": body.action, "service": body.service}
+    _audit(ctx, request, admin, "control.system.request", "success", details, body.service)
+    try:
+        response = await asyncio.to_thread(
+            services.controller_call,
+            ctx,
+            {
+                "op": "action",
+                "action": body.action,
+                "service": body.service,
+                "actor": admin["email"],
+            },
+            # shutdown/startup recorren varios servicios, cada uno con su timeout.
+            float(ctx.settings.controller_action_timeout) * 4 + 30,
+        )
+    except executor_client.ExecutorRejected as exc:
+        _audit(
+            ctx,
+            request,
+            admin,
+            "control.system.action",
+            "failure",
+            {**details, "error": exc.code},
+            body.service,
+        )
+        status = 409 if exc.code == "busy" else 422
+        detail = (
+            "Ya hay otra operación en curso" if exc.code == "busy" else f"Controller: {exc.code}"
+        )
+        raise HTTPException(status_code=status, detail=detail) from None
+    except executor_client.ExecutorError:
+        _audit(
+            ctx,
+            request,
+            admin,
+            "control.system.action",
+            "failure",
+            {**details, "error": "unavailable"},
+            body.service,
+        )
+        raise HTTPException(status_code=503, detail="El controller no responde") from None
+    outcome: dict[str, Any] = response["outcome"]
+    _audit(
+        ctx,
+        request,
+        admin,
+        "control.system.action",
+        "success" if outcome.get("ok") else "failure",
+        {**details, "ok": outcome.get("ok"), "partial": outcome.get("partial")},
+        body.service,
+    )
+    return {k: outcome.get(k) for k in ("action", "service", "ok", "partial", "results")}
+
+
+@router.post("/backups/{name}/verify")
+async def verify_backup(name: str, request: Request, admin: Admin, ctx: Ctx) -> dict[str, Any]:
+    validate_origin(request, ctx)
+    _controller_or_503(ctx)
+    if len(name) > 100:
+        raise HTTPException(status_code=422, detail="Nombre no válido")
+    try:
+        response = await asyncio.to_thread(
+            services.controller_call, ctx, {"op": "verify_backup", "name": name}, 120
+        )
+    except executor_client.ExecutorRejected as exc:
+        raise HTTPException(
+            status_code=404 if exc.code == "backup_not_found" else 422, detail=exc.code
+        ) from None
+    except executor_client.ExecutorError:
+        raise HTTPException(status_code=503, detail="El controller no responde") from None
+    verification: dict[str, Any] = response["verification"]
+    _audit(
+        ctx,
+        request,
+        admin,
+        "control.backup.verify",
+        "success" if verification["ok"] else "failure",
+        {"name": name, "ok": verification["ok"]},
+        name,
+    )
+    return verification
