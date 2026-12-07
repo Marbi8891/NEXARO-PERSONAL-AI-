@@ -588,3 +588,16 @@ td.actions .button { white-space: nowrap; }
 @media (max-width: 760px) {
   .capabilities-page .capability-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Workspace del proyecto (APEX M1-M3): archivos y ejecución aislada. */
+.workspace-files li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.workspace-entry { display: flex; flex: 1; min-width: 0; padding: .9rem .25rem; background: none; border: 0; font: inherit; color: var(--text); text-align: start; cursor: pointer; }
+.workspace-entry:hover strong { text-decoration: underline; }
+.workspace-path { font-size: var(--fs-sm); color: var(--muted); }
+.workspace-actions { display: flex; gap: var(--space-4); }
+.workspace-editor { font-family: var(--font-mono); font-size: var(--fs-sm); line-height: 1.6; tab-size: 4; }
+.workspace-output:empty { display: none; }
+.workspace-output { margin-top: var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
+.workspace-output .code-block { max-height: 24rem; overflow: auto; white-space: pre-wrap; }
+.workspace-stderr { color: var(--danger); }
+.error-text { color: var(--danger); }

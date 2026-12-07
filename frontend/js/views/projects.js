@@ -10,6 +10,7 @@ import { clear, h, shortDate } from "../dom.js";
 import { navigate } from "../router.js";
 import { rememberConversation, setChatProject } from "../state.js";
 import { ACCEPT, formatBytes, openInDatalab } from "./files.js";
+import { workspaceCard } from "./project-workspace.js";
 
 const MAX_INSTRUCTIONS = 8000;
 
@@ -250,7 +251,8 @@ export async function projectView({ container, params, shell }) {
             writing),
           h("section", { class: "card" },
             h("div", { class: "section-heading" }, h("h2", {}, "Archivos"), fileInput, h("label", { class: "text-link link-button", for: "project-files-input" }, "Subir archivos")),
-            filesList)),
+            filesList),
+          workspaceCard(project.id)),
         h("div", { class: "stack" }, contextCard,
           h("section", { class: "card" }, h("h2", {}, "Eliminar"), h("p", { class: "hint" }, "Las conversaciones se conservan, sin proyecto."), h("button", { class: "button danger", type: "button", onclick: () => remove(project) }, "Eliminar proyecto"))),
       ),

@@ -28,6 +28,33 @@ navegador --(sesión + Origin)--> backend (uid 10001, red, /data)
 Si cualquier comprobación falla, el ejecutor rechaza todas las ejecuciones. El caso más
 probable es que el kernel de Docker Desktop no ofrezca Landlock.
 
+## Interfaz
+
+Está en el detalle de cada proyecto, en la tarjeta «Workspace» (`frontend/js/views/project-workspace.js`).
+
+**Flujo de una ejecución.**
+
+1. **Diálogo.** Muestra el comando exacto que se va a ejecutar, por ejemplo `python3 ./src/main.py`.
+2. **Si se pulsa «Aprobar y ejecutar»:**
+   1. `POST /approvals` crea la aprobación para exactamente esa operación.
+   2. `POST /approvals/{id}/approve` la decide; exige sesión de navegador y `Origin` válido.
+   3. `POST /executions` la consume en el servidor.
+3. **Si se cancela,** no se crea ninguna aprobación.
+
+**Qué no puede hacer el navegador.** No puede saltarse ningún paso ni reutilizar una aprobación con otros parámetros: lo impide el servidor.
+
+**Cuándo no se ofrece «Ejecutar».** Si la ejecución está desactivada o la atestación no está verificada, la tarjeta lo explica y no muestra el botón.
+
+**Tests de extremo a extremo** (`tests/frontend/e2e.mjs`).
+
+- **Servidor de pruebas.** Si el kernel ofrece Landlock, arranca un ejecutor real.
+- **Qué cubre el test:**
+  - cancelar no crea aprobación;
+  - la ejecución muestra la salida;
+  - el archivo que crea el programa aparece;
+  - la aprobación queda `used` con los parámetros exactos.
+- **Sin Landlock,** comprueba el aviso de bloqueo.
+
 ## Atestación al arranque
 
 | Comprobación | Qué demuestra |

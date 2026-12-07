@@ -1,5 +1,15 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/agent-runtime-ui`
+
+### Añadido
+- **Tarjeta «Workspace» en el detalle de cada proyecto.**
+  - Crear el workspace; navegar por carpetas; crear, editar y borrar archivos.
+  - Ejecutar un `.py` o los tests (`python -m unittest`).
+  - Cada ejecución muestra la operación exacta y pide aprobarla en un diálogo. El navegador no envía ninguna bandera `approved`: crea la aprobación, la decide con tu sesión y el servidor la consume una sola vez.
+  - Muestra la salida (stdout y stderr), el código de salida y la duración, y avisa si se agotó el tiempo o la salida se recortó.
+  - Si la ejecución está desactivada o el ejecutor no ha verificado su aislamiento, lo dice y no ofrece ejecutar.
+
 ## [Sin publicar] — rama `feat/backup-agent-workspaces`
 
 ### Añadido

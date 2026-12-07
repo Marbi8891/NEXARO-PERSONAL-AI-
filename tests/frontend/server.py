@@ -157,12 +157,60 @@ async def fake_fetch_offer(url: str, **_: Any) -> Any:
     )
 
 
+def start_executor(workspace_root: Path, socket_path: Path) -> bool:
+    """Ejecutor real (APEX M3) en un hilo, si el kernel ofrece Landlock. Si no lo ofrece, la
+    ejecución queda desactivada y la interfaz debe explicarlo. Mismo protocolo y sandbox que el
+    servicio de compose."""
+    from products.agent_runtime.process import landlock_abi
+
+    if os.name != "posix" or landlock_abi() < 1:
+        return False
+    import threading
+
+    from products.agent_runtime.executor import Attestation, Executor, ExecutorConfig, bind
+    from tests.agent_sandbox import EXTRA_READ_ONLY, SEARCH_PATH
+
+    workspace_root.mkdir(parents=True, exist_ok=True)
+    config = ExecutorConfig(
+        workspace_root=workspace_root,
+        socket_path=socket_path,
+        peer_uid=os.getuid(),
+        search_path=SEARCH_PATH,
+        extra_read_only=EXTRA_READ_ONLY,
+    )
+    # En el contenedor la atestación es real. Aquí el proceso es el mismo usuario y tiene red, así
+    # que solo se toma la comprobación de Landlock (la que confina cada ejecución).
+    from products.agent_runtime.executor import _landlock_enforced
+
+    executor = Executor(config, Attestation({"landlock_enforced": _landlock_enforced(config)}))
+    server = bind(socket_path)
+
+    def loop() -> None:
+        while True:
+            conn, _ = server.accept()
+            with conn:
+                executor.serve_connection(conn)
+
+    threading.Thread(target=loop, daemon=True).start()
+    return True
+
+
 def main() -> None:
     repo = Path(os.environ["REPO"])
+    tmp = Path(tempfile.mkdtemp())
+    workspace_root = tmp / "agent-workspaces"
+    executor_socket = tmp / "executor.sock"
+    executing = os.environ.get("NEXARO_E2E_EXECUTOR", "1") == "1" and start_executor(
+        workspace_root, executor_socket
+    )
     settings = Settings(
-        database_path=Path(tempfile.mkdtemp()) / "e2e.db",
+        database_path=tmp / "e2e.db",
         frontend_path=repo / "frontend",
         allowed_origins=frozenset({ORIGIN}),
+        AGENT_WORKSPACE_ROOT=workspace_root,
+        AGENT_EXECUTION_ENABLED=executing,
+        AGENT_EXECUTOR_SOCKET=str(executor_socket),
+        AGENT_EXECUTION_TIMEOUT_SECONDS=20,
     )
     database = Database(settings.database_path)
     migrate(database)

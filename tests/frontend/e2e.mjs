@@ -38,7 +38,7 @@ function fill(sel, v) { $(sel).value = v; }
 function submit(form) { form.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })); }
 
 const results = [];
-const noLeaks = () => assert.ok(!/null|undefined/.test(document.body.textContent), "texto null/undefined visible en pantalla");
+const noLeaks = () => { const m = /.{0,80}(null|undefined).{0,40}/.exec(document.body.textContent); assert.ok(!m, `texto null/undefined visible en pantalla: ${m?.[0]}`); };
 const check = async (name, fn) => { await fn(); noLeaks(); results.push(name); console.log("ok -", name); };
 // Entrar en el chat esperando la vista NUEVA: el router sustituye la vista de forma asíncrona y,
 // mientras tanto, el selector de la vista anterior sigue en el DOM (falsos fallos intermitentes).
@@ -874,6 +874,64 @@ await check("redacción natural: propuesta con aviso de datos, cambios marcados,
   // Limpieza: el documento de prueba no debe alterar los pasos siguientes.
   const id = decodeURIComponent(location.hash.split("/")[2]);
   assert.equal((await fetch(`/api/writing/${encodeURIComponent(id)}`, { method: "DELETE" })).status, 204);
+});
+await check("workspace del proyecto: crear, editar, ejecutar con aprobación de la operación exacta y borrar", async () => {
+  const created = await (await fetch("/api/projects", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Proyecto con workspace" }) })).json();
+  location.hash = `#/projects/${encodeURIComponent(created.id)}`;
+  const button = (label) => [...document.querySelectorAll(".workspace-card button")].find((b) => b.textContent === label);
+  await until(() => button("Crear workspace"), "botón crear workspace");
+  button("Crear workspace").click();
+  await until(() => button("Nuevo archivo"), "workspace listo");
+  assert.ok(text().includes("El workspace está vacío"));
+
+  button("Nuevo archivo").click();
+  await until(() => $("#workspace-path"), "editor");
+  fill("#workspace-path", "src/hola.py");
+  fill("#workspace-content", "print('hola desde el workspace')\nopen('salida.txt', 'w').write('42')\n");
+  submit($("#workspace-path").closest("form"));
+  // Al guardar, la vista entra en la carpeta del archivo (src/), con la ruta en la miga de pan.
+  await until(() => $(".workspace-path")?.textContent.includes("src"), "carpeta src abierta");
+  const entry = () => [...document.querySelectorAll(".workspace-files li")].find((li) => li.textContent.includes("hola.py"));
+  await until(entry, "hola.py en la carpeta src");
+
+  const status = await (await fetch("/api/agent/execution")).json();
+  if (status.executor?.verified) {
+    // Cancelar no crea ninguna aprobación.
+    [...entry().querySelectorAll("button")].find((b) => b.textContent === "Ejecutar").click();
+    await until(() => document.querySelector("dialog[open]"), "diálogo de aprobación");
+    assert.ok(document.querySelector("dialog[open]").textContent.includes("python3 ./src/hola.py"), "el diálogo muestra la operación exacta");
+    [...document.querySelectorAll("dialog[open] button")].find((b) => b.textContent === "Cancelar").click();
+    await until(() => !document.querySelector("dialog"), "diálogo cerrado");
+    assert.equal((await (await fetch("/api/approvals?status=pending")).json()).approvals.length, 0);
+
+    [...entry().querySelectorAll("button")].find((b) => b.textContent === "Ejecutar").click();
+    await until(() => document.querySelector("dialog[open]"), "diálogo de aprobación");
+    [...document.querySelectorAll("dialog[open] button")].find((b) => b.textContent === "Aprobar y ejecutar").click();
+    await until(() => $(".workspace-output pre")?.textContent.includes("hola desde el workspace"), "salida del programa");
+    assert.match($(".workspace-output").textContent, /Código de salida 0, en \d+,\d s/);
+    // El programa corre con el directorio de trabajo en la raíz del workspace: salida.txt aparece allí.
+    [...document.querySelectorAll(".workspace-path button")].find((b) => b.textContent === "workspace").click();
+    await until(() => [...document.querySelectorAll(".workspace-files li")].some((li) => li.textContent.includes("salida.txt")), "archivo creado por la ejecución");
+    [...document.querySelectorAll(".workspace-files button")].find((b) => b.textContent === "src/").click();
+    await until(entry, "de vuelta en src/");
+    const used = (await (await fetch("/api/approvals?status=used")).json()).approvals;
+    assert.equal(used.length, 1, "una aprobación, consumida una vez");
+    assert.deepEqual(used[0].params, { path: "src/hola.py" });
+  } else {
+    assert.ok(text().includes("desactivada") || text().includes("no se ejecuta nada"), "la interfaz explica por qué no se puede ejecutar");
+    assert.ok(!button("Ejecutar tests"), "sin ejecutor no se ofrece ejecutar");
+  }
+
+  [...entry().querySelectorAll("button")].find((b) => b.textContent.includes("hola.py")).click();
+  await until(() => $("#workspace-content")?.value.includes("hola desde el workspace"), "contenido del archivo");
+  assert.ok($("#workspace-path").readOnly, "la ruta de un archivo existente no se edita");
+  button("Eliminar").click();
+  await until(() => document.querySelector("dialog[open]"), "confirmación de borrado");
+  [...document.querySelectorAll("dialog[open] button")].find((b) => b.textContent === "Eliminar").click();
+  await until(() => button("Nuevo archivo") && !entry(), "archivo eliminado");
+
+  // Limpieza: los pasos siguientes cuentan proyectos. El workspace se conserva (decisión del 2026-12-07).
+  await fetch(`/api/projects/${encodeURIComponent(created.id)}`, { method: "DELETE" });
 });
 await check("fábrica: encargo con proyecto, requisitos y desglose propuestos por IA, presupuesto y propuesta en Writing", async () => {
   const { api } = await import(pathToFileURL(`${REPO}/frontend/js/api.js`).href);
