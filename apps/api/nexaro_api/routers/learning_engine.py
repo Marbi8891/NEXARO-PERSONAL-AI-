@@ -1,7 +1,9 @@
 """API de feedback y administración de NEXARO Learning Engine."""
 from typing import Any
+
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
+
 from ai_gateway.learning import LearningStore
 from nexaro_api.deps import AdminUser, Ctx, CurrentUser, client_ip, validate_origin
 from nexaro_core.audit import record_event
@@ -16,7 +18,9 @@ class FeedbackRequest(BaseModel):
 
 
 @feedback_router.post("/feedback")
-def submit_feedback(body: FeedbackRequest, request: Request, user: CurrentUser, ctx: Ctx) -> dict[str, Any]:
+def submit_feedback(
+    body: FeedbackRequest, request: Request, user: CurrentUser, ctx: Ctx
+) -> dict[str, Any]:
     validate_origin(request, ctx)
     accepted = LearningStore(ctx.database).feedback(
         decision_id=body.decision_id, user_id=user["id"], rating=body.rating
@@ -32,7 +36,9 @@ def learning_status(admin: AdminUser, ctx: Ctx) -> dict[str, Any]:
 
 
 @admin_router.post("/train")
-def train_learning_policy(request: Request, admin: AdminUser, ctx: Ctx) -> dict[str, Any]:
+def train_learning_policy(
+    request: Request, admin: AdminUser, ctx: Ctx
+) -> dict[str, Any]:
     validate_origin(request, ctx)
     result = LearningStore(ctx.database).train()
     with ctx.database.connect() as db:
@@ -45,7 +51,9 @@ def train_learning_policy(request: Request, admin: AdminUser, ctx: Ctx) -> dict[
 
 
 @admin_router.post("/publish")
-def publish_learning_policy(request: Request, admin: AdminUser, ctx: Ctx) -> dict[str, Any]:
+def publish_learning_policy(
+    request: Request, admin: AdminUser, ctx: Ctx
+) -> dict[str, Any]:
     validate_origin(request, ctx)
     try:
         result = LearningStore(ctx.database).publish()
@@ -60,7 +68,9 @@ def publish_learning_policy(request: Request, admin: AdminUser, ctx: Ctx) -> dic
 
 
 @admin_router.post("/disable")
-def disable_learning_policy(request: Request, admin: AdminUser, ctx: Ctx) -> dict[str, Any]:
+def disable_learning_policy(
+    request: Request, admin: AdminUser, ctx: Ctx
+) -> dict[str, Any]:
     validate_origin(request, ctx)
     result = LearningStore(ctx.database).disable()
     with ctx.database.connect() as db:
@@ -69,3 +79,8 @@ def disable_learning_policy(request: Request, admin: AdminUser, ctx: Ctx) -> dic
             ip=client_ip(request), details={"version": result["version"]},
         )
     return result
+
+
+router = APIRouter()
+router.include_router(feedback_router)
+router.include_router(admin_router)
