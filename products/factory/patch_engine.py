@@ -757,6 +757,24 @@ def _fsync_directory(path: Path) -> None:
         return
 
 
+def _write_backup_file(path: Path, data: bytes, mode: int) -> None:
+    """Crea un backup sin seguir enlaces y conserva el modo original del archivo."""
+    descriptor = os.open(
+        path,
+        os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0),
+        0o600,
+    )
+    try:
+        view = memoryview(data)
+        while view:
+            written = os.write(descriptor, view)
+            view = view[written:]
+        os.fchmod(descriptor, mode)
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
 def _restore_backup(root: Path, workspace_relative: str, backup_dir: Path) -> None:
     if backup_dir.is_symlink() or backup_dir.parent.is_symlink() or not backup_dir.is_dir():
         raise PatchError("El directorio de recuperación no es seguro")
@@ -766,7 +784,8 @@ def _restore_backup(root: Path, workspace_relative: str, backup_dir: Path) -> No
     manifest_path = backup_dir / "manifest.json"
     if manifest_path.is_symlink() or not manifest_path.is_file():
         raise PatchError("No existe el manifiesto de recuperación del PatchSet")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest_data, _ = _read_regular_file(manifest_path, "manifest.json")
+    manifest = json.loads(manifest_data.decode("utf-8"))
     for entry in reversed(manifest):
         relative = _safe_relative_path(entry["path"])
         if entry["existed"]:
@@ -820,16 +839,18 @@ def apply_patch_set(
         raise
     if backup_root.is_symlink():
         raise PatchError("El directorio de copias no puede ser un enlace simbólico")
-    backup_root.mkdir(parents=True, exist_ok=True)
-    if backup_root.is_symlink():
-        raise PatchError("El directorio de copias no puede ser un enlace simbólico")
+    backup_root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if backup_root.is_symlink() or not backup_root.is_dir():
+        raise PatchError("El directorio de copias no es seguro")
+    os.chmod(backup_root, 0o700)
     backup_dir = backup_root / patch_id
     if backup_dir.is_symlink():
         raise PatchError("La copia de recuperación no puede ser un enlace simbólico")
     try:
         # No borrar una copia existente: otra petición podría estar preparándola
         # para el mismo PatchSet. Ante restos de una interrupción, fallar de forma segura.
-        backup_dir.mkdir(exist_ok=False)
+        backup_dir.mkdir(mode=0o700, exist_ok=False)
+        os.chmod(backup_dir, 0o700)
     except FileExistsError:
         raise PatchConflictError(
             "Ya existe una copia de recuperación para este PatchSet; requiere revisión"
@@ -851,21 +872,18 @@ def apply_patch_set(
             )
             if existed:
                 backup = backup_dir / "files" / Path(*relative.split("/"))
-                backup.parent.mkdir(parents=True, exist_ok=True)
+                backup.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                parent = backup.parent
+                while parent != backup_dir:
+                    os.chmod(parent, 0o700)
+                    parent = parent.parent
                 data, mode = _read_workspace_file_at(
                     root, workspace_record["relative_path"], relative
                 )
-                with backup.open("wb") as stream:
-                    stream.write(data)
-                    stream.flush()
-                    os.fsync(stream.fileno())
-                os.chmod(backup, mode)
+                _write_backup_file(backup, data, mode)
                 _fsync_directory(backup.parent)
         manifest_path = backup_dir / "manifest.json"
-        with manifest_path.open("w", encoding="utf-8") as stream:
-            stream.write(_canonical(manifest))
-            stream.flush()
-            os.fsync(stream.fileno())
+        _write_backup_file(manifest_path, _canonical(manifest).encode("utf-8"), 0o600)
         _fsync_directory(backup_dir)
         try:
             transition = db.execute(
