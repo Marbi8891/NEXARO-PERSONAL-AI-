@@ -173,4 +173,47 @@ def test_backup_never_overwrites_an_existing_copy(
 
 def test_platform_migration_sequence_includes_patch_engine() -> None:
     versions = [migration.version for migration in platform_migrations()]
-    assert versions == list(range(2, 27))
+    assert versions == list(range(2, 28))
+
+
+def test_workspace_project_id_is_immutable_except_project_delete(tmp_path: Path) -> None:
+    db_path = tmp_path / "workspace-project.db"
+    with closing(sqlite3.connect(db_path)) as db:
+        db.execute("PRAGMA foreign_keys = ON")
+        db.executescript(
+            """
+            CREATE TABLE users (id TEXT PRIMARY KEY);
+            CREATE TABLE projects (
+                id TEXT PRIMARY KEY,
+                owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE
+            );
+            CREATE TABLE factory_workspaces (
+                id TEXT PRIMARY KEY,
+                owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                project_id TEXT REFERENCES projects(id) ON DELETE SET NULL
+            );
+            INSERT INTO users (id) VALUES ('owner');
+            INSERT INTO projects (id, owner_user_id) VALUES ('project-a', 'owner');
+            INSERT INTO projects (id, owner_user_id) VALUES ('project-b', 'owner');
+            INSERT INTO factory_workspaces (id, owner_user_id, project_id)
+                VALUES ('workspace', 'owner', 'project-a');
+            """
+        )
+        migration = sql_migration(
+            27,
+            "factory_workspace_project_immutable",
+            Path(__file__).resolve().parents[2]
+            / "packages/nexaro_core/database/migrations/sqlite/0027_factory_workspace_project_immutable.sql",
+        )
+        migration.apply(db)
+        with pytest.raises(sqlite3.IntegrityError, match="project_id"):
+            db.execute("UPDATE factory_workspaces SET project_id = NULL WHERE id = 'workspace'")
+        with pytest.raises(sqlite3.IntegrityError, match="project_id"):
+            db.execute(
+                "UPDATE factory_workspaces SET project_id = 'project-b' WHERE id = 'workspace'"
+            )
+        db.execute("DELETE FROM projects WHERE id = 'project-a'")
+        row = db.execute(
+            "SELECT project_id FROM factory_workspaces WHERE id = 'workspace'"
+        ).fetchone()
+        assert row[0] is None
