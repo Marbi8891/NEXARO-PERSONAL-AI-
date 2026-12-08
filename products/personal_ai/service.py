@@ -12,9 +12,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from ai_gateway.errors import PolicyError, ProviderError, describe_error
+from ai_gateway.learning import LearningStore
 from ai_gateway.model_catalog import ModelInventory
 from ai_gateway.model_catalog import describe as describe_profile
-from ai_gateway.learning import LearningStore
 from ai_gateway.providers.base import ChatProvider
 from ai_gateway.router import (
     DISCARD_REASONS,
