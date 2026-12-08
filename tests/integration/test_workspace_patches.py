@@ -242,12 +242,14 @@ def test_apply_failure_restores_every_file(
     )
     original_replace = os.replace
     failed = False
+
     def fail_patch_write(source: Any, destination: Any) -> None:
         nonlocal failed
         if Path(source).name.startswith(".nexaro-patch-") and not failed:
             failed = True
             raise OSError("simulated disk failure")
         original_replace(source, destination)
+
     monkeypatch.setattr(patch_engine.os, "replace", fail_patch_write)
     applied = ana.post(
         f"{BASE}/{workspace['id']}/patches/{patch['id']}/apply",
@@ -302,14 +304,16 @@ def test_database_keeps_patch_content_immutable_and_requires_approval(
         f"{BASE}/{workspace['id']}/patches",
         json={
             "summary": "Añadir archivo",
-            "operations": [{
-                "operation": "add",
-                "path": "main.py",
-                "content": content,
-                "content_sha256": sha(content),
-                "base_sha256": None,
-                "reason": "Prueba de invariantes",
-            }],
+            "operations": [
+                {
+                    "operation": "add",
+                    "path": "main.py",
+                    "content": content,
+                    "content_sha256": sha(content),
+                    "base_sha256": None,
+                    "reason": "Prueba de invariantes",
+                }
+            ],
         },
         headers=HEADERS,
     )
@@ -354,14 +358,16 @@ def test_workspace_broker_rejects_symlink_parent_directories(logged_in: Any, set
         f"{BASE}/{workspace['id']}/patches",
         json={
             "summary": "No debe atravesar directorios enlazados",
-            "operations": [{
-                "operation": "add",
-                "path": "linked-dir/should-not-exist.py",
-                "content": content,
-                "content_sha256": sha(content),
-                "base_sha256": None,
-                "reason": "Prueba de enlace en directorio padre",
-            }],
+            "operations": [
+                {
+                    "operation": "add",
+                    "path": "linked-dir/should-not-exist.py",
+                    "content": content,
+                    "content_sha256": sha(content),
+                    "base_sha256": None,
+                    "reason": "Prueba de enlace en directorio padre",
+                }
+            ],
         },
         headers=HEADERS,
     )
@@ -570,9 +576,7 @@ def test_rollback_does_not_delete_a_concurrent_external_add(
     (backup_dir / "files").mkdir(parents=True)
     expected = "patch = True\\n"
     (backup_dir / "manifest.json").write_text(
-        '[{"path":"race.py","existed":false,"created_sha256":"'
-        + sha(expected)
-        + '"}]',
+        '[{"path":"race.py","existed":false,"created_sha256":"' + sha(expected) + '"}]',
         encoding="utf-8",
     )
 
