@@ -812,7 +812,7 @@ def test_main_database_with_migration_7_upgrades_to_latest_keeping_agents(tmp_pa
             "INSERT INTO messages (conversation_id, role, content, agent)"
             " VALUES ('c1', 'assistant', 'hola', 'tutor')"
         )
-    assert run_migrations(database, migrations) == list(range(8, 27))
+    assert run_migrations(database, migrations) == list(range(8, 28))
     assert run_migrations(database, migrations) == []
     with database.connect() as db:
         row = db.execute(
