@@ -1,4 +1,4 @@
-# ADR-0053: NEXARO IAM — identidad, MFA y sesiones dentro del núcleo existente
+# ADR-0056: NEXARO IAM — identidad, MFA y sesiones dentro del núcleo existente
 
 - **Estado:** Aceptada por el usuario (2026-12-08, «hazlo» sobre las opciones recomendadas).
 - **Fecha:** 2026-12-08
@@ -109,6 +109,7 @@ mismo punto de control. Es la opción más simple que cubre los riesgos reales d
 - **Claves de API y dispositivos IDE** no pasan por MFA: son credenciales de larga duración por
   diseño (ADR-0009). Riesgo aceptado y documentado.
 - **El limitador de intentos** sigue en memoria (ADR-0003): se reinicia con el proceso.
-- **Numeración:** la migración `0024_iam` choca con `0024_control_center` y con las ramas IDE. La
-  que se fusione en segundo lugar se renumera (cambiar el nombre del archivo y su línea en
-  `platform_migrations`).
+- **Numeración:** la migración `0024_iam` coincide con `0024_control_center` (PR #141),
+  `0024_api_key_integration` (PR #144) y las ramas IDE. La que se fusione después se renumera
+  (nombre del archivo y su línea en `platform_migrations`). Las ADR 0052-0055 ya están tomadas
+  por PR abiertas (#141-#144); por eso esta es la 0056.

@@ -70,7 +70,7 @@ registrarlas de nuevo, así que conviene tener TOTP o códigos de recuperación 
 
 ## Google Sign-In
 
-**Aplazado** (ADR-0053). Cuando se implemente harán falta `GOOGLE_CLIENT_ID`,
+**Aplazado** (ADR-0056). Cuando se implemente harán falta `GOOGLE_CLIENT_ID`,
 `GOOGLE_CLIENT_SECRET` y `GOOGLE_REDIRECT_URI`. La redirect URI tiene que ser
 `https://<thinkpad>.<tailnet>.ts.net/api/auth/google/callback` o `http://localhost:8001/...`
 (Google admite `localhost` por HTTP en desarrollo). Los pasos en Google Cloud Console están en

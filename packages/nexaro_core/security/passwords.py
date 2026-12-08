@@ -1,4 +1,4 @@
-"""Hash de contraseñas (ADR-0053).
+"""Hash de contraseñas (ADR-0056).
 
 - Hashes nuevos: Argon2id con los parámetros mínimos de OWASP (m=19 MiB, t=2, p=1).
 - Hashes heredados: scrypt con los parámetros fijos anteriores. Se siguen verificando y se
@@ -30,7 +30,7 @@ _HASHER = PasswordHasher(
     salt_len=16,
 )
 
-# Formato heredado (anterior a ADR-0053). Solo se verifica; nunca se genera en producción.
+# Formato heredado (anterior a ADR-0056). Solo se verifica; nunca se genera en producción.
 SCRYPT_N = 2**14
 SCRYPT_R = 8
 SCRYPT_P = 1

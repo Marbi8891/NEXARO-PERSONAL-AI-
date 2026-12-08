@@ -1,7 +1,7 @@
 # NEXARO IAM — Modelo de amenazas (STRIDE)
 
 Alcance: autenticación, sesiones, MFA, passkeys, recuperación y administración de cuentas
-(ADR-0053). Despliegue de referencia: un backend en Docker publicado solo en `127.0.0.1`,
+(ADR-0056). Despliegue de referencia: un backend en Docker publicado solo en `127.0.0.1`,
 opcionalmente detrás de Tailscale Serve (HTTPS, solo dispositivos de la tailnet).
 
 ## Activos

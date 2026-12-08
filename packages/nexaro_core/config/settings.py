@@ -199,7 +199,7 @@ class Settings(BaseSettings):
     # datos). Solo lo lee el panel de operaciones.
     backup_status_path: Path | None = Field(default=None, alias="BACKUP_STATUS_PATH")
 
-    # --- NEXARO IAM (ADR-0053) -------------------------------------------------------------
+    # --- NEXARO IAM (ADR-0056) -------------------------------------------------------------
     # Inactividad máxima de una sesión (la duración absoluta sigue siendo session_max_age_seconds).
     iam_session_idle_timeout: int = Field(
         default=8 * 60 * 60, ge=300, le=7 * 24 * 60 * 60, alias="IAM_SESSION_IDLE_TIMEOUT"

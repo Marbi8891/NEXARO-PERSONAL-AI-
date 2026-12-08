@@ -59,7 +59,7 @@ def acquire_generation(ctx: AppContext, key: str, *, rate_limit: bool = True) ->
 
 
 def get_session_info(request: Request, ctx: Ctx) -> SessionInfo:
-    """Sesión vigente, sea cual sea su nivel de autenticación (ADR-0053).
+    """Sesión vigente, sea cual sea su nivel de autenticación (ADR-0056).
 
     Solo la usan directamente las rutas que deben funcionar ANTES de completar el MFA (verificar
     el segundo factor, darlo de alta, cerrar sesión). El resto usa `CurrentUser`."""

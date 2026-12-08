@@ -74,7 +74,7 @@ services:
       # activa COOKIE_SECURE=true en .env. El puerto sigue publicado solo en 127.0.0.1.
       ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-http://127.0.0.1:8001,http://localhost:8001}"
       COOKIE_SECURE: "${COOKIE_SECURE:-false}"
-      # NEXARO IAM (ADR-0053, docs/iam/CONFIGURATION.md). Valores por defecto = los de Settings.
+      # NEXARO IAM (ADR-0056, docs/iam/CONFIGURATION.md). Valores por defecto = los de Settings.
       # Sin IAM_TOTP_ENCRYPTION_KEY (fuera de producción) la clave se crea en /data/iam-totp.key:
       # inclúyela en tus copias o los secretos TOTP no se podrán descifrar al restaurar.
       IAM_SESSION_IDLE_TIMEOUT: "${IAM_SESSION_IDLE_TIMEOUT:-28800}"

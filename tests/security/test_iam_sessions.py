@@ -1,4 +1,4 @@
-"""IAM fase 1 (ADR-0053): rehash, sesiones con dispositivo, inactividad, revocación y reauth."""
+"""IAM fase 1 (ADR-0056): rehash, sesiones con dispositivo, inactividad, revocación y reauth."""
 
 from collections.abc import Callable
 from datetime import datetime, timedelta, timezone

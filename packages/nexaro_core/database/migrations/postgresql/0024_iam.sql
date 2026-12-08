@@ -1,4 +1,4 @@
--- NEXARO IAM (ADR-0053). Par de sqlite/0024_iam.sql.
+-- NEXARO IAM (ADR-0056). Par de sqlite/0024_iam.sql.
 ALTER TABLE sessions ADD COLUMN aal smallint NOT NULL DEFAULT 1 CHECK (aal IN (1, 2));
 ALTER TABLE sessions ADD COLUMN auth_method text NOT NULL DEFAULT 'password'
     CHECK (auth_method IN ('password', 'passkey'));

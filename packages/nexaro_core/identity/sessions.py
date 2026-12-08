@@ -1,4 +1,4 @@
-"""Sesiones de IAM (ADR-0053): nivel de autenticación, inactividad, rotación y dispositivos.
+"""Sesiones de IAM (ADR-0056): nivel de autenticación, inactividad, rotación y dispositivos.
 
 El token de sesión sigue siendo opaco y solo se guarda su SHA-256 (ADR-0003). Aquí se añade:
 

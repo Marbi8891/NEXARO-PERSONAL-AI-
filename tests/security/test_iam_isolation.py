@@ -1,4 +1,4 @@
-"""Aislamiento de IAM entre usuarios (ADR-0053): nadie ve ni toca sesiones ajenas."""
+"""Aislamiento de IAM entre usuarios (ADR-0056): nadie ve ni toca sesiones ajenas."""
 
 from collections.abc import Callable
 

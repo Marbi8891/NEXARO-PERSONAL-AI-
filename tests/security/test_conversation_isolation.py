@@ -476,7 +476,7 @@ def test_12e_no_route_exposes_agents_tasks_or_embeddings_without_a_scoped_test(a
         ("POST", "/api/career/applications/{application_id}/match"),
         ("PATCH", "/api/career/profile/items/{item_id}"),
         ("DELETE", "/api/career/profile/items/{item_id}"),
-        # IAM (ADR-0053): aislamiento en tests/security/test_iam_isolation.py.
+        # IAM (ADR-0056): aislamiento en tests/security/test_iam_isolation.py.
         ("DELETE", "/api/auth/sessions/{session_id}"),
     }
     routes = list(_flatten_routes(app.routes))

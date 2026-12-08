@@ -1,4 +1,4 @@
-"""Hash Argon2id, compatibilidad con scrypt heredado y política de contraseñas (ADR-0053)."""
+"""Hash Argon2id, compatibilidad con scrypt heredado y política de contraseñas (ADR-0056)."""
 
 import pytest
 

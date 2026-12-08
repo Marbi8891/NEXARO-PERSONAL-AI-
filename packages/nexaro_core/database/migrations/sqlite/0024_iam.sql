@@ -1,4 +1,4 @@
--- NEXARO IAM (ADR-0053): sesiones con nivel de autenticación, MFA (TOTP, códigos de
+-- NEXARO IAM (ADR-0056): sesiones con nivel de autenticación, MFA (TOTP, códigos de
 -- recuperación, passkeys) y recuperación de contraseña. Ver postgresql/0024_iam.sql.
 -- Solo se añaden columnas y tablas: nada existente se modifica ni se borra.
 -- Secretos: el TOTP se guarda cifrado (AES-256-GCM); códigos y tokens, solo su SHA-256.

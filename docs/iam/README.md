@@ -1,12 +1,12 @@
 # NEXARO IAM
 
-Identidad, autenticación, MFA y sesiones de NEXARO (ADR-0053). Vive en `nexaro_core.identity`
+Identidad, autenticación, MFA y sesiones de NEXARO (ADR-0056). Vive en `nexaro_core.identity`
 (dominio) y en `apps/api/nexaro_api/routers/auth.py` y `admin.py` (HTTP). No es un servicio
 aparte: hay una sola tabla `users` y una sola tabla `sessions`.
 
 - [Configuración](CONFIGURATION.md)
 - [Modelo de amenazas](THREAT_MODEL.md)
-- [ADR-0053](../decisions/0053-nexaro-iam.md)
+- [ADR-0056](../decisions/0056-nexaro-iam.md)
 
 ## Estado por fase
 

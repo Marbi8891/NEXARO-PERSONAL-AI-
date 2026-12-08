@@ -1,4 +1,4 @@
-"""Política de contraseñas (ADR-0053, OWASP ASVS V2.1 / NIST SP 800-63B).
+"""Política de contraseñas (ADR-0056, OWASP ASVS V2.1 / NIST SP 800-63B).
 
 - Mínimo 12 caracteres y máximo 1024 (frases largas y gestores de contraseñas).
 - Cualquier carácter imprimible, incluidos espacios y Unicode; sin reglas de composición.

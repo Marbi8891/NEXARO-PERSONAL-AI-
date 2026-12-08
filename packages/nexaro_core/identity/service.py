@@ -300,7 +300,7 @@ def authenticate(db: sqlite3.Connection, email: str, password: str) -> sqlite3.R
     if user is None or not password_ok:
         return None
     if needs_rehash(user["password_hash"]):
-        # Hash heredado (scrypt) o parámetros antiguos: se reescribe con los actuales (ADR-0053).
+        # Hash heredado (scrypt) o parámetros antiguos: se reescribe con los actuales (ADR-0056).
         db.execute(
             "UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(password), user["id"])
         )
