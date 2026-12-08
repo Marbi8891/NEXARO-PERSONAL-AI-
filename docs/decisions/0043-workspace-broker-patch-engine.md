@@ -37,7 +37,7 @@ Los hashes base se comparan al crear la propuesta y otra vez al aplicar. Si el a
 
 El SHA-256 canónico cubre propietario, workspace, tarea, resumen, rutas, operaciones, hashes base y contenido. El usuario debe aprobar ese hash exacto. La aprobación caduca y no se puede reutilizar para un contenido distinto.
 
-La migración 0027 añade restricciones en SQLite y PostgreSQL, incluyendo una clave de ruta canónica y un bloqueo transaccional para registrar workspaces sin solapamientos, además de:
+La migración 0025 añade restricciones en SQLite y PostgreSQL, incluyendo una clave de ruta canónica y un bloqueo transaccional para registrar workspaces sin solapamientos, además de:
 - mantener inmutables el contenido, el hash, la identidad y la fecha de creación del PatchSet;
 - permitir únicamente las transiciones de estado previstas;
 - exigir hash y fecha de aprobación para pasar a approved;
