@@ -184,6 +184,7 @@ export function createShell({ user }) {
       window.removeEventListener("experiences-changed", renderPinned);
       menu.destroy();
       bell.destroy();
+      history.destroy();
       clear(app);
     },
   };
