@@ -3,6 +3,7 @@ import { brand } from "../components/brand.js";
 import { field } from "../components/form.js";
 import { h } from "../dom.js";
 import { navigate } from "../router.js";
+import { getPasskey, passkeyErrorMessage, passkeysSupported } from "../webauthn.js";
 import { getNotice, rememberConversation, setMfa, setNotice, setUser } from "../state.js";
 
 export function loginView({ container }) {
@@ -32,6 +33,24 @@ export function loginView({ container }) {
     }
   }
 
+  // Acceso sin contraseña con passkey (resistente al phishing, ADR-0056).
+  async function withPasskey() {
+    error.textContent = "";
+    try {
+      const { challenge_id: challengeId, options } = await api.passkeyAuthOptions();
+      const credential = await getPasskey(options);
+      const data = await api.passkeyAuthenticate(challengeId, credential);
+      rememberConversation(null);
+      setUser(data.user);
+      setMfa("ok");
+      navigate("/chat");
+    } catch (failure) {
+      // ApiError trae `status`; los errores del navegador (cancelar, dominio) no.
+      error.textContent = "status" in failure ? failure.message : passkeyErrorMessage(failure);
+    }
+  }
+  const passkeyButton = passkeysSupported() ? h("button", { class: "button secondary", type: "button", onclick: withPasskey }, "Entrar con passkey") : null;
+
   container.append(
     h(
       "main",
@@ -46,6 +65,7 @@ export function loginView({ container }) {
         password.element,
         error,
         submit,
+        passkeyButton,
         h("p", { class: "auth-alt" }, "¿Sin cuenta? ", h("a", { href: "#/register" }, "Solicitar acceso")),
       ),
     ),
