@@ -1093,14 +1093,19 @@ await check("NEXARO CODE: abre el workspace aislado de un proyecto y muestra el 
     model: null,
     document_organization_id: null,
   });
-  await api.provisionProjectWorkspace(project.id);
-  location.hash = "#/code";
-  await until(() => $(".code-page"), "vista NEXARO CODE");
-  await until(() => text().includes("NEXARO CODE E2E") && text().includes("Esta carpeta está vacía."), "workspace y explorador");
-  assert.ok($(".code-source"), "se muestra el panel de contenido");
-  assert.match($(".code-mode-pill").textContent, /Solo lectura/);
-  assert.ok(!document.querySelector(".code-source[contenteditable=true]"), "no permite editar sin Patch Engine");
-  await api.deleteProject(project.id);
+  try {
+    await api.provisionProjectWorkspace(project.id);
+    location.hash = "#/code";
+    await until(() => $(".code-page") && $(".code-project-select"), "vista NEXARO CODE");
+    $(".code-project-select").value = project.id;
+    $(".code-project-select").dispatchEvent(new window.Event("change"));
+    await until(() => text().includes("NEXARO CODE E2E") && text().includes("Esta carpeta está vacía."), "workspace y explorador");
+    assert.ok($(".code-source"), "se muestra el panel de contenido");
+    assert.match($(".code-mode-pill").textContent, /Solo lectura/);
+    assert.ok(!document.querySelector(".code-source[contenteditable=true]"), "no permite editar sin Patch Engine");
+  } finally {
+    await api.deleteProject(project.id);
+  }
 });
 await check("sesión caducada (cookie borrada) devuelve a login con aviso", async () => {
   globalThis.fetch = async () => new Response(JSON.stringify({ detail: "No autenticado" }), { status: 401 });
