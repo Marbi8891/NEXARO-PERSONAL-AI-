@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from ai_gateway.router import Task as RouterTask
 from nexaro_core.api_keys import DEFAULT_SCOPES
