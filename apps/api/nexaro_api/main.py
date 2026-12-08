@@ -42,6 +42,7 @@ from nexaro_api.routers import (
     reasoning,
     security,
     writing,
+    workspaces,
 )
 from nexaro_core.config import Settings, get_settings
 from nexaro_core.database import Database
@@ -264,6 +265,7 @@ def create_app(
         reasoning,
         security,
         factory,
+        workspaces,
         career,
         capabilities,
     ):
