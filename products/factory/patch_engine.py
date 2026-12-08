@@ -3,6 +3,7 @@
 Los agentes solo proponen PatchSets. Este módulo valida rutas y hashes, registra la aprobación
 ligada al hash exacto, crea una copia de recuperación y aplica escrituras atómicas.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -204,9 +205,7 @@ def _read_workspace_file_at(
     parent_fd, name = _open_workspace_parent(root, workspace_relative, relative)
     try:
         try:
-            descriptor = os.open(
-                name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=parent_fd
-            )
+            descriptor = os.open(name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=parent_fd)
         except FileNotFoundError:
             raise PatchConflictError(f"El archivo ha desaparecido: {relative}") from None
         except OSError as error:
@@ -252,12 +251,15 @@ def _workspace_file_exists_at(root: Path, workspace_relative: str, relative: str
 
 
 def _write_workspace_file_at(
-    root: Path, workspace_relative: str, relative: str, data: bytes, mode: int,
-    *, exclusive: bool = False,
+    root: Path,
+    workspace_relative: str,
+    relative: str,
+    data: bytes,
+    mode: int,
+    *,
+    exclusive: bool = False,
 ) -> None:
-    parent_fd, name = _open_workspace_parent(
-        root, workspace_relative, relative, create=True
-    )
+    parent_fd, name = _open_workspace_parent(root, workspace_relative, relative, create=True)
     temporary = f".nexaro-patch-{uuid.uuid4().hex}.tmp"
     descriptor = -1
     try:
@@ -278,7 +280,10 @@ def _write_workspace_file_at(
         if exclusive:
             try:
                 os.link(
-                    temporary, name, src_dir_fd=parent_fd, dst_dir_fd=parent_fd,
+                    temporary,
+                    name,
+                    src_dir_fd=parent_fd,
+                    dst_dir_fd=parent_fd,
                     follow_symlinks=False,
                 )
             except FileExistsError:
@@ -363,9 +368,8 @@ def _safe_relative_path(value: Any) -> str:
             raise PatchError("Los workflows y acciones CI están protegidos")
         if lower in BLOCKED_COMPONENTS or lower.startswith(".env"):
             raise PatchError("La ruta apunta a un archivo o directorio protegido")
-        if (
-            lower in BLOCKED_FILES
-            or lower.startswith(("dockerfile.", "compose.", "docker-compose.", "requirements-"))
+        if lower in BLOCKED_FILES or lower.startswith(
+            ("dockerfile.", "compose.", "docker-compose.", "requirements-")
         ):
             raise PatchError("La ruta apunta a configuración protegida o credenciales")
         if lower.startswith(("id_rsa.", "id_ed25519.")):
@@ -438,9 +442,7 @@ def create_workspace(
         path = _workspace_path(root, relative)
         path.mkdir(parents=False, exist_ok=False)
         created_directory = True
-    registered_paths = db.execute(
-        "SELECT relative_path FROM factory_workspaces"
-    ).fetchall()
+    registered_paths = db.execute("SELECT relative_path FROM factory_workspaces").fetchall()
     if any(_workspace_paths_overlap(relative, row["relative_path"]) for row in registered_paths):
         if created_directory:
             path.rmdir()
@@ -487,7 +489,6 @@ def list_workspaces(db: sqlite3.Connection, user_id: str) -> list[dict[str, Any]
     return [dict(row) for row in rows]
 
 
-
 def list_workspace_files(
     db: sqlite3.Connection,
     user_id: str,
@@ -502,10 +503,7 @@ def list_workspace_files(
     try:
         names = sorted(os.listdir(directory_fd), key=str.casefold)
         for name in names:
-            if (
-                name.casefold() in BLOCKED_COMPONENTS
-                or name.casefold().startswith(".env")
-            ):
+            if name.casefold() in BLOCKED_COMPONENTS or name.casefold().startswith(".env"):
                 continue
             relative = f"{directory_relative}/{name}" if directory_relative else name
             try:
@@ -552,9 +550,7 @@ def _prepare_operations(
     for item in operations:
         if not isinstance(item, dict):
             raise PatchError("Operación de PatchSet no válida")
-        allowed_fields = {
-            "operation", "path", "content", "content_sha256", "base_sha256", "reason"
-        }
+        allowed_fields = {"operation", "path", "content", "content_sha256", "base_sha256", "reason"}
         if set(item) - allowed_fields:
             raise PatchError("La operación contiene campos no permitidos")
         operation = item.get("operation")
@@ -763,11 +759,7 @@ def _fsync_directory(path: Path) -> None:
 
 
 def _restore_backup(root: Path, workspace_relative: str, backup_dir: Path) -> None:
-    if (
-        backup_dir.is_symlink()
-        or backup_dir.parent.is_symlink()
-        or not backup_dir.is_dir()
-    ):
+    if backup_dir.is_symlink() or backup_dir.parent.is_symlink() or not backup_dir.is_dir():
         raise PatchError("El directorio de recuperación no es seguro")
     files_root = backup_dir / "files"
     if files_root.is_symlink() or not files_root.is_dir():
@@ -917,7 +909,11 @@ def apply_patch_set(
                     continue
                 encoded = operation["content"].encode("utf-8")
                 _write_workspace_file_at(
-                    root, workspace_record["relative_path"], relative, encoded, mode,
+                    root,
+                    workspace_record["relative_path"],
+                    relative,
+                    encoded,
+                    mode,
                     exclusive=operation["operation"] == "add",
                 )
                 written, _ = _read_workspace_file_at(
@@ -956,9 +952,7 @@ def apply_patch_set(
     return get_patch_set(db, user_id, workspace_id, patch_id)
 
 
-def recover_incomplete_patches(
-    db: sqlite3.Connection, root: Path, backup_root: Path
-) -> int:
+def recover_incomplete_patches(db: sqlite3.Connection, root: Path, backup_root: Path) -> int:
     if backup_root.is_symlink():
         raise PatchError("El directorio de copias no puede ser un enlace simbólico")
     rows = db.execute(
