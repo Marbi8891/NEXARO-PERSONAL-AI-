@@ -9,12 +9,7 @@ from ai_gateway.breaker import CircuitBreaker
 
 
 def _load_shared_cases() -> list[dict[str, Any]]:
-    fixture_path = (
-        Path(__file__).resolve().parents[2]
-        / "contracts"
-        / "fixtures"
-        / "breaker-cases.json"
-    )
+    fixture_path = Path(__file__).resolve().parents[2] / "contracts" / "fixtures" / "breaker-cases.json"
     payload = json.loads(fixture_path.read_text(encoding="utf-8"))
     return payload["cases"]
 
@@ -52,6 +47,4 @@ def test_python_breaker_matches_shared_rust_fixture() -> None:
                 raise AssertionError(f"Unknown fixture operation: {operation}")
 
             if "expected" in action:
-                assert actual == action["expected"], (
-                    f"{case['name']} action {index} ({operation})"
-                )
+                assert actual == action["expected"], f"{case['name']} action {index} ({operation})"
