@@ -745,7 +745,6 @@ def approve_patch_set(
     return get_patch_set(db, user_id, workspace_id, patch_id)
 
 
-
 def _fsync_directory(path: Path) -> None:
     try:
         descriptor = os.open(path, os.O_RDONLY)
