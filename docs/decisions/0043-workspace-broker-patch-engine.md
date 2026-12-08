@@ -75,11 +75,12 @@ directorio aislado y no crean dos copias del proyecto. Los workspaces sin proyec
 ruta UUID generada por el servidor.
 
 En la rama de integración sobre el `main` actual, las migraciones Patch Engine ocupan las
-versiones 24–26, después de `0023_agent_approvals`. No se importan las migraciones antiguas
+versiones 24–27, después de `0023_agent_approvals`. No se importan las migraciones antiguas
 0023–0025 de Code Validation y pairing de escritorio: esas ramas no forman parte de `main` y
 tienen numeración incompatible con la línea actual. La migración 24 crea workspaces y PatchSets;
 la 25 añade las restricciones de inmutabilidad y rutas no solapadas; la 26 serializa las
-aplicaciones por workspace.
+aplicaciones por workspace; la 27 impide reasignar manualmente `project_id` y solo permite su
+desvinculación cuando se elimina el proyecto.
 
 El Patch Engine no hereda las autorizaciones de ejecución. Aplicar un PatchSet modifica archivos,
 pero no ejecuta código. Las operaciones de ejecución siguen bajo Agent Runtime y requieren su
