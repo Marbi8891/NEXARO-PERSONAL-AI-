@@ -4,6 +4,7 @@ Dos usuarios independientes (USER_A, USER_B), cada uno con su conversación. Tod
 sobre lo de B tiene que fallar exactamente igual que sobre algo que no existe, sin efectos.
 """
 
+import hashlib
 import json
 import sqlite3
 from collections.abc import Callable, Iterator
@@ -466,6 +467,14 @@ def test_12e_no_route_exposes_agents_tasks_or_embeddings_without_a_scoped_test(a
         ("POST", "/api/factory/engagements/{engagement_id}/requirements/suggest"),
         ("POST", "/api/factory/engagements/{engagement_id}/work-items/suggest"),
         ("POST", "/api/factory/engagements/{engagement_id}/proposal"),
+        # Workspaces y Patch Engine (ADR-0043): aislamiento entre propietarios probado abajo.
+        ("GET", "/api/workspaces/{workspace_id}"),
+        ("GET", "/api/workspaces/{workspace_id}/files"),
+        ("GET", "/api/workspaces/{workspace_id}/files/content"),
+        ("POST", "/api/workspaces/{workspace_id}/patches"),
+        ("GET", "/api/workspaces/{workspace_id}/patches/{patch_id}"),
+        ("POST", "/api/workspaces/{workspace_id}/patches/{patch_id}/approve"),
+        ("POST", "/api/workspaces/{workspace_id}/patches/{patch_id}/apply"),
         # Career Assistant (ADR-0037): aislamiento en tests/security/test_career_isolation.py.
         ("GET", "/api/career/applications/{application_id}"),
         ("PATCH", "/api/career/applications/{application_id}"),
@@ -528,7 +537,7 @@ def test_legacy_orphans_survive_the_migration_untouched_and_invisible(
             "INSERT INTO messages (conversation_id, role, content) VALUES ('huerfana', 'user', ?)",
             ("dato antiguo",),
         )
-    assert run_migrations(database, migrations) == list(range(8, 24))
+    assert run_migrations(database, migrations) == list(range(8, 27))
     with database.connect() as db:
         assert db.execute("SELECT user_id FROM conversations").fetchall()[0]["user_id"] is None
         assert db.execute("SELECT COUNT(*) AS n FROM messages").fetchone()["n"] == 1
@@ -704,6 +713,63 @@ def test_api_and_web_conversations_do_not_mix_even_for_blocked_turns(
     assert api.get(f"/api/v1/conversations/{api_conv}", headers=bearer).status_code == 200
 
 
+def test_workspace_routes_hide_foreign_workspaces_and_patchsets(
+    logged_in: Factory,
+) -> None:
+    ana = logged_in("workspace-isolation-a@example.com")
+    bob = logged_in("workspace-isolation-b@example.com")
+    created = ana.post(
+        "/api/workspaces", json={"name": "Privado de Ana"}, headers=HEADERS
+    )
+    assert created.status_code == 201, created.text
+    workspace_id = created.json()["id"]
+
+    content = "private_value = 1\\n"
+    digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
+    proposal = {
+        "summary": "Archivo privado",
+        "operations": [
+            {
+                "operation": "add",
+                "path": "private.py",
+                "content": content,
+                "content_sha256": digest,
+                "base_sha256": None,
+                "reason": "Prueba de aislamiento",
+            }
+        ],
+    }
+    proposed = ana.post(
+        f"/api/workspaces/{workspace_id}/patches", json=proposal, headers=HEADERS
+    )
+    assert proposed.status_code == 201, proposed.text
+    patch_id = proposed.json()["id"]
+    patch_hash = proposed.json()["patch_hash"]
+
+    foreign_responses = [
+        bob.get(f"/api/workspaces/{workspace_id}"),
+        bob.get(f"/api/workspaces/{workspace_id}/files"),
+        bob.get(
+            f"/api/workspaces/{workspace_id}/files/content",
+            params={"path": "private.py"},
+        ),
+        bob.post(f"/api/workspaces/{workspace_id}/patches", json=proposal, headers=HEADERS),
+        bob.get(f"/api/workspaces/{workspace_id}/patches/{patch_id}"),
+        bob.post(
+            f"/api/workspaces/{workspace_id}/patches/{patch_id}/approve",
+            json={"patch_hash": patch_hash},
+            headers=HEADERS,
+        ),
+        bob.post(
+            f"/api/workspaces/{workspace_id}/patches/{patch_id}/apply",
+            json={"patch_hash": patch_hash},
+            headers=HEADERS,
+        ),
+    ]
+    assert [response.status_code for response in foreign_responses] == [404] * 7
+    assert all("private_value" not in response.text for response in foreign_responses)
+
+
 # ---- Numeración de migraciones: 7 = message_agent, 8 = conversation_ownership ---------------
 
 
@@ -724,6 +790,9 @@ def test_migration_numbering_keeps_message_agent_as_7_and_ownership_as_13() -> N
     assert names[21] == "career"
     assert names[22] == "career_verification"
     assert names[23] == "agent_approvals"
+    assert names[24] == "factory_patch_engine"
+    assert names[25] == "factory_patch_guards"
+    assert names[26] == "factory_patch_serialization"
     assert [m.version for m in migrations] == list(range(1, len(migrations) + 1))
     for engine in ("sqlite", "postgresql"):
         folder = ROOT / "packages/nexaro_core/database/migrations" / engine
@@ -746,7 +815,7 @@ def test_main_database_with_migration_7_upgrades_to_13_keeping_agents(tmp_path: 
             "INSERT INTO messages (conversation_id, role, content, agent)"
             " VALUES ('c1', 'assistant', 'hola', 'tutor')"
         )
-    assert run_migrations(database, migrations) == list(range(8, 24))
+    assert run_migrations(database, migrations) == list(range(8, 27))
     assert run_migrations(database, migrations) == []
     with database.connect() as db:
         row = db.execute(
@@ -756,7 +825,12 @@ def test_main_database_with_migration_7_upgrades_to_13_keeping_agents(tmp_path: 
             r["name"] for r in db.execute("SELECT name FROM schema_migrations ORDER BY version")
         ]
     assert (row["content"], row["agent"]) == ("hola", "tutor")
-    assert names[6] == "message_agent" and names[-1] == "agent_approvals"
+    assert names[6] == "message_agent" and names[22] == "agent_approvals"
+    assert names[-3:] == [
+        "factory_patch_engine",
+        "factory_patch_guards",
+        "factory_patch_serialization",
+    ]
 
 
 def test_database_from_the_old_security_branch_is_rejected_not_reinterpreted(
