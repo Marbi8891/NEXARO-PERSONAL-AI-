@@ -18,6 +18,8 @@ PREFIX_LENGTH = len(KEY_PREFIX) + 6  # lo mostrado en el listado: «nxr_» + 6 c
 MAX_ACTIVE_KEYS = 25
 SCOPES = ("chat:write", "conversations:read")
 DEFAULT_SCOPES = ("chat:write",)
+# Integraciones a las que se puede atribuir una clave (ADR-0055). None: clave normal.
+INTEGRATIONS = (None, "pld")
 LAST_USED_GRANULARITY_SECONDS = 60  # evita convertir cada lectura en una escritura
 _NOW = "strftime('%Y-%m-%d %H:%M:%S', 'now')"
 
@@ -36,6 +38,7 @@ class ApiKeyIdentity:
     organization_id: str
     user_id: str
     scopes: frozenset[str] = frozenset()
+    integration: str | None = None  # 'pld': clave de Python Learning Dashboard (ADR-0055)
 
     def allows(self, scope: str) -> bool:
         return scope in self.scopes
@@ -52,12 +55,19 @@ def create_api_key(
     created_by: str,
     expires_in_days: int | None = None,
     scopes: tuple[str, ...] | list[str] | None = None,
+    integration: str | None = None,
 ) -> dict[str, Any]:
-    """Crea una clave. Debe llamarse dentro de una transacción de escritura."""
+    """Crea una clave. Debe llamarse dentro de una transacción de escritura. `integration`
+    ('pld' o None) atribuye su uso a una integración (ADR-0055)."""
+    if integration not in INTEGRATIONS:
+        raise ApiKeyError(f"Integración desconocida: {integration}")
     chosen = sorted(set(scopes or DEFAULT_SCOPES))
     unknown = [s for s in chosen if s not in SCOPES]
     if unknown:
         raise ApiKeyError(f"Permiso desconocido: {unknown[0]}")
+    if integration is not None and chosen != ["chat:write"]:
+        # Mínimo privilegio: PLD solo pregunta a Milo; no lee conversaciones (no hay ninguna)
+        raise ApiKeyError("Una clave de integración solo puede tener el permiso chat:write")
     active = db.execute(
         f"""
         SELECT COUNT(*) AS total FROM api_keys
@@ -74,8 +84,9 @@ def create_api_key(
     db.execute(
         """
         INSERT INTO api_keys
-            (id, organization_id, name, prefix, key_hash, created_by, scopes, expires_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?,
+            (id, organization_id, name, prefix, key_hash, created_by, scopes, integration,
+             expires_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?,
                 CASE WHEN ? IS NULL THEN NULL ELSE strftime('%Y-%m-%d %H:%M:%S', 'now', ?) END)
         """,
         (
@@ -86,6 +97,7 @@ def create_api_key(
             _hash(secret),
             created_by,
             ",".join(chosen),
+            integration,
             expires_in_days,
             f"+{expires_in_days} days",
         ),
@@ -106,6 +118,7 @@ def _public(row: sqlite3.Row) -> dict[str, Any]:
         "expires_at": row["expires_at"],
         "last_used_at": row["last_used_at"],
         "revoked_at": row["revoked_at"],
+        "integration": row["integration"],
     }
 
 
@@ -149,7 +162,7 @@ def authenticate_api_key(db: sqlite3.Connection, secret: str) -> ApiKeyIdentity 
         return None
     row = db.execute(
         f"""
-        SELECT k.id, k.organization_id, k.created_by, k.scopes
+        SELECT k.id, k.organization_id, k.created_by, k.scopes, k.integration
         FROM api_keys k
         JOIN organizations o ON o.id = k.organization_id AND o.status = 'active'
         JOIN users u ON u.id = k.created_by AND u.is_active = 1 AND u.approval_status = 'approved'
@@ -171,5 +184,9 @@ def authenticate_api_key(db: sqlite3.Connection, secret: str) -> ApiKeyIdentity 
         (row["id"], f"-{LAST_USED_GRANULARITY_SECONDS} seconds"),
     )
     return ApiKeyIdentity(
-        row["id"], row["organization_id"], row["created_by"], frozenset(row["scopes"].split(","))
+        row["id"],
+        row["organization_id"],
+        row["created_by"],
+        frozenset(row["scopes"].split(",")),
+        row["integration"],
     )

@@ -106,6 +106,9 @@ def platform_migrations() -> list[Migration]:
         sql_migration(
             23, "agent_approvals", MIGRATIONS_DIR / "sqlite" / "0023_agent_approvals.sql"
         ),
+        sql_migration(
+            24, "api_key_integration", MIGRATIONS_DIR / "sqlite" / "0024_api_key_integration.sql"
+        ),
     ]
 
 

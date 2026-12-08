@@ -140,7 +140,7 @@ Todo es del usuario de la sesión: lo ajeno responde 404. La IA solo propone; la
 | Método | Ruta | Acceso | Notas |
 |---|---|---|---|
 | GET | `/organizations/{id}/api-keys` | `api_keys:manage` | sin secreto ni hash; incluye `status` (`active`, `expired`, `revoked`) |
-| POST | `/organizations/{id}/api-keys` | `api_keys:manage` | `{name, expires_in_days?, scopes?}` (1–365; `scopes` entre `chat:write` y `conversations:read`, por defecto `chat:write`). La respuesta incluye `secret`: **única vez que se muestra**. 409 con 25 claves activas |
+| POST | `/organizations/{id}/api-keys` | `api_keys:manage` | `{name, expires_in_days?, scopes?, integration?}` (1–365; `scopes` entre `chat:write` y `conversations:read`, por defecto `chat:write`; `integration: "pld"` marca la clave de Python Learning Dashboard y solo admite `chat:write`, ADR-0055). La respuesta incluye `secret`: **única vez que se muestra**. 409 con 25 claves activas |
 | DELETE | `/organizations/{id}/api-keys/{key_id}` | `api_keys:manage` | 204; revocación lógica e idempotente; 404 si la clave no es de esa organización |
 | GET | `/organizations/{id}/usage?days=30` | `usage:read` | `days` 1–90. Por clave: peticiones, errores, tokens y coste. Solo cuenta lo que pasó por una clave |
 | POST | `/v1/chat` | clave con `chat:write` | mismo cuerpo que `/chat` más `store` (por defecto `true`). Pasa por NEXARO SENTINEL (422 si bloquea). Respuesta uniforme (ADR-0054): `{request_id, conversation_id, answer, agent, model, routing, latency_ms, usage {input_tokens, output_tokens}}`; `request_id` repite `X-Request-ID` si el cliente lo envía. Con `store=false` no queda la conversación en NEXARO (`conversation_id: null`; 422 si se envía `conversation_id`); no cambia el registro de uso por clave. Las conversaciones guardadas quedan marcadas con la organización de la clave. Contrato con Python Learning Dashboard: `contracts/fixtures/pld-service-chat-v1.json` |
@@ -208,6 +208,8 @@ Bajo `/organizations/{id}/prompts`. `prompts:read` (todos los roles) y `prompts:
 | POST | `/admin/users/{id}/approve` · `/reject` | admin | |
 | PATCH | `/admin/users/{id}/active` | admin | no sobre uno mismo; protege al último admin |
 | PATCH | `/admin/settings/registration` | admin | abre/cierra el registro público |
+| GET | `/admin/integrations/pld?days=7` | admin | integración con Python Learning Dashboard (ADR-0055): `enabled`, `connection` (`no_key`, `idle`, `ok`, `failing`), `keys` (sin secreto), `totals` (peticiones, correctas, fallos, rechazos, `error_rate`, latencia media/máxima, tokens, `last_ok_at`, `last_error_at`, `prompts_blocked`), `models`, `failures` por motivo, `daily`. `days` 1–90. Sin texto de conversaciones |
+| PATCH | `/admin/integrations/pld` | admin + `Origin` | `{enabled}`. Desactivada, `/api/v1/chat` responde 503 a las claves de PLD (las demás no cambian). Queda en auditoría |
 | GET | `/admin/audit` | admin | filtro `action`, `limit` |
 | GET | `/admin/security?days=14` | admin | `days` 1–90. Resumen derivado de la auditoría: totales (accesos fallidos y correctos, denegaciones, bloqueos), serie diaria sin huecos, 5 IP con más fallos, incidencias por tipo y las 10 últimas. Sin correos, seudónimos ni `details` |
 | GET | `/admin/models` | admin | rutas del gateway: `provider`, `model`, `cloud`, `healthy`, `circuit` (`closed`/`open`/`half_open`), `consecutive_failures`, `installed_models` (Ollama: nombre, tamaño, parámetros, cuantización; `null` si no responde) y `model_installed` |

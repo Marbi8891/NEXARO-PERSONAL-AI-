@@ -18,6 +18,12 @@ const SCOPE_CHOICES = [
   ["chat:write,conversations:read", "Chat y lectura de conversaciones"],
   ["conversations:read", "Solo lectura de conversaciones"],
 ];
+// ADR-0055: una clave puede pertenecer a una integración; su uso sale en Administración.
+const INTEGRATION_CHOICES = [
+  ["", "Uso general"],
+  ["pld", "Python Learning Dashboard (Milo)"],
+];
+const INTEGRATION_LABEL = Object.fromEntries(INTEGRATION_CHOICES.filter(([value]) => value));
 const canManage = (org) => org.role === "owner" || org.role === "admin";
 
 export async function developerView({ container, shell }) {
@@ -60,6 +66,7 @@ export async function developerView({ container, shell }) {
       const name = field({ id: "key-name", label: "Nombre de la clave", required: true, maxlength: "80", hint: "Para reconocerla: «CI», «Producción»..." });
       const expiry = field({ id: "key-expiry", label: "Caduca", options: EXPIRY, value: "" });
       const scopes = field({ id: "key-scopes", label: "Permisos", options: SCOPE_CHOICES, value: SCOPE_CHOICES[0][0], hint: "Qué puede hacer la clave en /api/v1." });
+      const integration = field({ id: "key-integration", label: "Uso", options: INTEGRATION_CHOICES, value: "", hint: "Python Learning Dashboard: solo «Solo chat»; su uso aparece en Administración › Integraciones." });
       const form = h(
         "form",
         {
@@ -68,7 +75,7 @@ export async function developerView({ container, shell }) {
             event.preventDefault();
             try {
               const days = expiry.input.value ? Number(expiry.input.value) : null;
-              const created = await api.createApiKey(org.id, name.input.value.trim(), days, scopes.input.value.split(","));
+              const created = await api.createApiKey(org.id, name.input.value.trim(), days, scopes.input.value.split(","), integration.input.value || null);
               await reload();
               clear(content.querySelector("[data-secret]")).append(revealSecret(created));
               content.querySelector("[data-secret] input")?.focus();
@@ -79,6 +86,7 @@ export async function developerView({ container, shell }) {
         },
         name.element,
         scopes.element,
+        integration.element,
         expiry.element,
         h("button", { class: "button", type: "submit" }, "Crear clave"),
       );
@@ -92,6 +100,7 @@ export async function developerView({ container, shell }) {
           { key: "name", label: "Nombre" },
           { key: "prefix", label: "Clave", className: "mono", render: (k) => h("code", {}, `${k.prefix}…`) },
           { key: "scopes", label: "Permisos", value: (k) => k.scopes.map((s) => SCOPE_LABEL[s] ?? s).join(", ") },
+          { key: "integration", label: "Uso", value: (k) => (k.integration ? INTEGRATION_LABEL[k.integration] ?? k.integration : "General") },
           { key: "status", label: "Estado", value: (k) => STATUS[k.status][1], render: (k) => h("span", { class: `badge ${STATUS[k.status][0]}` }, STATUS[k.status][1]) },
           { key: "created_at", label: "Creada", value: (k) => formatDate(k.created_at) },
           { key: "last_used_at", label: "Último uso", value: (k) => (k.last_used_at ? formatDate(k.last_used_at) : "Nunca") },

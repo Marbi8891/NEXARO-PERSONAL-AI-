@@ -309,6 +309,19 @@ await check("uso del modelo se muestra", async () => {
   [...document.querySelectorAll("[role=tab]")].find((b) => b.textContent.startsWith("Uso")).click();
   await until(() => text().includes("Coste del mes"), "usage");
 });
+await check("integraciones: estado de PLD e interruptor con confirmación (ADR-0055)", async () => {
+  const button = (label) => [...document.querySelectorAll("#admin-panel button")].find((b) => b.textContent === label);
+  [...document.querySelectorAll("[role=tab]")].find((b) => b.textContent === "Integraciones").click();
+  await until(() => text().includes("Python Learning Dashboard") && button("Desactivar integración"), "panel de PLD");
+  assert.ok(text().includes("Sin clave"), "sin clave de PLD no se inventa una conexión");
+  assert.ok(text().includes("Ninguna clave de PLD"));
+  button("Desactivar integración").click();
+  await until(() => document.querySelector("dialog[open]"), "confirmación");
+  [...document.querySelectorAll("dialog[open] button")].find((b) => b.textContent === "Desactivar").click();
+  await until(() => button("Activar integración") && text().includes("Desactivada"), "desactivada");
+  button("Activar integración").click(); // activar no pide confirmación
+  await until(() => button("Desactivar integración") && text().includes("Sin clave") && !text().includes("Desactivada"), "activada de nuevo");
+});
 await check("modelos: instalar con progreso, errores claros y desinstalar (no el configurado)", async () => {
   const tab = () => [...document.querySelectorAll("[role=tab]")].find((b) => b.textContent === "Modelos");
   const confirm = async (label) => {
