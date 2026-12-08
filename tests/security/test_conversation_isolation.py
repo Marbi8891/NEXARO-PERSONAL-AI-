@@ -718,9 +718,7 @@ def test_workspace_routes_hide_foreign_workspaces_and_patchsets(
 ) -> None:
     ana = logged_in("workspace-isolation-a@example.com")
     bob = logged_in("workspace-isolation-b@example.com")
-    created = ana.post(
-        "/api/workspaces", json={"name": "Privado de Ana"}, headers=HEADERS
-    )
+    created = ana.post("/api/workspaces", json={"name": "Privado de Ana"}, headers=HEADERS)
     assert created.status_code == 201, created.text
     workspace_id = created.json()["id"]
 
@@ -739,9 +737,7 @@ def test_workspace_routes_hide_foreign_workspaces_and_patchsets(
             }
         ],
     }
-    proposed = ana.post(
-        f"/api/workspaces/{workspace_id}/patches", json=proposal, headers=HEADERS
-    )
+    proposed = ana.post(f"/api/workspaces/{workspace_id}/patches", json=proposal, headers=HEADERS)
     assert proposed.status_code == 201, proposed.text
     patch_id = proposed.json()["id"]
     patch_hash = proposed.json()["patch_hash"]
