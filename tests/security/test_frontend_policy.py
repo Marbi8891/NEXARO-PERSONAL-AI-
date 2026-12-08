@@ -124,7 +124,7 @@ def test_code_workbench_uses_supervised_patch_engine_contract() -> None:
     assert 'base_agent: "developer"' in code
     assert "tools: []" in code
     assert "agent: agentId" in code
-    assert 'agent: "developer"' not in code
+    assert '\n        agent: "developer",' not in code
     assert 'model: "router"' in code
     assert "api.chatStream(message, miloConversationId" in code
     assert "currentFile.content.slice(0, 18000)" in code
