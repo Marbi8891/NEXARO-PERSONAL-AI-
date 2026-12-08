@@ -41,8 +41,8 @@ from nexaro_api.routers import (
     prompts,
     reasoning,
     security,
-    writing,
     workspaces,
+    writing,
 )
 from nexaro_core.config import Settings, get_settings
 from nexaro_core.database import Database
