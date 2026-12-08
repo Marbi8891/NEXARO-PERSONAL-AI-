@@ -107,6 +107,17 @@ def platform_migrations() -> list[Migration]:
             23, "agent_approvals", MIGRATIONS_DIR / "sqlite" / "0023_agent_approvals.sql"
         ),
         sql_migration(24, "control_center", MIGRATIONS_DIR / "sqlite" / "0024_control_center.sql"),
+        sql_migration(
+            25, "factory_patch_engine", MIGRATIONS_DIR / "sqlite" / "0025_factory_patch_engine.sql"
+        ),
+        sql_migration(
+            26, "factory_patch_guards", MIGRATIONS_DIR / "sqlite" / "0026_factory_patch_guards.sql"
+        ),
+        sql_migration(
+            27,
+            "factory_patch_serialization",
+            MIGRATIONS_DIR / "sqlite" / "0027_factory_patch_serialization.sql",
+        ),
     ]
 
 
