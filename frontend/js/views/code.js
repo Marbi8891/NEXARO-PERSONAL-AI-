@@ -135,9 +135,9 @@ export async function codeView({ container, shell }) {
     miloSend.disabled = true;
     miloOutput.textContent = "";
     const fileContext = currentFile
-      ? `\\n\\nArchivo abierto: ${currentFile.path}\\nContenido UTF-8:\\n\\`\\`\\`\\n${currentFile.content.slice(0, 18000)}\\n\\`\\`\\``
+      ? `\n\nArchivo abierto: ${currentFile.path}\nContenido UTF-8:\n\`\`\`\n${currentFile.content.slice(0, 18000)}\n\`\`\``
       : "No hay ningún archivo abierto.";
-    const message = `Actúa como Milo, asistente de desarrollo de NEXARO CODE. Ayúdame con esta petición: ${question}\\n\\nProyecto: ${selectedProject.name}\\n${fileContext}\\n\\nAnaliza el contexto y explica los cambios recomendados. No afirmes que has modificado archivos ni que has ejecutado código. Devuelve los cambios como propuesta revisable.`;
+    const message = `Actúa como Milo, asistente de desarrollo de NEXARO CODE. Ayúdame con esta petición: ${question}\n\nProyecto: ${selectedProject.name}\n${fileContext}\n\nAnaliza el contexto y explica los cambios recomendados. No afirmes que has modificado archivos ni que has ejecutado código. Devuelve los cambios como propuesta revisable.`;
     try {
       await api.chatStream(message, miloConversationId, {
         agent: "developer",
@@ -146,7 +146,7 @@ export async function codeView({ container, shell }) {
         onEvent: (event) => {
           if (event.event === "start") miloConversationId = event.conversation_id;
           if (event.event === "token") miloOutput.textContent += event.content || "";
-          if (event.event === "error") miloOutput.textContent += `\\n\\nError: ${event.message || "No se pudo completar la respuesta."}`;
+          if (event.event === "error") miloOutput.textContent += `\n\nError: ${event.message || "No se pudo completar la respuesta."}`;
         },
       });
       if (!miloOutput.textContent.trim()) miloOutput.textContent = "Milo no ha devuelto contenido.";
@@ -157,7 +157,6 @@ export async function codeView({ container, shell }) {
       miloSend.disabled = false;
     }
   }
-
   async function proposeChanges() {
     if (!workspaceId || !currentFile || !editorInput || editorInput.value === currentFile.content) return;
     proposeButton.disabled = true;
