@@ -145,7 +145,8 @@ export async function codeView({ container, shell }) {
   function redactSensitive(value) {
     return value
       .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[CLAVE PRIVADA OMITIDA]")
-      .replace(/(^|\n)(\s*(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret)\s*[:=]\s*)[^\r\n]+/gi, "$1$2[VALOR OMITIDO]");
+      .replace(/(^|\n)(\s*(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret)\s*[:=]\s*)[^\r\n]+/gi, "$1$2[VALOR OMITIDO]")
+      .replace(/((?:["\x27]?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret)["\x27]?)\s*:\s*["\x27]?)[^"\x27,;\r\n]+/gi, "$1[VALOR OMITIDO]");
   }
 
   async function askMilo() {
@@ -270,7 +271,7 @@ export async function codeView({ container, shell }) {
       const assistant = h("section", { class: "code-assistant" },
         h("div", { class: "code-assistant-heading" },
           h("strong", {}, "Asistente de código · Milo"),
-          h("span", { class: "muted" }, "La respuesta requiere revisión manual"),
+          h("span", { class: "muted" }, "Revisa secretos antes de enviar; la redacción automática es parcial"),
         ),
         assistantPrompt,
         h("div", { class: "code-assistant-actions" }, assistantButton, assistantUseButton),
