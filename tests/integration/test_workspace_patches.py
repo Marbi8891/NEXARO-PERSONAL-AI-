@@ -580,7 +580,9 @@ def test_workspace_rejects_client_selected_filesystem_path(logged_in: Any) -> No
 
 def test_patch_engine_broker_reuses_project_agent_workspace(logged_in: Any) -> None:
     ana = logged_in("patch-project-workspace@example.com")
-    project_response = ana.post("/api/projects", json={"name": "Proyecto compartido"}, headers=HEADERS)
+    project_response = ana.post(
+        "/api/projects", json={"name": "Proyecto compartido"}, headers=HEADERS
+    )
     assert project_response.status_code == 201, project_response.text
     project = project_response.json()
 
