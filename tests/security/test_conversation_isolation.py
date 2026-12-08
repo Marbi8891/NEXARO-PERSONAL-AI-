@@ -537,7 +537,7 @@ def test_legacy_orphans_survive_the_migration_untouched_and_invisible(
             "INSERT INTO messages (conversation_id, role, content) VALUES ('huerfana', 'user', ?)",
             ("dato antiguo",),
         )
-    assert run_migrations(database, migrations) == list(range(8, 27))
+    assert run_migrations(database, migrations) == list(range(8, 28))
     with database.connect() as db:
         assert db.execute("SELECT user_id FROM conversations").fetchall()[0]["user_id"] is None
         assert db.execute("SELECT COUNT(*) AS n FROM messages").fetchone()["n"] == 1
@@ -789,6 +789,7 @@ def test_migration_numbering_keeps_message_agent_as_7_and_ownership_as_13() -> N
     assert names[24] == "factory_patch_engine"
     assert names[25] == "factory_patch_guards"
     assert names[26] == "factory_patch_serialization"
+    assert names[27] == "factory_workspace_project_immutable"
     assert [m.version for m in migrations] == list(range(1, len(migrations) + 1))
     for engine in ("sqlite", "postgresql"):
         folder = ROOT / "packages/nexaro_core/database/migrations" / engine
@@ -822,10 +823,11 @@ def test_main_database_with_migration_7_upgrades_to_13_keeping_agents(tmp_path: 
         ]
     assert (row["content"], row["agent"]) == ("hola", "tutor")
     assert names[6] == "message_agent" and names[22] == "agent_approvals"
-    assert names[-3:] == [
+    assert names[-4:] == [
         "factory_patch_engine",
         "factory_patch_guards",
         "factory_patch_serialization",
+        "factory_workspace_project_immutable",
     ]
 
 
