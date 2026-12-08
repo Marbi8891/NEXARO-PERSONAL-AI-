@@ -213,7 +213,19 @@ export const api = {
   chatStream,
   pullModel,
 
-  // NEXARO CODE: lectura de workspaces aislados por proyecto. Sin escritura directa.
+  // NEXARO CODE: Workspace Broker y Patch Engine supervisado.
+  workspaces: () => request("/api/workspaces"),
+  createWorkspace: (name, projectId) => request("/api/workspaces", {
+    method: "POST", body: { name, project_id: projectId },
+  }),
+  workspaceFiles: (workspaceId, path = "") => request(`/api/workspaces/${id(workspaceId)}/files?${new URLSearchParams({ path })}`),
+  workspaceFile: (workspaceId, path) => request(`/api/workspaces/${id(workspaceId)}/files/content?${new URLSearchParams({ path })}`),
+  createPatchSet: (workspaceId, body) => request(`/api/workspaces/${id(workspaceId)}/patches`, { method: "POST", body }),
+  patchSet: (workspaceId, patchId) => request(`/api/workspaces/${id(workspaceId)}/patches/${id(patchId)}`),
+  approvePatchSet: (workspaceId, patchId, patchHash) => request(`/api/workspaces/${id(workspaceId)}/patches/${id(patchId)}/approve`, { method: "POST", body: { patch_hash: patchHash } }),
+  applyPatchSet: (workspaceId, patchId, patchHash) => request(`/api/workspaces/${id(workspaceId)}/patches/${id(patchId)}/apply`, { method: "POST", body: { patch_hash: patchHash } }),
+
+  // API anterior de Agent Runtime, conservada para el resto de vistas.
   projectWorkspace: (projectId) => request(`/api/projects/${id(projectId)}/workspace`),
   provisionProjectWorkspace: (projectId) => request(`/api/projects/${id(projectId)}/workspace`, { method: "POST" }),
   projectWorkspaceFiles: (projectId, path = "") => request(`/api/projects/${id(projectId)}/workspace/files?${new URLSearchParams({ path })}`),
