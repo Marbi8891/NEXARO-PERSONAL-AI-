@@ -4,6 +4,7 @@ Los agentes solo proponen PatchSets. El backend valida y aplica únicamente el h
 persona ha aprobado. Los workspaces asociados a proyectos reutilizan el directorio aislado del
 Agent Runtime; no aceptan rutas de filesystem enviadas por el navegador.
 """
+
 from typing import Any, NoReturn
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -174,9 +175,7 @@ def propose_patch(
 
 
 @router.get("/{workspace_id}/patches/{patch_id}")
-def get_patch(
-    workspace_id: str, patch_id: str, user: CurrentUser, ctx: Ctx
-) -> dict[str, Any]:
+def get_patch(workspace_id: str, patch_id: str, user: CurrentUser, ctx: Ctx) -> dict[str, Any]:
     try:
         with ctx.database.connect() as db:
             patch = engine.get_patch_set(db, user["id"], workspace_id, patch_id)
