@@ -241,3 +241,30 @@ def test_security_settings_from_env_reach_the_backend_with_the_same_defaults() -
 def test_cloud_settings_never_reach_the_local_container() -> None:
     for name in CLOUD_VARIABLES:
         assert f"{name}:" not in BACKEND, name
+
+
+# Python Learning Dashboard (ADR-0054, ADR-0055): override que une solo el backend a la red
+# dedicada `nexaro-pld` con el alias `nexaro-ai`, el nombre que PLD tiene permitido.
+PLD_OVERRIDE = ROOT / "compose.pld.yaml"
+
+
+def test_pld_override_joins_only_the_backend_to_a_dedicated_network() -> None:
+    text = PLD_OVERRIDE.read_text(encoding="utf-8")
+    services = text.split("\nservices:\n", 1)[1].split("\nnetworks:\n", 1)[0]
+    assert re.findall(r"^  ([a-z_-]+):$", services, re.MULTILINE) == ["backend"]
+    assert "- nexaro-ai" in services
+    assert "ports" not in text  # no publica nada nuevo
+    assert re.search(r"external: true\n\s+name: nexaro-pld", text)
+
+
+def test_compose_config_with_pld_override_keeps_ollama_out_of_the_pld_network() -> None:
+    result = _compose(
+        "-f", str(PLD_OVERRIDE), "config", COMPOSE_PROFILES="ollama", OLLAMA_NETWORK="nexaro_ollama"
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.count("nexaro-ai") == 1  # solo el alias del backend
+    assert "name: nexaro-pld" in result.stdout
+    assert result.stdout.count("published:") == 1  # sigue publicando solo 127.0.0.1 del backend
+    backend = result.stdout.split("\n  backend:\n", 1)[1].split("\n  ollama:\n", 1)[0]
+    ollama = result.stdout.split("\n  ollama:\n", 1)[1].split("\nnetworks:\n", 1)[0]
+    assert "pld_net" in backend and "pld_net" not in ollama

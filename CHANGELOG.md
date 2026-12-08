@@ -1,5 +1,13 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/pld-local-setup`
+
+### Añadido
+- `compose.pld.yaml`: une solo el backend a la red dedicada `nexaro-pld` con el alias
+  `nexaro-ai`, para PLD en Docker.
+- Sección «Python Learning Dashboard (Milo) en local» en `DEPLOYMENT.md`.
+
+
 ## [Sin publicar] — rama `feat/pld-integration-admin` (ADR-0055)
 
 ### Añadido
