@@ -14,7 +14,7 @@ from nexaro_core.database import (
     pending_versions,
     run_migrations,
 )
-from nexaro_core.database.migrations import split_statements, sql_migration
+from nexaro_core.database.migrations import platform_migrations, split_statements, sql_migration
 
 
 def create_table(name: str) -> Migration:
@@ -169,3 +169,8 @@ def test_backup_never_overwrites_an_existing_copy(
     with pytest.raises(FileExistsError):
         backup_before_migrations(database, migrations, now=when)
     assert first.read_bytes() == before
+
+
+def test_platform_migration_sequence_includes_patch_engine() -> None:
+    versions = [migration.version for migration in platform_migrations()]
+    assert versions == list(range(2, 27))
