@@ -26,23 +26,59 @@ def test_environment_variables_are_read(monkeypatch: pytest.MonkeyPatch) -> None
     assert settings.allowed_origins == frozenset({"http://a.test", "http://b.test"})
 
 
+PROD_IAM = {
+    "iam_totp_encryption_key": "A" * 43 + "=",
+    "iam_webauthn_origin": frozenset({"https://a.test"}),
+}
+
+
 def test_production_requires_secure_cookie_and_https_origins() -> None:
     with pytest.raises(ValidationError, match="COOKIE_SECURE"):
         Settings(
             environment="production",
             cookie_secure=False,
             allowed_origins=frozenset({"https://a.test"}),
+            **PROD_IAM,
         )
     with pytest.raises(ValidationError, match="https"):
         Settings(
             environment="production",
             cookie_secure=True,
             allowed_origins=frozenset({"http://a.test"}),
+            **PROD_IAM,
         )
     ok = Settings(
-        environment="production", cookie_secure=True, allowed_origins=frozenset({"https://a.test"})
+        environment="production",
+        cookie_secure=True,
+        allowed_origins=frozenset({"https://a.test"}),
+        **PROD_IAM,
     )
     assert ok.environment == "production"
+
+
+def test_production_requires_iam_key_and_https_webauthn_origin() -> None:
+    base = {
+        "environment": "production",
+        "cookie_secure": True,
+        "allowed_origins": frozenset({"https://a.test"}),
+    }
+    with pytest.raises(ValidationError, match="IAM_TOTP_ENCRYPTION_KEY"):
+        Settings(**base, iam_webauthn_origin=frozenset({"https://a.test"}))
+    with pytest.raises(ValidationError, match="IAM_WEBAUTHN_ORIGIN"):
+        Settings(**base, iam_totp_encryption_key="A" * 43 + "=")
+
+
+def test_mail_backend_requires_its_configuration() -> None:
+    with pytest.raises(ValidationError, match="SMTP_HOST"):
+        Settings(iam_mail_backend="smtp", iam_public_base_url="https://a.test")
+    with pytest.raises(ValidationError, match="IAM_PUBLIC_BASE_URL"):
+        Settings(iam_mail_backend="file")
+    assert Settings(iam_mail_backend="file", iam_public_base_url="https://a.test")
+
+
+def test_recovery_token_ttl_cannot_exceed_15_minutes() -> None:
+    with pytest.raises(ValidationError):
+        Settings(iam_recovery_token_ttl=901)
 
 
 def test_invalid_numeric_limits_are_rejected() -> None:

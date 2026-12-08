@@ -74,6 +74,25 @@ services:
       # activa COOKIE_SECURE=true en .env. El puerto sigue publicado solo en 127.0.0.1.
       ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-http://127.0.0.1:8001,http://localhost:8001}"
       COOKIE_SECURE: "${COOKIE_SECURE:-false}"
+      # NEXARO IAM (ADR-0053, docs/iam/CONFIGURATION.md). Valores por defecto = los de Settings.
+      # Sin IAM_TOTP_ENCRYPTION_KEY (fuera de producción) la clave se crea en /data/iam-totp.key:
+      # inclúyela en tus copias o los secretos TOTP no se podrán descifrar al restaurar.
+      IAM_SESSION_IDLE_TIMEOUT: "${IAM_SESSION_IDLE_TIMEOUT:-28800}"
+      IAM_REAUTH_WINDOW_SECONDS: "${IAM_REAUTH_WINDOW_SECONDS:-600}"
+      IAM_MFA_REQUIRED_FOR_ADMINS: "${IAM_MFA_REQUIRED_FOR_ADMINS:-true}"
+      IAM_TOTP_ENCRYPTION_KEY: "${IAM_TOTP_ENCRYPTION_KEY:-}"
+      IAM_WEBAUTHN_RP_ID: "${IAM_WEBAUTHN_RP_ID:-localhost}"
+      IAM_WEBAUTHN_ORIGIN: "${IAM_WEBAUTHN_ORIGIN:-http://localhost:8001}"
+      IAM_RECOVERY_TOKEN_TTL: "${IAM_RECOVERY_TOKEN_TTL:-900}"
+      IAM_PASSWORD_BREACH_CHECK: "${IAM_PASSWORD_BREACH_CHECK:-false}"
+      IAM_MAIL_BACKEND: "${IAM_MAIL_BACKEND:-disabled}"
+      IAM_PUBLIC_BASE_URL: "${IAM_PUBLIC_BASE_URL:-}"
+      SMTP_HOST: "${SMTP_HOST:-}"
+      SMTP_PORT: "${SMTP_PORT:-587}"
+      SMTP_USERNAME: "${SMTP_USERNAME:-}"
+      SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+      SMTP_FROM: "${SMTP_FROM:-}"
+      SMTP_STARTTLS: "${SMTP_STARTTLS:-true}"
       DATABASE_PATH: "/data/nexaro.db"
       OBSIDIAN_VAULT_PATH: "/knowledge/obsidian"
       # Además de los administradores, cuentas que pueden leer el Vault (separadas por comas).

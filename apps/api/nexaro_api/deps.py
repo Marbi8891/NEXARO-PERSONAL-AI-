@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Annotated, Any
 
 from fastapi import Depends, HTTPException, Request
@@ -7,7 +8,7 @@ from fastapi import Depends, HTTPException, Request
 from nexaro_api.context import AppContext
 from nexaro_core.api_keys import ApiKeyIdentity, authenticate_api_key
 from nexaro_core.audit import record_event
-from nexaro_core.identity import get_session_user
+from nexaro_core.identity import SessionInfo, resolve_session
 from nexaro_core.organizations import Membership, get_membership, has_permission
 from nexaro_core.security import Lease, TooBusy
 
@@ -57,21 +58,47 @@ def acquire_generation(ctx: AppContext, key: str, *, rate_limit: bool = True) ->
         ) from None
 
 
-def get_current_user(request: Request, ctx: Ctx) -> dict[str, Any]:
+def get_session_info(request: Request, ctx: Ctx) -> SessionInfo:
+    """Sesión vigente, sea cual sea su nivel de autenticación (ADR-0053).
+
+    Solo la usan directamente las rutas que deben funcionar ANTES de completar el MFA (verificar
+    el segundo factor, darlo de alta, cerrar sesión). El resto usa `CurrentUser`."""
     token = request.cookies.get(ctx.settings.cookie_name)
     if not token:
         raise HTTPException(status_code=401, detail="Autenticación requerida")
 
     with ctx.database.connect() as db:
-        user = get_session_user(db, token)
+        info = resolve_session(
+            db, token, idle_timeout=timedelta(seconds=ctx.settings.iam_session_idle_timeout)
+        )
 
-    if user is None:
+    if info is None:
         raise HTTPException(status_code=401, detail="Sesión no válida o caducada")
+    return info
 
-    return {"id": user["id"], "email": user["email"], "role": user["role"]}
+
+CurrentSession = Annotated[SessionInfo, Depends(get_session_info)]
+
+
+def get_current_user(session: CurrentSession) -> dict[str, Any]:
+    return session.user()
 
 
 CurrentUser = Annotated[dict[str, Any], Depends(get_current_user)]
+
+
+def require_recent_reauth(ctx: AppContext, session: SessionInfo) -> None:
+    """Operaciones sensibles: exigen haberse reautenticado hace poco (403 `reauth_required`)."""
+    if not session.reauthenticated_within(
+        timedelta(seconds=ctx.settings.iam_reauth_window_seconds)
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "code": "reauth_required",
+                "message": "Vuelve a introducir tu contraseña para continuar.",
+            },
+        )
 
 
 def get_admin_user(request: Request, ctx: Ctx, user: CurrentUser) -> dict[str, Any]:

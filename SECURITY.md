@@ -2,7 +2,8 @@
 
 ## Controles implementados
 
-- Contraseñas con scrypt (N=2^14, r=8, p=1); sin contraseñas ni secretos en código ni logs.
+- Contraseñas con Argon2id (m=19 MiB, t=2, p=1); los hashes scrypt heredados se reescriben al iniciar sesión (ADR-0053). Política: ≥12 caracteres, frases largas, sin composición ni caducidad. Sin contraseñas ni secretos en código ni logs.
+- Sesiones con nivel de autenticación, caducidad por inactividad, rotación al subir de nivel, reautenticación para operaciones sensibles y gestión de sesiones por el usuario (`docs/iam/`).
 - Sesiones: token opaco de 256 bits, solo se almacena su SHA-256; cookie HttpOnly,
   `SameSite=Strict`, `Secure` configurable (obligatoria en producción).
 - Validación de `Origin` en rutas que modifican estado.
