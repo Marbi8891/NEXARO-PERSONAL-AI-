@@ -3,7 +3,7 @@ import { brand } from "../components/brand.js";
 import { field } from "../components/form.js";
 import { h } from "../dom.js";
 import { navigate } from "../router.js";
-import { getNotice, rememberConversation, setNotice, setUser } from "../state.js";
+import { getNotice, rememberConversation, setMfa, setNotice, setUser } from "../state.js";
 
 export function loginView({ container }) {
   document.title = "Iniciar sesión · NEXARO";
@@ -22,7 +22,9 @@ export function loginView({ container }) {
       const data = await api.login(email.input.value.trim(), password.input.value);
       rememberConversation(null);
       setUser(data.user);
-      navigate("/chat");
+      setMfa(data.mfa);
+      // Con segundo factor pendiente, el router lleva a /mfa o /mfa/setup.
+      navigate(data.mfa === "ok" ? "/chat" : data.mfa === "enrollment_required" ? "/mfa/setup" : "/mfa");
     } catch (failure) {
       error.textContent = failure.message;
       password.input.value = "";

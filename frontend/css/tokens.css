@@ -40,6 +40,8 @@
   /* ---- Superficies. Sin negro puro: el oscuro es carbón cálido. ---- */
   --bg: light-dark(var(--warm-25), var(--carbon-900));
   --panel: light-dark(var(--warm-0), var(--carbon-850));
+  /* Fondo del QR de la app autenticadora: blanco también en tema oscuro (los lectores lo necesitan). */
+  --qr-bg: #fff;
   --panel-2: light-dark(var(--warm-100), var(--carbon-800));
   --border: light-dark(var(--warm-200), var(--carbon-700));
   --border-input: light-dark(var(--stone-500), var(--carbon-500));

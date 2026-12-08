@@ -1,6 +1,6 @@
 // Enrutador por hash (#/ruta): no necesita configuración en el servidor.
 import { clear } from "./dom.js";
-import { getUser } from "./state.js";
+import { getMfa, getUser } from "./state.js";
 import { recordVisit } from "./experiences.js";
 import { createShell } from "./shell.js";
 
@@ -50,13 +50,18 @@ export async function render() {
 
   // Guardas: invitados solo ven acceso/registro; usuarios ven la app; administración exige rol.
   if (!user && !route?.guest) return navigate("/login");
+  // Sesión a medias (falta el segundo factor): solo las pantallas de MFA. El servidor bloquea
+  // igualmente el resto de la API; esto solo evita mostrar pantallas que fallarían.
+  const mfa = getMfa();
+  if (user && mfa !== "ok" && !route?.mfa) return navigate(mfa === "enrollment_required" ? "/mfa/setup" : "/mfa");
+  if (user && mfa === "ok" && route?.mfa) return navigate("/chat");
   // La conversación es la pantalla principal: la raíz y las rutas desconocidas abren el chat.
   if (user && route?.guest) return navigate("/chat");
   if (user && !route) return navigate("/chat");
   if (route?.admin && user.role !== "admin") return navigate("/chat");
 
   leave();
-  if (route.guest) {
+  if (route.guest || route.mfa) {
     dropShell();
     clear(root);
     cleanup = await route.view({ container: root, params: found.params });

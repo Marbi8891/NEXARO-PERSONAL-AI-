@@ -141,6 +141,42 @@ def list_events(
     return [dict(row) for row in rows]
 
 
+ACCOUNT_EVENT_PREFIXES = ("auth.", "mfa.", "passkey.")
+
+
+def account_events(
+    db: sqlite3.Connection, *, user_id: str, email: str, limit: int = 50
+) -> list[dict[str, Any]]:
+    """Historial de seguridad de una cuenta (ADR-0056): lo que hizo el usuario, los intentos
+    fallidos contra su correo y lo que un administrador hizo sobre ella. Sin `details`."""
+    limit = max(1, min(limit, 200))
+    rows = db.execute(
+        """
+        SELECT id, occurred_at, action, outcome, ip, actor_user_id
+        FROM audit_events
+        WHERE (actor_user_id = ? AND (action LIKE 'auth.%' OR action LIKE 'mfa.%'
+                                      OR action LIKE 'passkey.%'))
+           OR (action IN ('auth.login', 'auth.lockout', 'auth.password_reset_request')
+               AND target_id = ?)
+           OR (target_type = 'user' AND target_id = ? AND action LIKE 'admin.%')
+        ORDER BY id DESC
+        LIMIT ?
+        """,
+        (user_id, pseudonymize(email), user_id, limit),
+    ).fetchall()
+    return [
+        {
+            "id": row["id"],
+            "occurred_at": row["occurred_at"],
+            "action": row["action"],
+            "outcome": row["outcome"],
+            "ip": row["ip"],
+            "by_admin": row["actor_user_id"] not in (None, user_id),
+        }
+        for row in rows
+    ]
+
+
 def count_events(
     db: sqlite3.Connection, *, action: str, outcome: Outcome, since_minutes: int
 ) -> int:

@@ -5,6 +5,15 @@ let notice = "";
 export const getUser = () => user;
 export const setUser = (next) => {
   user = next;
+  if (!next) mfa = "ok";
+};
+
+// Estado MFA de la sesión (ADR-0056): ok | mfa_required | enrollment_required. Solo decide qué
+// pantalla se muestra; el servidor aplica la misma regla en todas las rutas.
+let mfa = "ok";
+export const getMfa = () => mfa;
+export const setMfa = (next) => {
+  mfa = next || "ok";
 };
 
 export function setNotice(message) {

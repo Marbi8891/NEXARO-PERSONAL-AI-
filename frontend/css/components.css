@@ -588,3 +588,22 @@ td.actions .button { white-space: nowrap; }
 @media (max-width: 760px) {
   .capabilities-page .capability-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* NEXARO IAM (ADR-0056): segundo factor, códigos de recuperación y seguridad de la cuenta. */
+.stack-tight { display: flex; flex-direction: column; gap: var(--space-3); }
+.auth-card .stack-tight .button { margin-top: var(--space-2); }
+.steps { margin: 0; padding-left: var(--space-5); display: grid; gap: var(--space-1); color: var(--muted); font-size: var(--fs-sm); }
+.totp-qr { display: block; width: 200px; height: 200px; margin: var(--space-2) auto; padding: var(--space-2); background: var(--qr-bg); border-radius: var(--radius-sm); image-rendering: pixelated; }
+.totp-secret { display: inline-block; padding: var(--space-1) var(--space-2); background: var(--panel-2); border-radius: var(--radius-sm); font-size: var(--fs-sm); letter-spacing: .06em; overflow-wrap: anywhere; user-select: all; }
+.recovery-codes { display: grid; gap: var(--space-3); }
+.recovery-codes-list { margin: 0; padding: var(--space-3) var(--space-3) var(--space-3) var(--space-6); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-5); background: var(--panel-2); border-radius: var(--radius-sm); font-variant-numeric: tabular-nums; }
+.recovery-codes-list code { font-size: var(--fs-sm); letter-spacing: .04em; user-select: all; }
+@media (max-width: 420px) { .recovery-codes-list { grid-template-columns: 1fr; } }
+.security-checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.security-checklist li { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); align-items: start; }
+.security-checklist .badge { grid-row: span 2; justify-self: start; }
+.security-checklist small { color: var(--muted); font-size: var(--fs-xs); }
+.session-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.session-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2) var(--space-4); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.session-list .session-meta { display: grid; gap: 2px; }
+.session-list small { color: var(--muted); font-size: var(--fs-xs); }

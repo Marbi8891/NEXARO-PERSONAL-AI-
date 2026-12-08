@@ -1,6 +1,20 @@
 import { JSDOM } from "jsdom";
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import { pathToFileURL } from "node:url";
+
+// TOTP RFC 6238 (HMAC-SHA1, 6 dígitos, 30 s), como la app autenticadora del usuario.
+function totp(secret, offset = 0) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const ch of secret.toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
+  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 1000 / 30) + offset));
+  const digest = createHmac("sha1", key).update(counter).digest();
+  const at = digest[digest.length - 1] & 0x0f;
+  return String((digest.readUInt32BE(at) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
 
 const nativeFetch = globalThis.fetch;
 const BASE = `http://127.0.0.1:${process.env.NEXARO_E2E_PORT ?? "8765"}`;
@@ -77,6 +91,16 @@ await check("login correcto entra al chat con nav sin Administración", async ()
   await until(() => $(".app") && location.hash.startsWith("#/chat"), "chat");
   assert.ok(!text().includes("Administración"));
   assert.ok(text().includes("Organizaciones"));
+});
+await check("Ajustes → Seguridad muestra estado explicado, sesiones y actividad", async () => {
+  location.hash = "#/settings/security";
+  await until(() => text().includes("Estado de la cuenta") && $(".session-list li"), "seguridad de la cuenta");
+  assert.ok(text().includes("Básica"), "solo contraseña = nivel básico");
+  assert.ok(text().includes("Cómo se calcula"), "el nivel se explica");
+  assert.ok(text().includes("Esta sesión"));
+  assert.ok(text().includes("Inicio de sesión"), "historial con el login");
+  await enterChat();
+  await until(() => $("#message"), "vuelta al chat");
 });
 await check("enviar mensaje: respuesta como texto (sin HTML interpretado)", async () => {
   const ta = $("#message"); ta.value = "hola";
@@ -255,7 +279,27 @@ await boot(document.getElementById("app"));
 await until(() => $("form.auth-card"), "login admin");
 fill("#email", "admin@x.io"); fill("#password", "correct-horse-battery");
 submit($("form.auth-card"));
-await until(() => $(".app"), "admin app");
+
+await check("admin sin MFA solo puede activarlo: QR, código y códigos de recuperación", async () => {
+  await until(() => location.hash === "#/mfa/setup" && $("#totp-secret"), "alta MFA obligatoria");
+  assert.ok(!$(".app"), "sin menú hasta completar el MFA");
+  assert.ok($("img.totp-qr").getAttribute("src").startsWith("data:image/svg+xml"));
+  assert.equal((await fetch("/api/projects")).status, 403, "el servidor bloquea el resto de la API");
+  const secret = $("#totp-secret").textContent.replace(/\s+/g, "");
+  fill("#totp-code", "000000");
+  submit($("#totp-code").form);
+  await until(() => $(".totp-enrollment .form-error")?.textContent.length > 0, "código incorrecto");
+  fill("#totp-code", totp(secret));
+  submit($("#totp-code").form);
+  await until(() => document.querySelectorAll(".recovery-codes-list li").length === 10, "códigos de recuperación");
+  const next = [...document.querySelectorAll("button")].find((b) => b.textContent === "Continuar");
+  assert.ok(next.disabled, "no se continúa sin confirmar que se han guardado");
+  $("#codes-saved").checked = true;
+  $("#codes-saved").dispatchEvent(new window.Event("change"));
+  next.click();
+  await until(() => $(".app"), "admin app");
+  assert.equal((await fetch("/api/projects")).status, 200);
+});
 
 await check("admin ve Administración y la usa", async () => {
   assert.ok(text().includes("Administración"));
