@@ -53,3 +53,15 @@
   .code-patch-actions { flex-direction: column; }
   .code-patch-actions .button { width: 100%; }
 }
+
+.code-milo-panel { display: grid; gap: .75rem; padding: 1rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
+.code-milo-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.code-milo-heading > div { display: flex; align-items: baseline; gap: .45rem; font-size: .85rem; }
+.code-milo-heading .muted, .code-milo-policy { color: var(--muted); font-size: .7rem; }
+.code-milo-prompt { width: 100%; min-height: 76px; resize: vertical; padding: .7rem; border: 1px solid var(--border-input); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font: inherit; }
+.code-milo-actions { display: flex; justify-content: flex-end; }
+.code-milo-output { min-height: 48px; max-height: 420px; margin: 0; padding: .85rem; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font: .78rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .code-milo-heading { align-items: flex-start; flex-direction: column; }
+  .code-milo-actions .button { width: 100%; }
+}
