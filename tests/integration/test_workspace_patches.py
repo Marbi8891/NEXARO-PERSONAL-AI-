@@ -9,8 +9,9 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from products.factory import patch_engine
 from tests.conftest import HEADERS
+
+from products.factory import patch_engine
 
 
 BASE = "/api/workspaces"
