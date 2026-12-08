@@ -1,8 +1,8 @@
 -- Patch Engine y workspaces supervisados (ADR-0043).
 CREATE TABLE factory_workspaces (
     id TEXT PRIMARY KEY,
-    owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    project_id TEXT REFERENCES projects(id) ON DELETE SET NULL,
+    owner_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    project_id UUID REFERENCES projects(id) ON DELETE SET NULL,
     relative_path TEXT NOT NULL UNIQUE CHECK (length(relative_path) BETWEEN 1 AND 240),
     name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 120),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -30,7 +30,7 @@ FOR EACH ROW EXECUTE FUNCTION check_factory_workspace_project_owner();
 CREATE TABLE factory_patch_sets (
     id TEXT PRIMARY KEY,
     workspace_id TEXT NOT NULL REFERENCES factory_workspaces(id) ON DELETE CASCADE,
-    owner_user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    owner_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     task_id TEXT NOT NULL DEFAULT '' CHECK (length(task_id) <= 64),
     summary TEXT NOT NULL CHECK (length(summary) BETWEEN 1 AND 500),
     status TEXT NOT NULL DEFAULT 'pending_approval' CHECK (status IN
