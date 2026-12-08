@@ -79,6 +79,62 @@ def test_patch_is_not_written_until_approved_and_applied(logged_in: Any, setting
     assert read.json()["sha256"] == sha(content)
 
 
+def test_patch_recovery_backups_are_private(
+    logged_in: Any, settings: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ana = logged_in("patch-backup-permissions@example.com")
+    workspace = create_workspace(ana)
+    target = settings.workspace_root / workspace["relative_path"] / "main.py"
+    original = "value = 1\\n"
+    proposed = "value = 2\\n"
+    target.write_text(original, encoding="utf-8")
+    response = ana.post(
+        f"{BASE}/{workspace['id']}/patches",
+        json={
+            "summary": "Comprobar permisos de recuperación",
+            "operations": [
+                {
+                    "operation": "modify",
+                    "path": "main.py",
+                    "content": proposed,
+                    "content_sha256": sha(proposed),
+                    "base_sha256": sha(original),
+                    "reason": "Verificar que el backup queda privado",
+                }
+            ],
+        },
+        headers=HEADERS,
+    )
+    assert response.status_code == 201, response.text
+    patch = response.json()
+    approved = ana.post(
+        f"{BASE}/{workspace['id']}/patches/{patch['id']}/approve",
+        json={"patch_hash": patch["patch_hash"]},
+        headers=HEADERS,
+    )
+    assert approved.status_code == 200, approved.text
+
+    # Conserva la copia tras la aplicación para poder comprobar sus permisos.
+    monkeypatch.setattr(patch_engine.shutil, "rmtree", lambda *_args, **_kwargs: None)
+    applied = ana.post(
+        f"{BASE}/{workspace['id']}/patches/{patch['id']}/apply",
+        json={"patch_hash": patch["patch_hash"]},
+        headers=HEADERS,
+    )
+    assert applied.status_code == 200, applied.text
+
+    backup_root = settings.database_path.parent / "patch_backups"
+    backup_dir = backup_root / patch["id"]
+    files_dir = backup_dir / "files"
+    backup_file = files_dir / "main.py"
+    manifest = backup_dir / "manifest.json"
+    assert backup_root.stat().st_mode & 0o777 == 0o700
+    assert backup_dir.stat().st_mode & 0o777 == 0o700
+    assert files_dir.stat().st_mode & 0o777 == 0o700
+    assert backup_file.stat().st_mode & 0o777 == target.stat().st_mode & 0o777
+    assert manifest.stat().st_mode & 0o777 == 0o600
+
+
 def test_patch_hash_cannot_be_changed_after_approval(logged_in: Any) -> None:
     ana = logged_in("patch-hash@example.com")
     workspace = create_workspace(ana)
