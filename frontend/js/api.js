@@ -305,6 +305,9 @@ export const api = {
   controlSystem: () => request("/api/control/system"),
   controlSystemStats: () => request("/api/control/system/stats"),
   controlSystemAction: (body) => request("/api/control/system/actions", { method: "POST", body }),
+  // NEXARO Private Network (ADR-0053): solo lectura; cambiar la red se hace con el script.
+  controlNetwork: () => request("/api/control/network"),
+  controlNetworkPlan: () => request("/api/control/network/plan"),
   changePassword: (current_password, new_password) => request("/api/auth/password", { method: "POST", body: { current_password, new_password } }),
 
   apiKeys: (orgId) => request(`/api/organizations/${id(orgId)}/api-keys`),

@@ -16,7 +16,7 @@ from typing import Any
 
 from nexaro_api import system_status
 from nexaro_api.context import AppContext
-from nexaro_api.control import alerts, metrics, services
+from nexaro_api.control import alerts, metrics, network, services
 
 logger = logging.getLogger("nexaro.control")
 
@@ -92,6 +92,10 @@ def findings(
             }.get(backup["status"], "Backup al día"),
         )
     )
+    # Red privada (ADR-0053): solo si está configurada; sin datos frescos solo cuenta el agente.
+    snapshot = network.load(ctx.settings.network_status_path, ctx.settings.network_stale_seconds)
+    for rule, severity, message in network.findings(snapshot, ctx.settings):
+        result.append(alerts.Finding(rule, "", severity, message))
     return result
 
 

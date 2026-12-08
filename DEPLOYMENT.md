@@ -62,7 +62,9 @@ desde esa carpeta.
 8. **Arranque tras reiniciar Windows:** Docker Desktop → *Settings → General → Start Docker Desktop
    when you sign in*. Los contenedores tienen `restart: unless-stopped` y vuelven solos; el Ollama
    externo (`C:\Docker\ollama-local`) también. Docker Desktop no arranca hasta que inicias sesión.
-9. **Acceso desde el móvil:** REMOTE_ACCESS.md (Tailscale Serve; preparado, sin activar).
+9. **Acceso desde el móvil:** REMOTE_ACCESS.md (Tailscale Serve; preparado, sin activar). El
+   puerto de NEXARO en el ThinkPad es 8002: el script lo detecta y el Control Center → Red privada
+   muestra el estado.
 
 La interfaz queda incluida en la imagen Docker mediante `COPY frontend ./frontend`. `compose.yaml` no monta `./frontend` desde el host: cada actualización requiere reconstruir la imagen con `docker compose up -d --build --wait`. Así el contenedor sirve exactamente la versión de frontend de la rama construida.
 
