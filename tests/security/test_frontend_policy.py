@@ -117,3 +117,7 @@ def test_code_workbench_uses_supervised_patch_engine_contract() -> None:
         assert call in code
     assert "api.projectWorkspaceFile(" not in code
     assert "api.provisionProjectWorkspace(" not in code
+    assert 'agent: "developer"' in code
+    assert 'model: "router"' in code
+    assert "api.chatStream(message, miloConversationId" in code
+    assert "currentFile.content.slice(0, 18000)" in code
