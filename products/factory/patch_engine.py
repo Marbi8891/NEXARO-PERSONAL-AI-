@@ -5,6 +5,7 @@ ligada al hash exacto, crea una copia de recuperación y aplica escrituras atóm
 """
 from __future__ import annotations
 
+import contextlib
 import difflib
 import hashlib
 import json
@@ -184,10 +185,8 @@ def _open_workspace_parent(
             except FileNotFoundError:
                 if not create:
                     raise PatchConflictError(f"No existe el directorio padre: {relative}") from None
-                try:
+                with contextlib.suppress(FileExistsError):
                     os.mkdir(part, mode=0o755, dir_fd=current_fd)
-                except FileExistsError:
-                    pass
                 next_fd = os.open(part, directory_flags, dir_fd=current_fd)
             except OSError as error:
                 raise PatchError(f"Directorio padre no seguro: {relative}") from error
@@ -293,10 +292,8 @@ def _write_workspace_file_at(
     except Exception:
         if descriptor >= 0:
             os.close(descriptor)
-        try:
+        with contextlib.suppress(OSError):
             os.unlink(temporary, dir_fd=parent_fd)
-        except OSError:
-            pass
         raise
     finally:
         os.close(parent_fd)
