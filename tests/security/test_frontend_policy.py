@@ -90,6 +90,7 @@ def test_static_files_are_revalidated_so_updates_show_immediately(tmp_path: Path
             assert response.headers["cache-control"] == "no-cache", path
         assert client.get("/api/health/live").headers["cache-control"] == "no-store"
 
+
 def test_code_workbench_uses_supervised_patch_engine_contract() -> None:
     code = (FRONTEND / "js/views/code.js").read_text(encoding="utf-8")
     api = (FRONTEND / "js/api.js").read_text(encoding="utf-8")
