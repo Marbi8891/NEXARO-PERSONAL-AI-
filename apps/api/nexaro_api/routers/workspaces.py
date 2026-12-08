@@ -16,7 +16,7 @@ from nexaro_api.schemas import (
 )
 from nexaro_core.audit import record_event
 from nexaro_core.database import begin_write
-from products.agent_runtime.workspaces import Workspace, ensure_root, workspace_key
+from products.agent_runtime.workspaces import Workspace, WorkspaceError, ensure_root, workspace_key
 from products.factory import patch_engine as engine
 from products.personal_ai import projects
 from products.personal_ai.projects import ProjectNotFoundError
@@ -67,8 +67,8 @@ def create_workspace(
     body: WorkspaceCreateRequest, request: Request, user: CurrentUser, ctx: Ctx
 ) -> dict[str, Any]:
     validate_origin(request, ctx)
-    root = ensure_root(ctx.settings.workspace_root)
     try:
+        root = ensure_root(ctx.settings.workspace_root)
         with ctx.database.connect() as db:
             begin_write(db)
             if body.project_id:
@@ -94,6 +94,10 @@ def create_workspace(
             )
     except ProjectNotFoundError:
         raise HTTPException(status_code=404, detail="Proyecto no encontrado") from None
+    except WorkspaceError:
+        raise HTTPException(status_code=503, detail="Workspace no disponible") from None
+    except (OSError, ValueError):
+        raise HTTPException(status_code=503, detail="Workspace no disponible") from None
     except engine.PatchError as error:
         _raise(error)
     _audit(ctx, request, user, "workspace.create", "workspace", workspace["id"])
