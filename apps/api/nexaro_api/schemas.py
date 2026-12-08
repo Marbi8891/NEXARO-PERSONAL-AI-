@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from ai_gateway.router import Task as RouterTask
 from nexaro_core.api_keys import DEFAULT_SCOPES
@@ -553,3 +553,31 @@ class CareerMatchRequest(BaseModel):
     model: str | None = Field(default=None, max_length=200)
     # `offer.requirements_revision` de los requisitos revisados (los veredictos son de esos).
     requirements_revision: str = Field(min_length=1, max_length=64)
+
+
+class WorkspaceCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=120)
+    project_id: str | None = Field(default=None, max_length=64)
+
+
+class PatchOperationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    operation: Literal["add", "modify", "delete"]
+    path: str = Field(min_length=1, max_length=240)
+    content: str | None = Field(default=None, max_length=256_000)
+    content_sha256: str | None = Field(default=None, pattern="^[0-9a-f]{64}$")
+    base_sha256: str | None = Field(default=None, pattern="^[0-9a-f]{64}$")
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class PatchSetCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    summary: str = Field(min_length=1, max_length=500)
+    task_id: str = Field(default="", max_length=64, pattern="^[A-Za-z0-9_.:-]{0,64}$")
+    operations: list[PatchOperationRequest] = Field(min_length=1, max_length=50)
+
+
+class PatchApprovalRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    patch_hash: str = Field(min_length=64, max_length=64, pattern="^[0-9a-f]{64}$")
