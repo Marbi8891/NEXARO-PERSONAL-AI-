@@ -150,9 +150,10 @@ export async function codeView({ container, shell }) {
       approve.addEventListener("click", async () => {
         approve.disabled = true;
         try {
-          const result = await api.approvePatchSet(workspaceId, patch.id, patch.patch_hash);
+          await api.approvePatchSet(workspaceId, patch.id, patch.patch_hash);
+          const approved = await api.patchSet(workspaceId, patch.id);
           toast("Propuesta aprobada. La aplicación sigue siendo una acción separada.");
-          renderPatchReview(result);
+          renderPatchReview(approved);
         } catch (error) {
           approve.disabled = false;
           toast(error.message, { error: true });
