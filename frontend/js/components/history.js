@@ -8,7 +8,7 @@ import { confirmDialog, promptDialog } from "./dialog.js";
 import { icon } from "./icons.js";
 import { toast } from "./toast.js";
 
-const fold = (text) => String(text ?? "").normalize("NFD").replace(/\\p{Diacritic}/gu, "").toLowerCase();
+const fold = (text) => String(text ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 const DAY = 86_400_000;
 const favoriteKey = () => `nexaro_history_favorites:${getUser()?.id ?? "anonymous"}`;
 
