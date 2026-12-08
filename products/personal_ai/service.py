@@ -14,6 +14,7 @@ from typing import Any
 from ai_gateway.errors import PolicyError, ProviderError, describe_error
 from ai_gateway.model_catalog import ModelInventory
 from ai_gateway.model_catalog import describe as describe_profile
+from ai_gateway.learning import LearningStore
 from ai_gateway.providers.base import ChatProvider
 from ai_gateway.router import (
     DISCARD_REASONS,
@@ -278,6 +279,7 @@ class PersonalAIService:
             _effective_model(model, turn.model, profile.model),
             message,
             conv_id,
+            user_id=user_id,
             request=request,
             preferences=router_preferences,
             allow_fallback=router_fallback,
@@ -387,6 +389,7 @@ class PersonalAIService:
         message: str,
         conversation_id: str | None = None,
         *,
+        user_id: str,
         request: CompletionRequest | None = None,
         preferences: Mapping[Task, str] | None = None,
         allow_fallback: bool = True,
@@ -440,7 +443,28 @@ class PersonalAIService:
             elapsed,
         )
         fallbacks = list(decision.fallbacks) if decision.model is not None else None
-        return decision.model, fallbacks, view
+        selected_model = decision.model
+        if selected_model is not None:
+            # Solo se reordenan candidatos que el router ya ha filtrado como aptos.
+            # Las preferencias del usuario y los overrides configurados tienen prioridad.
+            candidates = [item.model for item in decision.ranking]
+            explicit_preference = bool((preferences or {}).get(decision.task))
+            configured_override = bool(self._router_overrides.get(decision.task))
+            if candidates and not explicit_preference and not configured_override:
+                learned = LearningStore(self._database).decide(
+                    user_id=user_id, task=decision.task,
+                    confidence=decision.classification.confidence,
+                    mixed=decision.classification.mixed,
+                    candidates=candidates, baseline_model=selected_model,
+                )
+                selected_model = learned.selected_model
+                fallbacks = list(learned.fallbacks)
+                view["learning"] = {
+                    "decision_id": learned.decision_id,
+                    "applied": learned.applied,
+                    "policy_version": learned.policy_version,
+                }
+        return selected_model, fallbacks, view
 
     async def router_status(self) -> dict[str, Any]:
         """Inventario del router para la interfaz: modelos instalados con lo declarado y lo
