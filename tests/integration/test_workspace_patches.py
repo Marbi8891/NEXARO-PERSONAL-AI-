@@ -79,6 +79,7 @@ def test_patch_is_not_written_until_approved_and_applied(logged_in: Any, setting
     assert read.json()["sha256"] == sha(content)
 
 
+@pytest.mark.skipif(os.name != "posix", reason="los permisos POSIX se validan en Linux")
 def test_patch_recovery_backups_are_private(
     logged_in: Any, settings: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
