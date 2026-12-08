@@ -179,8 +179,14 @@ def test_workspace_project_binding_is_immutable_except_fk_delete(pg: str) -> Non
             """INSERT INTO factory_workspaces
                (id, owner_user_id, project_id, relative_path, relative_path_key, name)
                VALUES (%s, %s, %s, %s, %s, %s)""",
-            (str(workspace), owner, project_a, f"projects/{project_a}",
-             f"projects/{project_a}", "workspace"),
+            (
+                str(workspace),
+                owner,
+                project_a,
+                f"projects/{project_a}",
+                f"projects/{project_a}",
+                "workspace",
+            ),
         )
         with pytest.raises(psycopg.errors.RaiseException, match="project_id es inmutable"):
             conn.execute(
