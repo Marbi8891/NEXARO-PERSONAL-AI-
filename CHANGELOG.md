@@ -1,5 +1,19 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/pld-integration-admin` (ADR-0055)
+
+### Añadido
+- **Administración › Integraciones:** estado de la conexión con Python Learning Dashboard, claves,
+  peticiones, tasa de error, latencia, tokens, uso por modelo, fallos y respaldos por motivo,
+  serie diaria y bloqueos de SENTINEL. Todo agregado y sin texto de conversaciones.
+- **Interruptor de la integración** (con confirmación y auditoría): desactivada, las claves de
+  PLD reciben 503 y las demás claves no cambian.
+- **Claves de API con «Uso: Python Learning Dashboard»** (migración 0024). Solo admiten
+  `chat:write`.
+- Los bloqueos de SENTINEL en `/api/v1/chat` quedan en auditoría (`api.prompt_blocked`), sin el
+  mensaje.
+
+
 ## [Sin publicar] — rama `feat/pld-service-integration` (ADR-0054)
 
 ### Añadido

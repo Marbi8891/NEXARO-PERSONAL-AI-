@@ -17,6 +17,7 @@ export function adminView({ container, shell }) {
     ["audit", "Auditoría", auditPanel],
     ["models", "Modelos", modelsPanel],
     ["usage", "Uso del modelo", usagePanel],
+    ["integrations", "Integraciones", integrationsPanel],
     ["ops", "Operaciones", opsPanel],
   ];
   const buttons = tabs.map(([key, label, render]) => h("button", { type: "button", role: "tab", "aria-selected": "false", onclick: () => select(key, render) }, label));
@@ -31,7 +32,7 @@ export function adminView({ container, shell }) {
     }
   }
 
-  container.append(h("div", { class: "page-body stack admin-page" }, pageHeader({ description: "Cuentas, auditoría, uso y operaciones de esta instalación." }), h("div", { class: "tabs", role: "tablist" }, buttons), panel));
+  container.append(h("div", { class: "page-body stack admin-page" }, pageHeader({ description: "Cuentas, auditoría, uso, integraciones y operaciones de esta instalación." }), h("div", { class: "tabs", role: "tablist" }, buttons), panel));
   return select("users", usersPanel);
 }
 
@@ -379,6 +380,115 @@ const opsStat = (label, value, hint) => h("div", { class: "stat" }, h("dt", {}, 
 const opsBadge = (good, text, warn = false) => h("span", { class: `badge ${good ? "ok" : warn ? "warn" : "bad"}` }, text);
 const bytes = (n) => (typeof n === "number" ? (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${(n / 1e6).toFixed(1)} MB`) : "—");
 const BACKUP = { ok: [true, "Al día"], stale: [false, "Antigua", true], failed: [false, "Falló"], never: [false, "Ninguna", true], not_configured: [false, "Sin configurar", true], unreadable: [false, "Ilegible"] };
+
+// Integración con Python Learning Dashboard (ADR-0054, ADR-0055): Milo atiende a sus alumnos.
+// Todo es agregado: NEXARO no guarda las conversaciones de PLD (store=false).
+const PLD_DAYS = 7;
+const PLD_CONNECTION = {
+  ok: [true, "Funciona", "La última petición se respondió bien."],
+  failing: [false, "Con fallos", "La última petición falló: mira los motivos y Operaciones."],
+  idle: [false, "Sin uso", "Hay clave, pero PLD no ha llamado en el periodo.", true],
+  no_key: [false, "Sin clave", "Crea una clave de PLD en Developer.", true],
+};
+const KEY_STATUS = { active: ["ok", "Activa"], revoked: ["bad", "Revocada"], expired: ["warn", "Caducada"] };
+
+async function integrationsPanel(panel) {
+  const data = await api.adminPldIntegration(PLD_DAYS);
+  const t = data.totals;
+  const ms = (value) => (value === null || value === undefined ? "—" : `${Math.round(value)} ms`);
+  const [good, label, hint, warn] = PLD_CONNECTION[data.connection] ?? [false, data.connection, ""];
+  const toggle = h(
+    "button",
+    {
+      class: data.enabled ? "button secondary" : "button",
+      type: "button",
+      onclick: async () => {
+        const next = !data.enabled;
+        if (!next) {
+          const ok = await confirmDialog({ title: "¿Desactivar la integración?", message: "Los alumnos de Python Learning Dashboard verán que Milo no está disponible hasta que la vuelvas a activar. El resto de PLD sigue funcionando.", confirmLabel: "Desactivar", danger: true });
+          if (!ok) return;
+        }
+        toggle.disabled = true;
+        try {
+          await api.adminSetPldIntegration(next);
+          toast(next ? "Integración con PLD activada." : "Integración con PLD desactivada.");
+          await integrationsPanel(panel);
+        } catch (error) {
+          toggle.disabled = false;
+          toast(error.message, { error: true });
+        }
+      },
+    },
+    data.enabled ? "Desactivar integración" : "Activar integración",
+  );
+  const summary = h(
+    "section",
+    { class: "card" },
+    h("div", { class: "switch-row" }, h("div", {}, h("h2", {}, data.name), h("p", {}, "Milo, el tutor de sus alumnos, usa el agente milo (y developer para revisar código) con el NEXARO Router. NEXARO no guarda sus conversaciones.")), toggle),
+    h(
+      "dl",
+      { class: "stats" },
+      opsStat("Estado", opsBadge(data.enabled && good, data.enabled ? label : "Desactivada", data.enabled && warn), data.enabled ? hint : "Los alumnos ven que Milo no está disponible."),
+      opsStat(`Peticiones (${data.days} d)`, String(t.requests), `${t.ok} correctas · ${t.errors} fallos · ${t.denied} rechazadas`),
+      opsStat("Tasa de error", t.error_rate === null ? "—" : `${t.error_rate} %`, "Fallos del modelo"),
+      opsStat("Latencia media", ms(t.avg_latency_ms), t.max_latency_ms === null ? null : `Máxima: ${ms(t.max_latency_ms)}`),
+      opsStat("Tokens", String((t.input_tokens ?? 0) + (t.output_tokens ?? 0)), `${t.input_tokens} entrada · ${t.output_tokens} salida`),
+      opsStat("Bloqueos SENTINEL", String(t.prompts_blocked), "Posible inyección"),
+    ),
+    h("p", { class: "hint" }, t.last_ok_at ? `Última respuesta correcta: ${formatDate(t.last_ok_at)}.` : "Aún no hay respuestas correctas en el periodo.", t.last_error_at ? ` Último fallo: ${formatDate(t.last_error_at)}.` : ""),
+  );
+  const keys = dataTable({
+    caption: "Claves de API de PLD",
+    empty: { title: "Ninguna clave de PLD", text: "Créala en Developer, solo con chat:write, y marca «Python Learning Dashboard»." },
+    search: false,
+    columns: [
+      { key: "name", label: "Nombre" },
+      { key: "prefix", label: "Prefijo", className: "mono" },
+      { key: "organization", label: "Organización" },
+      { key: "status", label: "Estado", render: (k) => { const [tone, text] = KEY_STATUS[k.status] ?? ["warn", k.status]; return h("span", { class: `badge ${tone}` }, text); } },
+      { key: "last_used_at", label: "Último uso", render: (k) => (k.last_used_at ? formatDate(k.last_used_at) : "—") },
+      { key: "expires_at", label: "Caduca", render: (k) => (k.expires_at ? formatDate(k.expires_at) : "Nunca") },
+    ],
+    rows: data.keys,
+  });
+  const models = dataTable({
+    caption: `Modelos usados por PLD (${data.days} días)`,
+    empty: { title: "Sin uso en el periodo", text: "Aparecerá cuando los alumnos pregunten a Milo." },
+    search: false,
+    columns: [
+      { key: "model", label: "Modelo", className: "mono" },
+      { key: "requests", label: "Peticiones" },
+      { key: "ok", label: "Correctas" },
+      { key: "failures", label: "Fallos y rechazos" },
+      { key: "avg_latency_ms", label: "Latencia media", render: (r) => ms(r.avg_latency_ms) },
+      { key: "tokens", label: "Tokens" },
+    ],
+    rows: data.models,
+  });
+  const failures = dataTable({
+    caption: "Fallos y respaldos por motivo",
+    empty: { title: "Sin fallos en el periodo", text: "Cada modelo que falla antes de que responda el de respaldo aparece aquí." },
+    search: false,
+    columns: [
+      { key: "kind", label: "Motivo", className: "mono" },
+      { key: "status", label: "Tipo", render: (r) => (r.status === "denied" ? "Rechazada (pausa o política)" : "Fallo del modelo") },
+      { key: "count", label: "Veces" },
+    ],
+    rows: data.failures,
+  });
+  const daily = dataTable({
+    caption: "Peticiones por día",
+    empty: { title: "Sin peticiones", text: "No hay uso de PLD en el periodo." },
+    search: false,
+    columns: [
+      { key: "day", label: "Día", className: "mono" },
+      { key: "requests", label: "Peticiones" },
+      { key: "failures", label: "Fallos y rechazos" },
+    ],
+    rows: data.daily,
+  });
+  clear(panel).append(summary, keys.element, models.element, failures.element, daily.element);
+}
 
 async function opsPanel(panel) {
   const s = await api.adminStatus();

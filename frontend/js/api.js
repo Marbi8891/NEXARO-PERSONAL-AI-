@@ -287,10 +287,12 @@ export const api = {
   adminModelRegistry: (days = 7) => request(`/api/admin/models/registry?days=${encodeURIComponent(days)}`),
   adminDeleteModel: (name) => request(`/api/admin/models?name=${id(name)}`, { method: "DELETE" }),
   adminStatus: () => request("/api/admin/status"),
+  adminPldIntegration: (days = 7) => request(`/api/admin/integrations/pld?days=${encodeURIComponent(days)}`),
+  adminSetPldIntegration: (enabled) => request("/api/admin/integrations/pld", { method: "PATCH", body: { enabled } }),
   changePassword: (current_password, new_password) => request("/api/auth/password", { method: "POST", body: { current_password, new_password } }),
 
   apiKeys: (orgId) => request(`/api/organizations/${id(orgId)}/api-keys`),
-  createApiKey: (orgId, name, expiresInDays, scopes) => request(`/api/organizations/${id(orgId)}/api-keys`, { method: "POST", body: { name, expires_in_days: expiresInDays, scopes } }),
+  createApiKey: (orgId, name, expiresInDays, scopes, integration = null) => request(`/api/organizations/${id(orgId)}/api-keys`, { method: "POST", body: { name, expires_in_days: expiresInDays, scopes, integration } }),
   revokeApiKey: (orgId, keyId) => request(`/api/organizations/${id(orgId)}/api-keys/${id(keyId)}`, { method: "DELETE" }),
   organizationUsage: (orgId, days = 30) => request(`/api/organizations/${id(orgId)}/usage?days=${days}`),
 
