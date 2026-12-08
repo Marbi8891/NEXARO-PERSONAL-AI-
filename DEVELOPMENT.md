@@ -19,8 +19,14 @@ make check
 
 ## Tests en Windows
 
-La suite funciona en Windows 11 con Python 3.12. Los tests que ejecutan scripts `.sh`
-(`test_compose_stack.py`, `test_prune_backups.py`) necesitan Bash y lo buscan en este orden:
+En Windows 11 con Python 3.12 se puede ejecutar una parte de la suite, pero no validar el
+confinamiento del Patch Engine. Sus operaciones de filesystem usan descriptores de directorio
+(`dir_fd`), `O_NOFOLLOW` y otras capacidades POSIX que no están disponibles en la instalación
+Windows probada. No se debe sustituir esta protección por comprobaciones basadas únicamente en
+`Path.resolve()`. La validación completa del Patch Engine se ejecuta en Linux (CI).
+
+Los tests que ejecutan scripts `.sh` (`test_compose_stack.py`, `test_prune_backups.py`)
+necesitan Bash y lo buscan en este orden:
 
 1. En Windows, Git Bash: `C:\Program Files\Git\bin\bash.exe` y luego `C:\Program Files\Git\usr\bin\bash.exe`.
 2. `shutil.which("bash")`.
@@ -35,9 +41,9 @@ $env:PYTHONUTF8 = "1"
 python -m pytest -v
 ```
 
-`PYTHONUTF8=1` evita errores de codificación con la salida en español. En Windows se omiten además el
-test de symlinks de Obsidian (necesita modo desarrollador o administrador) y los que dependen de
-`tofu`/`terraform` o de una copia real en `backups/` si no están disponibles.
+`PYTHONUTF8=1` evita errores de codificación con la salida en español. En Windows se omiten además el test de symlinks de Obsidian (necesita modo desarrollador o
+administrador) y los que dependen de `tofu`/`terraform` o de una copia real en `backups/` si
+no están disponibles. Los tests del confinamiento POSIX del Patch Engine deben ejecutarse en Linux.
 
 ## Frontend
 
