@@ -1,6 +1,12 @@
-from ai_gateway.learning import FEATURES, LearningStore, LinUCB, context_vector, init_learning_schema
-from nexaro_core.database import Database
+from ai_gateway.learning import (
+    FEATURES,
+    LearningStore,
+    LinUCB,
+    context_vector,
+    init_learning_schema,
+)
 from nexaro_api.bootstrap import all_migrations, migrate
+from nexaro_core.database import Database
 
 
 def make_store(tmp_path):
@@ -28,13 +34,21 @@ def test_linucb_updates_and_round_trips_policy():
 
 
 def test_feedback_is_owned_single_use_and_candidate_requires_admin_publish(tmp_path):
-    database, store = make_store(tmp_path)
-    decision = store.decide(user_id="u1", task="coding", confidence=0.9, mixed=False,
-                            candidates=["qwen-coder","llama"], baseline_model="qwen-coder")
+    _, store = make_store(tmp_path)
+    decision = store.decide(
+        user_id="u1", task="coding", confidence=0.9, mixed=False,
+        candidates=["qwen-coder", "llama"], baseline_model="qwen-coder",
+    )
     assert not decision.applied
-    assert store.feedback(decision_id=decision.decision_id,user_id="u1",rating=5)
-    assert not store.feedback(decision_id=decision.decision_id,user_id="u1",rating=4)
-    assert not store.feedback(decision_id=decision.decision_id,user_id="u2",rating=5)
+    assert store.feedback(
+        decision_id=decision.decision_id, user_id="u1", rating=5
+    )
+    assert not store.feedback(
+        decision_id=decision.decision_id, user_id="u1", rating=4
+    )
+    assert not store.feedback(
+        decision_id=decision.decision_id, user_id="u2", rating=5
+    )
     trained = store.train()
     assert trained["observations"] == 1 and trained["status"] == "candidate"
     try:
@@ -48,16 +62,22 @@ def test_feedback_is_owned_single_use_and_candidate_requires_admin_publish(tmp_p
 def test_publish_and_disable_control_policy(tmp_path):
     _, store = make_store(tmp_path)
     for index in range(5):
-        decision = store.decide(user_id="u1",task="coding",confidence=0.7,mixed=False,
-                                candidates=["qwen-coder","llama"],baseline_model="qwen-coder")
-        assert store.feedback(decision_id=decision.decision_id,user_id="u1",rating=5 if index < 4 else 1)
+        decision = store.decide(
+            user_id="u1", task="coding", confidence=0.7, mixed=False,
+            candidates=["qwen-coder", "llama"], baseline_model="qwen-coder",
+        )
+        assert store.feedback(
+            decision_id=decision.decision_id, user_id="u1",
+            rating=5 if index < 4 else 1,
+        )
     store.train()
     assert store.publish()["active"]
-    decision = store.decide(user_id="u1",task="coding",confidence=0.7,mixed=False,
-                            candidates=["qwen-coder","llama"],baseline_model="qwen-coder")
+    decision = store.decide(
+        user_id="u1", task="coding", confidence=0.7, mixed=False,
+        candidates=["qwen-coder", "llama"], baseline_model="qwen-coder",
+    )
     assert decision.applied
     assert store.disable()["active"] is False
-
 
 
 def test_learning_engine_is_registered_in_versioned_migrations(tmp_path):
