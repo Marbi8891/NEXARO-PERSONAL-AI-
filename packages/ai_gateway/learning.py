@@ -1,5 +1,6 @@
 """NEXARO Learning Engine 1.0: contextual LinUCB and explicit feedback."""
 from __future__ import annotations
+
 import json
 import math
 import sqlite3
@@ -286,6 +287,7 @@ class LearningStore:
             "version":int(row["version"]),"observations":int(row["observations"]),
             "feedback_count":int(feedback["total"]),"pending_feedback":int(pending["total"]),
             "alpha":float(row["alpha"]),"trained_at":row["trained_at"],
-            "updated_at":row["updated_at"],"minimum_observations_to_publish":MIN_PUBLISH_OBSERVATIONS,
+            "updated_at": row["updated_at"],
+            "minimum_observations_to_publish": MIN_PUBLISH_OBSERVATIONS,
             "active":row["status"]=="active",
         }
