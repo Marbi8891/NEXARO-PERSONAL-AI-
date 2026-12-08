@@ -194,6 +194,18 @@ docker exec -it nexaro-backend python -m nexaro_api.bootstrap_admin \
 credenciales vienen del rol/entorno de AWS, no del repositorio. Mientras `AI_ALLOW_CLOUD` no sea
 `true`, ningún dato sale a la nube.
 
+## Python Learning Dashboard (Milo) en local
+
+PLD usa NEXARO como tutor de sus alumnos (ADR-0054, ADR-0055).
+- La guía completa está en el repositorio de PLD: `docs/architecture/NEXARO_LOCAL_SETUP.md`.
+- **Con PLD nativo** (`uvicorn`): no hace falta nada en este compose. PLD llama a
+  `http://127.0.0.1:${NEXARO_PORT:-8001}`.
+- **Con PLD en Docker**: crea la red una vez (`docker network create nexaro-pld`) y arranca con
+  `docker compose -f compose.yaml -f compose.pld.yaml up -d`. Solo el backend entra en esa red,
+  con el alias `nexaro-ai`; Ollama y el ejecutor quedan fuera.
+- **Clave**: en Developer, «Solo chat» y «Uso: Python Learning Dashboard (Milo)». El estado, las
+  métricas y el interruptor están en Administración › Integraciones.
+
 ## AWS (Terraform, sin aplicar)
 
 Código en `infrastructure/aws/terraform` (módulos + `envs/{dev,staging,prod}`). **No se ha creado
