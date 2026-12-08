@@ -6,8 +6,8 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-import pytest
 from fastapi.testclient import TestClient
+import pytest
 
 from products.factory import patch_engine
 from tests.conftest import HEADERS
