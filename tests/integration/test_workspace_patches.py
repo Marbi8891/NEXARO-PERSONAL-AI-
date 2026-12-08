@@ -560,3 +560,13 @@ def test_rollback_does_not_delete_a_concurrent_external_add(
 
     patch_engine._restore_backup(root, "owner", backup_dir)
     assert target.read_text(encoding="utf-8") == "external = True\\n"
+
+
+def test_workspace_rejects_client_selected_filesystem_path(logged_in: Any) -> None:
+    ana = logged_in("patch-path-owner@example.com")
+    response = ana.post(
+        BASE,
+        json={"name": "Workspace", "relative_path": "another-users-workspace"},
+        headers=HEADERS,
+    )
+    assert response.status_code == 422
