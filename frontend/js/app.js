@@ -3,6 +3,7 @@ import { defineRoutes, dropShell, navigate, startRouter } from "./router.js";
 import { rememberConversation, setNotice, setUser } from "./state.js";
 import { agentsView } from "./views/agents.js";
 import { chatView } from "./views/chat.js";
+import { codeView } from "./views/code.js";
 import { controlView } from "./views/control.js";
 import { dashboardView } from "./views/dashboard.js";
 import { documentsView } from "./views/documents.js";
@@ -36,6 +37,7 @@ export async function boot(root) {
     { pattern: /^\/experiences$/, nav: "experiences", view: experiencesView },
     { pattern: /^\/projects$/, nav: "projects", view: projectsView },
     { pattern: /^\/projects\/([^/]+)$/, nav: "projects", view: projectView },
+    { pattern: /^\/code$/, nav: "code", view: codeView },
     { pattern: /^\/writing(?:\/([^/]+))?$/, nav: "writing", view: writingView },
     { pattern: /^\/datalab$/, nav: "datalab", view: datalabView },
     { pattern: /^\/files$/, nav: "files", view: filesView },
