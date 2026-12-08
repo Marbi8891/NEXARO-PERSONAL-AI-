@@ -37,6 +37,14 @@ class FakeProvider:
         return self.healthy
 
 
+@pytest.fixture(autouse=True)
+def _admin_mfa_off_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    """El MFA obligatorio para administradores (ADR-0056) se prueba con su valor real en
+    tests/security/test_iam_mfa.py, que lo activa de forma explícita. En el resto de pruebas se
+    desactiva para no tener que dar de alta TOTP con cada administrador de otros módulos."""
+    monkeypatch.setenv("IAM_MFA_REQUIRED_FOR_ADMINS", "false")
+
+
 @pytest.fixture
 def settings(tmp_path: Path) -> Settings:
     return Settings(

@@ -6,9 +6,10 @@ from typing import Annotated, Any
 from fastapi import Depends, HTTPException, Request
 
 from nexaro_api.context import AppContext
+from nexaro_api.iam import mfa_detail, mfa_state_of
 from nexaro_core.api_keys import ApiKeyIdentity, authenticate_api_key
 from nexaro_core.audit import record_event
-from nexaro_core.identity import SessionInfo, resolve_session
+from nexaro_core.identity import MFA_OK, SessionInfo, resolve_session
 from nexaro_core.organizations import Membership, get_membership, has_permission
 from nexaro_core.security import Lease, TooBusy
 
@@ -80,7 +81,20 @@ def get_session_info(request: Request, ctx: Ctx) -> SessionInfo:
 CurrentSession = Annotated[SessionInfo, Depends(get_session_info)]
 
 
-def get_current_user(session: CurrentSession) -> dict[str, Any]:
+def get_full_session(ctx: Ctx, session: CurrentSession) -> SessionInfo:
+    """Sesión completa. Si el usuario debe usar MFA y la sesión aún no lo ha hecho, 403 con
+    `code` = `mfa_required` o `enrollment_required` (ADR-0056). Todas las rutas pasan por aquí
+    (vía `CurrentUser`): el cliente no puede saltárselo."""
+    state = mfa_state_of(session, ctx.settings)
+    if state != MFA_OK:
+        raise HTTPException(status_code=403, detail=mfa_detail(state))
+    return session
+
+
+FullSession = Annotated[SessionInfo, Depends(get_full_session)]
+
+
+def get_current_user(session: FullSession) -> dict[str, Any]:
     return session.user()
 
 
