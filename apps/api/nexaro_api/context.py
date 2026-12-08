@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from ai_gateway.providers.base import ChatProvider
+from nexaro_api.iam import TotpKeys
 from nexaro_core.config import Settings
 from nexaro_core.database import Database
 from nexaro_core.observability import RequestMetrics
@@ -23,3 +24,4 @@ class AppContext:
     provider: ChatProvider
     personal_ai: PersonalAIService
     metrics: RequestMetrics  # peticiones, latencia y errores recientes (panel de operaciones)
+    totp_keys: TotpKeys  # cifrador de secretos TOTP (ADR-0056)

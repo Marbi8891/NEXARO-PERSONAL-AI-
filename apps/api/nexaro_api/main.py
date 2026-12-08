@@ -13,6 +13,7 @@ from ai_gateway.router import ROUTER_TASKS, Weights
 from nexaro_api.bootstrap import migrate
 from nexaro_api.context import AppContext
 from nexaro_api.gateway import build_gateway
+from nexaro_api.iam import TotpKeys
 from nexaro_api.limits import BodyLimitMiddleware
 from nexaro_api.request_context import RequestContextMiddleware
 from nexaro_api.routers import (
@@ -34,6 +35,7 @@ from nexaro_api.routers import (
     files,
     health,
     learning,
+    mfa,
     obsidian,
     org_agents,
     organizations,
@@ -145,6 +147,7 @@ def create_app(
             router_quality=load_quality(settings.router_quality_file),
         ),
         metrics=RequestMetrics(),
+        totp_keys=TotpKeys(settings),
     )
 
     @asynccontextmanager
@@ -241,6 +244,7 @@ def create_app(
 
     for module in (
         auth,
+        mfa,
         admin,
         api_keys,
         chat,

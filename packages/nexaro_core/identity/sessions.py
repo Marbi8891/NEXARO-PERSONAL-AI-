@@ -47,6 +47,8 @@ class SessionInfo:
     auth_method: str
     created_at: datetime
     reauth_at: datetime | None
+    has_mfa_factor: bool = False
+    platform_mfa_required: bool = False
 
     def user(self) -> dict[str, Any]:
         return {"id": self.user_id, "email": self.email, "role": self.role}
@@ -113,7 +115,13 @@ def resolve_session(
         """
         SELECT sessions.id AS session_id, sessions.created_at, sessions.last_seen_at,
                sessions.reauth_at, sessions.aal, sessions.auth_method,
-               users.id AS user_id, users.email, users.role
+               users.id AS user_id, users.email, users.role,
+               (EXISTS(SELECT 1 FROM user_totp t
+                       WHERE t.user_id = users.id AND t.confirmed_at IS NOT NULL)
+                OR EXISTS(SELECT 1 FROM user_passkeys p WHERE p.user_id = users.id))
+                 AS has_mfa_factor,
+               EXISTS(SELECT 1 FROM app_settings
+                      WHERE key = 'mfa_required_all' AND value = '1') AS platform_mfa_required
         FROM sessions
         JOIN users ON users.id = sessions.user_id
         WHERE sessions.token_hash = ?
@@ -145,6 +153,8 @@ def resolve_session(
         auth_method=row["auth_method"],
         created_at=created,
         reauth_at=parse_ts(row["reauth_at"]),
+        has_mfa_factor=bool(row["has_mfa_factor"]),
+        platform_mfa_required=bool(row["platform_mfa_required"]),
     )
 
 

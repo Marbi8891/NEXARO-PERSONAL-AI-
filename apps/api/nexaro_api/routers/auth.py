@@ -9,9 +9,11 @@ from nexaro_api.deps import (
     Ctx,
     CurrentSession,
     CurrentUser,
+    FullSession,
     client_ip,
     validate_origin,
 )
+from nexaro_api.iam import mfa_state_of, set_session_cookie
 from nexaro_api.schemas import (
     LoginRequest,
     PasswordChangeRequest,
@@ -29,6 +31,7 @@ from nexaro_core.identity import (
     is_new_device,
     list_user_sessions,
     mark_reauthenticated,
+    resolve_session,
     revoke_session,
     revoke_session_id,
     revoke_sessions_except,
@@ -128,31 +131,32 @@ def login(request: Request, credentials: LoginRequest, ctx: Ctx) -> JSONResponse
     # quien tenga una cuenta propia podría intercalar accesos para seguir adivinando.
     limiter.clear(email_key)
 
+    with ctx.database.connect() as db:
+        session = resolve_session(
+            db, token, idle_timeout=timedelta(seconds=ctx.settings.iam_session_idle_timeout)
+        )
     response = JSONResponse(
         {
             "authenticated": True,
             "user": {"id": user["id"], "email": user["email"], "role": user["role"]},
+            # ok | mfa_required | enrollment_required: el frontend decide qué pantalla mostrar,
+            # pero el servidor lo aplica igual en todas las rutas (deps.get_current_user).
+            "mfa": mfa_state_of(session, ctx.settings) if session else "ok",
         }
     )
-    set_session_cookie(response, ctx, token)
+    set_session_cookie(response, ctx.settings, token)
     return response
 
 
-def set_session_cookie(response: JSONResponse, ctx: Any, token: str) -> None:
-    response.set_cookie(
-        key=ctx.settings.cookie_name,
-        value=token,
-        max_age=ctx.settings.session_max_age_seconds,
-        httponly=True,
-        secure=ctx.settings.cookie_secure,
-        samesite="strict",
-        path="/",
-    )
-
-
 @router.get("/me")
-def me(user: CurrentUser) -> dict[str, Any]:
-    return {"authenticated": True, "user": user}
+def me(session: CurrentSession, ctx: Ctx) -> dict[str, Any]:
+    """Funciona también antes de completar el MFA: el frontend necesita saber qué pedir."""
+    return {
+        "authenticated": True,
+        "user": session.user(),
+        "mfa": mfa_state_of(session, ctx.settings),
+        "aal": session.aal,
+    }
 
 
 @router.post("/logout")
@@ -188,7 +192,7 @@ def change_own_password(
     request: Request,
     payload: PasswordChangeRequest,
     user: CurrentUser,
-    session: CurrentSession,
+    session: FullSession,
     ctx: Ctx,
 ) -> dict[str, Any]:
     """Cambio de contraseña del propio usuario. Exige la actual, cierra las demás sesiones y se
@@ -228,7 +232,7 @@ def change_own_password(
 
 
 @router.get("/sessions")
-def my_sessions(session: CurrentSession, ctx: Ctx) -> dict[str, Any]:
+def my_sessions(session: FullSession, ctx: Ctx) -> dict[str, Any]:
     """Sesiones abiertas del propio usuario, con la actual marcada."""
     with ctx.database.connect() as db:
         items = list_user_sessions(
@@ -243,7 +247,7 @@ def my_sessions(session: CurrentSession, ctx: Ctx) -> dict[str, Any]:
 
 @router.delete("/sessions/{session_id}")
 def revoke_my_session(
-    session_id: str, request: Request, session: CurrentSession, ctx: Ctx
+    session_id: str, request: Request, session: FullSession, ctx: Ctx
 ) -> dict[str, Any]:
     """Cierra una sesión propia. Una sesión ajena o inexistente es un 404 (no se revela)."""
     validate_origin(request, ctx)
@@ -265,7 +269,7 @@ def revoke_my_session(
 
 
 @router.post("/sessions/revoke-all")
-def revoke_my_other_sessions(request: Request, session: CurrentSession, ctx: Ctx) -> dict[str, Any]:
+def revoke_my_other_sessions(request: Request, session: FullSession, ctx: Ctx) -> dict[str, Any]:
     """Cierre global: revoca todas las demás sesiones del usuario y conserva la actual."""
     validate_origin(request, ctx)
     with ctx.database.connect() as db:
