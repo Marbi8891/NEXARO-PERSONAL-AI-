@@ -24,7 +24,7 @@ export function createShell({ user }) {
   const navLink = (item) => h("a", { href: item.href, "data-nav": item.nav, title: item.label, onclick: () => setDrawer(false) }, icon(item.icon), h("span", { class: "nav-label" }, item.label));
   const links = [
     { nav: "projects", href: "#/projects", label: "Proyectos", icon: "projects" },
-    { nav: "code", href: "#/code", label: "Code", icon: "code" },
+    { nav: "code", href: "#/code", label: "Code", icon: "developer" },
     { nav: "experiences", href: "#/experiences", label: "Experiencias", icon: "grid" },
   ].map(navLink);
   const pinned = h("div", { class: "nav-pinned", role: "group", "aria-label": "Fijadas" });
