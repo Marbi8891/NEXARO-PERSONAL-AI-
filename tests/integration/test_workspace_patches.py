@@ -243,12 +243,12 @@ def test_apply_failure_restores_every_file(
     original_replace = os.replace
     failed = False
 
-    def fail_patch_write(source: Any, destination: Any) -> None:
+    def fail_patch_write(source: Any, destination: Any, **kwargs: Any) -> None:
         nonlocal failed
         if Path(source).name.startswith(".nexaro-patch-") and not failed:
             failed = True
             raise OSError("simulated disk failure")
-        original_replace(source, destination)
+        original_replace(source, destination, **kwargs)
 
     monkeypatch.setattr(patch_engine.os, "replace", fail_patch_write)
     applied = ana.post(
@@ -378,42 +378,27 @@ def test_workspace_broker_rejects_symlink_parent_directories(logged_in: Any, set
 def test_workspaces_cannot_overlap_between_users(logged_in: Any, settings: Any) -> None:
     ana = logged_in("workspace-overlap-a@example.com")
     bob = logged_in("workspace-overlap-b@example.com")
-    parent = settings.workspace_root / "shared-parent"
-    child = parent / "child"
-    child.mkdir(parents=True, exist_ok=True)
+    owned = create_workspace(ana)
+    owned_path = settings.workspace_root / owned["relative_path"]
+    assert owned_path.is_dir()
 
-    nested_dir = child / "subdir"
-    nested_dir.mkdir()
-    owned = ana.post(
+    # El cliente no puede elegir una ruta, ni siquiera una que se solape con otro usuario.
+    rejected = bob.post(
         BASE,
-        json={"name": "Workspace hijo", "relative_path": "shared-parent/child"},
+        json={"name": "Workspace anidado", "relative_path": owned["relative_path"] + "/child"},
         headers=HEADERS,
     )
-    assert owned.status_code == 201, owned.text
-
-    nested = bob.post(
-        BASE,
-        json={"name": "Workspace anidado", "relative_path": "shared-parent/child/subdir"},
-        headers=HEADERS,
-    )
-    parent_claim = bob.post(
-        BASE,
-        json={"name": "Workspace padre", "relative_path": "shared-parent"},
-        headers=HEADERS,
-    )
-    assert nested.status_code == 422
-    assert parent_claim.status_code == 422
-    assert bob.get(f"{BASE}/{owned.json()['id']}").status_code == 404
+    assert rejected.status_code == 422
+    assert bob.get(f"{BASE}/{owned['id']}").status_code == 404
 
 
 def test_database_rejects_overlapping_workspace_registration(logged_in: Any, database: Any) -> None:
-    ana = logged_in("workspace-overlap-db@example.com")
+    ana = logged_in("workspace-overlap-db-a@example.com")
+    bob = logged_in("workspace-overlap-db-b@example.com")
     workspace = create_workspace(ana)
+    other_owner = bob.get("/api/auth/me").json()["user"]["id"]
     with database.connect() as db:
-        owner = db.execute(
-            "SELECT owner_user_id FROM factory_workspaces WHERE id = ?",
-            (workspace["id"],),
-        ).fetchone()["owner_user_id"]
+        owner = other_owner
         with pytest.raises(sqlite3.IntegrityError, match="solaparse"):
             db.execute(
                 "INSERT INTO factory_workspaces "
