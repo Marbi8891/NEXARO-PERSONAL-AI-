@@ -163,6 +163,7 @@ def test_sql_files_are_numbered_without_gaps() -> None:
     assert [p.name for p in sqlite_files] == [p.name for p in sorted(PG_DIR.glob("*.sql"))][1:]
     assert sqlite3.sqlite_version  # los de SQLite empiezan en 0002: la 1 es la línea base en Python
 
+
 def test_workspace_project_binding_is_immutable_except_fk_delete(pg: str) -> None:
     owner, project_a, project_b, workspace = (uuid.uuid4() for _ in range(4))
     with connect(pg) as conn:
