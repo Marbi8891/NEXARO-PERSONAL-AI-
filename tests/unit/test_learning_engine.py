@@ -1,5 +1,6 @@
 from ai_gateway.learning import FEATURES, LearningStore, LinUCB, context_vector, init_learning_schema
 from nexaro_core.database import Database
+from nexaro_api.bootstrap import all_migrations, migrate
 
 
 def make_store(tmp_path):
@@ -56,3 +57,21 @@ def test_publish_and_disable_control_policy(tmp_path):
                             candidates=["qwen-coder","llama"],baseline_model="qwen-coder")
     assert decision.applied
     assert store.disable()["active"] is False
+
+
+
+def test_learning_engine_is_registered_in_versioned_migrations(tmp_path):
+    database = Database(tmp_path / "migrated.db")
+    assert [migration.version for migration in all_migrations()][-1] == 24
+    migrate(database)
+    with database.connect() as db:
+        tables = {
+            row["name"] for row in db.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).fetchall()
+        }
+        version = db.execute(
+            "SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1"
+        ).fetchone()["version"]
+    assert version == 24
+    assert {"learning_decisions", "learning_policy"} <= tables
