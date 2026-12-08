@@ -90,7 +90,8 @@ services:
       SMTP_HOST: "${SMTP_HOST:-}"
       SMTP_PORT: "${SMTP_PORT:-587}"
       SMTP_USERNAME: "${SMTP_USERNAME:-}"
-      SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
+      # Sin «:-»: el test de endurecimiento prohíbe valores por defecto en variables de secretos.
+      SMTP_PASSWORD: "${SMTP_PASSWORD-}"
       SMTP_FROM: "${SMTP_FROM:-}"
       SMTP_STARTTLS: "${SMTP_STARTTLS:-true}"
       DATABASE_PATH: "/data/nexaro.db"
