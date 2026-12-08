@@ -203,7 +203,8 @@ def test_workspace_project_id_is_immutable_except_project_delete(tmp_path: Path)
             27,
             "factory_workspace_project_immutable",
             Path(__file__).resolve().parents[2]
-            / "packages/nexaro_core/database/migrations/sqlite/0027_factory_workspace_project_immutable.sql",
+            / "packages/nexaro_core/database/migrations/sqlite"
+            / "0027_factory_workspace_project_immutable.sql",
         )
         migration.apply(db)
         with pytest.raises(sqlite3.IntegrityError, match="project_id"):
