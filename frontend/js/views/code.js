@@ -39,6 +39,10 @@ export async function codeView({ container, shell }) {
   let currentFile = null;
   let editorInput = null;
   let pendingPatch = null;
+  let assistantPrompt = null;
+  let assistantOutput = null;
+  let assistantUseButton = null;
+  let assistantButton = null;
 
   function language(path) {
     const ext = path.split(".").pop()?.toLowerCase();
@@ -54,6 +58,10 @@ export async function codeView({ container, shell }) {
     currentFile = null;
     editorInput = null;
     pendingPatch = null;
+    assistantPrompt = null;
+    assistantOutput = null;
+    assistantUseButton = null;
+    assistantButton = null;
     clear(editorPanel).append(emptyState({ title, text: detail }));
   }
 
@@ -134,6 +142,66 @@ export async function codeView({ container, shell }) {
     }
   }
 
+  function redactSensitive(value) {
+    return value
+      .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[CLAVE PRIVADA OMITIDA]")
+      .replace(/(^|\\n)(\\s*(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret)\\s*[:=]\\s*)[^\\r\\n]+/gi, "$1$2[VALOR OMITIDO]");
+  }
+
+  async function askMilo() {
+    if (!currentFile || !editorInput || !assistantPrompt || !selectedProject) return;
+    const requestText = assistantPrompt.value.trim();
+    if (!requestText) return toast("Escribe qué cambio necesitas.", { error: true });
+    assistantButton.disabled = true;
+    assistantOutput.textContent = "Milo está analizando el archivo…";
+    assistantUseButton.disabled = true;
+    const context = redactSensitive(editorInput.value).slice(0, 12_000);
+    const message = [
+      "Actúa como asistente de programación dentro de NEXARO CODE.",
+      "Analiza el archivo y la petición. Devuelve una propuesta de contenido completo para el archivo, sin ejecutar código y sin afirmar que has guardado cambios.",
+      "Si falta información, pregunta antes de inventar APIs o dependencias.",
+      "Archivo: " + currentFile.path,
+      "Lenguaje: " + language(currentFile.path),
+      "Contenido actual (máximo 12.000 caracteres, con patrones de secretos conocidos ocultos):",
+      context,
+      "Petición del usuario:",
+      requestText,
+    ].join("\\n\\n");
+    let answer = "";
+    let failure = null;
+    try {
+      await api.chatStream(message, null, {
+        projectId: selectedProject.id,
+        agent: "general",
+        onEvent(item) {
+          if (item.event === "token") {
+            answer += item.content || "";
+            assistantOutput.textContent = answer;
+          } else if (item.event === "error") {
+            failure = item.message || "No se pudo completar la petición.";
+          }
+        },
+      });
+      if (failure) throw new Error(failure);
+      if (!answer.trim()) throw new Error("Milo no ha devuelto una propuesta.");
+      assistantUseButton.disabled = false;
+    } catch (error) {
+      assistantOutput.textContent = error.message;
+      toast(error.message, { error: true });
+    } finally {
+      assistantButton.disabled = false;
+    }
+  }
+
+  function useMiloSuggestion() {
+    if (!editorInput || !assistantOutput?.textContent) return;
+    const answer = assistantOutput.textContent.trim();
+    const cleaned = answer.replace(/^\\s*```[a-zA-Z0-9_-]*\\s*\\n/, "").replace(/\\n```\\s*$/, "");
+    editorInput.value = cleaned;
+    assistantUseButton.disabled = true;
+    toast("Propuesta colocada en el editor. Revísala y genera un PatchSet.");
+  }
+
   async function approvePatch() {
     if (!pendingPatch) return;
     try {
@@ -189,7 +257,26 @@ export async function codeView({ container, shell }) {
         h("span", { class: "muted" }, "Los cambios no se guardan hasta aprobar y aplicar la propuesta."),
         proposeButton,
       );
-      clear(editorPanel).append(head, editorInput, actions, patchPanel);
+      assistantPrompt = h("textarea", {
+        class: "code-assistant-prompt",
+        rows: "2",
+        maxlength: "2000",
+        placeholder: "Pide a Milo una mejora, corrección o explicación del archivo…",
+        "aria-label": "Instrucciones para Milo",
+      });
+      assistantOutput = h("pre", { class: "code-assistant-output", "aria-live": "polite" }, "La propuesta de Milo aparecerá aquí. No se aplicará automáticamente.");
+      assistantButton = h("button", { class: "button secondary", type: "button", onclick: askMilo }, "Consultar a Milo");
+      assistantUseButton = h("button", { class: "button secondary", type: "button", disabled: true, onclick: useMiloSuggestion }, "Usar propuesta en el editor");
+      const assistant = h("section", { class: "code-assistant" },
+        h("div", { class: "code-assistant-heading" },
+          h("strong", {}, "Asistente de código · Milo"),
+          h("span", { class: "muted" }, "La respuesta requiere revisión manual"),
+        ),
+        assistantPrompt,
+        h("div", { class: "code-assistant-actions" }, assistantButton, assistantUseButton),
+        assistantOutput,
+      );
+      clear(editorPanel).append(head, editorInput, actions, assistant, patchPanel);
       renderPatchPanel(patchPanel);
     } catch (error) {
       clear(editorPanel).append(errorState(error.message, { onRetry: () => openFile(path) }));
