@@ -577,3 +577,40 @@ def test_workspace_rejects_client_selected_filesystem_path(logged_in: Any) -> No
         headers=HEADERS,
     )
     assert response.status_code == 422
+
+def test_patch_engine_broker_reuses_project_agent_workspace(logged_in: Any) -> None:
+    ana = logged_in("patch-project-workspace@example.com")
+    project_response = ana.post("/api/projects", json={"name": "Proyecto compartido"}, headers=HEADERS)
+    assert project_response.status_code == 201, project_response.text
+    project = project_response.json()
+
+    provisioned = ana.post(
+        f"/api/projects/{project['id']}/workspace",
+        headers=HEADERS,
+    )
+    assert provisioned.status_code == 201, provisioned.text
+
+    created = ana.post(
+        BASE,
+        json={"name": project["name"], "project_id": project["id"]},
+        headers=HEADERS,
+    )
+    assert created.status_code == 201, created.text
+    workspace = created.json()
+    listed = ana.get(BASE)
+    assert listed.status_code == 200
+    assert any(item["id"] == workspace["id"] for item in listed.json()["workspaces"])
+
+    content = "print('workspace compartido')\\n"
+    written = ana.put(
+        f"/api/projects/{project['id']}/workspace/file",
+        json={"path": "src/main.py", "content": content},
+        headers=HEADERS,
+    )
+    assert written.status_code == 200, written.text
+    read = ana.get(
+        f"{BASE}/{workspace['id']}/files/content",
+        params={"path": "src/main.py"},
+    )
+    assert read.status_code == 200, read.text
+    assert read.json()["content"] == content
