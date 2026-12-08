@@ -3,7 +3,8 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 from ai_gateway.learning import LearningStore
-from nexaro_api.deps import AdminUser, Ctx, CurrentUser, validate_origin
+from nexaro_api.deps import AdminUser, Ctx, CurrentUser, client_ip, validate_origin
+from nexaro_core.audit import record_event
 
 feedback_router = APIRouter(prefix="/api/learning", tags=["learning-engine"])
 admin_router = APIRouter(prefix="/api/admin/learning", tags=["learning-engine"])
@@ -33,14 +34,27 @@ def learning_status(admin: AdminUser, ctx: Ctx) -> dict[str, Any]:
 @admin_router.post("/train")
 def train_learning_policy(request: Request, admin: AdminUser, ctx: Ctx) -> dict[str, Any]:
     validate_origin(request, ctx)
-    return LearningStore(ctx.database).train()
+    result = LearningStore(ctx.database).train()
+    with ctx.database.connect() as db:
+        record_event(
+            db, "learning.train", "success", actor_user_id=admin["id"],
+            ip=client_ip(request),
+            details={"version": result["version"], "observations": result["observations"]},
+        )
+    return result
 
 
 @admin_router.post("/publish")
 def publish_learning_policy(request: Request, admin: AdminUser, ctx: Ctx) -> dict[str, Any]:
     validate_origin(request, ctx)
     try:
-        return LearningStore(ctx.database).publish()
+        result = LearningStore(ctx.database).publish()
+        with ctx.database.connect() as db:
+            record_event(
+                db, "learning.publish", "success", actor_user_id=admin["id"],
+                ip=client_ip(request), details={"version": result["version"]},
+            )
+        return result
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -48,4 +62,10 @@ def publish_learning_policy(request: Request, admin: AdminUser, ctx: Ctx) -> dic
 @admin_router.post("/disable")
 def disable_learning_policy(request: Request, admin: AdminUser, ctx: Ctx) -> dict[str, Any]:
     validate_origin(request, ctx)
-    return LearningStore(ctx.database).disable()
+    result = LearningStore(ctx.database).disable()
+    with ctx.database.connect() as db:
+        record_event(
+            db, "learning.disable", "success", actor_user_id=admin["id"],
+            ip=client_ip(request), details={"version": result["version"]},
+        )
+    return result
