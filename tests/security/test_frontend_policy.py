@@ -118,7 +118,13 @@ def test_code_workbench_uses_supervised_patch_engine_contract() -> None:
         assert call in code
     assert "api.projectWorkspaceFile(" not in code
     assert "api.provisionProjectWorkspace(" not in code
-    assert 'agent: "developer"' in code
+    assert "api.customAgents()" in code
+    assert "api.createCustomAgent({" in code
+    assert 'category: "nexaro-code"' in code
+    assert 'base_agent: "developer"' in code
+    assert "tools: []" in code
+    assert "agent: agentId" in code
+    assert 'agent: "developer"' not in code
     assert 'model: "router"' in code
     assert "api.chatStream(message, miloConversationId" in code
     assert "currentFile.content.slice(0, 18000)" in code
