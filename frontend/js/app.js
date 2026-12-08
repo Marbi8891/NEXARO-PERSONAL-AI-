@@ -24,6 +24,7 @@ import { writingView } from "./views/writing.js";
 import { promptsView } from "./views/prompts.js";
 import { securityView } from "./views/security.js";
 import { registerView } from "./views/register.js";
+import { codeView } from "./views/code.js";
 
 export async function boot(root) {
   defineRoutes([
@@ -35,6 +36,7 @@ export async function boot(root) {
     { pattern: /^\/capabilities$/, nav: "capabilities", view: capabilitiesView },
     { pattern: /^\/models$/, nav: "models", view: modelsView },
     { pattern: /^\/experiences$/, nav: "experiences", view: experiencesView },
+    { pattern: /^\/code$/, nav: "code", view: codeView },
     { pattern: /^\/projects$/, nav: "projects", view: projectsView },
     { pattern: /^\/projects\/([^/]+)$/, nav: "projects", view: projectView },
     { pattern: /^\/writing(?:\/([^/]+))?$/, nav: "writing", view: writingView },
