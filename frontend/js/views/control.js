@@ -897,9 +897,9 @@ const NET_TABS = {
     const plan = await api.controlNetworkPlan();
     fill(body, 
       card(null, h("dl", { class: "stats" },
-        stat("Tailscale", badge(tsTone, tsText), o.version),
+        stat("Tailscale", badge(tsTone, tsText), o.version ? o.version.split("-")[0] : null),
         stat("Serve", badge(serveTone, serveText)),
-        stat("Nodo principal", o.node ?? "—", o.ips.join(", ") || null),
+        stat("Nodo principal", o.node ? h("span", { class: "stat-name", title: o.node }, o.node) : "—", o.ips.join(", ") || null),
         stat("Dispositivos", `${o.online} de ${o.devices}`, "en línea"),
         stat("Conectividad", o.connectivity === null ? "—" : o.connectivity ? badge("ok", "Responde") : badge("bad", "No responde"), "por la URL privada"),
         stat("Último diagnóstico", ago(o.generated_at)),

@@ -281,6 +281,21 @@ def test_unknown_device_and_missing_origin(
     assert diag(report)["origins"] == "warning" and diag(report)["cookies"] == "warning"
 
 
+def test_devices_use_the_tailnet_name_not_the_system_host_name(
+    admin: TestClient, status_file: Path
+) -> None:
+    """Windows da el HostName en mayúsculas y Android el modelo: manda el nombre de MagicDNS."""
+    me = device("thinkpad", is_self=True) | {"name": "THINKPAD-SYS"}
+    phone = device("pixel") | {"name": "2306EPN60G"}
+    write(status_file, snapshot(tailscale__self=me, tailscale__peers=[phone]))
+    body = admin.get("/api/control/network").json()
+    found = {d["name"]: (d["host"], d["known"]) for d in body["devices"]}
+    assert found == {"thinkpad": ("THINKPAD-SYS", True), "pixel": ("2306EPN60G", True)}
+    assert body["overview"]["node"] == "thinkpad"
+    assert diag(body)["devices"] == "ok"
+    assert not [a for a in body["alerts"] if a["rule"] == "network_unknown_device"]
+
+
 def test_stale_and_invalid_snapshots(
     admin: TestClient, status_file: Path, settings: Settings
 ) -> None:

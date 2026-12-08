@@ -88,9 +88,14 @@ def _http(value: Any) -> dict[str, Any] | None:
 
 def _device(value: Any) -> dict[str, Any]:
     v = _obj(value)
+    host = _text(v.get("name"), 100) or ""
+    dns_name = _text(v.get("dns_name"), 253) or ""
     return {
-        "name": _text(v.get("name"), 100) or "",
-        "dns_name": _text(v.get("dns_name"), 253) or "",
+        # El nombre de la tailnet (MagicDNS), el que muestran `tailscale status` y la consola. El
+        # HostName del sistema puede ser otro (en Windows en mayúsculas, en Android el modelo).
+        "name": dns_name.split(".")[0] or host,
+        "host": host,
+        "dns_name": dns_name,
         "ips": _texts(v.get("ips"), 8),
         "os": _text(v.get("os"), 40) or "",
         "online": _flag(v.get("online")),
@@ -287,8 +292,12 @@ def private_url(data: dict[str, Any]) -> str | None:
 def devices(data: dict[str, Any], known: frozenset[str]) -> list[dict[str, Any]]:
     ts = data["tailscale"]
     nodes = ([ts["self"]] if ts["self"] else []) + ts["peers"]
+
+    def is_known(d: dict[str, Any]) -> bool | None:
+        return (d["name"].lower() in known or d["host"].lower() in known) if known else None
+
     return [
-        {**d, "known": (d["name"].lower() in known) if known else None}
+        {**d, "known": is_known(d)}
         for d in sorted(nodes, key=lambda d: (not d["is_self"], not d["online"], d["name"].lower()))
     ]
 
