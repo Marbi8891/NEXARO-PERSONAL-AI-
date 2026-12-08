@@ -19,7 +19,7 @@ import unicodedata
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, cast
 
 MAX_WORKSPACES_PER_USER = 100
 MAX_OPERATIONS = 50
@@ -677,7 +677,7 @@ def _patch_row(
     ).fetchone()
     if row is None:
         raise PatchNotFoundError(patch_id)
-    return row
+    return cast(sqlite3.Row, row)
 
 
 def get_patch_set(
