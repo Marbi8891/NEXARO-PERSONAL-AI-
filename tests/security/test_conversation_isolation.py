@@ -798,9 +798,9 @@ def test_migration_numbering_keeps_message_agent_as_7_and_ownership_as_13() -> N
         assert (folder / "0013_conversation_ownership.sql").exists()
 
 
-def test_main_database_with_migration_7_upgrades_to_13_keeping_agents(tmp_path: Path) -> None:
-    """Una base de main (hasta la 7, con `messages.agent` relleno) recibe de la 8 a la 13,
-    sin perder datos ni el agente de cada respuesta."""
+def test_main_database_with_migration_7_upgrades_to_latest_keeping_agents(tmp_path: Path) -> None:
+    """Una base de main (hasta la 7, con `messages.agent` relleno) recibe todas las migraciones
+    pendientes, sin perder datos ni el agente de cada respuesta."""
     database = Database(tmp_path / "main.db")
     database.ensure_parent()
     migrations = all_migrations()
