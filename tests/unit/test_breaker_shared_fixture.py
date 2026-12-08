@@ -1,6 +1,7 @@
 """Run the same Circuit Breaker scenarios consumed by the Rust crate."""
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -18,14 +19,17 @@ def _load_shared_cases() -> list[dict[str, Any]]:
     return payload["cases"]
 
 
+def _clock_for(state: dict[str, float]) -> Callable[[], float]:
+    return lambda: state["now"]
+
+
 def test_python_breaker_matches_shared_rust_fixture() -> None:
     for case in _load_shared_cases():
-        now = float(case["initial_time"])
-        clock = lambda: now
+        clock_state = {"now": float(case["initial_time"])}
         breaker = CircuitBreaker(
             int(case["threshold"]),
             float(case["cooldown_seconds"]),
-            clock,
+            _clock_for(clock_state),
         )
 
         for index, action in enumerate(case["actions"]):
@@ -33,7 +37,7 @@ def test_python_breaker_matches_shared_rust_fixture() -> None:
             actual: object | None = None
 
             if operation == "advance":
-                now += float(action["seconds"])
+                clock_state["now"] += float(action["seconds"])
             elif operation == "allow":
                 actual = breaker.allow()
             elif operation == "failure":
