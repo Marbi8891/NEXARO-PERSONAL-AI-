@@ -4,10 +4,14 @@ import json
 import math
 import sqlite3
 import uuid
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, Sequence
+from typing import Any
 
-TASKS = ("cybersecurity", "coding", "data", "science", "research", "writing", "reasoning", "general")
+TASKS = (
+    "cybersecurity", "coding", "data", "science",
+    "research", "writing", "reasoning", "general",
+)
 FEATURES = len(TASKS) + 2
 DEFAULT_ALPHA = 0.25
 MIN_PUBLISH_OBSERVATIONS = 5
@@ -23,7 +27,7 @@ def context_vector(task: str, confidence: float, mixed: bool) -> list[float]:
 
 def _solve(matrix: list[list[float]], vector: list[float]) -> list[float]:
     size = len(vector)
-    work = [list(matrix[i]) + [float(vector[i])] for i in range(size)]
+    work = [[*matrix[i], float(vector[i])] for i in range(size)]
     for col in range(size):
         pivot = max(range(col, size), key=lambda row: abs(work[row][col]))
         if abs(work[pivot][col]) < 1e-12:
@@ -93,18 +97,30 @@ class LinUCB:
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "algorithm": "linucb-disjoint-v1", "feature_count": FEATURES, "alpha": self.alpha,
-            "arms": {name: {"matrix": arm.matrix, "vector": arm.vector} for name, arm in self.arms.items()},
+            "algorithm": "linucb-disjoint-v1",
+            "feature_count": FEATURES,
+            "alpha": self.alpha,
+            "arms": {
+                name: {"matrix": arm.matrix, "vector": arm.vector}
+                for name, arm in self.arms.items()
+            },
         }
 
     @classmethod
     def from_dict(cls, payload: dict[str, Any]) -> LinUCB:
-        if payload.get("algorithm") != "linucb-disjoint-v1" or payload.get("feature_count") != FEATURES:
+        if (
+            payload.get("algorithm") != "linucb-disjoint-v1"
+            or payload.get("feature_count") != FEATURES
+        ):
             raise ValueError("Versión o dimensión de política LinUCB incompatible")
         arms: dict[str, _Arm] = {}
         for name, data in payload.get("arms", {}).items():
             matrix, vector = data["matrix"], data["vector"]
-            if len(matrix) != FEATURES or any(len(row) != FEATURES for row in matrix) or len(vector) != FEATURES:
+            if (
+                len(matrix) != FEATURES
+                or any(len(row) != FEATURES for row in matrix)
+                or len(vector) != FEATURES
+            ):
                 raise ValueError("Matriz de política inválida")
             arms[str(name)] = _Arm(
                 [[float(value) for value in row] for row in matrix],
@@ -126,7 +142,10 @@ def init_learning_schema(db: sqlite3.Connection) -> None:
     db.execute("""
         CREATE TABLE IF NOT EXISTS learning_decisions (
             decision_id TEXT PRIMARY KEY, user_id TEXT NOT NULL,
-            task TEXT NOT NULL CHECK (task IN ('cybersecurity','coding','data','science','research','writing','reasoning','general')),
+            task TEXT NOT NULL CHECK (task IN (
+                'cybersecurity','coding','data','science',
+                'research','writing','reasoning','general'
+            )),
             features_json TEXT NOT NULL, candidates_json TEXT NOT NULL,
             baseline_model TEXT NOT NULL, selected_model TEXT NOT NULL,
             feedback_rating INTEGER CHECK (feedback_rating BETWEEN 1 AND 5),
@@ -135,7 +154,10 @@ def init_learning_schema(db: sqlite3.Connection) -> None:
             feedback_at TEXT
         )
     """)
-    db.execute("CREATE INDEX IF NOT EXISTS idx_learning_decisions_user ON learning_decisions(user_id, created_at)")
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_learning_decisions_user "
+        "ON learning_decisions(user_id, created_at)"
+    )
     db.execute("""
         CREATE TABLE IF NOT EXISTS learning_policy (
             id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -146,7 +168,10 @@ def init_learning_schema(db: sqlite3.Connection) -> None:
             updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
         )
     """)
-    db.execute("INSERT OR IGNORE INTO learning_policy(id,status,policy_json) VALUES (1,'collecting','{}')")
+    db.execute(
+        "INSERT OR IGNORE INTO learning_policy(id,status,policy_json) "
+        "VALUES (1,'collecting','{}')"
+    )
 
 
 class LearningStore:
@@ -171,13 +196,15 @@ class LearningStore:
             version, selected, applied = int(policy["version"]), baseline_model, False
             if policy["status"] == "active":
                 try:
-                    selected = LinUCB.from_dict(json.loads(policy["policy_json"])).choose(candidates, features)
+                    model = LinUCB.from_dict(json.loads(policy["policy_json"]))
+                    selected = model.choose(candidates, features)
                     applied = True
                 except (ValueError, KeyError, TypeError, json.JSONDecodeError):
                     selected = baseline_model
             db.execute("""
                 INSERT INTO learning_decisions(
-                    decision_id,user_id,task,features_json,candidates_json,baseline_model,selected_model
+                    decision_id,user_id,task,features_json,candidates_json,
+                    baseline_model,selected_model
                 ) VALUES (?,?,?,?,?,?,?)
             """, (decision_id,user_id,task,json.dumps(features,separators=(",",":")),
                   json.dumps(list(candidates),separators=(",",":")),baseline_model,selected))
@@ -213,7 +240,14 @@ class LearningStore:
                 UPDATE learning_policy SET version=?,status=?,observations=?,policy_json=?,
                     trained_at=strftime('%Y-%m-%dT%H:%M:%SZ','now'),
                     updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=1
-            """, (version,status,len(rows),json.dumps(model.to_dict(),separators=(",",":"),allow_nan=False)))
+            """,
+                (
+                    version,
+                    status,
+                    len(rows),
+                    json.dumps(model.to_dict(), separators=(",", ":"), allow_nan=False),
+                ),
+            )
         return {"version":version,"status":status,"observations":len(rows),
                 "publishable":len(rows)>=MIN_PUBLISH_OBSERVATIONS}
 
@@ -224,19 +258,29 @@ class LearningStore:
                 raise ValueError("Primero hay que entrenar una política candidata")
             if int(policy["observations"]) < MIN_PUBLISH_OBSERVATIONS:
                 raise ValueError(f"Se necesitan al menos {MIN_PUBLISH_OBSERVATIONS} valoraciones")
-            db.execute("UPDATE learning_policy SET status='active',updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=1")
+            db.execute(
+                "UPDATE learning_policy SET status='active', "
+                "updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=1"
+            )
         return self.status()
 
     def disable(self) -> dict[str, Any]:
         with self.database.connect() as db:
-            db.execute("UPDATE learning_policy SET status='disabled',updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=1")
+            db.execute(
+                "UPDATE learning_policy SET status='disabled', "
+                "updated_at=strftime('%Y-%m-%dT%H:%M:%SZ','now') WHERE id=1"
+            )
         return self.status()
 
     def status(self) -> dict[str, Any]:
         with self.database.connect() as db:
             row = self._policy(db)
-            feedback = db.execute("SELECT COUNT(*) AS total FROM learning_decisions WHERE reward IS NOT NULL").fetchone()
-            pending = db.execute("SELECT COUNT(*) AS total FROM learning_decisions WHERE reward IS NULL").fetchone()
+            feedback = db.execute(
+                "SELECT COUNT(*) AS total FROM learning_decisions WHERE reward IS NOT NULL"
+            ).fetchone()
+            pending = db.execute(
+                "SELECT COUNT(*) AS total FROM learning_decisions WHERE reward IS NULL"
+            ).fetchone()
         return {
             "algorithm":"LinUCB","autonomy":"controlled","status":row["status"],
             "version":int(row["version"]),"observations":int(row["observations"]),
