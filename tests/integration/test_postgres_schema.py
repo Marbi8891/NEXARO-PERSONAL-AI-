@@ -162,3 +162,38 @@ def test_sql_files_are_numbered_without_gaps() -> None:
     sqlite_files = sorted((PG_DIR.parent / "sqlite").glob("*.sql"))
     assert [p.name for p in sqlite_files] == [p.name for p in sorted(PG_DIR.glob("*.sql"))][1:]
     assert sqlite3.sqlite_version  # los de SQLite empiezan en 0002: la 1 es la línea base en Python
+
+def test_workspace_project_binding_is_immutable_except_fk_delete(pg: str) -> None:
+    owner, project_a, project_b, workspace = (uuid.uuid4() for _ in range(4))
+    with connect(pg) as conn:
+        conn.execute(
+            "INSERT INTO users (id, email, password_hash) VALUES (%s, %s, 'test-hash')",
+            (owner, f"{owner}@example.test"),
+        )
+        for project_id, name in ((project_a, "project-a"), (project_b, "project-b")):
+            conn.execute(
+                "INSERT INTO projects (id, owner_user_id, name) VALUES (%s, %s, %s)",
+                (project_id, owner, name),
+            )
+        conn.execute(
+            """INSERT INTO factory_workspaces
+               (id, owner_user_id, project_id, relative_path, relative_path_key, name)
+               VALUES (%s, %s, %s, %s, %s, %s)""",
+            (str(workspace), owner, project_a, f"projects/{project_a}",
+             f"projects/{project_a}", "workspace"),
+        )
+        with pytest.raises(psycopg.errors.RaiseException, match="project_id es inmutable"):
+            conn.execute(
+                "UPDATE factory_workspaces SET project_id = NULL WHERE id = %s",
+                (str(workspace),),
+            )
+        with pytest.raises(psycopg.errors.RaiseException, match="project_id es inmutable"):
+            conn.execute(
+                "UPDATE factory_workspaces SET project_id = %s WHERE id = %s",
+                (project_b, str(workspace)),
+            )
+        conn.execute("DELETE FROM projects WHERE id = %s", (project_a,))
+        result = conn.execute(
+            "SELECT project_id FROM factory_workspaces WHERE id = %s", (str(workspace),)
+        ).fetchone()
+        assert result[0] is None
