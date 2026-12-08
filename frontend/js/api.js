@@ -215,7 +215,7 @@ export const api = {
 
   // NEXARO CODE: lectura de workspaces aislados por proyecto. Sin escritura directa.
   projectWorkspace: (projectId) => request(`/api/projects/${id(projectId)}/workspace`),
-  provisionProjectWorkspace: (projectId) => request(`/api/projects/${id(projectId)}/workspace`, { method: "POST", body: {} }),
+  provisionProjectWorkspace: (projectId) => request(`/api/projects/${id(projectId)}/workspace`, { method: "POST" }),
   projectWorkspaceFiles: (projectId, path = "") => request(`/api/projects/${id(projectId)}/workspace/files?${new URLSearchParams({ path })}`),
   projectWorkspaceFile: (projectId, path) => request(`/api/projects/${id(projectId)}/workspace/file?${new URLSearchParams({ path })}`),
 
