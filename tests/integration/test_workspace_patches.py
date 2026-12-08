@@ -25,9 +25,7 @@ def create_workspace(client: TestClient) -> dict[str, Any]:
     return dict(response.json())
 
 
-def test_patch_is_not_written_until_approved_and_applied(
-    logged_in: Any, settings: Any
-) -> None:
+def test_patch_is_not_written_until_approved_and_applied(logged_in: Any, settings: Any) -> None:
     ana = logged_in("patch-owner@example.com")
     workspace = create_workspace(ana)
     workspace_path = settings.workspace_root / workspace["relative_path"]
@@ -46,9 +44,7 @@ def test_patch_is_not_written_until_approved_and_applied(
             }
         ],
     }
-    response = ana.post(
-        f"{BASE}/{workspace['id']}/patches", json=proposal, headers=HEADERS
-    )
+    response = ana.post(f"{BASE}/{workspace['id']}/patches", json=proposal, headers=HEADERS)
     assert response.status_code == 201, response.text
     patch = response.json()
     assert patch["status"] == "pending_approval"
@@ -78,9 +74,7 @@ def test_patch_is_not_written_until_approved_and_applied(
     assert applied.status_code == 200, applied.text
     assert applied.json()["status"] == "applied"
     assert (workspace_path / "src" / "main.py").read_text(encoding="utf-8") == content
-    read = ana.get(
-        f"{BASE}/{workspace['id']}/files/content", params={"path": "src/main.py"}
-    )
+    read = ana.get(f"{BASE}/{workspace['id']}/files/content", params={"path": "src/main.py"})
     assert read.status_code == 200
     assert read.json()["sha256"] == sha(content)
 
@@ -93,10 +87,16 @@ def test_patch_hash_cannot_be_changed_after_approval(logged_in: Any) -> None:
         f"{BASE}/{workspace['id']}/patches",
         json={
             "summary": "Añadir archivo",
-            "operations": [{
-                "operation": "add", "path": "x.py", "content": content,
-                "content_sha256": sha(content), "base_sha256": None, "reason": "Prueba",
-            }],
+            "operations": [
+                {
+                    "operation": "add",
+                    "path": "x.py",
+                    "content": content,
+                    "content_sha256": sha(content),
+                    "base_sha256": None,
+                    "reason": "Prueba",
+                }
+            ],
         },
         headers=HEADERS,
     )
@@ -112,9 +112,7 @@ def test_patch_hash_cannot_be_changed_after_approval(logged_in: Any) -> None:
     assert details.json()["status"] == "pending_approval"
 
 
-def test_stale_base_file_conflicts_instead_of_overwriting(
-    logged_in: Any, settings: Any
-) -> None:
+def test_stale_base_file_conflicts_instead_of_overwriting(logged_in: Any, settings: Any) -> None:
     ana = logged_in("patch-conflict@example.com")
     workspace = create_workspace(ana)
     target = settings.workspace_root / workspace["relative_path"] / "main.py"
@@ -124,11 +122,16 @@ def test_stale_base_file_conflicts_instead_of_overwriting(
         f"{BASE}/{workspace['id']}/patches",
         json={
             "summary": "Actualizar valor",
-            "operations": [{
-                "operation": "modify", "path": "main.py", "content": proposed,
-                "content_sha256": sha(proposed), "base_sha256": sha("value = 1\n"),
-                "reason": "Actualizar el valor inicial",
-            }],
+            "operations": [
+                {
+                    "operation": "modify",
+                    "path": "main.py",
+                    "content": proposed,
+                    "content_sha256": sha(proposed),
+                    "base_sha256": sha("value = 1\n"),
+                    "reason": "Actualizar el valor inicial",
+                }
+            ],
         },
         headers=HEADERS,
     )
@@ -190,10 +193,16 @@ def test_patch_rejects_traversal_and_protected_paths(logged_in: Any) -> None:
             f"{BASE}/{workspace['id']}/patches",
             json={
                 "summary": "Ruta no permitida",
-                "operations": [{
-                    "operation": "add", "path": path, "content": content,
-                    "content_sha256": sha(content), "base_sha256": None, "reason": "Test",
-                }],
+                "operations": [
+                    {
+                        "operation": "add",
+                        "path": path,
+                        "content": content,
+                        "content_sha256": sha(content),
+                        "base_sha256": None,
+                        "reason": "Test",
+                    }
+                ],
             },
             headers=HEADERS,
         )
@@ -212,11 +221,16 @@ def test_apply_failure_restores_every_file(
         f"{BASE}/{workspace['id']}/patches",
         json={
             "summary": "Modificar valor",
-            "operations": [{
-                "operation": "modify", "path": "main.py", "content": proposed,
-                "content_sha256": sha(proposed), "base_sha256": sha("value = 1\\n"),
-                "reason": "Prueba de rollback",
-            }],
+            "operations": [
+                {
+                    "operation": "modify",
+                    "path": "main.py",
+                    "content": proposed,
+                    "content_sha256": sha(proposed),
+                    "base_sha256": sha("value = 1\\n"),
+                    "reason": "Prueba de rollback",
+                }
+            ],
         },
         headers=HEADERS,
     )
@@ -245,9 +259,7 @@ def test_apply_failure_restores_every_file(
     assert ana.get(f"{BASE}/{workspace['id']}/patches/{patch['id']}").json()["status"] == "failed"
 
 
-def test_workspace_broker_rejects_symlink_targets(
-    logged_in: Any, settings: Any
-) -> None:
+def test_workspace_broker_rejects_symlink_targets(logged_in: Any, settings: Any) -> None:
     ana = logged_in("patch-symlink@example.com")
     workspace = create_workspace(ana)
     workspace_path = settings.workspace_root / workspace["relative_path"]
@@ -263,16 +275,22 @@ def test_workspace_broker_rejects_symlink_targets(
         f"{BASE}/{workspace['id']}/patches",
         json={
             "summary": "No debe seguir enlaces",
-            "operations": [{
-                "operation": "modify", "path": "linked.py", "content": content,
-                "content_sha256": sha(content), "base_sha256": sha("secret = True\\n"),
-                "reason": "Prueba de enlace simbólico",
-            }],
+            "operations": [
+                {
+                    "operation": "modify",
+                    "path": "linked.py",
+                    "content": content,
+                    "content_sha256": sha(content),
+                    "base_sha256": sha("secret = True\\n"),
+                    "reason": "Prueba de enlace simbólico",
+                }
+            ],
         },
         headers=HEADERS,
     )
     assert response.status_code == 422
     assert outside.read_text(encoding="utf-8") == "secret = True\\n"
+
 
 def test_database_keeps_patch_content_immutable_and_requires_approval(
     logged_in: Any, database: Any
@@ -319,9 +337,7 @@ def test_database_keeps_patch_content_immutable_and_requires_approval(
     assert details.json()["status"] == "pending_approval"
 
 
-def test_workspace_broker_rejects_symlink_parent_directories(
-    logged_in: Any, settings: Any
-) -> None:
+def test_workspace_broker_rejects_symlink_parent_directories(logged_in: Any, settings: Any) -> None:
     ana = logged_in("patch-parent-symlink@example.com")
     workspace = create_workspace(ana)
     workspace_path = settings.workspace_root / workspace["relative_path"]
@@ -353,9 +369,7 @@ def test_workspace_broker_rejects_symlink_parent_directories(
     assert not target.exists()
 
 
-def test_workspaces_cannot_overlap_between_users(
-    logged_in: Any, settings: Any
-) -> None:
+def test_workspaces_cannot_overlap_between_users(logged_in: Any, settings: Any) -> None:
     ana = logged_in("workspace-overlap-a@example.com")
     bob = logged_in("workspace-overlap-b@example.com")
     parent = settings.workspace_root / "shared-parent"
@@ -386,9 +400,7 @@ def test_workspaces_cannot_overlap_between_users(
     assert bob.get(f"{BASE}/{owned.json()['id']}").status_code == 404
 
 
-def test_database_rejects_overlapping_workspace_registration(
-    logged_in: Any, database: Any
-) -> None:
+def test_database_rejects_overlapping_workspace_registration(logged_in: Any, database: Any) -> None:
     ana = logged_in("workspace-overlap-db@example.com")
     workspace = create_workspace(ana)
     with database.connect() as db:
@@ -415,8 +427,11 @@ def test_database_rejects_overlapping_workspace_registration(
                 "(id, owner_user_id, project_id, relative_path, relative_path_key, name) "
                 "VALUES (?, ?, NULL, ?, ?, ?)",
                 (
-                    "workspace-invalid-key-test-id", owner,
-                    "independent-workspace", "forged-key", "Workspace con clave inválida",
+                    "workspace-invalid-key-test-id",
+                    owner,
+                    "independent-workspace",
+                    "forged-key",
+                    "Workspace con clave inválida",
                 ),
             )
 
@@ -442,9 +457,7 @@ def test_descriptor_writes_reject_symlink_parent_and_create_nested_directories(
     assert not (outside / "escaped.py").exists()
 
     assert not patch_engine._workspace_file_exists_at(root, "owner", "src/main.py")
-    patch_engine._write_workspace_file_at(
-        root, "owner", "src/main.py", b"safe = True\\n", 0o644
-    )
+    patch_engine._write_workspace_file_at(root, "owner", "src/main.py", b"safe = True\\n", 0o644)
     written, mode = patch_engine._read_workspace_file_at(root, "owner", "src/main.py")
     assert written == b"safe = True\\n"
     assert mode == 0o644
@@ -468,9 +481,7 @@ def test_workspace_listing_uses_no_follow_directory_descriptors(
     listing = ana.get(f"{BASE}/{workspace['id']}/files")
     assert listing.status_code == 200, listing.text
     assert all(item["path"] != "linked" for item in listing.json()["files"])
-    nested = ana.get(
-        f"{BASE}/{workspace['id']}/files", params={"path": "linked"}
-    )
+    nested = ana.get(f"{BASE}/{workspace['id']}/files", params={"path": "linked"})
     assert nested.status_code == 422
 
 
@@ -485,7 +496,11 @@ def test_descriptor_add_is_exclusive_and_never_recreates_missing_workspace(
 
     with pytest.raises(patch_engine.PatchConflictError):
         patch_engine._write_workspace_file_at(
-            root, "owner", "existing.txt", b"must not overwrite", 0o644,
+            root,
+            "owner",
+            "existing.txt",
+            b"must not overwrite",
+            0o644,
             exclusive=True,
         )
     assert target.read_text(encoding="utf-8") == "created concurrently"
@@ -498,9 +513,7 @@ def test_descriptor_add_is_exclusive_and_never_recreates_missing_workspace(
     assert not missing_workspace.exists()
 
 
-def test_only_one_patch_can_be_applying_per_workspace(
-    logged_in: Any, database: Any
-) -> None:
+def test_only_one_patch_can_be_applying_per_workspace(logged_in: Any, database: Any) -> None:
     ana = logged_in("patch-serial@example.com")
     workspace = create_workspace(ana)
     patch_ids: list[str] = []
@@ -510,11 +523,16 @@ def test_only_one_patch_can_be_applying_per_workspace(
             f"{BASE}/{workspace['id']}/patches",
             json={
                 "summary": f"Añadir {path}",
-                "operations": [{
-                    "operation": "add", "path": path, "content": content,
-                    "content_sha256": sha(content), "base_sha256": None,
-                    "reason": "Prueba de serialización",
-                }],
+                "operations": [
+                    {
+                        "operation": "add",
+                        "path": path,
+                        "content": content,
+                        "content_sha256": sha(content),
+                        "base_sha256": None,
+                        "reason": "Prueba de serialización",
+                    }
+                ],
             },
             headers=HEADERS,
         )
