@@ -320,7 +320,7 @@ await check("integraciones: estado de PLD e interruptor con confirmación (ADR-0
   [...document.querySelectorAll("dialog[open] button")].find((b) => b.textContent === "Desactivar").click();
   await until(() => button("Activar integración") && text().includes("Desactivada"), "desactivada");
   button("Activar integración").click(); // activar no pide confirmación
-  await until(() => button("Desactivar integración") && text().includes("Activada"), "activada de nuevo");
+  await until(() => button("Desactivar integración") && text().includes("Sin clave") && !text().includes("Desactivada"), "activada de nuevo");
 });
 await check("modelos: instalar con progreso, errores claros y desinstalar (no el configurado)", async () => {
   const tab = () => [...document.querySelectorAll("[role=tab]")].find((b) => b.textContent === "Modelos");
