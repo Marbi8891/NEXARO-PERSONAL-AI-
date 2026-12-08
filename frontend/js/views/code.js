@@ -28,7 +28,25 @@ export async function codeView({ container, shell }) {
   const explorer = h("aside", { class: "code-explorer", "aria-label": "Explorador de archivos" });
   const editor = h("section", { class: "code-editor", "aria-label": "Editor de código" });
   workspace.append(explorer, editor);
-  page.append(intro, toolbar, workspace);
+  const miloPrompt = h("textarea", {
+    class: "input code-milo-prompt",
+    rows: 3,
+    maxlength: 12000,
+    placeholder: "Describe el cambio, pregunta por un error o pide una revisión del archivo abierto…",
+    "aria-label": "Mensaje para Milo",
+  });
+  const miloSend = h("button", { class: "button primary", type: "button" }, "Preguntar a Milo");
+  const miloOutput = h("pre", { class: "code-milo-output", role: "log", "aria-live": "polite" }, "Milo utiliza el agente de desarrollo y NEXARO Router. Recibe el archivo abierto como contexto; no modifica archivos por su cuenta.");
+  const miloPanel = h("section", { class: "code-milo-panel", "aria-label": "Asistente Milo" },
+    h("div", { class: "code-milo-heading" },
+      h("div", {}, h("strong", {}, "Milo"), h("span", { class: "muted" }, " · Agente de desarrollo")),
+      h("span", { class: "code-milo-policy" }, "Sugerencias, sin ejecución"),
+    ),
+    miloPrompt,
+    h("div", { class: "code-milo-actions" }, miloSend),
+    miloOutput,
+  );
+  page.append(intro, toolbar, workspace, miloPanel);
   container.append(page);
 
   let projects = [];
@@ -36,6 +54,7 @@ export async function codeView({ container, shell }) {
   let workspaceId = null;
   let currentPath = "";
   let currentFile = null;
+  let miloConversationId = null;
   let editorInput = null;
   let editButton = null;
   let proposeButton = null;
@@ -108,6 +127,35 @@ export async function codeView({ container, shell }) {
   async function sha256(value) {
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
     return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function askMilo() {
+    const question = miloPrompt.value.trim();
+    if (!question || !selectedProject) return;
+    miloSend.disabled = true;
+    miloOutput.textContent = "";
+    const fileContext = currentFile
+      ? `\\n\\nArchivo abierto: ${currentFile.path}\\nContenido UTF-8:\\n\\`\\`\\`\\n${currentFile.content.slice(0, 18000)}\\n\\`\\`\\``
+      : "No hay ningún archivo abierto.";
+    const message = `Actúa como Milo, asistente de desarrollo de NEXARO CODE. Ayúdame con esta petición: ${question}\\n\\nProyecto: ${selectedProject.name}\\n${fileContext}\\n\\nAnaliza el contexto y explica los cambios recomendados. No afirmes que has modificado archivos ni que has ejecutado código. Devuelve los cambios como propuesta revisable.`;
+    try {
+      await api.chatStream(message, miloConversationId, {
+        agent: "developer",
+        model: "router",
+        projectId: selectedProject.id,
+        onEvent: (event) => {
+          if (event.event === "start") miloConversationId = event.conversation_id;
+          if (event.event === "token") miloOutput.textContent += event.content || "";
+          if (event.event === "error") miloOutput.textContent += `\\n\\nError: ${event.message || "No se pudo completar la respuesta."}`;
+        },
+      });
+      if (!miloOutput.textContent.trim()) miloOutput.textContent = "Milo no ha devuelto contenido.";
+    } catch (error) {
+      miloOutput.textContent = error.message;
+      toast(error.message, { error: true });
+    } finally {
+      miloSend.disabled = false;
+    }
   }
 
   async function proposeChanges() {
@@ -281,7 +329,14 @@ export async function codeView({ container, shell }) {
     }
   }
 
-  projectSelect.addEventListener("change", () => selectProject(projectSelect.value));
+  miloSend.addEventListener("click", askMilo);
+  miloPrompt.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) askMilo();
+  });
+  projectSelect.addEventListener("change", () => {
+    miloConversationId = null;
+    selectProject(projectSelect.value);
+  });
   refresh.addEventListener("click", () => selectedProject && openDirectory(currentPath));
   await loadProjects();
 }
