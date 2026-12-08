@@ -144,8 +144,8 @@ export async function codeView({ container, shell }) {
 
   function redactSensitive(value) {
     return value
-      .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[CLAVE PRIVADA OMITIDA]")
-      .replace(/(^|\\n)(\\s*(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret)\\s*[:=]\\s*)[^\\r\\n]+/gi, "$1$2[VALOR OMITIDO]");
+      .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[CLAVE PRIVADA OMITIDA]")
+      .replace(/(^|\n)(\s*(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password|passwd|secret)\s*[:=]\s*)[^\r\n]+/gi, "$1$2[VALOR OMITIDO]");
   }
 
   async function askMilo() {
@@ -166,7 +166,7 @@ export async function codeView({ container, shell }) {
       context,
       "Petición del usuario:",
       requestText,
-    ].join("\\n\\n");
+    ].join("\n\n");
     let answer = "";
     let failure = null;
     try {
@@ -196,7 +196,7 @@ export async function codeView({ container, shell }) {
   function useMiloSuggestion() {
     if (!editorInput || !assistantOutput?.textContent) return;
     const answer = assistantOutput.textContent.trim();
-    const cleaned = answer.replace(/^\\s*```[a-zA-Z0-9_-]*\\s*\\n/, "").replace(/\\n```\\s*$/, "");
+    const cleaned = answer.replace(/^\s*```[a-zA-Z0-9_-]*\s*\n/, "").replace(/\n```\s*$/, "");
     editorInput.value = cleaned;
     assistantUseButton.disabled = true;
     toast("Propuesta colocada en el editor. Revísala y genera un PatchSet.");
