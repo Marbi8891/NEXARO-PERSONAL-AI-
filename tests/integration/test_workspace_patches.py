@@ -12,7 +12,6 @@ from fastapi.testclient import TestClient
 from products.factory import patch_engine
 from tests.conftest import HEADERS
 
-
 BASE = "/api/workspaces"
 
 
