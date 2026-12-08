@@ -55,3 +55,14 @@
 .code-diff { max-height: 280px; margin: 0; padding: .8rem; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .72rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .code-approval-note { margin: 0; color: var(--muted); font-size: .75rem; }
 @media (max-width: 800px) { .code-source-input { min-height: 320px; } .code-editor-actions { align-items: stretch; flex-direction: column; } }
+
+
+/* Asistente contextual Milo: la salida es una sugerencia, nunca una escritura directa. */
+.code-assistant { display: grid; gap: .6rem; padding: .85rem; border-top: 1px solid var(--border); background: var(--panel-2); }
+.code-assistant-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.code-assistant-heading strong { font-size: .8rem; }
+.code-assistant-heading .muted { font-size: .68rem; }
+.code-assistant-prompt { width: 100%; min-height: 64px; resize: vertical; padding: .65rem .75rem; border: 1px solid var(--border-input); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font: inherit; font-size: .78rem; }
+.code-assistant-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.code-assistant-output { max-height: 260px; margin: 0; padding: .75rem; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); color: var(--text); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .72rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 800px) { .code-assistant-heading { align-items: flex-start; flex-direction: column; } .code-assistant-actions > * { flex: 1 1 100%; } }
