@@ -117,6 +117,11 @@ def platform_migrations() -> list[Migration]:
             "factory_patch_serialization",
             MIGRATIONS_DIR / "sqlite" / "0026_factory_patch_serialization.sql",
         ),
+        sql_migration(
+            27,
+            "factory_workspace_project_immutable",
+            MIGRATIONS_DIR / "sqlite" / "0027_factory_workspace_project_immutable.sql",
+        ),
     ]
 
 
