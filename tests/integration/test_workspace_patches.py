@@ -1,4 +1,5 @@
 """Workspace Broker y Patch Engine: aprobación ligada al hash y aplicación desde el backend."""
+
 import hashlib
 import os
 import sqlite3
