@@ -169,3 +169,17 @@ def test_backup_never_overwrites_an_existing_copy(
     with pytest.raises(FileExistsError):
         backup_before_migrations(database, migrations, now=when)
     assert first.read_bytes() == before
+
+
+def test_platform_migration_sequence_includes_patch_engine_after_control_center() -> None:
+    from nexaro_core.database.migrations import platform_migrations
+
+    migrations = platform_migrations()
+    versions = [migration.version for migration in migrations]
+    assert versions == list(range(2, 28))
+    assert migrations[-4].name == "control_center"
+    assert [migration.name for migration in migrations[-3:]] == [
+        "factory_patch_engine",
+        "factory_patch_guards",
+        "factory_patch_serialization",
+    ]
