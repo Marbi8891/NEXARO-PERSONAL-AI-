@@ -215,6 +215,17 @@ export const api = {
 
   projects: () => request("/api/projects"),
   project: (projectId) => request(`/api/projects/${id(projectId)}`),
+  // NEXARO CODE: workspace del proyecto y broker de propuestas supervisadas.
+  projectWorkspace: (projectId) => request(`/api/projects/${id(projectId)}/workspace`),
+  provisionProjectWorkspace: (projectId) => request(`/api/projects/${id(projectId)}/workspace`, { method: "POST" }),
+  workspaces: () => request("/api/workspaces"),
+  createWorkspace: (body) => request("/api/workspaces", { method: "POST", body }),
+  workspaceFiles: (workspaceId, path = "") => request(`/api/workspaces/${id(workspaceId)}/files?${new URLSearchParams({ path })}`),
+  workspaceFile: (workspaceId, path) => request(`/api/workspaces/${id(workspaceId)}/files/content?${new URLSearchParams({ path })}`),
+  createPatchSet: (workspaceId, body) => request(`/api/workspaces/${id(workspaceId)}/patches`, { method: "POST", body }),
+  patchSet: (workspaceId, patchId) => request(`/api/workspaces/${id(workspaceId)}/patches/${id(patchId)}`),
+  approvePatchSet: (workspaceId, patchId, patchHash) => request(`/api/workspaces/${id(workspaceId)}/patches/${id(patchId)}/approve`, { method: "POST", body: { patch_hash: patchHash } }),
+  applyPatchSet: (workspaceId, patchId, patchHash) => request(`/api/workspaces/${id(workspaceId)}/patches/${id(patchId)}/apply`, { method: "POST", body: { patch_hash: patchHash } }),
   createProject: (body) => request("/api/projects", { method: "POST", body }),
   updateProject: (projectId, body) => request(`/api/projects/${id(projectId)}`, { method: "PATCH", body }),
   deleteProject: (projectId) => request(`/api/projects/${id(projectId)}`, { method: "DELETE" }),
