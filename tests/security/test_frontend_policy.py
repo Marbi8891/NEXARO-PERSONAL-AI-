@@ -89,3 +89,31 @@ def test_static_files_are_revalidated_so_updates_show_immediately(tmp_path: Path
             assert response.status_code == 200, path
             assert response.headers["cache-control"] == "no-cache", path
         assert client.get("/api/health/live").headers["cache-control"] == "no-store"
+
+def test_code_workbench_uses_supervised_patch_engine_contract() -> None:
+    code = (FRONTEND / "js/views/code.js").read_text(encoding="utf-8")
+    api = (FRONTEND / "js/api.js").read_text(encoding="utf-8")
+    for method in (
+        "workspaces",
+        "createWorkspace",
+        "workspaceFiles",
+        "workspaceFile",
+        "createPatchSet",
+        "patchSet",
+        "approvePatchSet",
+        "applyPatchSet",
+    ):
+        assert f"{method}:" in api
+    for call in (
+        "api.workspaces()",
+        "api.createWorkspace(",
+        "api.workspaceFiles(",
+        "api.workspaceFile(",
+        "api.createPatchSet(",
+        "api.patchSet(",
+        "api.approvePatchSet(",
+        "api.applyPatchSet(",
+    ):
+        assert call in code
+    assert "api.projectWorkspaceFile(" not in code
+    assert "api.provisionProjectWorkspace(" not in code
