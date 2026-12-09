@@ -9,7 +9,12 @@ from ai_gateway.breaker import CircuitBreaker
 
 
 def _load_shared_cases() -> list[dict[str, Any]]:
-    fixture_path = Path(__file__).resolve().parents[2] / "contracts" / "fixtures" / "breaker-cases.json"
+    fixture_path = (
+        Path(__file__).resolve().parents[2]
+        / "contracts"
+        / "fixtures"
+        / "breaker-cases.json"
+    )
     payload = json.loads(fixture_path.read_text(encoding="utf-8"))
     return payload["cases"]
 
