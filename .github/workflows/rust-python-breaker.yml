@@ -8,6 +8,7 @@ on:
       - "crates/nexaro-breaker/**"
       - "packages/ai_gateway/rust_breaker.py"
       - "tests/unit/test_rust_breaker_*.py"
+      - "tests/unit/test_breaker_shared_fixture.py"
       - ".github/workflows/rust-python-breaker.yml"
   pull_request:
     paths:
@@ -15,6 +16,7 @@ on:
       - "crates/nexaro-breaker/**"
       - "packages/ai_gateway/rust_breaker.py"
       - "tests/unit/test_rust_breaker_*.py"
+      - "tests/unit/test_breaker_shared_fixture.py"
       - ".github/workflows/rust-python-breaker.yml"
 
 permissions:
@@ -40,7 +42,7 @@ jobs:
         run: |
           source .venv/bin/activate
           maturin develop --release --manifest-path bindings/python-breaker/Cargo.toml
-      - name: Test native extension and Python fallback
+      - name: Test native extension, shared fixture, and Python fallback
         env:
           PYTHONPATH: packages
-        run: .venv/bin/python -m pytest -q tests/unit/test_rust_breaker_adapter.py tests/unit/test_rust_breaker_binding.py
+        run: .venv/bin/python -m pytest -q tests/unit/test_rust_breaker_adapter.py tests/unit/test_rust_breaker_binding.py tests/unit/test_breaker_shared_fixture.py
