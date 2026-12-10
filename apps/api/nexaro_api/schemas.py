@@ -15,6 +15,8 @@ ModelName = Annotated[
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1, max_length=12000)
     conversation_id: str | None = Field(default=None, max_length=64)
+    # Consentimiento inicial para guardar recuerdos útiles; solo se aplica al crear la conversación.
+    remember_conversation: bool = False
     # Solo al crear la conversación: la mete en ese proyecto propio (ADR-0027). Con una
     # conversación existente se usa el proyecto que ya tenga.
     project_id: str | None = Field(default=None, max_length=64)
