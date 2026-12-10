@@ -627,7 +627,10 @@ class PersonalAIService:
         desconocido o ajeno da ConversationNotFoundError y no crea nada). Devuelve el id."""
         with self._database.connect() as db:
             conversation_id, _ = self._claim_conversation(
-                db, user_id, conversation_id, organization_id,
+                db,
+                user_id,
+                conversation_id,
+                organization_id,
                 remember_conversation=remember_conversation,
             )
             db.executemany(
