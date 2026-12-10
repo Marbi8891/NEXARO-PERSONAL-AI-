@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 KNOWN_PROVIDERS = frozenset({"ollama", "bedrock", "sagemaker"})
@@ -199,6 +199,72 @@ class Settings(BaseSettings):
     # datos). Solo lo lee el panel de operaciones.
     backup_status_path: Path | None = Field(default=None, alias="BACKUP_STATUS_PATH")
 
+    # --- NEXARO IAM (ADR-0056) -------------------------------------------------------------
+    # Inactividad máxima de una sesión (la duración absoluta sigue siendo session_max_age_seconds).
+    iam_session_idle_timeout: int = Field(
+        default=8 * 60 * 60, ge=300, le=7 * 24 * 60 * 60, alias="IAM_SESSION_IDLE_TIMEOUT"
+    )
+    # Ventana tras reautenticarse en la que se permiten operaciones sensibles.
+    iam_reauth_window_seconds: int = Field(
+        default=10 * 60, ge=60, le=60 * 60, alias="IAM_REAUTH_WINDOW_SECONDS"
+    )
+    # MFA obligatorio para administradores de la plataforma. Solo se desactiva en pruebas.
+    iam_mfa_required_for_admins: bool = Field(default=True, alias="IAM_MFA_REQUIRED_FOR_ADMINS")
+    # Clave AES-256 (32 bytes en base64) para cifrar los secretos TOTP. Sin ella, fuera de
+    # producción, se crea y usa un archivo de clave junto a la base (ver docs/iam/CONFIGURATION.md).
+    iam_totp_encryption_key: SecretStr | None = Field(default=None, alias="IAM_TOTP_ENCRYPTION_KEY")
+    # WebAuthn: el RP ID es el nombre de host (sin puerto). Una IP no es un RP ID válido.
+    iam_webauthn_rp_id: str = Field(default="localhost", alias="IAM_WEBAUTHN_RP_ID")
+    iam_webauthn_rp_name: str = Field(default="NEXARO", alias="IAM_WEBAUTHN_RP_NAME")
+    iam_webauthn_origin: Annotated[frozenset[str], NoDecode] = Field(
+        default=frozenset({"http://localhost:8001"}), alias="IAM_WEBAUTHN_ORIGIN"
+    )
+    # Recuperación de contraseña: caducidad del enlace (máximo 15 minutos).
+    iam_recovery_token_ttl: int = Field(default=900, ge=60, le=900, alias="IAM_RECOVERY_TOKEN_TTL")
+    # Comprobación opcional contra Have I Been Pwned (k-anonimato, necesita salida a Internet).
+    iam_password_breach_check: bool = Field(default=False, alias="IAM_PASSWORD_BREACH_CHECK")
+    # Envío de correo: disabled (por defecto), file (desarrollo: .eml en disco) o smtp.
+    iam_mail_backend: Literal["disabled", "file", "smtp"] = Field(
+        default="disabled", alias="IAM_MAIL_BACKEND"
+    )
+    iam_mail_outbox_path: Path | None = Field(default=None, alias="IAM_MAIL_OUTBOX_PATH")
+    iam_public_base_url: str | None = Field(default=None, alias="IAM_PUBLIC_BASE_URL")
+    smtp_host: str | None = Field(default=None, alias="SMTP_HOST")
+    smtp_port: int = Field(default=587, gt=0, le=65535, alias="SMTP_PORT")
+    smtp_username: str | None = Field(default=None, alias="SMTP_USERNAME")
+    smtp_password: SecretStr | None = Field(default=None, alias="SMTP_PASSWORD")
+    smtp_from: str | None = Field(default=None, alias="SMTP_FROM")
+    smtp_starttls: bool = Field(default=True, alias="SMTP_STARTTLS")
+
+    @property
+    def totp_key_path(self) -> Path:
+        return self.database_path.parent / "iam-totp.key"
+
+    @property
+    def mail_outbox(self) -> Path:
+        return self.iam_mail_outbox_path or self.database_path.parent / "mail-outbox"
+
+    @field_validator(
+        "iam_totp_encryption_key",
+        "iam_public_base_url",
+        "iam_mail_outbox_path",
+        "smtp_host",
+        "smtp_username",
+        "smtp_password",
+        "smtp_from",
+        mode="before",
+    )
+    @classmethod
+    def _empty_is_none(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("iam_webauthn_origin", mode="before")
+    @classmethod
+    def _split_webauthn_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            return frozenset(item.strip() for item in value.split(",") if item.strip())
+        return value
+
     @field_validator("allowed_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
@@ -254,6 +320,14 @@ class Settings(BaseSettings):
                 raise ValueError("En producción COOKIE_SECURE debe ser true")
             if any(origin.startswith("http://") for origin in self.allowed_origins):
                 raise ValueError("En producción ALLOWED_ORIGINS debe usar solo https://")
+            if self.iam_totp_encryption_key is None:
+                raise ValueError("En producción IAM_TOTP_ENCRYPTION_KEY es obligatoria")
+            if any(origin.startswith("http://") for origin in self.iam_webauthn_origin):
+                raise ValueError("En producción IAM_WEBAUTHN_ORIGIN debe usar solo https://")
+        if self.iam_mail_backend == "smtp" and not (self.smtp_host and self.smtp_from):
+            raise ValueError("IAM_MAIL_BACKEND=smtp exige SMTP_HOST y SMTP_FROM")
+        if self.iam_mail_backend != "disabled" and not self.iam_public_base_url:
+            raise ValueError("El envío de correo exige IAM_PUBLIC_BASE_URL para construir enlaces")
         return self
 
 

@@ -8,9 +8,11 @@ from functools import lru_cache
 
 from nexaro_core.identity.errors import LastAdminError
 from nexaro_core.security import (
+    check_password,
     create_session_token,
     hash_password,
     hash_session_token,
+    needs_rehash,
     verify_password,
 )
 
@@ -125,6 +127,7 @@ def create_user(
     ):
         raise ValueError("Correo electrónico no válido")
 
+    check_password(password, normalized_email)
     password_hash = hash_password(password)
     user_id = str(uuid.uuid4())
     status = "approved" if approved else "pending"
@@ -281,7 +284,7 @@ def _dummy_hash() -> str:
 
 
 def authenticate(db: sqlite3.Connection, email: str, password: str) -> sqlite3.Row | None:
-    user = db.execute(
+    user: sqlite3.Row | None = db.execute(
         """
         SELECT id, email, password_hash, role
         FROM users
@@ -294,7 +297,14 @@ def authenticate(db: sqlite3.Connection, email: str, password: str) -> sqlite3.R
     ).fetchone()
 
     password_ok = verify_password(password, user["password_hash"] if user else _dummy_hash())
-    return user if (user is not None and password_ok) else None
+    if user is None or not password_ok:
+        return None
+    if needs_rehash(user["password_hash"]):
+        # Hash heredado (scrypt) o parámetros antiguos: se reescribe con los actuales (ADR-0056).
+        db.execute(
+            "UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(password), user["id"])
+        )
+    return user
 
 
 def revoke_user_sessions(db: sqlite3.Connection, user_id: str) -> int:
@@ -321,26 +331,42 @@ def ensure_not_last_admin(db: sqlite3.Connection, user_id: str) -> None:
         raise LastAdminError("No se puede desactivar al último administrador activo")
 
 
-MIN_PASSWORD_LENGTH = 12
+def set_password(db: sqlite3.Connection, user_id: str, new_password: str) -> None:
+    """Fija una contraseña nueva (ya autorizada por el llamador) aplicando la política."""
+    row = db.execute("SELECT email FROM users WHERE id = ?", (user_id,)).fetchone()
+    if row is None:
+        raise LookupError("Usuario no encontrado")
+    check_password(new_password, row["email"])
+    db.execute(
+        "UPDATE users SET password_hash = ?, password_changed_at = ? WHERE id = ?",
+        (hash_password(new_password), _utc_timestamp(), user_id),
+    )
 
 
 def change_password(
     db: sqlite3.Connection, user_id: str, current_password: str, new_password: str
 ) -> bool:
     """Cambia la contraseña si la actual es correcta. False si no lo es (sin revelar más)."""
-    if len(new_password) < MIN_PASSWORD_LENGTH:
-        raise ValueError(f"La contraseña debe tener al menos {MIN_PASSWORD_LENGTH} caracteres")
     if new_password == current_password:
         raise ValueError("La contraseña nueva debe ser distinta de la actual")
     row = db.execute(
+        "SELECT email, password_hash FROM users WHERE id = ? AND is_active = 1", (user_id,)
+    ).fetchone()
+    if row is None:
+        return False
+    check_password(new_password, row["email"])
+    if not verify_password(current_password, row["password_hash"]):
+        return False
+    set_password(db, user_id, new_password)
+    return True
+
+
+def verify_user_password(db: sqlite3.Connection, user_id: str, password: str) -> bool:
+    """Reautenticación: comprueba la contraseña de un usuario activo (tiempo constante)."""
+    row = db.execute(
         "SELECT password_hash FROM users WHERE id = ? AND is_active = 1", (user_id,)
     ).fetchone()
-    if row is None or not verify_password(current_password, row["password_hash"]):
-        return False
-    db.execute(
-        "UPDATE users SET password_hash = ? WHERE id = ?", (hash_password(new_password), user_id)
-    )
-    return True
+    return verify_password(password, row["password_hash"] if row else _dummy_hash()) and bool(row)
 
 
 def revoke_other_sessions(db: sqlite3.Connection, user_id: str, keep_token: str) -> int:
