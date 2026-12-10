@@ -77,7 +77,7 @@ def _owned_project(db: sqlite3.Connection, user_id: str, project_id: str) -> Non
 
 def _owned_conversation(db: sqlite3.Connection, user_id: str, conversation_id: str) -> None:
     row = db.execute(
-        "SELECT 1 FROM conversations WHERE id = ? AND user_id = ?",
+        "SELECT 1 FROM conversations WHERE id = ? AND user_id = ? AND organization_id IS NULL",
         (conversation_id, user_id),
     ).fetchone()
     if row is None:
