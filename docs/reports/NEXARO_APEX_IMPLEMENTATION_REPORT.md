@@ -253,7 +253,8 @@ eventos de auditoría de M1 y M2 sí quedan registrados en la tabla de auditorí
 | Router Rust en sombra o verificación | Implementada y probada | `main`; fuzz diferencial en CI |
 | Orquestador de agentes con herramientas (M5) | Pendiente | Ya no está bloqueado: hay sandbox (#136) |
 | Ventana de contexto estable (M6) | Implementada y probada | `main` (anterior a APEX) |
-| Plataforma de desarrollo (M7) | Pendiente | — |
+| Plataforma de desarrollo (M7): workspace y ejecución desde la interfaz | Implementada y probada | Tarjeta «Workspace» del proyecto; e2e con ejecutor real |
+| Plataforma de desarrollo (M7): git, build y otras herramientas | Pendiente | Sin operación tipada todavía |
 | Métricas de peticiones y logs (M8) | Implementada parcialmente | `main`; sin métricas de agentes |
 | Release candidate (M9) | Pendiente | Ver sección 13 |
 
