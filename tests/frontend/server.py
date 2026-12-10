@@ -21,6 +21,8 @@ from nexaro_api.main import create_app
 from nexaro_core.config import Settings
 from nexaro_core.database import Database
 from nexaro_core.identity import create_user
+from products.control_center.controller import Config, Journal, Lifecycle, Service, bind
+from tests.control_fakes import FakeClock, FakeDocker
 
 # NEXARO_E2E_PORT: en Windows Hyper-V reserva rangos (p. ej. 8751-8850) y 8765 puede no estar libre.
 PORT = int(os.environ.get("NEXARO_E2E_PORT", "8765"))
@@ -157,12 +159,61 @@ async def fake_fetch_offer(url: str, **_: Any) -> Any:
     )
 
 
+def start_controller(state: Path) -> str:
+    """Controller REAL (protocolo, cerrojo, verificación, diario) sobre un Docker falso: las
+    pruebas del frontend recorren Sistema y Backups sin tocar contenedores de verdad."""
+    import hashlib
+    import threading
+
+    backups = state / "backups"
+    folder = backups / "nexaro-20261207-013604-daily"
+    folder.mkdir(parents=True)
+    (folder / "nexaro.db").write_bytes(b"db")
+    (folder / "SHA256SUMS").write_text(f"{hashlib.sha256(b'db').hexdigest()}  nexaro.db\n")
+    (folder / "manifest.json").write_text(
+        '{"created_at": "2026-12-07T01:36:04Z", "reason": "daily", '
+        '"database": {"schema_version": 24}}'
+    )
+    config = Config(
+        socket_path=state / "controller.sock",
+        peer_uid=os.getuid(),
+        services=("ollama", "nexaro-executor", "nexaro-backend"),
+        self_name="nexaro-controller",
+        state_dir=state,
+        port=0,
+        backups_dir=backups,
+        action_timeout=30.0,
+    )
+    docker = FakeDocker(list(config.services))
+    docker.log_lines = [
+        {"ts": "2026-12-07T10:00:00Z", "stream": "stderr", "text": "level=ERROR msg=fallo"},
+        {"ts": "2026-12-07T10:00:01Z", "stream": "stdout", "text": "fallo de prueba"},
+    ]
+    clock = FakeClock()  # sin esperas reales: el Docker falso avanza en cada comprobación
+    lifecycle = Lifecycle(
+        config,
+        docker,  # type: ignore[arg-type]
+        Journal(state / "journal.jsonl"),
+        sleep=clock.sleep,
+        clock=clock,
+    )
+    server = bind(config.socket_path)
+    service = Service(config, lifecycle)
+    threading.Thread(target=service.serve_forever, args=(server,), daemon=True).start()
+    return str(config.socket_path)
+
+
 def main() -> None:
     repo = Path(os.environ["REPO"])
+    controller_socket = start_controller(Path(tempfile.mkdtemp()))
     settings = Settings(
         database_path=Path(tempfile.mkdtemp()) / "e2e.db",
         frontend_path=repo / "frontend",
         allowed_origins=frozenset({ORIGIN}),
+        # Control Center: muestreo real cada 2 s para que haya series y alertas que ver.
+        CONTROL_SAMPLE_SECONDS=2,
+        CONTROLLER_SOCKET=controller_socket,
+        CONTROLLER_ACTION_TIMEOUT=30,
     )
     database = Database(settings.database_path)
     migrate(database)

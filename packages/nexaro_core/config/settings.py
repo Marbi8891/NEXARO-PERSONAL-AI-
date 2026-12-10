@@ -168,6 +168,18 @@ class Settings(BaseSettings):
     agent_execution_max_output_bytes: int = Field(
         default=64 * 1024, ge=1024, le=256 * 1024, alias="AGENT_EXECUTION_MAX_OUTPUT_BYTES"
     )
+    # NEXARO Control Center (ADR-0052). Muestreo de métricas, servicios y alertas; 0 lo desactiva.
+    control_sample_seconds: int = Field(default=60, ge=0, le=3600, alias="CONTROL_SAMPLE_SECONDS")
+    control_retention_days: int = Field(default=7, ge=1, le=90, alias="CONTROL_RETENTION_DAYS")
+    control_log_buffer: int = Field(default=2000, ge=100, le=20000, alias="CONTROL_LOG_BUFFER")
+    control_requests_per_minute: int = Field(
+        default=120, ge=10, le=2000, alias="CONTROL_REQUESTS_PER_MINUTE"
+    )
+    # Socket del servicio `controller` (perfil `control`). Vacío: sin control del ciclo de vida.
+    controller_socket: str = Field(default="", alias="CONTROLLER_SOCKET")
+    controller_action_timeout: int = Field(
+        default=180, ge=10, le=900, alias="CONTROLLER_ACTION_TIMEOUT"
+    )
 
     @field_validator("agent_workspace_root", mode="before")
     @classmethod

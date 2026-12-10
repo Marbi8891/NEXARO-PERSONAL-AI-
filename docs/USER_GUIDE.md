@@ -125,9 +125,12 @@ El módulo de gastos permite registrar, consultar, modificar y eliminar gastos, 
 
 El acceso está limitado a propietario y administrador de organización. Los importes se almacenan en céntimos; el importe incluye IVA y el campo IVA representa la parte correspondiente.
 
-## 9. Administración
+## 9. Administración (Control Center)
 
-Solo administradores de plataforma pueden acceder a las funciones de administración documentadas:
+Solo los administradores de plataforma ven el **Control Center** (menú de usuario → Control
+Center). Reúne toda la administración: estado y rendimiento, alertas, logs, IA y modelos, agentes,
+copias, control de los servicios, seguridad, usuarios y auditoría. Guía completa:
+[CONTROL_CENTER.md](CONTROL_CENTER.md). Entre otras cosas, permite:
 
 - Listar y crear usuarios.
 - Aprobar o rechazar solicitudes.

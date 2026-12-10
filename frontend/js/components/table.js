@@ -13,8 +13,9 @@ function compare(a, b) {
 /**
  * columns: [{ key, label, value?(row), render?(row), sortable? = true, search? = true }]
  * filters: [{ key, label, options: [[valor, texto]], match?(row, valor) }]
+ * toolbar: false quita búsqueda y filas por página (tablas cortas de estado).
  */
-export function dataTable({ caption, columns, rows = [], pageSize = 10, filters = [], searchLabel = "Buscar", empty, initialSort = null }) {
+export function dataTable({ caption, columns, rows = [], pageSize = 10, filters = [], searchLabel = "Buscar", empty, initialSort = null, toolbar: withToolbar = true }) {
   let data = rows;
   let query = "";
   let page = 0;
@@ -34,7 +35,7 @@ export function dataTable({ caption, columns, rows = [], pageSize = 10, filters 
   const toolbar = h("div", { class: "toolbar" }, h("div", { class: "toolbar-item grow" }, h("label", { for: search.id }, searchLabel), search), filterControls, h("div", { class: "toolbar-item" }, h("label", { for: sizeSelect.id }, "Filas"), sizeSelect));
 
   const region = h("div", {});
-  const element = h("section", { class: "data-table" }, toolbar, region);
+  const element = h("section", { class: "data-table" }, withToolbar ? toolbar : null, region);
 
   function visibleRows() {
     let result = data.filter((row) => {

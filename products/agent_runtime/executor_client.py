@@ -11,20 +11,34 @@ seguida de JSON UTF-8.
 from __future__ import annotations
 
 import base64
-import json
 import socket
-import struct
 from dataclasses import dataclass
 from typing import Any
 
-PROTOCOL_VERSION = 1
-MAX_REQUEST_BYTES = 64 * 1024
+# El transporte es común con el controller (ADR-0052): vive en nexaro_core.ipc.
+from nexaro_core.ipc import (
+    MAX_REQUEST_BYTES,
+    PROTOCOL_VERSION,
+    recv_message,
+    send_message,
+)
+from nexaro_core.ipc import IpcError as ExecutorError
+
+__all__ = [
+    "MAX_REQUEST_BYTES",
+    "MAX_RESPONSE_BYTES",
+    "PROTOCOL_VERSION",
+    "ExecResult",
+    "ExecutorError",
+    "ExecutorRejected",
+    "ExecutorUnavailable",
+    "call",
+    "recv_message",
+    "send_message",
+    "status",
+]
+
 MAX_RESPONSE_BYTES = 4 * 1024 * 1024
-_HEADER = struct.Struct(">I")
-
-
-class ExecutorError(Exception):
-    """Fallo al hablar con el ejecutor."""
 
 
 class ExecutorUnavailable(ExecutorError):
@@ -48,34 +62,6 @@ class ExecResult:
     truncated: bool
     timed_out: bool
     duration_seconds: float
-
-
-def send_message(sock: socket.socket, payload: dict[str, Any], limit: int) -> None:
-    data = json.dumps(payload, separators=(",", ":")).encode()
-    if len(data) > limit:
-        raise ExecutorError("Mensaje demasiado grande")
-    sock.sendall(_HEADER.pack(len(data)) + data)
-
-
-def recv_message(sock: socket.socket, limit: int) -> dict[str, Any]:
-    header = _recv_exact(sock, _HEADER.size)
-    (size,) = _HEADER.unpack(header)
-    if size > limit:
-        raise ExecutorError("Mensaje demasiado grande")
-    message = json.loads(_recv_exact(sock, size))
-    if not isinstance(message, dict):
-        raise ExecutorError("Mensaje inválido")
-    return message
-
-
-def _recv_exact(sock: socket.socket, size: int) -> bytes:
-    chunks = bytearray()
-    while len(chunks) < size:
-        chunk = sock.recv(min(65536, size - len(chunks)))
-        if not chunk:
-            raise ExecutorError("Conexión cerrada")
-        chunks += chunk
-    return bytes(chunks)
 
 
 def call(socket_path: str, payload: dict[str, Any], *, timeout: float) -> dict[str, Any]:

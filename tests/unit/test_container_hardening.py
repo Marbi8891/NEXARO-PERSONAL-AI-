@@ -19,7 +19,9 @@ def test_backend_runs_with_minimal_privileges() -> None:
     # El único network_mode admitido es `none` (servicio executor, ADR-0051): nunca `host`.
     assert set(re.findall(r"network_mode:\s*(\S+)", COMPOSE)) <= {"none"}
     assert "network_mode" not in BACKEND
-    assert "docker.sock" not in COMPOSE
+    # El socket de Docker solo lo monta el controller (perfil `control`, ADR-0052).
+    assert "docker.sock" not in BACKEND
+    assert COMPOSE.count("/var/run/docker.sock:/var/run/docker.sock") == 1
 
 
 def test_only_localhost_port_and_no_secrets_in_compose() -> None:
@@ -49,6 +51,7 @@ def test_data_volume_is_the_only_writable_mount() -> None:
         "nexaro_data:",
         "nexaro_workspaces:/workspaces",
         "nexaro_executor:/run/nexaro-executor",
+        "nexaro_controller:/run/nexaro-controller",
     )
     others = [m for m in mounts if not m.startswith(shared)]
     assert all(m.endswith(":ro") for m in others), others  # p. ej. ./frontend:/app/frontend:ro
