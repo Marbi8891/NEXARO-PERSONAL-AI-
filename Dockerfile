@@ -1,7 +1,7 @@
 # Imagen fijada por digest (misma que se construyó y probó). Política de actualización: cada mes, o
 # ante un aviso de seguridad, tomar la nueva con `docker pull python:3.12-slim`, copiar su digest
 # aquí, pasar los tests y reconstruir con scripts/rebuild_backend.sh.
-FROM python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
+FROM python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
 
 WORKDIR /app
 
