@@ -1083,6 +1083,30 @@ await check("learning hub: abre la primera lección, guarda progreso y notas, y 
   assert.equal(picked("chat-agent"), "tutor");
   $("#message").value = "";
 });
+await check("NEXARO CODE: abre el workspace aislado de un proyecto y muestra el explorador", async () => {
+  const { api } = await import(pathToFileURL(`${REPO}/frontend/js/api.js`).href);
+  const project = await api.createProject({
+    name: "NEXARO CODE E2E",
+    description: "Proyecto temporal para comprobar el Workbench",
+    instructions: "",
+    agent: null,
+    model: null,
+    document_organization_id: null,
+  });
+  try {
+    await api.provisionProjectWorkspace(project.id);
+    location.hash = "#/code";
+    await until(() => $(".code-page") && $(".code-project-select"), "vista NEXARO CODE");
+    $(".code-project-select").value = project.id;
+    $(".code-project-select").dispatchEvent(new window.Event("change"));
+    await until(() => text().includes("NEXARO CODE E2E") && text().includes("Esta carpeta está vacía."), "workspace y explorador");
+    assert.ok($(".code-source"), "se muestra el panel de contenido");
+    assert.match($(".code-mode-pill").textContent, /Solo lectura/);
+    assert.ok(!document.querySelector(".code-source[contenteditable=true]"), "no permite editar sin Patch Engine");
+  } finally {
+    await api.deleteProject(project.id);
+  }
+});
 await check("sesión caducada (cookie borrada) devuelve a login con aviso", async () => {
   globalThis.fetch = async () => new Response(JSON.stringify({ detail: "No autenticado" }), { status: 401 });
   location.hash = "#/chat";
