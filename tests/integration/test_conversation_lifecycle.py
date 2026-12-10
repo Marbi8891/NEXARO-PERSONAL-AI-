@@ -35,10 +35,18 @@ def chat(client: TestClient, message: str, conversation_id: str | None = None):
     return client.post("/api/chat", json=body, headers=HEADERS)
 
 
-def stream_events(client: TestClient, message: str, conversation_id: str | None = None):
-    body: dict[str, str] = {"message": message}
+def stream_events(
+    client: TestClient,
+    message: str,
+    conversation_id: str | None = None,
+    *,
+    remember_conversation: bool = False,
+):
+    body: dict[str, Any] = {"message": message}
     if conversation_id:
         body["conversation_id"] = conversation_id
+    if remember_conversation:
+        body["remember_conversation"] = True
     response = client.post("/api/chat/stream", json=body, headers=HEADERS)
     assert response.status_code == 200
     return [
@@ -48,6 +56,15 @@ def stream_events(client: TestClient, message: str, conversation_id: str | None 
 
 def conversation_ids(client: TestClient) -> list[str]:
     return [c["id"] for c in client.get("/api/conversations").json()["conversations"]]
+
+
+def test_streaming_chat_persists_initial_memory_consent(logged_in: Factory) -> None:
+    alice = logged_in("stream-memory-consent@example.com")
+    events = stream_events(alice, "Recordar esta conversación", remember_conversation=True)
+    conversation_id = events[0]["conversation_id"]
+
+    detail = alice.get(f"/api/conversations/{conversation_id}").json()
+    assert detail["conversation"]["memory_consent"] is True
 
 
 def test_user_can_delete_own_conversation_with_audit(
