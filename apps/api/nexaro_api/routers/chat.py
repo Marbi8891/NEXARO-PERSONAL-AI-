@@ -142,6 +142,7 @@ async def chat(request: Request, body: ChatRequest, user: CurrentUser, ctx: Ctx)
             temperature=body.temperature,
             router_preferences=body.router_preferences,
             router_fallback=body.router_fallback,
+            remember_conversation=body.remember_conversation,
         )
     except ConversationNotFoundError:
         raise NOT_FOUND from None
@@ -275,6 +276,7 @@ async def chat_stream(
             temperature=body.temperature,
             router_preferences=body.router_preferences,
             router_fallback=body.router_fallback,
+            remember_conversation=body.remember_conversation,
         )
         # Qué usa este mensaje (ADR-0027): proyecto, documentos, agente y modelo. Va en `start`
         # (campo aditivo) para no cambiar la secuencia de eventos que ya consumen los clientes.

@@ -630,6 +630,15 @@ export async function chatView({ container, params, shell }) {
   }
 
   // ---------- Composer ----------
+  let memoryConsentEnabled = false;
+  const memoryConsentInput = h("input", { id: "memory-consent", type: "checkbox", onchange: () => { memoryConsentEnabled = memoryConsentInput.checked; } });
+  const memoryConsent = h("label", { class: "memory-consent", hidden: Boolean(conversationId) },
+    memoryConsentInput,
+    h("span", { class: "memory-consent-copy" },
+      h("span", { class: "memory-consent-title" }, "Recordar esta conversación"),
+      h("span", { class: "memory-consent-description" }, "Permite a NEXARO guardar recuerdos útiles. No se guarda el historial completo."),
+    ),
+  );
   const sendLabel = h("span", { class: "visually-hidden" }, "Enviar");
   const send = h("button", { class: "send-button", type: "submit", "aria-label": "Enviar mensaje", title: "Enviar (Intro)" }, icon("send", { size: 18 }), sendLabel);
   function setSending(value) {
@@ -646,6 +655,7 @@ export async function chatView({ container, params, shell }) {
     try {
       const data = await api.conversation(id);
       conversationId = id;
+      memoryConsent.hidden = true;
       rememberConversation(id);
       shell.history.setActive(id);
       clear(messages);
@@ -710,6 +720,7 @@ export async function chatView({ container, params, shell }) {
         temperature,
         projectId: project?.id ?? null,
         fileIds,
+        rememberConversation: !conversationId && memoryConsentEnabled,
         onEvent(item) {
           if (item.event === "start") {
             if (item.context) {
@@ -718,6 +729,7 @@ export async function chatView({ container, params, shell }) {
             }
             const isNew = item.conversation_id !== conversationId;
             conversationId = item.conversation_id;
+            memoryConsent.hidden = true;
             rememberConversation(conversationId);
             shell.history.setActive(conversationId);
             if (isNew) {
@@ -787,6 +799,7 @@ export async function chatView({ container, params, shell }) {
     contextChips,
     attachmentTray,
     input,
+    memoryConsent,
     h("div", { class: "composer-bar" },
       toolsPicker.element,
       filePicker.element,

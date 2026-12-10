@@ -528,7 +528,7 @@ def test_legacy_orphans_survive_the_migration_untouched_and_invisible(
             "INSERT INTO messages (conversation_id, role, content) VALUES ('huerfana', 'user', ?)",
             ("dato antiguo",),
         )
-    assert run_migrations(database, migrations) == list(range(8, 25))
+    assert run_migrations(database, migrations) == list(range(8, 26))
     with database.connect() as db:
         assert db.execute("SELECT user_id FROM conversations").fetchall()[0]["user_id"] is None
         assert db.execute("SELECT COUNT(*) AS n FROM messages").fetchone()["n"] == 1
@@ -725,6 +725,7 @@ def test_migration_numbering_keeps_message_agent_as_7_and_ownership_as_13() -> N
     assert names[22] == "career_verification"
     assert names[23] == "agent_approvals"
     assert names[24] == "memory_core"
+    assert names[25] == "conversation_memory_consent"
     assert [m.version for m in migrations] == list(range(1, len(migrations) + 1))
     for engine in ("sqlite", "postgresql"):
         folder = ROOT / "packages/nexaro_core/database/migrations" / engine
@@ -734,8 +735,8 @@ def test_migration_numbering_keeps_message_agent_as_7_and_ownership_as_13() -> N
 
 
 def test_main_database_with_migration_7_upgrades_to_latest_keeping_agents(tmp_path: Path) -> None:
-    """Una base de main (hasta la 7, con `messages.agent` relleno) recibe las migraciones posteriores,
-    sin perder datos ni el agente de cada respuesta."""
+    """Una base de main (hasta la 7, con `messages.agent` relleno) recibe las migraciones
+    posteriores, sin perder datos ni el agente de cada respuesta."""
     database = Database(tmp_path / "main.db")
     database.ensure_parent()
     migrations = all_migrations()
@@ -747,7 +748,7 @@ def test_main_database_with_migration_7_upgrades_to_latest_keeping_agents(tmp_pa
             "INSERT INTO messages (conversation_id, role, content, agent)"
             " VALUES ('c1', 'assistant', 'hola', 'tutor')"
         )
-    assert run_migrations(database, migrations) == list(range(8, 25))
+    assert run_migrations(database, migrations) == list(range(8, 26))
     assert run_migrations(database, migrations) == []
     with database.connect() as db:
         row = db.execute(
@@ -757,7 +758,7 @@ def test_main_database_with_migration_7_upgrades_to_latest_keeping_agents(tmp_pa
             r["name"] for r in db.execute("SELECT name FROM schema_migrations ORDER BY version")
         ]
     assert (row["content"], row["agent"]) == ("hola", "tutor")
-    assert names[6] == "message_agent" and names[-1] == "memory_core"
+    assert names[6] == "message_agent" and names[-1] == "conversation_memory_consent"
 
 
 def test_database_from_the_old_security_branch_is_rejected_not_reinterpreted(

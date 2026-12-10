@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -15,10 +16,18 @@ from nexaro_core.security.prompt_injection import OUTPUT_BLOCK_MESSAGE
 from tests.conftest import HEADERS, FakeProvider
 
 
-def post_chat(client: TestClient, message: str = "hola", conversation_id: str | None = None):
-    body = {"message": message}
+def post_chat(
+    client: TestClient,
+    message: str = "hola",
+    conversation_id: str | None = None,
+    *,
+    remember_conversation: bool | None = None,
+):
+    body: dict[str, Any] = {"message": message}
     if conversation_id:
         body["conversation_id"] = conversation_id
+    if remember_conversation is not None:
+        body["remember_conversation"] = remember_conversation
     return client.post("/api/chat", json=body, headers=HEADERS)
 
 
@@ -38,6 +47,26 @@ def test_chat_stores_both_turns_and_sends_system_prompt(
 
     conversation = alice.get(f"/api/conversations/{reply.json()['conversation_id']}").json()
     assert [m["role"] for m in conversation["messages"]] == ["user", "assistant"]
+
+
+def test_memory_consent_is_opt_in_and_only_applies_at_creation(
+    logged_in: Callable[..., TestClient],
+) -> None:
+    alice = logged_in("memory-consent@example.com")
+    declined = post_chat(alice, "Esta conversación no se recuerda").json()["conversation_id"]
+    accepted = post_chat(
+        alice, "Esta conversación sí permite recuerdos", remember_conversation=True
+    ).json()["conversation_id"]
+
+    declined_detail = alice.get(f"/api/conversations/{declined}").json()["conversation"]
+    accepted_detail = alice.get(f"/api/conversations/{accepted}").json()["conversation"]
+    assert declined_detail["memory_consent"] is False
+    assert accepted_detail["memory_consent"] is True
+
+    # Enviar el campo en un turno posterior no activa el consentimiento retroactivamente.
+    post_chat(alice, "Intento tardío", declined, remember_conversation=True)
+    declined_after = alice.get(f"/api/conversations/{declined}").json()["conversation"]
+    assert declined_after["memory_consent"] is False
 
 
 def test_history_is_sent_on_follow_up(

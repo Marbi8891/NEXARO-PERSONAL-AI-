@@ -299,6 +299,12 @@ body { background: var(--bg); color: var(--text); }
 .composer-bar { display: flex; align-items: center; gap: var(--space-1); margin-left: calc(-1 * var(--space-2)); }
 .composer-spacer { flex: 1; }
 .composer-context { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.memory-consent { display: flex; align-items: flex-start; gap: var(--space-2); margin: var(--space-1) 0; color: var(--text); font-size: var(--fs-xs); }
+.memory-consent[hidden] { display: none; }
+.memory-consent input { flex: 0 0 auto; margin: 2px 0 0; accent-color: var(--accent); }
+.memory-consent-copy { display: grid; gap: 2px; }
+.memory-consent-title { font-weight: 600; }
+.memory-consent-description { color: var(--muted); }
 .composer-context[hidden] { display: none; }
 .context-chip { display: inline-flex; align-items: center; gap: var(--space-1); max-width: 100%; padding: 2px var(--space-1) 2px var(--space-2); border-radius: var(--radius-sm); background: var(--panel-2); color: var(--text); font-size: var(--fs-xs); }
 .chip-remove { display: inline-flex; padding: 2px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); }

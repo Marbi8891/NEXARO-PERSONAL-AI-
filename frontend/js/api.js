@@ -65,8 +65,8 @@ export function parseSse(buffer) {
 // `agent`: agente especializado que responde (GET /api/agents).
 // `projectId`: solo al crear la conversación, la mete en ese proyecto (ADR-0027).
 // `fileIds`: adjuntos, ids de archivos propios del almacenamiento común (ADR-0030).
-export function chatStream(message, conversationId, { signal, onEvent, documentOrganizationId = null, agent = "general", model = null, temperature = null, projectId = null, fileIds = [], router = null }) {
-  const body = { message, conversation_id: conversationId, document_organization_id: documentOrganizationId, agent, model, temperature, project_id: conversationId ? null : projectId, file_ids: fileIds };
+export function chatStream(message, conversationId, { signal, onEvent, documentOrganizationId = null, agent = "general", model = null, temperature = null, projectId = null, fileIds = [], router = null, rememberConversation = false }) {
+  const body = { message, conversation_id: conversationId, document_organization_id: documentOrganizationId, agent, model, temperature, project_id: conversationId ? null : projectId, file_ids: fileIds, remember_conversation: !conversationId && rememberConversation };
   // Preferencias de NEXARO Router (ADR-0049): solo cuando el modelo es «router».
   if (model === "router" && router) Object.assign(body, { router_preferences: router.preferences, router_fallback: router.fallback });
   return postStream("/api/chat/stream", body, { signal, onEvent });

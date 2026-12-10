@@ -107,6 +107,11 @@ def platform_migrations() -> list[Migration]:
             23, "agent_approvals", MIGRATIONS_DIR / "sqlite" / "0023_agent_approvals.sql"
         ),
         sql_migration(24, "memory_core", MIGRATIONS_DIR / "sqlite" / "0024_memory_core.sql"),
+        sql_migration(
+            25,
+            "conversation_memory_consent",
+            MIGRATIONS_DIR / "sqlite" / "0025_conversation_memory_consent.sql",
+        ),
     ]
 
 
