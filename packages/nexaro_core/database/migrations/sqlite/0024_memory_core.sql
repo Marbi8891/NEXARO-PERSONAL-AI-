@@ -23,7 +23,7 @@ CREATE TRIGGER memory_items_owner_insert BEFORE INSERT ON memory_items
 WHEN NEW.user_id <> OLD.user_id OR (NEW.project_id IS NOT NULL AND NOT EXISTS (
         SELECT 1 FROM projects WHERE id = NEW.project_id AND owner_user_id = NEW.user_id
     )) OR (NEW.source_conversation_id IS NOT NULL AND NOT EXISTS (
-        SELECT 1 FROM conversations WHERE id = NEW.source_conversation_id AND user_id = NEW.user_id
+        SELECT 1 FROM conversations WHERE id = NEW.source_conversation_id AND user_id = NEW.user_id AND organization_id IS NULL
     ))
 BEGIN
     SELECT RAISE(ABORT, 'memory_items: proyecto o conversación de otro propietario');
