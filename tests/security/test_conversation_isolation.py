@@ -528,7 +528,7 @@ def test_legacy_orphans_survive_the_migration_untouched_and_invisible(
             "INSERT INTO messages (conversation_id, role, content) VALUES ('huerfana', 'user', ?)",
             ("dato antiguo",),
         )
-    assert run_migrations(database, migrations) == list(range(8, 24))
+    assert run_migrations(database, migrations) == list(range(8, 25))
     with database.connect() as db:
         assert db.execute("SELECT user_id FROM conversations").fetchall()[0]["user_id"] is None
         assert db.execute("SELECT COUNT(*) AS n FROM messages").fetchone()["n"] == 1
@@ -724,6 +724,7 @@ def test_migration_numbering_keeps_message_agent_as_7_and_ownership_as_13() -> N
     assert names[21] == "career"
     assert names[22] == "career_verification"
     assert names[23] == "agent_approvals"
+    assert names[24] == "memory_core"
     assert [m.version for m in migrations] == list(range(1, len(migrations) + 1))
     for engine in ("sqlite", "postgresql"):
         folder = ROOT / "packages/nexaro_core/database/migrations" / engine
