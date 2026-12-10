@@ -40,7 +40,8 @@ def db() -> sqlite3.Connection:
         );
         CREATE TABLE conversations (
             id TEXT PRIMARY KEY,
-            user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE
+            user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            organization_id TEXT
         );
         INSERT INTO users (id) VALUES ('user-a'), ('user-b');
         INSERT INTO projects (id, owner_user_id) VALUES ('project-a', 'user-a');
