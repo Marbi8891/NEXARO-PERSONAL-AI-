@@ -198,7 +198,15 @@ def update_memory(
     db.execute(
         """UPDATE memory_items SET content = ?, memory_type = ?, confidence = ?, status = ?,
            expires_at = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ?""",
-        (clean_content, clean_type, clean_confidence, clean_status, clean_expiry, memory_id, user_id),
+        (
+            clean_content,
+            clean_type,
+            clean_confidence,
+            clean_status,
+            clean_expiry,
+            memory_id,
+            user_id,
+        ),
     )
     return get_memory(db, user_id, memory_id)
 
@@ -219,6 +227,7 @@ def expire_memories(db: sqlite3.Connection, user_id: str, *, now: int) -> int:
         raise MemoryValidationError("La fecha actual debe ser una marca de tiempo Unix positiva")
     return db.execute(
         """UPDATE memory_items SET status = 'archived', updated_at = CURRENT_TIMESTAMP
-           WHERE user_id = ? AND status = 'active' AND expires_at IS NOT NULL AND expires_at <= ?""",
+           WHERE user_id = ? AND status = 'active' AND expires_at IS NOT NULL
+             AND expires_at <= ?""",
         (user_id, now),
     ).rowcount
