@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from nexaro_core.database import platform_migrations
 from nexaro_core.memory import (
     MemoryNotFoundError,
     MemoryValidationError,
@@ -170,3 +171,9 @@ def test_expiration_archives_only_the_owners_expired_memories(
 def test_list_limit_is_bounded(db: sqlite3.Connection) -> None:
     with pytest.raises(MemoryValidationError):
         list_memories(db, "user-a", limit=101)
+
+
+def test_platform_migrations_register_memory_core_as_version_24() -> None:
+    migrations = platform_migrations()
+    assert migrations[-1].version == 24
+    assert migrations[-1].name == "memory_core"
