@@ -43,7 +43,7 @@
 - Sin recuperación de contraseña olvidada (no hay correo saliente); el cambio con la contraseña actual sí existe (Perfil).
 - Sesiones de 7 días sin caducidad por inactividad.
 
-Revisión completa de la v1.0 (hallazgos, correcciones y riesgos): [SECURITY_REVIEW_V1.md](SECURITY_REVIEW_V1.md).
+Revisión completa de la v1.0 (hallazgos, correcciones y riesgos): [docs/archive/SECURITY_REVIEW_V1.md](docs/archive/SECURITY_REVIEW_V1.md).
 
 ## Reporte de vulnerabilidades
 
