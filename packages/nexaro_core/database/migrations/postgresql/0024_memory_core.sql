@@ -28,7 +28,7 @@ BEGIN
         RAISE EXCEPTION 'memory_items: proyecto de otro propietario';
     END IF;
     IF NEW.source_conversation_id IS NOT NULL AND NOT EXISTS (
-        SELECT 1 FROM conversations WHERE id = NEW.source_conversation_id AND user_id = NEW.user_id
+        SELECT 1 FROM conversations WHERE id = NEW.source_conversation_id AND user_id = NEW.user_id AND organization_id IS NULL
     ) THEN
         RAISE EXCEPTION 'memory_items: conversación de otro propietario';
     END IF;
