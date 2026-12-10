@@ -5,7 +5,7 @@ CREATE TABLE memory_items (
     project_id uuid REFERENCES projects(id) ON DELETE CASCADE,
     memory_type text NOT NULL CHECK (memory_type IN ('episodic', 'semantic', 'procedural', 'contextual')),
     content text NOT NULL CHECK (length(btrim(content)) BETWEEN 1 AND 8000),
-    source_conversation_id uuid REFERENCES conversations(id) ON DELETE SET NULL,
+    source_conversation_id text REFERENCES conversations(id) ON DELETE SET NULL,
     confidence double precision NOT NULL DEFAULT 1.0 CHECK (confidence >= 0.0 AND confidence <= 1.0),
     status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'archived')),
     expires_at bigint CHECK (expires_at IS NULL OR expires_at > 0),
