@@ -45,6 +45,8 @@ def db() -> sqlite3.Connection:
         INSERT INTO users (id) VALUES ('user-a'), ('user-b');
         INSERT INTO projects (id, owner_user_id) VALUES ('project-a', 'user-a');
         INSERT INTO conversations (id, user_id) VALUES ('conversation-a', 'user-a');
+        INSERT INTO conversations (id, user_id, organization_id)
+            VALUES ('api-conversation-b', 'user-b', 'org-b');
         """
     )
     connection.executescript(MIGRATION.read_text(encoding="utf-8"))
@@ -177,3 +179,22 @@ def test_platform_migrations_register_memory_core_as_version_24() -> None:
     migrations = platform_migrations()
     assert migrations[-1].version == 24
     assert migrations[-1].name == "memory_core"
+
+
+def test_organization_api_conversation_cannot_be_memory_provenance(
+    db: sqlite3.Connection,
+) -> None:
+    with pytest.raises(MemoryNotFoundError):
+        create_memory(
+            db, "user-b", "No mezclar ámbitos", memory_type="episodic",
+            source_conversation_id="api-conversation-b",
+        )
+
+
+def test_database_rejects_changing_memory_owner(db: sqlite3.Connection) -> None:
+    created = create_memory(db, "user-a", "Propietario inmutable", memory_type="semantic")
+
+    with pytest.raises(sqlite3.IntegrityError, match="propietario"):
+        db.execute(
+            "UPDATE memory_items SET user_id = 'user-b' WHERE id = ?", (created["id"],)
+        )
