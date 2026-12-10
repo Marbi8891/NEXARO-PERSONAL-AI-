@@ -65,9 +65,8 @@ def test_memory_consent_is_opt_in_and_only_applies_at_creation(
 
     # Enviar el campo en un turno posterior no activa el consentimiento retroactivamente.
     post_chat(alice, "Intento tardío", declined, remember_conversation=True)
-    assert (
-        alice.get(f"/api/conversations/{declined}").json()["conversation"]["memory_consent"] is False
-    )
+    declined_after = alice.get(f"/api/conversations/{declined}").json()["conversation"]
+    assert declined_after["memory_consent"] is False
 
 
 def test_history_is_sent_on_follow_up(
