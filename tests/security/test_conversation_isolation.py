@@ -734,7 +734,7 @@ def test_migration_numbering_keeps_message_agent_as_7_and_ownership_as_13() -> N
 
 
 def test_main_database_with_migration_7_upgrades_to_13_keeping_agents(tmp_path: Path) -> None:
-    """Una base de main (hasta la 7, con `messages.agent` relleno) recibe de la 8 a la 13,
+    """Una base de main (hasta la 7, con `messages.agent` relleno) recibe las migraciones posteriores,
     sin perder datos ni el agente de cada respuesta."""
     database = Database(tmp_path / "main.db")
     database.ensure_parent()
@@ -747,7 +747,7 @@ def test_main_database_with_migration_7_upgrades_to_13_keeping_agents(tmp_path: 
             "INSERT INTO messages (conversation_id, role, content, agent)"
             " VALUES ('c1', 'assistant', 'hola', 'tutor')"
         )
-    assert run_migrations(database, migrations) == list(range(8, 24))
+    assert run_migrations(database, migrations) == list(range(8, 25))
     assert run_migrations(database, migrations) == []
     with database.connect() as db:
         row = db.execute(
