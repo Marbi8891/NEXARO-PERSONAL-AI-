@@ -19,6 +19,9 @@ CREATE INDEX idx_memory_items_project_status_created
 
 CREATE FUNCTION memory_items_owner_guard() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
+    IF TG_OP = 'UPDATE' AND NEW.user_id IS DISTINCT FROM OLD.user_id THEN
+        RAISE EXCEPTION 'memory_items: el propietario no se puede cambiar';
+    END IF;
     IF NEW.project_id IS NOT NULL AND NOT EXISTS (
         SELECT 1 FROM projects WHERE id = NEW.project_id AND owner_user_id = NEW.user_id
     ) THEN
