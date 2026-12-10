@@ -35,9 +35,15 @@ def _content(value: Any) -> str:
 
 
 def _memory_type(value: Any) -> str:
-    if value not in MEMORY_TYPES:
+    if not isinstance(value, str) or value not in MEMORY_TYPES:
         raise MemoryValidationError("Tipo de memoria no válido")
-    return str(value)
+    return value
+
+
+def _status(value: Any) -> str:
+    if not isinstance(value, str) or value not in MEMORY_STATUSES:
+        raise MemoryValidationError("Estado de memoria no válido")
+    return value
 
 
 def _confidence(value: Any) -> float:
@@ -141,8 +147,8 @@ def list_memories(
         raise MemoryValidationError("Se requiere un propietario autenticado")
     if project_id is not None:
         _owned_project(db, user_id, project_id)
-    if status is not None and status not in MEMORY_STATUSES:
-        raise MemoryValidationError("Estado de memoria no válido")
+    if status is not None:
+        _status(status)
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= MAX_LIST_LIMIT:
         raise MemoryValidationError(f"El límite debe estar entre 1 y {MAX_LIST_LIMIT}")
     if status is None:
@@ -174,14 +180,20 @@ def update_memory(
 ) -> dict[str, Any]:
     """Actualiza campos permitidos sin cambiar propietario, proyecto ni procedencia."""
     current = get_memory(db, user_id, memory_id)
-    if content is None and memory_type is None and confidence is None and status is None and not update_expiry:
+    unchanged = (
+        content is None
+        and memory_type is None
+        and confidence is None
+        and status is None
+        and not update_expiry
+    )
+    if unchanged:
         return current
     clean_content = current["content"] if content is None else _content(content)
     clean_type = current["memory_type"] if memory_type is None else _memory_type(memory_type)
     clean_confidence = current["confidence"] if confidence is None else _confidence(confidence)
     clean_status = current["status"] if status is None else status
-    if clean_status not in MEMORY_STATUSES:
-        raise MemoryValidationError("Estado de memoria no válido")
+    clean_status = _status(clean_status)
     clean_expiry = _expiry(expires_at) if update_expiry else current["expires_at"]
     db.execute(
         """UPDATE memory_items SET content = ?, memory_type = ?, confidence = ?, status = ?,
