@@ -57,9 +57,7 @@ def db() -> sqlite3.Connection:
 
 
 def test_create_and_get_explicit_memory(db: sqlite3.Connection) -> None:
-    created = create_memory(
-        db, "user-a", "Prefiere respuestas breves", memory_type="procedural"
-    )
+    created = create_memory(db, "user-a", "Prefiere respuestas breves", memory_type="procedural")
 
     loaded = get_memory(db, "user-a", created["id"])
 
@@ -83,20 +81,26 @@ def test_project_memories_are_separate_from_personal_memories(
 ) -> None:
     personal = create_memory(db, "user-a", "Personal", memory_type="episodic")
     project = create_memory(
-        db, "user-a", "Decisión del proyecto", memory_type="contextual",
+        db,
+        "user-a",
+        "Decisión del proyecto",
+        memory_type="contextual",
         project_id="project-a",
     )
 
     assert [item["id"] for item in list_memories(db, "user-a")] == [personal["id"]]
-    assert [item["id"] for item in list_memories(
-        db, "user-a", project_id="project-a"
-    )] == [project["id"]]
+    assert [item["id"] for item in list_memories(db, "user-a", project_id="project-a")] == [
+        project["id"]
+    ]
 
 
 def test_foreign_project_is_rejected(db: sqlite3.Connection) -> None:
     with pytest.raises(MemoryNotFoundError):
         create_memory(
-            db, "user-b", "No autorizado", memory_type="contextual",
+            db,
+            "user-b",
+            "No autorizado",
+            memory_type="contextual",
             project_id="project-a",
         )
 
@@ -104,7 +108,10 @@ def test_foreign_project_is_rejected(db: sqlite3.Connection) -> None:
 def test_foreign_source_conversation_is_rejected(db: sqlite3.Connection) -> None:
     with pytest.raises(MemoryNotFoundError):
         create_memory(
-            db, "user-b", "No autorizado", memory_type="episodic",
+            db,
+            "user-b",
+            "No autorizado",
+            memory_type="episodic",
             source_conversation_id="conversation-a",
         )
 
@@ -128,8 +135,12 @@ def test_invalid_memory_data_is_rejected(
 ) -> None:
     with pytest.raises(MemoryValidationError):
         create_memory(
-            db, "user-a", content, memory_type=memory_type,
-            confidence=confidence, expires_at=expires_at,
+            db,
+            "user-a",
+            content,
+            memory_type=memory_type,
+            confidence=confidence,
+            expires_at=expires_at,
         )
 
 
@@ -139,9 +150,7 @@ def test_update_and_delete_are_owner_scoped(db: sqlite3.Connection) -> None:
     with pytest.raises(MemoryNotFoundError):
         update_memory(db, "user-b", created["id"], content="Intrusión")
 
-    updated = update_memory(
-        db, "user-a", created["id"], content="Corregido", status="archived"
-    )
+    updated = update_memory(db, "user-a", created["id"], content="Corregido", status="archived")
     assert updated["content"] == "Corregido"
     assert updated["status"] == "archived"
 
@@ -156,13 +165,9 @@ def test_update_and_delete_are_owner_scoped(db: sqlite3.Connection) -> None:
 def test_expiration_archives_only_the_owners_expired_memories(
     db: sqlite3.Connection,
 ) -> None:
-    expired = create_memory(
-        db, "user-a", "Temporal", memory_type="contextual", expires_at=100
-    )
+    expired = create_memory(db, "user-a", "Temporal", memory_type="contextual", expires_at=100)
     active = create_memory(db, "user-a", "Persistente", memory_type="semantic")
-    other = create_memory(
-        db, "user-b", "Otro usuario", memory_type="semantic", expires_at=100
-    )
+    other = create_memory(db, "user-b", "Otro usuario", memory_type="semantic", expires_at=100)
 
     assert expire_memories(db, "user-a", now=100) == 1
     assert get_memory(db, "user-a", expired["id"])["status"] == "archived"
@@ -186,7 +191,10 @@ def test_organization_api_conversation_cannot_be_memory_provenance(
 ) -> None:
     with pytest.raises(MemoryNotFoundError):
         create_memory(
-            db, "user-b", "No mezclar ámbitos", memory_type="episodic",
+            db,
+            "user-b",
+            "No mezclar ámbitos",
+            memory_type="episodic",
             source_conversation_id="api-conversation-b",
         )
 
@@ -195,6 +203,4 @@ def test_database_rejects_changing_memory_owner(db: sqlite3.Connection) -> None:
     created = create_memory(db, "user-a", "Propietario inmutable", memory_type="semantic")
 
     with pytest.raises(sqlite3.IntegrityError, match="propietario"):
-        db.execute(
-            "UPDATE memory_items SET user_id = 'user-b' WHERE id = ?", (created["id"],)
-        )
+        db.execute("UPDATE memory_items SET user_id = 'user-b' WHERE id = ?", (created["id"],))
