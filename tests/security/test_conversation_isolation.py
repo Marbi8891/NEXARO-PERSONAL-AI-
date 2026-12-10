@@ -733,7 +733,7 @@ def test_migration_numbering_keeps_message_agent_as_7_and_ownership_as_13() -> N
         assert (folder / "0013_conversation_ownership.sql").exists()
 
 
-def test_main_database_with_migration_7_upgrades_to_13_keeping_agents(tmp_path: Path) -> None:
+def test_main_database_with_migration_7_upgrades_to_latest_keeping_agents(tmp_path: Path) -> None:
     """Una base de main (hasta la 7, con `messages.agent` relleno) recibe las migraciones posteriores,
     sin perder datos ni el agente de cada respuesta."""
     database = Database(tmp_path / "main.db")
@@ -757,7 +757,7 @@ def test_main_database_with_migration_7_upgrades_to_13_keeping_agents(tmp_path: 
             r["name"] for r in db.execute("SELECT name FROM schema_migrations ORDER BY version")
         ]
     assert (row["content"], row["agent"]) == ("hola", "tutor")
-    assert names[6] == "message_agent" and names[-1] == "agent_approvals"
+    assert names[6] == "message_agent" and names[-1] == "memory_core"
 
 
 def test_database_from_the_old_security_branch_is_rejected_not_reinterpreted(
