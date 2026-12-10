@@ -114,7 +114,8 @@ def create_memory(
     row = db.execute(
         "SELECT * FROM memory_items WHERE id = ? AND user_id = ?", (memory_id, user_id)
     ).fetchone()
-    assert row is not None
+    if row is None:
+        raise RuntimeError("El recuerdo recién creado no se pudo recuperar")
     return _row(row)
 
 
