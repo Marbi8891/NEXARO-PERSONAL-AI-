@@ -735,8 +735,8 @@ def test_migration_numbering_keeps_message_agent_as_7_and_ownership_as_13() -> N
 
 
 def test_main_database_with_migration_7_upgrades_to_latest_keeping_agents(tmp_path: Path) -> None:
-    """Una base de main (hasta la 7, con `messages.agent` relleno) recibe las migraciones posteriores,
-    sin perder datos ni el agente de cada respuesta."""
+    """Una base de main (hasta la 7, con `messages.agent` relleno) recibe las migraciones
+    posteriores, sin perder datos ni el agente de cada respuesta."""
     database = Database(tmp_path / "main.db")
     database.ensure_parent()
     migrations = all_migrations()
