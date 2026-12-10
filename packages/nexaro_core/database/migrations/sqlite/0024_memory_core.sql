@@ -20,7 +20,7 @@ CREATE INDEX idx_memory_items_project_status_created
 
 -- El ámbito de proyecto y la procedencia deben pertenecer al mismo usuario.
 CREATE TRIGGER memory_items_owner_insert BEFORE INSERT ON memory_items
-WHEN (NEW.project_id IS NOT NULL AND NOT EXISTS (
+WHEN NEW.user_id <> OLD.user_id OR (NEW.project_id IS NOT NULL AND NOT EXISTS (
         SELECT 1 FROM projects WHERE id = NEW.project_id AND owner_user_id = NEW.user_id
     )) OR (NEW.source_conversation_id IS NOT NULL AND NOT EXISTS (
         SELECT 1 FROM conversations WHERE id = NEW.source_conversation_id AND user_id = NEW.user_id
