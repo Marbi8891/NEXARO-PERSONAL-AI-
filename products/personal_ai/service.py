@@ -151,7 +151,7 @@ def get_conversation_for_user(
         ).fetchone()
     else:
         row = db.execute(
-            "SELECT id, created_at, title, model FROM conversations"
+            "SELECT id, created_at, title, model, memory_consent FROM conversations"
             " WHERE id = ? AND user_id = ? AND (? IS NULL OR organization_id = ?)",
             (conversation_id, user_id, organization_id, organization_id),
         ).fetchone()
@@ -251,12 +251,24 @@ class PersonalAIService:
         record = profile.record_id
         if _is_restricted(message):
             refused_id = await asyncio.to_thread(
-                self._record_refusal, user_id, message, conversation_id, organization_id, record, remember_conversation
+                self._record_refusal,
+                user_id,
+                message,
+                conversation_id,
+                organization_id,
+                record,
+                remember_conversation,
             )
             return ChatOutcome(refused_id, REFUSAL)
         hits = await asyncio.to_thread(self._retrieve, document_organization_id, message)
         conv_id, turn = await asyncio.to_thread(
-            self._begin_turn, user_id, message, conversation_id, organization_id, project_id, remember_conversation
+            self._begin_turn,
+            user_id,
+            message,
+            conversation_id,
+            organization_id,
+            project_id,
+            remember_conversation,
         )
         try:
             request, summary = await asyncio.to_thread(
@@ -337,12 +349,24 @@ class PersonalAIService:
         if _is_restricted(message):
             # La propiedad se comprueba antes de devolver el flujo: 404 sin emitir nada.
             refused_id = await asyncio.to_thread(
-                self._record_refusal, user_id, message, conversation_id, organization_id, record
+                self._record_refusal,
+                user_id,
+                message,
+                conversation_id,
+                organization_id,
+                record,
+                remember_conversation,
             )
             return refused_id, _refusal_events()
         hits = await asyncio.to_thread(self._retrieve, document_organization_id, message)
         conv_id, turn = await asyncio.to_thread(
-            self._begin_turn, user_id, message, conversation_id, organization_id, project_id
+            self._begin_turn,
+            user_id,
+            message,
+            conversation_id,
+            organization_id,
+            project_id,
+            remember_conversation,
         )
         try:
             request, summary = await asyncio.to_thread(
