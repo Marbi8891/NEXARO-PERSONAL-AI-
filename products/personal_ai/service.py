@@ -145,7 +145,7 @@ def get_conversation_for_user(
     row: sqlite3.Row | None
     if same_origin:
         row = db.execute(
-            "SELECT id, created_at, title, model FROM conversations"
+            "SELECT id, created_at, title, model, memory_consent FROM conversations"
             " WHERE id = ? AND user_id = ? AND organization_id IS ?",
             (conversation_id, user_id, organization_id),
         ).fetchone()
@@ -244,18 +244,19 @@ class PersonalAIService:
         temperature: float | None = None,
         router_preferences: Mapping[Task, str] | None = None,
         router_fallback: bool = True,
+        remember_conversation: bool = False,
     ) -> ChatOutcome:
         profile = profile or AgentProfile(agent, agent, "", get_agent(agent).tools, None)
         agent = profile.base_agent
         record = profile.record_id
         if _is_restricted(message):
             refused_id = await asyncio.to_thread(
-                self._record_refusal, user_id, message, conversation_id, organization_id, record
+                self._record_refusal, user_id, message, conversation_id, organization_id, record, remember_conversation
             )
             return ChatOutcome(refused_id, REFUSAL)
         hits = await asyncio.to_thread(self._retrieve, document_organization_id, message)
         conv_id, turn = await asyncio.to_thread(
-            self._begin_turn, user_id, message, conversation_id, organization_id, project_id
+            self._begin_turn, user_id, message, conversation_id, organization_id, project_id, remember_conversation
         )
         try:
             request, summary = await asyncio.to_thread(
@@ -326,6 +327,7 @@ class PersonalAIService:
         temperature: float | None = None,
         router_preferences: Mapping[Task, str] | None = None,
         router_fallback: bool = True,
+        remember_conversation: bool = False,
     ) -> tuple[str, AsyncIterator[dict[str, Any]]]:
         """Prepara el turno (lanza ConversationNotFoundError antes de emitir nada) y devuelve
         el id de la conversación y el flujo de eventos: [sources], token*, done o error."""
@@ -567,10 +569,11 @@ class PersonalAIService:
         conversation_id: str | None,
         organization_id: str | None,
         project_id: str | None = None,
+        remember_conversation: bool = False,
     ) -> tuple[str, _Turn]:
         with self._database.connect() as db:
             conversation_id, created = self._claim_conversation(
-                db, user_id, conversation_id, organization_id, project_id
+                db, user_id, conversation_id, organization_id, project_id, remember_conversation
             )
             project = projects.project_for_conversation(db, user_id, conversation_id)
             stored = db.execute(
@@ -593,13 +596,15 @@ class PersonalAIService:
         conversation_id: str | None,
         organization_id: str | None,
         agent: str,
+        remember_conversation: bool = False,
     ) -> str:
         """Turno bloqueado: se guarda como cualquier otro (pregunta y respuesta) sin consultar al
         modelo. La propiedad de la conversación se comprueba igual que en un turno normal (un id
         desconocido o ajeno da ConversationNotFoundError y no crea nada). Devuelve el id."""
         with self._database.connect() as db:
             conversation_id, _ = self._claim_conversation(
-                db, user_id, conversation_id, organization_id
+                db, user_id, conversation_id, organization_id,
+                remember_conversation=remember_conversation,
             )
             db.executemany(
                 "INSERT INTO messages (conversation_id, role, content, agent) VALUES (?, ?, ?, ?)",
@@ -745,6 +750,7 @@ class PersonalAIService:
         conversation_id: str | None,
         organization_id: str | None = None,
         project_id: str | None = None,
+        remember_conversation: bool = False,
     ) -> tuple[str, bool]:
         """Devuelve (id, creada). Sin `conversation_id` se crea una nueva con id del servidor y
         propietario = usuario autenticado. Con `conversation_id` solo se continúa una propia y del
@@ -764,9 +770,15 @@ class PersonalAIService:
                     raise ConversationNotFoundError(project_id) from None
             conversation_id = str(uuid.uuid4())
             db.execute(
-                "INSERT INTO conversations (id, user_id, organization_id, project_id) "
-                "VALUES (?, ?, ?, ?)",
-                (conversation_id, user_id, organization_id, project_id),
+                "INSERT INTO conversations (id, user_id, organization_id, project_id, memory_consent) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (
+                    conversation_id,
+                    user_id,
+                    organization_id,
+                    project_id,
+                    int(remember_conversation and organization_id is None),
+                ),
             )
             return conversation_id, True
 
@@ -926,8 +938,10 @@ class PersonalAIService:
                     "note": item["note"],
                 }
             )
+        conversation_data = dict(conversation)
+        conversation_data["memory_consent"] = bool(conversation_data["memory_consent"])
         return {
-            "conversation": {**dict(conversation), "project": project},
+            "conversation": {**conversation_data, "project": project},
             "messages": [{**dict(r), "attachments": by_message.get(r["id"], [])} for r in rows],
         }
 
