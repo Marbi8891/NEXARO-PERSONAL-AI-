@@ -553,7 +553,7 @@ await check("chat con documentos: opt-in, envía la organización y muestra las 
 await check("agentes: la lista viene de la API, se envía el elegido y se recuerda", async () => {
   await enterChat();
   const ids = radios("chat-agent").map((r) => r.value);
-  assert.deepEqual(ids, ["general", "developer", "security", "research", "productivity", "data", "tutor"]);
+  assert.deepEqual(ids, ["general", "developer", "security", "research", "productivity", "data", "tutor", "milo"]);
   assert.equal(picked("chat-agent"), "general", "por defecto, el agente general");
   let sent = null;
   const realFetch = globalThis.fetch;

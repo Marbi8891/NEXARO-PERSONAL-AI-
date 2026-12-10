@@ -31,10 +31,11 @@ def agent_events(database: Database) -> list[dict[str, Any]]:
 
 
 def test_registry_has_the_required_agents_and_keeps_the_tutor() -> None:
-    assert [a for a in AGENTS if a != "tutor"] == REQUIRED
+    assert [a for a in AGENTS if a not in ("tutor", "milo")] == REQUIRED
     assert len({a.name for a in AGENTS.values()}) == len(AGENTS)
     assert all(tool in TOOL_PERMISSIONS for a in AGENTS.values() for tool in a.tools)
     assert AGENTS["tutor"].tools == frozenset()  # mínimo privilegio: no lee documentos
+    assert AGENTS["milo"].tools == frozenset()  # tutor de PLD (ADR-0054), igual que el tutor
 
 
 @pytest.mark.parametrize("agent", list(AGENTS))
@@ -85,7 +86,13 @@ def test_unknown_agent_is_rejected(logged_in: Factory, provider: FakeProvider) -
 
 @pytest.mark.parametrize(
     ("agent", "budget"),
-    [("developer", "code"), ("data", "code"), ("research", "default"), ("tutor", "default")],
+    [
+        ("developer", "code"),
+        ("data", "code"),
+        ("research", "default"),
+        ("tutor", "default"),
+        ("milo", "default"),
+    ],
 )
 def test_long_code_answers_depend_on_the_agent(
     agent: str, budget: str, logged_in: Factory, provider: FakeProvider, settings: Settings

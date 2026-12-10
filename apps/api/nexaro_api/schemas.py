@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from ai_gateway.router import Task as RouterTask
 from nexaro_core.api_keys import DEFAULT_SCOPES
@@ -48,6 +48,20 @@ class ChatRequest(BaseModel):
     def agent_id(self) -> str:
         """`agent` manda; `mode` se mantiene por compatibilidad (Python Learning Dashboard)."""
         return self.agent or self.mode
+
+
+class ServiceChatRequest(ChatRequest):
+    """Cuerpo de `POST /api/v1/chat` (clave de API). `store=False` (ADR-0054): NEXARO responde
+    sin guardar la conversación; el cliente aporta el contexto en cada mensaje (minimización de
+    datos para servicios como Python Learning Dashboard)."""
+
+    store: bool = True
+
+    @model_validator(mode="after")
+    def _ephemeral_has_no_conversation(self) -> "ServiceChatRequest":
+        if not self.store and self.conversation_id is not None:
+            raise ValueError("store=false no admite conversation_id")
+        return self
 
 
 class UserAgentCreateRequest(BaseModel):

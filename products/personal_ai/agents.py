@@ -98,6 +98,15 @@ AGENTS: dict[str, Agent] = {
             frozenset(),
             long_code_answers=False,
         ),
+        # Tutor de Python Learning Dashboard (ADR-0054). Mismo mínimo privilegio que el tutor:
+        # sin documentos, solo el contexto de la lección que envía PLD.
+        Agent(
+            "milo",
+            "Milo, tutor de PLD",
+            "Tutor de Python Learning Dashboard: explica y da pistas progresivas.",
+            frozenset(),
+            long_code_answers=False,
+        ),
     )
 }
 
