@@ -114,8 +114,16 @@ def create_memory(
              confidence, expires_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """,
-        (memory_id, user_id, project_id, clean_type, clean_content, source_conversation_id,
-         clean_confidence, clean_expiry),
+        (
+            memory_id,
+            user_id,
+            project_id,
+            clean_type,
+            clean_content,
+            source_conversation_id,
+            clean_confidence,
+            clean_expiry,
+        ),
     )
     row = db.execute(
         "SELECT * FROM memory_items WHERE id = ? AND user_id = ?", (memory_id, user_id)
