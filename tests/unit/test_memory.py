@@ -183,8 +183,10 @@ def test_list_limit_is_bounded(db: sqlite3.Connection) -> None:
 
 def test_platform_migrations_register_memory_core_as_version_24() -> None:
     migrations = platform_migrations()
-    assert migrations[-1].version == 24
-    assert migrations[-1].name == "memory_core"
+    assert migrations[-2].version == 24
+    assert migrations[-2].name == "memory_core"
+    assert migrations[-1].version == 25
+    assert migrations[-1].name == "conversation_memory_consent"
 
 
 def test_organization_api_conversation_cannot_be_memory_provenance(
