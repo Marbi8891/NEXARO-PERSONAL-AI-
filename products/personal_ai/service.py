@@ -794,7 +794,8 @@ class PersonalAIService:
                     raise ConversationNotFoundError(project_id) from None
             conversation_id = str(uuid.uuid4())
             db.execute(
-                "INSERT INTO conversations (id, user_id, organization_id, project_id, memory_consent) "
+                "INSERT INTO conversations (id, user_id, organization_id, project_id, "
+                "memory_consent) "
                 "VALUES (?, ?, ?, ?, ?)",
                 (
                     conversation_id,
