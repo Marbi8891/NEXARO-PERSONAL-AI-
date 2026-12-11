@@ -3,6 +3,8 @@
 No conserva credenciales ni tokens. La llamada es síncrona y se ejecuta desde endpoints
 síncronos de FastAPI, que delega el trabajo bloqueante al threadpool.
 """
+
+
 import smtplib
 import ssl
 from email.message import EmailMessage
