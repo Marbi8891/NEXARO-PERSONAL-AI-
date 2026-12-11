@@ -89,3 +89,15 @@ def test_static_files_are_revalidated_so_updates_show_immediately(tmp_path: Path
             assert response.status_code == 200, path
             assert response.headers["cache-control"] == "no-cache", path
         assert client.get("/api/health/live").headers["cache-control"] == "no-store"
+
+
+def test_pwa_registers_only_in_secure_context_and_never_caches_api() -> None:
+    main = (FRONTEND / "js" / "main.js").read_text(encoding="utf-8")
+    service_worker = (FRONTEND / "sw.js").read_text(encoding="utf-8")
+    manifest = (FRONTEND / "manifest.webmanifest").read_text(encoding="utf-8")
+
+    assert '"serviceWorker" in navigator' in main
+    assert "window.isSecureContext" in main
+    assert '"display": "standalone"' in manifest
+    assert 'url.pathname.startsWith("/api/")' in service_worker
+    assert 'request.method !== "GET"' in service_worker
