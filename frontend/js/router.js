@@ -49,9 +49,9 @@ export async function render() {
   const route = found?.route;
 
   // Guardas: invitados solo ven acceso/registro; usuarios ven la app; administración exige rol.
-  if (!user && !route?.guest) return navigate("/login");
+  if (!user && !route?.guest && !route?.public) return navigate("/login");
   // La conversación es la pantalla principal: la raíz y las rutas desconocidas abren el chat.
-  if (user && route?.guest) return navigate("/chat");
+  if (user && route?.guest && !route?.public) return navigate("/chat");
   if (user && !route) return navigate("/chat");
   if (route?.admin && user.role !== "admin") return navigate("/chat");
 

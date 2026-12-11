@@ -92,6 +92,15 @@ class PasswordChangeRequest(BaseModel):
     new_password: str = Field(min_length=12, max_length=1024)
 
 
+class PasswordResetRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+
+
+class PasswordResetConfirmRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=256)
+    new_password: str = Field(min_length=12, max_length=1024)
+
+
 class AdminCreateUserRequest(RegisterRequest):
     pass
 

@@ -44,6 +44,7 @@ export function loginView({ container }) {
         password.element,
         error,
         submit,
+        h("p", { class: "auth-alt" }, h("a", { href: "#/forgot-password" }, "¿Has olvidado tu contraseña?")),
         h("p", { class: "auth-alt" }, "¿Sin cuenta? ", h("a", { href: "#/register" }, "Solicitar acceso")),
       ),
     ),

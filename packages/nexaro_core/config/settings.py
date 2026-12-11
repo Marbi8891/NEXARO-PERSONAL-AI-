@@ -3,8 +3,9 @@
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 KNOWN_PROVIDERS = frozenset({"ollama", "bedrock", "sagemaker"})
@@ -199,6 +200,19 @@ class Settings(BaseSettings):
     # datos). Solo lo lee el panel de operaciones.
     backup_status_path: Path | None = Field(default=None, alias="BACKUP_STATUS_PATH")
 
+    # Correo transaccional para recuperación. Sin SMTP_HOST, el envío queda desactivado.
+    smtp_host: str = Field(default="", alias="SMTP_HOST")
+    smtp_port: int = Field(default=587, ge=1, le=65535, alias="SMTP_PORT")
+    smtp_username: str = Field(default="", alias="SMTP_USERNAME")
+    smtp_password: SecretStr = Field(default=SecretStr(""), alias="SMTP_PASSWORD")
+    smtp_from_email: str = Field(default="", alias="SMTP_FROM_EMAIL")
+    smtp_from_name: str = Field(default="NEXARO", max_length=120, alias="SMTP_FROM_NAME")
+    smtp_security: Literal["starttls", "ssl", "none"] = Field(
+        default="starttls", alias="SMTP_SECURITY"
+    )
+    smtp_timeout_seconds: float = Field(default=10.0, gt=0, le=60, alias="SMTP_TIMEOUT_SECONDS")
+    app_base_url: str = Field(default="", alias="APP_BASE_URL")
+
     @field_validator("allowed_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
@@ -245,6 +259,36 @@ class Settings(BaseSettings):
             raise ValueError("Bedrock exige BEDROCK_MODEL_ID y los precios por 1.000 tokens")
         if "sagemaker" in cloud and not self.sagemaker_endpoint:
             raise ValueError("SageMaker exige SAGEMAKER_ENDPOINT")
+        return self
+
+    @model_validator(mode="after")
+    def _smtp_is_consistent(self) -> "Settings":
+        if not self.smtp_host:
+            return self
+        if not self.smtp_from_email or "@" not in self.smtp_from_email:
+            raise ValueError("SMTP_FROM_EMAIL debe contener una dirección válida")
+        parsed_url = urlsplit(self.app_base_url)
+        if (
+            parsed_url.scheme not in ("https", "http")
+            or not parsed_url.hostname
+            or parsed_url.username is not None
+            or parsed_url.password is not None
+            or parsed_url.path not in ("", "/")
+            or parsed_url.query
+            or parsed_url.fragment
+            or (
+                parsed_url.scheme == "http"
+                and parsed_url.hostname not in ("localhost", "127.0.0.1")
+            )
+        ):
+            raise ValueError("APP_BASE_URL debe ser un origen HTTP(S) válido")
+        if self.smtp_username and not self.smtp_password.get_secret_value():
+            raise ValueError("SMTP_PASSWORD es obligatorio cuando se configura SMTP_USERNAME")
+        if self.environment == "production":
+            if self.smtp_security == "none":
+                raise ValueError("En producción SMTP_SECURITY no puede ser none")
+            if not self.app_base_url.startswith("https://"):
+                raise ValueError("En producción APP_BASE_URL debe usar HTTPS")
         return self
 
     @model_validator(mode="after")

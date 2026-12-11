@@ -1,6 +1,8 @@
 """Servicios de identidad: usuarios, sesiones y registro. Operan sobre una conexión abierta;
 quien llama decide la transacción. No dependen de FastAPI."""
 
+import hashlib
+import secrets
 import sqlite3
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -351,3 +353,92 @@ def revoke_other_sessions(db: sqlite3.Connection, user_id: str, keep_token: str)
         (_utc_timestamp(), user_id, hash_session_token(keep_token)),
     )
     return cursor.rowcount
+
+
+def create_password_reset_token(
+    db: sqlite3.Connection,
+    user_id: str,
+    lifetime: timedelta = timedelta(minutes=15),
+    now: datetime | None = None,
+) -> str:
+    """Crea un token de un solo uso; solo persiste su hash SHA-256."""
+    if not isinstance(lifetime, timedelta) or lifetime.total_seconds() <= 0:
+        raise ValueError("La duración del token debe ser positiva")
+    base_time = now or datetime.now(timezone.utc)
+    created_at = _utc_timestamp(base_time)
+    expires_at = _utc_timestamp(base_time + lifetime)
+    token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    db.execute(
+        "DELETE FROM password_reset_tokens WHERE expires_at <= ? OR used_at <= ?",
+        (created_at, _utc_timestamp(base_time - timedelta(days=30))),
+    )
+    db.execute(
+        "UPDATE password_reset_tokens SET used_at = ? WHERE user_id = ? AND used_at IS NULL",
+        (created_at, user_id),
+    )
+    db.execute(
+        """
+        INSERT INTO password_reset_tokens (id, user_id, token_hash, created_at, expires_at)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (str(uuid.uuid4()), user_id, token_hash, created_at, expires_at),
+    )
+    return token
+
+
+def reset_password_with_token(
+    db: sqlite3.Connection,
+    token: str,
+    new_password: str,
+    now: datetime | None = None,
+) -> bool:
+    """Consume atómicamente el token, cambia la contraseña y revoca todas las sesiones."""
+    if not isinstance(new_password, str) or len(new_password) < MIN_PASSWORD_LENGTH:
+        raise ValueError(f"La contraseña debe tener al menos {MIN_PASSWORD_LENGTH} caracteres")
+    if not isinstance(token, str) or not token or len(token) > 256:
+        return False
+
+    current_time = _utc_timestamp(now)
+    token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    row = db.execute(
+        """
+        SELECT reset.id, reset.user_id
+        FROM password_reset_tokens AS reset
+        JOIN users ON users.id = reset.user_id
+        WHERE reset.token_hash = ?
+          AND reset.used_at IS NULL
+          AND reset.expires_at > ?
+          AND users.is_active = 1
+          AND users.approval_status = 'approved'
+        LIMIT 1
+        """,
+        (token_hash, current_time),
+    ).fetchone()
+    if row is None:
+        return False
+
+    consumed = db.execute(
+        """
+        UPDATE password_reset_tokens
+        SET used_at = ?
+        WHERE id = ? AND used_at IS NULL AND expires_at > ?
+        """,
+        (current_time, row["id"], current_time),
+    )
+    if consumed.rowcount != 1:
+        return False
+
+    db.execute(
+        "UPDATE users SET password_hash = ? WHERE id = ?",
+        (hash_password(new_password), row["user_id"]),
+    )
+    revoke_user_sessions(db, row["user_id"])
+    db.execute(
+        """
+        UPDATE password_reset_tokens SET used_at = ?
+        WHERE user_id = ? AND used_at IS NULL
+        """,
+        (current_time, row["user_id"]),
+    )
+    return True
