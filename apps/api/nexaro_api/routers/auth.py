@@ -1,25 +1,46 @@
+import logging
 import sqlite3
 from datetime import timedelta
 from typing import Any
+from urllib.parse import quote
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from nexaro_api.deps import Ctx, CurrentUser, client_ip, validate_origin
-from nexaro_api.schemas import LoginRequest, PasswordChangeRequest, RegisterRequest
+from nexaro_api.email import send_password_reset_email
+from nexaro_api.schemas import (
+    LoginRequest,
+    PasswordChangeRequest,
+    PasswordResetConfirmRequest,
+    PasswordResetRequest,
+    RegisterRequest,
+)
 from nexaro_core.audit import pseudonymize, record_event
+from nexaro_core.config import Settings
 from nexaro_core.identity import (
     authenticate,
     change_password,
+    create_password_reset_token,
     create_session,
     create_user,
     get_registration_enabled,
     get_session_user,
+    reset_password_with_token,
     revoke_other_sessions,
     revoke_session,
 )
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+logger = logging.getLogger("nexaro.auth")
+
+
+def _send_reset_email(settings: Settings, recipient: str, reset_url: str) -> None:
+    try:
+        send_password_reset_email(settings, recipient, reset_url)
+    except Exception:
+        # No registrar la dirección, el token ni el enlace. El usuario puede volver a pedirlo.
+        logger.exception("No se pudo enviar el correo de recuperación")
 
 
 @router.post("/register", status_code=201)
@@ -113,6 +134,104 @@ def login(request: Request, credentials: LoginRequest, ctx: Ctx) -> JSONResponse
         path="/",
     )
     return response
+
+
+@router.post("/password/forgot")
+def request_password_reset(
+    request: Request,
+    payload: PasswordResetRequest,
+    background_tasks: BackgroundTasks,
+    ctx: Ctx,
+) -> dict[str, str]:
+    """Solicita un enlace sin revelar si el correo existe."""
+    validate_origin(request, ctx)
+    ip = client_ip(request)
+    ip_key = f"password-reset-ip:{ip}"
+    if ctx.ip_limiter.is_limited(ip_key):
+        raise HTTPException(
+            status_code=429,
+            detail="Demasiadas solicitudes. Inténtalo más tarde.",
+            headers={"Retry-After": "60"},
+        )
+    ctx.ip_limiter.record(ip_key)
+
+    normalized_email = payload.email.strip().lower()
+    email_key = f"password-reset:{pseudonymize(normalized_email)}"
+    email_limited = ctx.limiter.is_limited(email_key)
+    ctx.limiter.record(email_key)
+
+    # La misma respuesta se devuelve para cuentas inexistentes, inactivas y solicitudes limitadas.
+    if not email_limited and ctx.settings.smtp_host:
+        with ctx.database.connect() as db:
+            user = db.execute(
+                """
+                SELECT id, email FROM users
+                WHERE email = ? COLLATE NOCASE
+                  AND is_active = 1 AND approval_status = 'approved'
+                LIMIT 1
+                """,
+                (normalized_email,),
+            ).fetchone()
+            token = (
+                create_password_reset_token(db, user["id"], lifetime=timedelta(minutes=15))
+                if user is not None
+                else None
+            )
+
+        if user is not None and token is not None:
+            reset_url = (
+                f"{ctx.settings.app_base_url.rstrip('/')}/#/reset-password"
+                f"?token={quote(token, safe='')}"
+            )
+            background_tasks.add_task(_send_reset_email, ctx.settings, user["email"], reset_url)
+
+    with ctx.database.connect() as db:
+        record_event(
+            db,
+            "auth.password_reset.request",
+            "success",
+            target_type="account",
+            target_id=pseudonymize(normalized_email),
+            ip=ip,
+        )
+    return {
+        "message": (
+            "Si la dirección corresponde a una cuenta activa, recibirás instrucciones "
+            "para restablecer la contraseña."
+        )
+    }
+
+
+@router.post("/password/reset")
+def confirm_password_reset(
+    request: Request, payload: PasswordResetConfirmRequest, ctx: Ctx
+) -> dict[str, bool]:
+    """Consume un token de recuperación y revoca todas las sesiones del usuario."""
+    validate_origin(request, ctx)
+    ip = client_ip(request)
+    ip_key = f"password-reset-confirm:{ip}"
+    if ctx.ip_limiter.is_limited(ip_key):
+        raise HTTPException(
+            status_code=429,
+            detail="Demasiados intentos. Inténtalo más tarde.",
+            headers={"Retry-After": "60"},
+        )
+    ctx.ip_limiter.record(ip_key)
+
+    with ctx.database.connect() as db:
+        try:
+            changed = reset_password_with_token(db, payload.token, payload.new_password)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        record_event(
+            db,
+            "auth.password_reset.complete",
+            "success" if changed else "failure",
+            ip=ip,
+        )
+    if not changed:
+        raise HTTPException(status_code=400, detail="El enlace no es válido o ha caducado")
+    return {"changed": True}
 
 
 @router.get("/me")

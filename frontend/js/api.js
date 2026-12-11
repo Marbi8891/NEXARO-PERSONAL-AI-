@@ -294,6 +294,8 @@ export const api = {
   adminDeleteModel: (name) => request(`/api/admin/models?name=${id(name)}`, { method: "DELETE" }),
   adminStatus: () => request("/api/admin/status"),
   changePassword: (current_password, new_password) => request("/api/auth/password", { method: "POST", body: { current_password, new_password } }),
+  requestPasswordReset: (email) => request("/api/auth/password/forgot", { method: "POST", body: { email }, session: false }),
+  resetPassword: (token, new_password) => request("/api/auth/password/reset", { method: "POST", body: { token, new_password }, session: false }),
 
   apiKeys: (orgId) => request(`/api/organizations/${id(orgId)}/api-keys`),
   createApiKey: (orgId, name, expiresInDays, scopes) => request(`/api/organizations/${id(orgId)}/api-keys`, { method: "POST", body: { name, expires_in_days: expiresInDays, scopes } }),

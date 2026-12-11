@@ -15,6 +15,8 @@ import { financeView } from "./views/finance.js";
 import { developerView } from "./views/developer.js";
 import { learningView } from "./views/learning.js";
 import { loginView } from "./views/login.js";
+import { forgotPasswordView } from "./views/forgot-password.js";
+import { resetPasswordView } from "./views/reset-password.js";
 import { modelsView } from "./views/models.js";
 import { organizationsView } from "./views/organizations.js";
 import { profileView } from "./views/profile.js";
@@ -29,6 +31,8 @@ import { codeView } from "./views/code.js";
 export async function boot(root) {
   defineRoutes([
     { pattern: /^\/login$/, guest: true, view: loginView },
+    { pattern: /^\/forgot-password$/, guest: true, public: true, view: forgotPasswordView },
+    { pattern: /^\/reset-password(?:\?.*)?$/, guest: true, public: true, view: resetPasswordView },
     { pattern: /^\/register$/, guest: true, view: registerView },
     { pattern: /^\/dashboard$/, nav: "dashboard", view: dashboardView },
     { pattern: /^\/chat(?:\/([^/]+))?$/, nav: "chat", view: chatView },

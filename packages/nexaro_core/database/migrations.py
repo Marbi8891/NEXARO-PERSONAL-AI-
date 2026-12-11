@@ -106,6 +106,11 @@ def platform_migrations() -> list[Migration]:
         sql_migration(
             23, "agent_approvals", MIGRATIONS_DIR / "sqlite" / "0023_agent_approvals.sql"
         ),
+        sql_migration(
+            24,
+            "password_reset_tokens",
+            MIGRATIONS_DIR / "sqlite" / "0024_password_reset_tokens.sql",
+        ),
     ]
 
 

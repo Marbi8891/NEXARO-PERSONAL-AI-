@@ -131,3 +131,44 @@ def test_agent_workspace_root_defaults_next_to_the_database(
     assert Settings().workspace_root == tmp_path / "agent-workspaces"
     monkeypatch.setenv("AGENT_WORKSPACE_ROOT", str(tmp_path / "ws"))
     assert Settings().workspace_root == tmp_path / "ws"
+
+
+def test_smtp_is_disabled_by_default() -> None:
+    settings = Settings()
+    assert settings.smtp_host == ""
+    assert settings.smtp_security == "starttls"
+    assert settings.smtp_password.get_secret_value() == ""
+
+
+def test_smtp_requires_sender_and_public_url() -> None:
+    with pytest.raises(ValidationError, match="SMTP_FROM_EMAIL"):
+        Settings(smtp_host="smtp.example.test")
+    with pytest.raises(ValidationError, match="APP_BASE_URL"):
+        Settings(smtp_host="smtp.example.test", smtp_from_email="no-reply@example.test")
+
+
+def test_smtp_configuration_accepts_tls_and_hides_password() -> None:
+    settings = Settings(
+        smtp_host="smtp.example.test",
+        smtp_from_email="no-reply@example.test",
+        smtp_username="mailer",
+        smtp_password="smtp-secret",
+        app_base_url="https://nexaro.example.test",
+    )
+    assert settings.smtp_password.get_secret_value() == "smtp-secret"
+    assert "smtp-secret" not in repr(settings)
+
+
+def test_production_smtp_requires_https_and_encryption() -> None:
+    common = {
+        "environment": "production",
+        "cookie_secure": True,
+        "allowed_origins": frozenset({"https://nexaro.example.test"}),
+        "smtp_host": "smtp.example.test",
+        "smtp_from_email": "no-reply@example.test",
+        "app_base_url": "https://nexaro.example.test",
+    }
+    with pytest.raises(ValidationError, match="SMTP_SECURITY"):
+        Settings(**common, smtp_security="none")
+    with pytest.raises(ValidationError, match="HTTPS"):
+        Settings(**{**common, "app_base_url": "http://localhost:8001"})
