@@ -6,6 +6,7 @@ PYTHONPATH so the two ai_gateway.router modules cannot shadow each other.
 Only synthetic fixture messages are sent to either implementation.
 """
 
+
 from __future__ import annotations
 
 import argparse
