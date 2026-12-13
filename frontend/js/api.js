@@ -12,6 +12,13 @@ export function onUnauthorized(handler) {
   unauthorizedHandler = handler;
 }
 
+// 403 del servidor porque falta el segundo factor (ADR-0056): la app lleva a esa pantalla.
+let mfaHandler = () => {};
+export function onMfaRequired(handler) {
+  mfaHandler = handler;
+}
+const MFA_CODES = new Set(["mfa_required", "enrollment_required"]);
+
 function messageFrom(data, status) {
   const detail = data?.detail;
   if (typeof detail === "string") return detail;
@@ -38,6 +45,7 @@ export async function request(path, { method = "GET", body, session = true } = {
   if (!response.ok) {
     // 401 en una ruta con sesión = sesión caducada. En login/me es una respuesta normal.
     if (response.status === 401 && session) unauthorizedHandler();
+    if (response.status === 403 && MFA_CODES.has(data?.detail?.code)) mfaHandler(data.detail.code);
     throw new ApiError(response.status, messageFrom(data, response.status), data?.detail ?? null);
   }
   return data;
@@ -192,6 +200,24 @@ export const api = {
   login: (email, password) => request("/api/auth/login", { method: "POST", body: { email, password }, session: false }),
   register: (email, password) => request("/api/auth/register", { method: "POST", body: { email, password }, session: false }),
   logout: () => request("/api/auth/logout", { method: "POST" }),
+  reauth: (password) => request("/api/auth/reauth", { method: "POST", body: { password } }),
+  sessions: () => request("/api/auth/sessions"),
+  revokeSession: (sessionId) => request(`/api/auth/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" }),
+  revokeOtherSessions: () => request("/api/auth/sessions/revoke-all", { method: "POST" }),
+  mfaStatus: () => request("/api/auth/mfa"),
+  totpSetup: () => request("/api/auth/mfa/totp/setup", { method: "POST" }),
+  totpConfirm: (code) => request("/api/auth/mfa/totp/confirm", { method: "POST", body: { code } }),
+  mfaVerify: (code) => request("/api/auth/mfa/verify", { method: "POST", body: { code } }),
+  mfaRecovery: (code) => request("/api/auth/mfa/recovery", { method: "POST", body: { code } }),
+  totpDisable: (password, code) => request("/api/auth/mfa/disable", { method: "POST", body: { password, code } }),
+  regenerateRecoveryCodes: () => request("/api/auth/mfa/recovery-codes", { method: "POST" }),
+  securityEvents: () => request("/api/auth/security/events?limit=30"),
+  passkeys: () => request("/api/auth/passkeys"),
+  passkeyRegisterOptions: () => request("/api/auth/passkeys/register/options", { method: "POST" }),
+  passkeyRegister: (challengeId, credential, name) => request("/api/auth/passkeys/register", { method: "POST", body: { challenge_id: challengeId, credential, name } }),
+  passkeyAuthOptions: () => request("/api/auth/passkeys/authenticate/options", { method: "POST", session: false }),
+  passkeyAuthenticate: (challengeId, credential) => request("/api/auth/passkeys/authenticate", { method: "POST", body: { challenge_id: challengeId, credential }, session: false }),
+  removePasskey: (passkeyId) => request(`/api/auth/passkeys/${encodeURIComponent(passkeyId)}`, { method: "DELETE" }),
   health: () => request("/api/health", { session: false }),
 
   dashboard: (days = 14) => request(`/api/dashboard?days=${days}`),
@@ -212,6 +238,12 @@ export const api = {
   deleteConversation: (conversationId) => request(`/api/conversations/${id(conversationId)}`, { method: "DELETE" }),
   chatStream,
   pullModel,
+
+  // NEXARO CODE: lectura de workspaces aislados por proyecto. Sin escritura directa.
+  projectWorkspace: (projectId) => request(`/api/projects/${id(projectId)}/workspace`),
+  provisionProjectWorkspace: (projectId) => request(`/api/projects/${id(projectId)}/workspace`, { method: "POST" }),
+  projectWorkspaceFiles: (projectId, path = "") => request(`/api/projects/${id(projectId)}/workspace/files?${new URLSearchParams({ path })}`),
+  projectWorkspaceFile: (projectId, path) => request(`/api/projects/${id(projectId)}/workspace/file?${new URLSearchParams({ path })}`),
 
   projects: () => request("/api/projects"),
   project: (projectId) => request(`/api/projects/${id(projectId)}`),
@@ -279,6 +311,13 @@ export const api = {
   adminApprove: (userId) => request(`/api/admin/users/${id(userId)}/approve`, { method: "POST" }),
   adminReject: (userId) => request(`/api/admin/users/${id(userId)}/reject`, { method: "POST" }),
   adminSetActive: (userId, active) => request(`/api/admin/users/${id(userId)}/active`, { method: "PATCH", body: { active } }),
+  adminIam: (days = 14) => request(`/api/admin/iam?days=${days}`),
+  adminSetMfaPolicy: (requiredAll) => request("/api/admin/settings/mfa", { method: "PATCH", body: { required_all: requiredAll } }),
+  adminUserSessions: (userId) => request(`/api/admin/users/${id(userId)}/sessions`),
+  adminRevokeUserSessions: (userId, reason) => request(`/api/admin/users/${id(userId)}/sessions/revoke`, { method: "POST", body: { reason } }),
+  adminResetMfa: (userId, reason) => request(`/api/admin/users/${id(userId)}/mfa/reset`, { method: "POST", body: { reason } }),
+  forgotPassword: (email) => request("/api/auth/password/forgot", { method: "POST", body: { email }, session: false }),
+  resetPassword: (token, newPassword) => request("/api/auth/password/reset", { method: "POST", body: { token, new_password: newPassword }, session: false }),
   adminSetRegistration: (enabled) => request("/api/admin/settings/registration", { method: "PATCH", body: { enabled } }),
   adminAudit: (action) => request(`/api/admin/audit?limit=100${action ? `&action=${id(action)}` : ""}`),
   adminSecurity: (days = 14) => request(`/api/admin/security?days=${days}`),

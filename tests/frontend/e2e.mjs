@@ -1,6 +1,7 @@
+import { pathToFileURL } from "node:url";
+import { totp } from "./totp.mjs";
 import { JSDOM } from "jsdom";
 import assert from "node:assert/strict";
-import { pathToFileURL } from "node:url";
 
 const nativeFetch = globalThis.fetch;
 const BASE = `http://127.0.0.1:${process.env.NEXARO_E2E_PORT ?? "8765"}`;
@@ -65,6 +66,22 @@ await boot(document.getElementById("app"));
 await check("sin sesión redirige a login", async () => {
   await until(() => $("form.auth-card") && location.hash === "#/login", "login");
 });
+await check("¿Has olvidado tu contraseña?: respuesta genérica, sin revelar la cuenta", async () => {
+  [...document.querySelectorAll("a")].find((a) => a.textContent.includes("olvidado")).click();
+  location.hash = "#/forgot";
+  await until(() => $("#forgot-email"), "formulario de recuperación");
+  fill("#forgot-email", "nadie@x.io");
+  submit($("#forgot-email").form);
+  await until(() => text().includes("Si existe una cuenta"), "mensaje genérico");
+  location.hash = "#/reset/token-falso-de-prueba-123456";
+  await until(() => $("#reset-password"), "pantalla de nueva contraseña");
+  assert.equal(location.hash, "#/reset", "el token no se queda en la barra de direcciones");
+  fill("#reset-password", "una frase nueva y segura"); fill("#reset-repeat", "una frase nueva y segura");
+  submit($("#reset-password").form);
+  await until(() => text().includes("no es válido o ha caducado"), "token rechazado por el servidor");
+  location.hash = "#/login";
+  await until(() => $("form.auth-card #email"), "vuelta al login");
+});
 await check("login con clave incorrecta muestra error y no entra", async () => {
   fill("#email", "user@x.io"); fill("#password", "mala-clave-123456");
   submit($("form.auth-card"));
@@ -77,6 +94,16 @@ await check("login correcto entra al chat con nav sin Control Center", async () 
   await until(() => $(".app") && location.hash.startsWith("#/chat"), "chat");
   assert.ok(!text().includes("Control Center"));
   assert.ok(text().includes("Organizaciones"));
+});
+await check("Ajustes → Seguridad muestra estado explicado, sesiones y actividad", async () => {
+  location.hash = "#/settings/security";
+  await until(() => text().includes("Estado de la cuenta") && $(".session-list li"), "seguridad de la cuenta");
+  assert.ok(text().includes("Básica"), "solo contraseña = nivel básico");
+  assert.ok(text().includes("Cómo se calcula"), "el nivel se explica");
+  assert.ok(text().includes("Esta sesión"));
+  assert.ok(text().includes("Inicio de sesión"), "historial con el login");
+  await enterChat();
+  await until(() => $("#message"), "vuelta al chat");
 });
 await check("enviar mensaje: respuesta como texto (sin HTML interpretado)", async () => {
   const ta = $("#message"); ta.value = "hola";
@@ -265,7 +292,27 @@ await boot(document.getElementById("app"));
 await until(() => $("form.auth-card"), "login admin");
 fill("#email", "admin@x.io"); fill("#password", "correct-horse-battery");
 submit($("form.auth-card"));
-await until(() => $(".app"), "admin app");
+
+await check("admin sin MFA solo puede activarlo: QR, código y códigos de recuperación", async () => {
+  await until(() => location.hash === "#/mfa/setup" && $("#totp-secret"), "alta MFA obligatoria");
+  assert.ok(!$(".app"), "sin menú hasta completar el MFA");
+  assert.ok($("img.totp-qr").getAttribute("src").startsWith("data:image/svg+xml"));
+  assert.equal((await fetch("/api/projects")).status, 403, "el servidor bloquea el resto de la API");
+  const secret = $("#totp-secret").textContent.replace(/\s+/g, "");
+  fill("#totp-code", "000000");
+  submit($("#totp-code").form);
+  await until(() => $(".totp-enrollment .form-error")?.textContent.length > 0, "código incorrecto");
+  fill("#totp-code", totp(secret));
+  submit($("#totp-code").form);
+  await until(() => document.querySelectorAll(".recovery-codes-list li").length === 10, "códigos de recuperación");
+  const next = [...document.querySelectorAll("button")].find((b) => b.textContent === "Continuar");
+  assert.ok(next.disabled, "no se continúa sin confirmar que se han guardado");
+  $("#codes-saved").checked = true;
+  $("#codes-saved").dispatchEvent(new window.Event("change"));
+  next.click();
+  await until(() => $(".app"), "admin app");
+  assert.equal((await fetch("/api/projects")).status, 200);
+});
 
 await check("admin ve una sola entrada Control Center y #/admin redirige a Usuarios", async () => {
   assert.equal([...document.querySelectorAll(".menu-item")].filter((a) => a.textContent === "Control Center").length, 1);
@@ -273,6 +320,18 @@ await check("admin ve una sola entrada Control Center y #/admin redirige a Usuar
   location.hash = "#/admin";
   await until(() => location.hash === "#/control/usuarios" && text().includes("pend@x.io"), "users");
   assert.equal($('.control-nav a[aria-current="page"]').textContent, "Usuarios");
+});
+await check("admin: usuarios con estado MFA y pestaña Seguridad de cuentas sin secretos", async () => {
+  assert.ok(text().includes("Segundo factor"));
+  assert.ok(text().includes("Sin MFA"), "los usuarios sin segundo factor se ven");
+  location.hash = "#/control/cuentas";
+  await until(() => text().includes("Administradores protegidos"), "panel IAM");
+  assert.equal($('.control-nav a[aria-current="page"]').textContent, "Seguridad de cuentas");
+  assert.match(text(), /\d+\/\d+/, "administradores con MFA / total");
+  assert.ok(text().includes("Exigirlo a todos"));
+  assert.ok(!/argon2|secret_enc|code_hash/.test(text()));
+  location.hash = "#/control/usuarios";
+  await until(() => text().includes("pend@x.io"), "vuelta a usuarios");
 });
 await check("panel de admin: sección de plataforma con cifras reales", async () => {
   location.hash = "#/dashboard";

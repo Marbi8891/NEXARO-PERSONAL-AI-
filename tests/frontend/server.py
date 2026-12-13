@@ -316,6 +316,9 @@ def main() -> None:
     migrate(database)
     accounts: list[tuple[str, str, bool]] = [
         ("admin@x.io", "admin", True),
+        # Administrador propio de browser.mjs (Chromium real): da de alta su TOTP allí, así el
+        # E2E puede probar el alta obligatoria de admin@x.io desde cero.
+        ("studio@x.io", "admin", True),
         ("user@x.io", "user", True),
         ("pend@x.io", "user", False),
     ]

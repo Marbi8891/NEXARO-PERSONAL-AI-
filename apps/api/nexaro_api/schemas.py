@@ -92,6 +92,51 @@ class PasswordChangeRequest(BaseModel):
     new_password: str = Field(min_length=12, max_length=1024)
 
 
+class ReauthRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=1024)
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=20, max_length=128)
+    new_password: str = Field(min_length=12, max_length=1024)
+
+
+class MfaResetRequest(BaseModel):
+    reason: str = Field(min_length=10, max_length=500)
+
+
+class AdminSessionsRevokeRequest(BaseModel):
+    reason: str = Field(default="", max_length=500)
+
+
+class MfaPolicyRequest(BaseModel):
+    required_all: bool
+
+
+class MfaCodeRequest(BaseModel):
+    code: str = Field(min_length=1, max_length=64)
+
+
+class MfaDisableRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=1024)
+    code: str = Field(min_length=1, max_length=64)
+
+
+class PasskeyRegisterRequest(BaseModel):
+    challenge_id: str = Field(min_length=1, max_length=64)
+    credential: dict[str, Any]
+    name: str = Field(default="Passkey", max_length=80)
+
+
+class PasskeyAuthenticateRequest(BaseModel):
+    challenge_id: str = Field(min_length=1, max_length=64)
+    credential: dict[str, Any]
+
+
 class AdminCreateUserRequest(RegisterRequest):
     pass
 
