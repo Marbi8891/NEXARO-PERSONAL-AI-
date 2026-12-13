@@ -34,7 +34,9 @@ def test_registry_has_the_required_agents_and_keeps_the_tutor() -> None:
     assert [a for a in AGENTS if a != "tutor"] == REQUIRED
     assert len({a.name for a in AGENTS.values()}) == len(AGENTS)
     assert all(tool in TOOL_PERMISSIONS for a in AGENTS.values() for tool in a.tools)
-    assert AGENTS["tutor"].tools == frozenset()  # mínimo privilegio: no lee documentos\n    assert AGENTS["writer"].tools == frozenset({"documents"})\n    assert AGENTS["writer"].long_code_answers is False
+    assert AGENTS["tutor"].tools == frozenset()  # mínimo privilegio: no lee documentos
+    assert AGENTS["writer"].tools == frozenset({"documents"})
+    assert AGENTS["writer"].long_code_answers is False\n    assert AGENTS["writer"].tools == frozenset({"documents"})\n    assert AGENTS["writer"].long_code_answers is False
 
 
 @pytest.mark.parametrize("agent", list(AGENTS))
