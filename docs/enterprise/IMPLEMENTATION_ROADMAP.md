@@ -52,7 +52,30 @@ paridad PostgreSQL en CI con 3.12), `tests/frontend/run.sh`, `cargo test` y `cli
 9. **Aceptación:** suite completa verde; ningún módulo existente importa todavía `contracts`.
 10. **Evidencias:** resultados de Ruff, Mypy, pytest y E2E en la descripción de la PR.
 
-## M2 — Agent Registry
+## M2 — Agent Registry ✔
+
+**Hecho (rama `feat/enterprise-m2-agent-registry`):**
+
+- Migración aditiva `0026_agent_registry` (número provisional: se renumera al fusionar), en SQLite y
+  PostgreSQL. En PostgreSQL incluye RLS.
+- `products/agent_runtime/registry.py`: reglas y versiones. No importa de otros productos.
+- `apps/api/nexaro_api/agent_registry.py`: compone los agentes de `personal_ai` con las
+  versiones. Va en la capa de aplicación porque los productos no se importan entre sí
+  (`tests/unit/test_architecture.py`).
+- Cambios en `org_agents.py`, su router y `schemas.py`.
+- Dos rutas de versiones.
+- 19 tests nuevos (integración y unidad), un caso más en `test_upgrade_paths` (actualizar desde
+  la versión 25) y el inventario de rutas actualizado.
+
+**Desviaciones respecto al plan:**
+
+- **Sin cambios en `frontend/js/views/agents.js`.** Esa vista gestiona agentes personales; los de
+  organización no tienen interfaz. Su vista llega con M8 (Command Center).
+- **Los agentes personales no se versionan.** Siguen como hoy. Entrarán al registro cuando M4 los
+  ejecute en la organización «Personal».
+- **Versionado limitado al comportamiento.** Nombre, descripción, categoría y estado no crean
+  versión.
+
 
 1. **Objetivo:** versiones inmutables de agentes con rol, capacidades, perfil de modelo, herramientas,
    nivel de autonomía y límites.

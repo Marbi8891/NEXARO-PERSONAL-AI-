@@ -430,6 +430,11 @@ def test_12e_no_route_exposes_agents_tasks_or_embeddings_without_a_scoped_test(a
         ("PATCH", "/api/organizations/{organization_id}/agents/{agent_id}"),
         ("DELETE", "/api/organizations/{organization_id}/agents/{agent_id}"),
         ("POST", "/api/organizations/{organization_id}/agents/{agent_id}/duplicate"),
+        # Versiones del registro (Enterprise M2): otra organización o ajeno = 404 en
+        # tests/integration/test_agent_registry.py
+        # (test_versions_are_isolated_and_need_read_permission).
+        ("GET", "/api/organizations/{organization_id}/agents/{agent_id}/versions"),
+        ("GET", "/api/organizations/{organization_id}/agents/{agent_id}/versions/{version}"),
         ("GET", "/api/organizations/{organization_id}/prompts"),
         ("POST", "/api/organizations/{organization_id}/prompts"),
         ("POST", "/api/organizations/{organization_id}/prompts/install"),
