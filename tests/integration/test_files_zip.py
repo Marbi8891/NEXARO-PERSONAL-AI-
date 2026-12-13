@@ -6,7 +6,6 @@ import zipfile
 from collections.abc import Callable
 
 import pytest
-
 from fastapi.testclient import TestClient
 
 from nexaro_core.config import Settings
