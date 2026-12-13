@@ -1,4 +1,5 @@
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -169,6 +170,7 @@ def test_exhausted_budget_skips_cloud_and_uses_local_fallback(store: UsageStore)
         [Route("cloud", "c1"), Route("local", "m1")],
         GatewayPolicy(allow_cloud=True, cloud_monthly_budget_usd=5.0),
         cloud=frozenset({"cloud"}),
+        prices={("cloud", "c1"): ModelPrice(0.01, 0.01)},
         usage=store,
     )
     assert run(gateway, request()).provider == "local"
@@ -184,6 +186,7 @@ def test_only_cloud_route_with_exhausted_budget_raises_policy_error(store: Usage
         [Route("cloud", "c1")],
         GatewayPolicy(allow_cloud=True, cloud_monthly_budget_usd=5.0),
         cloud=frozenset({"cloud"}),
+        prices={("cloud", "c1"): ModelPrice(0.01, 0.01)},
         usage=store,
     )
     with pytest.raises(PolicyError):
@@ -217,3 +220,124 @@ def test_gateway_validates_its_routes() -> None:
         Gateway({}, [])
     with pytest.raises(ValueError, match="no registrados"):
         Gateway({"a": StubProvider("a")}, [Route("b", "m")])
+
+
+def test_usage_reservations_are_serialized_across_threads(store: UsageStore) -> None:
+    def reserve(_: int) -> str | None:
+        return store.reserve_month_budget(budget_usd=0.05, reserved_usd=0.04)
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        reservations = list(pool.map(reserve, range(8)))
+
+    accepted = [item for item in reservations if item is not None]
+    assert len(accepted) == 1
+
+
+def test_record_settles_reservation_in_the_same_transaction(store: UsageStore) -> None:
+    reservation = store.reserve_month_budget(budget_usd=0.10, reserved_usd=0.04)
+    assert reservation is not None
+    store.record(
+        user_id="u1",
+        provider="bedrock",
+        model="model-a",
+        status="ok",
+        input_tokens=100,
+        output_tokens=50,
+        cost_usd=0.01,
+        reservation_id=reservation,
+        reserved_cost_usd=0.04,
+    )
+    assert store.month_cost_usd() == pytest.approx(0.01)
+
+    # La reserva se eliminó junto con el registro del uso: no queda doble contabilización.
+    second = store.reserve_month_budget(budget_usd=0.10, reserved_usd=0.08)
+    assert second is not None
+
+
+def test_reservation_survives_abandoned_process_and_blocks_more_spend(store: UsageStore) -> None:
+    reservation = store.reserve_month_budget(budget_usd=0.05, reserved_usd=0.04)
+    assert reservation is not None
+    # Una reserva sin settle representa una invocación cuyo proceso se perdió; no se libera sola.
+    assert store.reserve_month_budget(budget_usd=0.05, reserved_usd=0.02) is None
+
+
+def test_cloud_route_without_estimable_cost_is_denied_before_provider_call(store: UsageStore) -> None:
+    cloud = StubProvider("cloud")
+    gateway = Gateway(
+        {"cloud": cloud},
+        [Route("cloud", "unknown-price")],
+        GatewayPolicy(allow_cloud=True, cloud_monthly_budget_usd=1.0),
+        cloud=frozenset({"cloud"}),
+        usage=store,
+    )
+    with pytest.raises(PolicyError):
+        run(gateway, request())
+    assert cloud.requests == []
+    assert any(row["status"] == "denied" for row in rows(store))
+
+
+def test_sagemaker_uses_fixed_request_cap_when_token_cost_is_unknown(store: UsageStore) -> None:
+    cloud = StubProvider("sagemaker")
+    gateway = Gateway(
+        {"sagemaker": cloud},
+        [Route("sagemaker", "endpoint-a")],
+        GatewayPolicy(allow_cloud=True, cloud_monthly_budget_usd=0.05),
+        cloud=frozenset({"sagemaker"}),
+        max_request_costs={"sagemaker": 0.04},
+        usage=store,
+    )
+    result = run(gateway, request())
+    assert result.provider == "sagemaker"
+    [row] = rows(store)
+    assert row["cost_usd"] == pytest.approx(0.04)
+
+
+def test_concurrent_cloud_calls_cannot_reserve_the_same_budget(store: UsageStore) -> None:
+    class WaitingProvider(StubProvider):
+        def __init__(self) -> None:
+            super().__init__("cloud")
+            self.started = 0
+            self.release = asyncio.Event()
+
+        async def complete(self, routed: CompletionRequest) -> CompletionResult:
+            self.requests.append(routed)
+            self.started += 1
+            await self.release.wait()
+            return CompletionResult(
+                content="ok",
+                model=routed.model,
+                provider=self.name,
+                input_tokens=1000,
+                output_tokens=500,
+                latency_ms=5.0,
+            )
+
+    provider = WaitingProvider()
+    gateway = Gateway(
+        {"cloud": provider},
+        [Route("cloud", "model-a")],
+        GatewayPolicy(allow_cloud=True, cloud_monthly_budget_usd=0.03),
+        cloud=frozenset({"cloud"}),
+        prices={("cloud", "model-a"): ModelPrice(0.01, 0.01)},
+        usage=store,
+        sleep=no_sleep,
+    )
+
+    async def concurrent_calls() -> list[object]:
+        calls = [
+            asyncio.create_task(gateway.complete(request())),
+            asyncio.create_task(gateway.complete(request())),
+        ]
+        for _ in range(100):
+            if provider.started:
+                break
+            await asyncio.sleep(0.001)
+        await asyncio.sleep(0.02)
+        provider.release.set()
+        return await asyncio.gather(*calls, return_exceptions=True)
+
+    results = asyncio.run(concurrent_calls())
+    assert provider.started == 1
+    assert sum(isinstance(item, CompletionResult) for item in results) == 1
+    assert sum(isinstance(item, PolicyError) for item in results) == 1
+    assert store.month_cost_usd() == pytest.approx(0.015)
