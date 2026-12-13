@@ -1,0 +1,19 @@
+# NEXARO para Python Learning Dashboard en Docker (ADR-0054, ADR-0055).
+# Úsalo junto al compose principal:
+#   docker compose -f compose.yaml -f compose.pld.yaml up -d
+# Une SOLO el backend a la red dedicada «nexaro-pld» con el alias «nexaro-ai», que es el nombre
+# que PLD tiene permitido (NEXARO_ALLOWED_HOSTS). Ni Ollama ni el ejecutor entran en esa red:
+# PLD solo puede llegar a /api/v1/chat (con su clave) y a /api/health.
+# Antes, una sola vez: docker network create nexaro-pld
+# Guía completa (en PLD): docs/architecture/NEXARO_LOCAL_SETUP.md
+services:
+  backend:
+    networks:
+      pld_net:
+        aliases:
+          - nexaro-ai
+
+networks:
+  pld_net:
+    external: true
+    name: nexaro-pld
