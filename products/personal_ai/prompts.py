@@ -125,6 +125,7 @@ AGENT_RULES: dict[str, str] = {
     "productivity": PRODUCTIVITY_RULES,
     "data": DATA_RULES,
     "tutor": TUTOR_RULES,
+    "writer": WRITER_RULES,
 }
 
 SYSTEM_PROMPT = SYSTEM_PROMPT_TEMPLATE.format(
