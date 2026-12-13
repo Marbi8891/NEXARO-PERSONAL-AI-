@@ -3,8 +3,9 @@
 - **Rama:** `feature/nexaro-capabilities-3.0` (desde `main` @ `4c25ce8`; integra `main` @ `1997e9b`)
 - **Fecha:** 2026-12-13
 - **Estado:** auditoría y roadmap entregados. **Fase 1 (Intelligence: valoración de respuestas)**,
-  **fase 2 (Knowledge: búsqueda híbrida local)** y **P2.1 (BM25 rápido)** implementadas y
-  verificadas, salvo lo marcado VERIFY. Fases 3-7 propuestas, sin implementar.
+  **fase 2 (Knowledge: búsqueda híbrida local)**, **P2.1 (BM25 rápido)** y **fase 3 (Workspaces:
+  documentos de proyecto)** implementadas y verificadas, salvo lo marcado VERIFY. Fases 4-7
+  propuestas, sin implementar.
 - **Regla:** nada se describe como disponible si no está implementado, probado y documentado. Las
   marcas `UNKNOWN`, `ASSUMPTION`, `VERIFY` y `NEEDS_HUMAN` se usan tal cual.
 
@@ -55,7 +56,7 @@ Clasificación: **1** implementado y probado · **2** parcial · **3** diseñado
 |---|---|---|
 | Crear proyecto, instrucciones, conversaciones asociadas | 1 | ADR-0027, `projects.py`, `test_project_isolation.py` |
 | Agente y modelo preferidos por proyecto | 1 | columnas `agent`, `model` |
-| Documentos del proyecto | 2 | apunta a los documentos de **una organización**, no a documentos propios del proyecto |
+| Documentos del proyecto | **1 (nuevo, fase 3)** | ADR-0059: `documents.project_id`; el chat del proyecto busca solo en ellos |
 | Workspace de archivos del agente por proyecto | 1 | `agent_runtime/workspaces.py`, ADR-0051 |
 | Compartir contexto / permisos de proyecto | 4 | hoy solo el propietario (decisión de ADR-0027) → NEEDS_HUMAN D3 |
 | Historial de actividad del proyecto | 2 | eventos en `audit_events` (`project.*`), sin vista por proyecto |
@@ -80,7 +81,7 @@ Clasificación: **1** implementado y probado · **2** parcial · **3** diseñado
 | Borrado de documentos | 1 | borrado lógico + fragmentos físicos |
 | Embeddings / vectorial / híbrida | **1 (nuevo, fase 2)** | ADR-0058; activable con `EMBEDDING_MODEL` |
 | Conocimiento de conversaciones (memoria) | 3 | ramas sin fusionar (H6) |
-| Conocimiento de proyecto | 2 | vía organización (ver A) |
+| Conocimiento de proyecto | **1 (nuevo, fase 3)** | ADR-0059 |
 | Evaluación de recuperación | **1 (nuevo, fase 2)** | `scripts/eval_retrieval.py` (recall@k, MRR) |
 
 ### D. Automations
@@ -165,7 +166,7 @@ P1 Intelligence: valoración ──► P2 Knowledge híbrido ──► P3 Worksp
 | **P1 ✅** | Valoración de respuestas, `messages.model`, informe admin | — | Implementado: ver §7-§8 |
 | **P2 ✅** | `Gateway.embed()` (Ollama `/api/embed`), vectores por fragmento al crear documento (en segundo plano, reintento), fusión BM25 + coseno con RRF, **degradación a BM25** si no hay modelo, conjunto de evaluación propio con recall@5 | P1 (señal), D1 modelo | recall@5 híbrido ≥ BM25 en el conjunto de evaluación; latencia de búsqueda p95 ≤ 150 ms con 100 docs; sin modelo de embeddings el chat funciona igual que hoy; vectores borrados con el documento (cascada probada); ningún vector sale de la máquina |
 | **P2.1 ✅** | BM25 sin re-tokenizar en cada consulta: índice invertido en memoria por organización (misma invalidación que la matriz de vectores) o FTS5 de SQLite | P2 | Peor caso (24 000 fragmentos) p95 ≤ 150 ms; mismos resultados que el BM25 actual en `test_documents.py` |
-| **P3** | `documents.project_id` nullable; subir documentos a un proyecto; el chat del proyecto consulta los suyos; vista de actividad del proyecto desde `audit_events` | P2 | Un documento de proyecto no aparece en otro proyecto ni en la organización; 404 indistinguible; borrar el proyecto conserva o borra documentos según D3 |
+| **P3 ✅** | `documents.project_id` nullable; subir documentos a un proyecto; el chat del proyecto consulta los suyos; vista de actividad del proyecto desde `audit_events` | P2 | Un documento de proyecto no aparece en otro proyecto ni en la organización; 404 indistinguible; borrar el proyecto conserva o borra documentos según D3 |
 | **P4** | Retención (borrado de conversaciones > N días, opt-in por usuario; retención de auditoría configurable por admin) y cuota diaria de tokens por usuario desde `model_usage` | P1 | Cuota superada → 429 con mensaje claro y evento auditado; la purga es idempotente, se audita y respeta copias de seguridad; nada se borra con la opción desactivada |
 | **P5** | API de `tasks` (+ `project_id`), planificador en proceso con *lease* en BD, disparadores por hora y por evento interno, cancelación, registro de ejecuciones, reintentos con backoff y límite | P4 | Dos réplicas no ejecutan la misma tarea (test de *lease*); una tarea cancelada no vuelve a correr; ninguna acción con herramientas sin aprobación consumida (ADR-0050); límites de ejecuciones por usuario |
 | **P6** | Plan → pasos con dependencias → agente por paso → aprobación por herramienta → agregación; historial por ejecución | P5, D2 | Un agente nunca obtiene un permiso que su perfil no tenga aunque otro agente lo pida (test explícito); un paso fallido no ejecuta dependientes; todo el ciclo queda en el historial |
@@ -218,6 +219,7 @@ Configuración nueva: `EMBEDDING_MODEL` (vacía por defecto).
 | `apps/api/nexaro_api/routers/feedback.py`, `schemas.py`, `main.py` | API |
 | `frontend/js/views/chat.js`, `api.js`, `components/icons.js`, `css/studio.css` | botones de valoración y motivos |
 | `frontend/js/views/control.js` | pestaña «Calidad» en Control Center → IA y modelos (admin) |
+| Migración 27, `documents.py`, `lexical.py`, `knowledge.py`, `service.py`, routers `documents.py` y `projects.py`, `views/projects.js` | **fase 3**: documentos de proyecto, búsqueda acotada en las dos vías, tarjeta y «Añadir al conocimiento» |
 | `products/personal_ai/lexical.py` | **P2.1**: índice invertido BM25 en memoria y versión por organización |
 | `products/personal_ai/knowledge.py` | **fase 2**: índice, fusión RRF, indexado en segundo plano, estado, evaluación |
 | `packages/ai_gateway/gateway.py`, `providers/ollama/provider.py` | **fase 2**: `embed` (solo local) |
@@ -234,8 +236,9 @@ Tras integrar `main` @ `1997e9b` (Control Center + NEXARO IAM) y con las fases 1
 
 | Comprobación | Resultado |
 |---|---|
-| `pytest` completo | **1688 passed, 24 skipped, 0 fallos** (fase 2: +23; P2.1: +11) |
-| `ruff check` / `ruff format --check` / `mypy` | OK (166 archivos) |
+| `pytest` completo | **1720 passed, 40 skipped, 0 fallos** (fase 2: +23; P2.1: +11; fase 3: +8; los 16 skips nuevos vienen de `main`: Windows/Tailscale) |
+| `ruff check` / `ruff format --check` / `mypy` | OK (167 archivos) |
+| Fase 3 | `test_project_documents.py` (8); pruebas de mutación del acotado en servicio, BM25 y vectores: detectadas; E2E 72 OK |
 | E2E frontend (jsdom, API real, modelo falso) | **70 OK** (comprobaciones de Calidad y Conocimiento incluidas) |
 | Fase 2: unitarias / integración | `test_knowledge.py` (15) · `test_knowledge_api.py` (8) |
 | Fase 2: script de evaluación | probado de punta a punta por HTTP contra un Ollama falso: BM25 recall@3 = 0,333, híbrida = 1,0 en el conjunto sintético |
@@ -258,9 +261,10 @@ Dos defectos encontrados y corregidos al integrar:
    cola y gana siempre la última pulsación.
 
 **Inestabilidad que ya existe en `main`:** en este entorno de 2 núcleos, el E2E de `main` sin
-cambios falla de forma intermitente en «¿Has olvidado tu contraseña?» (timeout de 5 s del
-helper `until`). Con esta rama ocurre lo mismo y en el mismo paso; cuando ese paso pasa, las
-70 comprobaciones pasan.
+cambios falla de forma intermitente en «¿Has olvidado tu contraseña?» y «primeros fragmentos»
+(timeout de 5 s del helper `until`). Con esta rama ocurre lo mismo y en los mismos pasos. Falla
+sobre todo con ejecuciones seguidas; **con ~45 s entre ejecuciones pasa entero** (72 OK).
+UNKNOWN: la causa (posible límite por tiempo real en la recuperación de contraseña).
 
 Docker: ninguna fase cambia `Dockerfile` ni `compose.yaml`. La fase 2 añade numpy a
 `requirements/base.txt`, que la imagen ya instala. Compatible por construcción; **no ejecutado**
@@ -284,6 +288,9 @@ aquí (VERIFY con `make up`).
 | **F2** Saturar la CPU reindexando | un indexado a la vez; solo admin con Origin; auditado | `test_knowledge_admin_requires_admin_and_origin` |
 | **F2** Inyección indirecta desde fragmentos semánticos | mismos delimitadores y Sentinel que BM25 (`build_context`) | sin cambios en `build_context` |
 | **F2** Fallo de Ollama deja sin búsqueda | degradación a BM25 en consulta e indexado | tests de caída |
+| **F3** Subir a un proyecto ajeno o de otra organización | comprobación en la API (404 indistinguible) **y** trigger | `test_foreign_missing_or_other_org_projects…`, `test_database_enforces…` |
+| **F3** Proyecto que filtra documentos tras perder la membresía | el detalle devuelve `documents: null`; el chat ya exigía permiso en cada mensaje | `test_project_detail_hides_documents…` |
+| **F3** Expectativa de privacidad | la tarjeta avisa de que los ven los miembros de la organización; documentos privados = NEEDS_HUMAN | ADR-0059 |
 | **P2.1** Resultados obsoletos o de documentos borrados | versión monotónica (creados, borrados); el índice se reconstruye tras cada cambio | `test_version_changes_even_when_sqlite_reuses_rowids`, `test_vector_cache_is_not_fooled…` |
 
 Sin transmisión externa, sin secretos nuevos, sin AWS. Riesgo residual: un usuario puede inflar las
@@ -313,5 +320,5 @@ valoraciones de sus propias conversaciones; el informe es orientativo y se prese
 |---|---|---|---|
 | D1 | Modelo de embeddings local para P2 | A `nomic-embed-text` · B `bge-m3` · C `mxbai-embed-large` | **Resuelta como configuración** (ADR-0058): `EMBEDDING_MODEL` vacío por defecto y `bge-m3` recomendado. Falta VERIFY en el ThinkPad con `scripts/eval_retrieval.py` |
 | D2 | `agent_runs` para P6 | A reconstruir la tabla para admitir agentes integrados/personales · B tabla nueva `orchestration_runs` y dejar `agent_runs` para agentes de organización | **A** (evita duplicar), con migración probada desde todas las versiones |
-| D3 | Proyectos compartidos | A siguen siendo personales · B proyectos de organización con permisos | **A** hasta que haya un segundo usuario real (complexity must be earned) |
-| D4 | Siguiente fase | P3 Workspaces · P4 Governance · P5 Tareas | **P3** (documentos propios de cada proyecto): reutiliza el índice de P2/P2.1 y completa Workspaces |
+| D3 | Proyectos compartidos / documentos de proyecto privados | A personales con documentos de la organización (hecho, ADR-0059) · B documentos de proyecto privados · C proyectos de organización con permisos | **A** hasta que haya un segundo usuario real. B o C: NEEDS_HUMAN |
+| D4 | Siguiente fase | P3.1 actividad del proyecto · P4 Governance (retención y cuotas) · P5 Tareas | **P4**: retención y cuotas protegen los datos y la CPU antes de añadir automatizaciones (P5) |

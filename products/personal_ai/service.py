@@ -268,7 +268,9 @@ class PersonalAIService:
                 self._record_refusal, user_id, message, conversation_id, organization_id, record
             )
             return ChatOutcome(refused_id, REFUSAL)
-        hits = await self._retrieve(document_organization_id, message)
+        hits = await self._retrieve(
+            document_organization_id, message, user_id, conversation_id, project_id
+        )
         conv_id, turn = await asyncio.to_thread(
             self._begin_turn, user_id, message, conversation_id, organization_id, project_id
         )
@@ -353,7 +355,9 @@ class PersonalAIService:
                 self._record_refusal, user_id, message, conversation_id, organization_id, record
             )
             return refused_id, _refusal_events()
-        hits = await self._retrieve(document_organization_id, message)
+        hits = await self._retrieve(
+            document_organization_id, message, user_id, conversation_id, project_id
+        )
         conv_id, turn = await asyncio.to_thread(
             self._begin_turn, user_id, message, conversation_id, organization_id, project_id
         )
@@ -574,15 +578,58 @@ class PersonalAIService:
                 ],
             )
 
-    async def _retrieve(self, organization_id: str | None, message: str) -> list[docs.Hit] | None:
+    async def _retrieve(
+        self,
+        organization_id: str | None,
+        message: str,
+        user_id: str,
+        conversation_id: str | None,
+        project_id: str | None,
+    ) -> list[docs.Hit] | None:
         """Lectura previa al turno: si falla no queda nada que deshacer. El permiso sobre la
         organización lo comprueba el router; aquí solo se busca. Híbrida si hay índice semántico
-        (ADR-0058); si no, BM25 como siempre."""
+        (ADR-0058); si no, BM25 como siempre. En una conversación de un proyecto con documentos
+        en esa organización, solo en los del proyecto (ADR-0059)."""
         if organization_id is None:
             return None
-        found = await self.knowledge.retrieve(organization_id, message, DOCUMENT_FRAGMENTS)
+        scope = await asyncio.to_thread(
+            self._document_project, user_id, conversation_id, project_id, organization_id
+        )
+        found = await self.knowledge.retrieve(organization_id, message, DOCUMENT_FRAGMENTS, scope)
         hits: list[docs.Hit] = found.hits
         return hits
+
+    def _document_project(
+        self,
+        user_id: str,
+        conversation_id: str | None,
+        project_id: str | None,
+        organization_id: str,
+    ) -> str | None:
+        """Proyecto cuyos documentos acotan la búsqueda, o None (toda la organización). Es el de
+        la conversación existente o, si se está creando, el `project_id` pedido; siempre que sea
+        del usuario, su organización de documentos sea esta y tenga algún documento activo."""
+        with self._database.connect() as db:
+            row = db.execute(
+                """
+                SELECT p.id FROM projects p
+                WHERE p.owner_user_id = ? AND p.document_organization_id = ?
+                  AND p.id = CASE WHEN ? IS NULL THEN ? ELSE (
+                        SELECT c.project_id FROM conversations c WHERE c.id = ? AND c.user_id = ?
+                      ) END
+                  AND EXISTS (SELECT 1 FROM documents d
+                              WHERE d.project_id = p.id AND d.deleted_at IS NULL)
+                """,
+                (
+                    user_id,
+                    organization_id,
+                    conversation_id,
+                    project_id,
+                    conversation_id,
+                    user_id,
+                ),
+            ).fetchone()
+        return str(row["id"]) if row else None
 
     def _begin_turn(
         self,

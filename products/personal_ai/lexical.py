@@ -46,6 +46,7 @@ def organization_version(db: sqlite3.Connection, organization_id: str) -> tuple[
 class _Index:
     chunk_ids: list[str]
     titles: list[str]
+    projects: np.ndarray  # object: project_id de cada fragmento (None = de la organización)
     ordinals: np.ndarray  # int64, por fragmento
     lengths: np.ndarray  # float64, por fragmento
     average: float
@@ -68,7 +69,7 @@ class LexicalIndex:
                 return cached[1]
         rows = db.execute(
             """
-            SELECT c.id, c.ordinal, c.content, d.title
+            SELECT c.id, c.ordinal, c.content, d.title, d.project_id
             FROM document_chunks c JOIN documents d ON d.id = c.document_id
             WHERE c.organization_id = ? AND d.deleted_at IS NULL
             """,
@@ -92,6 +93,7 @@ class LexicalIndex:
         index = _Index(
             chunk_ids=[r["id"] for r in rows],
             titles=[r["title"] for r in rows],
+            projects=np.array([r["project_id"] for r in rows], dtype=object),
             ordinals=np.array([r["ordinal"] for r in rows], dtype=np.int64),
             lengths=np.array(lengths, dtype=np.float64),
             # Mismo cálculo y orden de operaciones que `documents.search` (mismo float).
@@ -116,8 +118,16 @@ class LexicalIndex:
         self._index(db, organization_id)
 
     def search(
-        self, db: sqlite3.Connection, organization_id: str, query: str, limit: int = 5
+        self,
+        db: sqlite3.Connection,
+        organization_id: str,
+        query: str,
+        limit: int = 5,
+        project_id: str | None = None,
     ) -> list[docs.Hit]:
+        """Con `project_id`, solo fragmentos de documentos de ese proyecto (ADR-0059). Las
+        estadísticas de BM25 (idf, longitud media) siguen siendo las de toda la organización:
+        filtrar no cambia la puntuación de un fragmento, solo cuáles se devuelven."""
         terms = set(docs._tokens(query))
         if not terms:
             return []
@@ -138,6 +148,8 @@ class LexicalIndex:
             idf = math.log(1 + (total - frequency + 0.5) / (frequency + 0.5))
             length = index.lengths[where]
             scores[where] += idf * tf * (k1 + 1) / (tf + k1 * (1 - b + b * length / index.average))
+        if project_id is not None:
+            scores[index.projects != project_id] = 0.0
         return self._top(db, organization_id, index, scores, limit)
 
     @staticmethod

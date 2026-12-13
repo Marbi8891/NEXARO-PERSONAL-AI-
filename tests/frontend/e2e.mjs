@@ -802,6 +802,22 @@ await check("chat con documentos: opt-in, envía la organización y muestra las 
     globalThis.fetch = realFetch;
   }
 });
+await check("proyecto: un archivo pasa a su conocimiento y el detalle lo lista (ADR-0059)", async () => {
+  const { api } = await import(pathToFileURL(`${REPO}/frontend/js/api.js`).href);
+  const { organizations } = await api.organizations();
+  const project = await api.createProject({ name: "Atlas E2E", document_organization_id: organizations[0].id });
+  const file = new Blob(["La fianza del proyecto Atlas es de tres mensualidades."], { type: "text/plain" });
+  await api.uploadFile(file, "fianza-atlas.txt", { projectId: project.id });
+  location.hash = `#/projects/${encodeURIComponent(project.id)}`;
+  await until(() => text().includes("Conocimiento del proyecto"), "tarjeta de conocimiento");
+  assert.ok(text().includes("Sin documentos propios"));
+  assert.ok(text().includes("los ven sus miembros con permiso de lectura"), "se avisa de quién los ve");
+  [...document.querySelectorAll("button")].find((b) => b.textContent === "Añadir al conocimiento").click();
+  await until(() => $(".project-knowledge") && $(".project-knowledge").textContent.includes("fianza-atlas"), "documento en el conocimiento");
+  const detail = await api.project(project.id);
+  assert.equal(detail.documents.length, 1);
+  assert.equal(detail.documents[0].project_id, project.id);
+});
 await check("agentes: la lista viene de la API, se envía el elegido y se recuerda", async () => {
   await enterChat();
   const ids = radios("chat-agent").map((r) => r.value);

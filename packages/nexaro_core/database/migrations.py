@@ -111,6 +111,9 @@ def platform_migrations() -> list[Migration]:
         sql_migration(
             26, "message_feedback", MIGRATIONS_DIR / "sqlite" / "0026_message_feedback.sql"
         ),
+        sql_migration(
+            27, "project_documents", MIGRATIONS_DIR / "sqlite" / "0027_project_documents.sql"
+        ),
     ]
 
 

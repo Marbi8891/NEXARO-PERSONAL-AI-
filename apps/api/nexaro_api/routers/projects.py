@@ -17,8 +17,10 @@ from nexaro_api.schemas import (
 )
 from nexaro_core.audit import record_event
 from nexaro_core.database import begin_write
+from nexaro_core.organizations import get_membership, has_permission
 from products.personal_ai import projects as store
 from products.personal_ai.agents import TOOL_PERMISSIONS
+from products.personal_ai.documents import list_documents
 from products.personal_ai.projects import ProjectNotFoundError, ProjectValidationError
 
 router = APIRouter(prefix="/api", tags=["projects"])
@@ -80,6 +82,16 @@ def get_project(project_id: str, user: CurrentUser, ctx: Ctx) -> dict[str, Any]:
         with ctx.database.connect() as db:
             project = store.get_project(db, user["id"], project_id)
             project["conversations"] = store.project_conversations(db, user["id"], project_id)
+            # Documentos del proyecto (ADR-0059): solo si sigue pudiendo leer los de su
+            # organización; si perdió el acceso, `null` (la lista no se revela, el proyecto sí).
+            project["documents"] = None
+            organization_id = project.get("document_organization_id")
+            if organization_id:
+                membership = get_membership(db, user["id"], organization_id)
+                if membership is not None and has_permission(
+                    db, membership, TOOL_PERMISSIONS["documents"]
+                ):
+                    project["documents"] = list_documents(db, organization_id, project_id)
     except ProjectNotFoundError:
         raise NOT_FOUND from None
     return project

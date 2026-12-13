@@ -72,9 +72,10 @@ class Knowledge:
         self._database = database
         self._embedder = embedder
         self.model = model.strip()
-        self._cache: OrderedDict[str, tuple[tuple[int, int, int], list[str], np.ndarray]] = (
-            OrderedDict()
-        )
+        # organización → (versión, ids de fragmento, proyecto de cada fragmento, matriz)
+        self._cache: OrderedDict[
+            str, tuple[tuple[int, int, int], list[str], np.ndarray, np.ndarray]
+        ] = OrderedDict()
         self._index_lock = asyncio.Lock()
         self._cache_lock = threading.Lock()  # la búsqueda corre en hilos (asyncio.to_thread)
         # BM25 con índice invertido en memoria (P2.1): mismos resultados que `docs.search`.
@@ -103,7 +104,7 @@ class Knowledge:
 
     def _matrix(
         self, db: sqlite3.Connection, organization_id: str
-    ) -> tuple[list[str], np.ndarray] | None:
+    ) -> tuple[list[str], np.ndarray, np.ndarray] | None:
         # Versión = documentos (creados, borrados) + vectores del modelo. No vale MAX(rowid): SQLite
         # reutiliza los rowid más altos tras un borrado (ver `organization_version`).
         count = db.execute(
@@ -118,39 +119,53 @@ class Knowledge:
             cached = self._cache.get(organization_id)
             if cached is not None and cached[0] == version:
                 self._cache.move_to_end(organization_id)
-                return cached[1], cached[2]
+                return cached[1], cached[2], cached[3]
         rows = db.execute(
-            "SELECT chunk_id, dimensions, vector FROM embeddings"
-            " WHERE organization_id = ? AND model = ? ORDER BY rowid",
+            """
+            SELECT e.chunk_id, e.dimensions, e.vector, d.project_id FROM embeddings e
+            JOIN document_chunks c ON c.id = e.chunk_id
+            JOIN documents d ON d.id = c.document_id
+            WHERE e.organization_id = ? AND e.model = ? AND d.deleted_at IS NULL
+            ORDER BY e.rowid
+            """,
             (organization_id, self.model),
         ).fetchall()
+        if not rows:
+            return None
         dimensions = rows[0]["dimensions"]
         rows = [r for r in rows if r["dimensions"] == dimensions]  # un cambio de modelo a medias
         ids = [r["chunk_id"] for r in rows]
+        owners = np.array([r["project_id"] for r in rows], dtype=object)
         matrix = np.frombuffer(b"".join(r["vector"] for r in rows), dtype=np.float32).reshape(
             len(rows), dimensions
         )
         with self._cache_lock:
-            self._cache[organization_id] = (version, ids, matrix)
+            self._cache[organization_id] = (version, ids, owners, matrix)
             self._cache.move_to_end(organization_id)
             while len(self._cache) > CACHE_ORGANIZATIONS:
                 self._cache.popitem(last=False)
-        return ids, matrix
+        return ids, owners, matrix
 
     def _semantic(
-        self, db: sqlite3.Connection, organization_id: str, query: np.ndarray
+        self,
+        db: sqlite3.Connection,
+        organization_id: str,
+        query: np.ndarray,
+        project_id: str | None = None,
     ) -> list[str]:
         loaded = self._matrix(db, organization_id)
         if loaded is None:
             return []
-        ids, matrix = loaded
+        ids, owners, matrix = loaded
         if matrix.shape[1] != query.shape[0]:
             return []  # vectores de otra dimensión (modelo cambiado sin reindexar)
         scores = matrix @ query
+        if project_id is not None:  # ADR-0059: solo fragmentos del proyecto
+            scores = np.where(owners == project_id, scores, -np.inf)
         top = min(CANDIDATES, len(ids))
         order = np.argpartition(-scores, top - 1)[:top]
         order = order[np.argsort(-scores[order])]
-        return [ids[i] for i in order if scores[i] >= MIN_SIMILARITY]
+        return [ids[i] for i in order if scores[i] >= MIN_SIMILARITY]  # -inf nunca pasa
 
     def search(
         self,
@@ -160,11 +175,13 @@ class Knowledge:
         limit: int,
         query_vector: np.ndarray | None,
         reason: str | None = None,
+        project_id: str | None = None,
     ) -> Retrieval:
-        lexical = self.lexical.search(db, organization_id, query, CANDIDATES)
+        """Con `project_id`, solo documentos de ese proyecto (ADR-0059) en las dos vías."""
+        lexical = self.lexical.search(db, organization_id, query, CANDIDATES, project_id)
         if query_vector is None:
             return Retrieval(lexical[:limit], "lexical", reason)
-        semantic = self._semantic(db, organization_id, query_vector)
+        semantic = self._semantic(db, organization_id, query_vector, project_id)
         if not semantic:
             return Retrieval(lexical[:limit], "lexical", "no_vectors")
 
@@ -199,12 +216,14 @@ class Knowledge:
         ]
         return Retrieval(hits, "hybrid")
 
-    async def retrieve(self, organization_id: str, query: str, limit: int) -> Retrieval:
+    async def retrieve(
+        self, organization_id: str, query: str, limit: int, project_id: str | None = None
+    ) -> Retrieval:
         vector, reason = await self.query_vector(query)
 
         def run() -> Retrieval:
             with self._database.connect() as db:
-                return self.search(db, organization_id, query, limit, vector, reason)
+                return self.search(db, organization_id, query, limit, vector, reason, project_id)
 
         return await asyncio.to_thread(run)
 

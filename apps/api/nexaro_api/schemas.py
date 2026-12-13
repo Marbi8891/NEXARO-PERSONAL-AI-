@@ -189,6 +189,8 @@ class DocumentCreateRequest(BaseModel):
     content: str = Field(min_length=1, max_length=400_000)  # el servicio aplica el límite real
     source: str | None = Field(default=None, max_length=255)
     mime_type: str | None = Field(default=None, max_length=100)
+    # ADR-0059: proyecto propio cuya organización de documentos es esta (si no, 404).
+    project_id: str | None = Field(default=None, max_length=64)
 
 
 class DocumentAskRequest(BaseModel):

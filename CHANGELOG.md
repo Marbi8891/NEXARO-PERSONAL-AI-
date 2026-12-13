@@ -1,6 +1,6 @@
 # Changelog
 
-## [Sin publicar] — rama `feature/nexaro-capabilities-3.0` (NEXARO AI 3.0, fases 1, 2 y 2.1)
+## [Sin publicar] — rama `feature/nexaro-capabilities-3.0` (NEXARO AI 3.0, fases 1, 2, 2.1 y 3)
 
 ### Añadido
 - **Valoración de respuestas** (ADR-0057): útil / no útil y motivo cerrado bajo cada respuesta.
@@ -17,6 +17,10 @@
   - Dependencia nueva: `numpy` (similitud vectorial en milisegundos).
 - **BM25 rápido** (P2.1, addendum de ADR-0058): índice invertido en memoria con los mismos
   resultados exactos que antes. p95 con 24 000 fragmentos: 1878 → 17 ms.
+- **Documentos de proyecto** (ADR-0059, NEXARO Workspaces, fase 3). Migración 27: `documents.project_id`.
+  - El chat de un proyecto con documentos busca solo en ellos (BM25 y semántica).
+  - «Añadir al conocimiento» desde los archivos del proyecto; tarjeta «Conocimiento del proyecto».
+  - Son documentos de la organización del proyecto: mismos permisos y aislamiento.
 
 ### Corregido
 - La caché de vectores de la fase 2 podía quedar obsoleta al borrar el último documento y subir

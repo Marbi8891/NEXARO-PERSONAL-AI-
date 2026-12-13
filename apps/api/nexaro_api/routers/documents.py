@@ -55,12 +55,30 @@ def _hit(h: docs.Hit) -> dict[str, Any]:
 
 
 @router.get("")
-def list_all(organization_id: str, access: CanRead, ctx: Ctx) -> dict[str, Any]:
+def list_all(
+    organization_id: str,
+    access: CanRead,
+    ctx: Ctx,
+    project_id: Annotated[str | None, Query(max_length=64)] = None,
+) -> dict[str, Any]:
     with ctx.database.connect() as db:
         return {
-            "documents": docs.list_documents(db, organization_id),
+            "documents": docs.list_documents(db, organization_id, project_id),
             "limits": {"max_chars": docs.MAX_CHARS, "max_documents": docs.MAX_DOCUMENTS},
         }
+
+
+def _check_project(ctx: Ctx, access: OrgAccess, organization_id: str, project_id: str) -> None:
+    """ADR-0059: solo en un proyecto propio cuya organización de documentos sea esta. Ajeno,
+    inexistente o de otra organización: el mismo 404 (no se revela qué proyectos existen)."""
+    with ctx.database.connect() as db:
+        found = db.execute(
+            "SELECT 1 FROM projects WHERE id = ? AND owner_user_id = ?"
+            " AND document_organization_id = ?",
+            (project_id, access.user["id"], organization_id),
+        ).fetchone()
+    if found is None:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
 
 
 def _store(
@@ -74,7 +92,10 @@ def _store(
     source: str | None,
     mime_type: str | None,
     file_id: str | None = None,
+    project_id: str | None = None,
 ) -> dict[str, Any]:
+    if project_id is not None:
+        _check_project(ctx, access, organization_id, project_id)
     with ctx.database.connect() as db:
         begin_write(db)
         try:
@@ -87,6 +108,7 @@ def _store(
                 source=source,
                 mime_type=mime_type,
                 file_id=file_id,
+                project_id=project_id,
             )
         except docs.DocumentError as exc:
             raise HTTPException(status_code=_ERRORS[type(exc)], detail=str(exc)) from exc
@@ -102,6 +124,7 @@ def _store(
                 "organization": organization_id,
                 "chunks": created["chunk_count"],
                 **({"from_file": True} if file_id else {}),
+                **({"project": project_id} if project_id else {}),
             },
         )
     return created
@@ -134,6 +157,7 @@ def create(
         content=body.content,
         source=body.source,
         mime_type=body.mime_type,
+        project_id=body.project_id,
     )
 
 
@@ -146,6 +170,7 @@ async def create_from_pdf(
     background: BackgroundTasks,
     title: Annotated[str, Query(min_length=1, max_length=200)],
     source: Annotated[str | None, Query(max_length=255)] = None,
+    project_id: Annotated[str | None, Query(max_length=64)] = None,
 ) -> dict[str, Any]:
     """PDF con texto como cuerpo binario crudo (`Content-Type: application/pdf`). El tamaño lo
     limita `MAX_BODY_BYTES`; la extracción corre en un hilo para no bloquear el servidor."""
@@ -170,6 +195,7 @@ async def create_from_pdf(
         content=text,
         source=source,
         mime_type="application/pdf",
+        project_id=project_id,
     )
 
 
@@ -181,6 +207,7 @@ async def create_from_file(
     access: CanWrite,
     ctx: Ctx,
     background: BackgroundTasks,
+    project_id: Annotated[str | None, Query(max_length=64)] = None,
 ) -> dict[str, Any]:
     """Copia a Conocimiento el texto de un archivo propio del almacenamiento común (ADR-0030).
     Exige `documents:write` en la organización y ser el dueño del archivo (si no, 404)."""
@@ -207,6 +234,7 @@ async def create_from_file(
         source=meta["name"],
         mime_type=meta["mime_type"],
         file_id=file_id,
+        project_id=project_id,
     )
 
 

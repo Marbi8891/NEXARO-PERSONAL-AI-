@@ -310,7 +310,8 @@ export const api = {
   learningLesson: (courseId, lessonId) => request(`/api/learning/courses/${id(courseId)}/lessons/${id(lessonId)}`),
   learningProgress: (courseId, lessonId, body) => request(`/api/learning/courses/${id(courseId)}/lessons/${id(lessonId)}/progress`, { method: "PUT", body }),
   learningContinue: () => request("/api/learning/continue"),
-  fileToKnowledge: (orgId, fileId) => request(`/api/organizations/${id(orgId)}/documents/from-file/${id(fileId)}`, { method: "POST" }),
+  // `projectId` (ADR-0059): el documento queda en el conocimiento de ese proyecto.
+  fileToKnowledge: (orgId, fileId, projectId = null) => request(`/api/organizations/${id(orgId)}/documents/from-file/${id(fileId)}${projectId ? `?project_id=${id(projectId)}` : ""}`, { method: "POST" }),
   chat: (message, conversationId) => request("/api/chat", { method: "POST", body: { message, conversation_id: conversationId } }),
 
   adminUsers: () => request("/api/admin/users"),
