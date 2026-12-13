@@ -105,7 +105,36 @@ paridad PostgreSQL en CI con 3.12), `tests/frontend/run.sh`, `cargo test` y `cli
 9. **Aceptación:** todos los tests previos de agentes sin cambios; E2E de agentes verde.
 10. **Evidencias:** test de actualización desde una base con agentes reales (copia anonimizada).
 
-## M4 — Task Engine
+## M4 — Task Engine ✔
+
+**Hecho (rama `feat/enterprise-m4-task-engine`, apilada sobre M2):**
+
+- **Migración `0033_agent_run_engine`** (era la 0027 hasta fusionar), en SQLite y PostgreSQL:
+  - reconstruye `agent_runs` sin perder filas, mapeando los estados antiguos;
+  - añade `agent_run_steps`;
+  - añade `agent_messages`, solo anexado y con RLS en PostgreSQL.
+- **`products/agent_runtime/engine.py`:**
+  - estados validados por `contracts.transition`;
+  - idempotencia, arrendamientos, recuperación y plazos;
+  - cancelación en cascada, límites de pasos y de delegación;
+  - resolución humana de ejecuciones bloqueadas.
+- **`products/agent_runtime/runner.py`:** bucle con plazo por paso; `AGENT_RUNS_ENABLED=false` por
+  defecto.
+- **`routers/agent_runs.py`:** seis rutas.
+- **Tests:** 24 nuevos (motor, API y actualización desde el esquema anterior). Los contratos de
+  tablas reservadas y de rutas se han actualizado a propósito.
+
+**Desviaciones respecto a ADR-EAP-002** (ver su anexo):
+
+- El arrendamiento va en el paso, no en la ejecución.
+- No hay columna `version`: basta `BEGIN IMMEDIATE` y la condición de estado en el `UPDATE`.
+- Sin `project_id` hasta que la Fábrica (F1) lo necesite.
+- **SQLite:** la reconstrucción copia y vuelve a crear `tasks`, porque con claves foráneas activas
+  no se puede borrar `agent_runs` mientras `tasks` la referencia.
+
+**Límite conocido:** aún no hay manejadores registrados, así que con el bucle activado cualquier
+paso se bloquea con `no_handler`. Los registran M3 (orquestador) y M6 (herramientas).
+
 
 1. **Objetivo:** ejecuciones persistentes con los siete estados, idempotencia, arrendamientos,
    plazos, recuperación e historial.

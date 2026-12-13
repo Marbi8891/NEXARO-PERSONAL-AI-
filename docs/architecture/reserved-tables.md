@@ -34,6 +34,11 @@
 
 ### `agent_runs` → ejecución y auditoría de agentes
 
+> **En uso desde Enterprise M4 (ADR-EAP-002):** reconstruida con los siete estados del contrato,
+> agentes integrados (`builtin_agent`), idempotencia, plazos y versión del agente. Lo que sigue
+> describe el estado reservado anterior. `tasks` no cambia.
+
+
 | Aspecto | Estado |
 |---|---|
 | Estructura | `agent_id`, `triggered_by`, `status` (`queued`, `running`, `succeeded`, `failed`, `canceled`), `error_kind`, tiempos |
