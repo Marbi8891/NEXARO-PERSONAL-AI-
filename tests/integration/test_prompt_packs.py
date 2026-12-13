@@ -208,9 +208,7 @@ def test_null_source_ids_round_trip_and_install(logged_in: Factory) -> None:
     )
     assert imported.status_code == 201, imported.text
 
-    exported = client.get(
-        f"/api/organizations/{org}/prompts/packs/{manifest['pack']['id']}/export"
-    )
+    exported = client.get(f"/api/organizations/{org}/prompts/packs/{manifest['pack']['id']}/export")
     assert exported.status_code == 200, exported.text
     assert exported.json()["prompts"][0]["source_id"] is None
 
