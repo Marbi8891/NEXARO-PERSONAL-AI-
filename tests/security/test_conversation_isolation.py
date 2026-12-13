@@ -430,6 +430,11 @@ def test_12e_no_route_exposes_agents_tasks_or_embeddings_without_a_scoped_test(a
         ("PATCH", "/api/organizations/{organization_id}/agents/{agent_id}"),
         ("DELETE", "/api/organizations/{organization_id}/agents/{agent_id}"),
         ("POST", "/api/organizations/{organization_id}/agents/{agent_id}/duplicate"),
+        # Versiones del registro (Enterprise M2): otra organización o ajeno = 404 en
+        # tests/integration/test_agent_registry.py
+        # (test_versions_are_isolated_and_need_read_permission).
+        ("GET", "/api/organizations/{organization_id}/agents/{agent_id}/versions"),
+        ("GET", "/api/organizations/{organization_id}/agents/{agent_id}/versions/{version}"),
         ("GET", "/api/organizations/{organization_id}/prompts"),
         ("POST", "/api/organizations/{organization_id}/prompts"),
         ("POST", "/api/organizations/{organization_id}/prompts/install"),
@@ -759,6 +764,7 @@ def test_migration_numbering_keeps_message_agent_as_7_and_ownership_as_13() -> N
     assert names[29] == "project_documents"
     assert names[30] == "writing_style_profiles"
     assert names[31] == "api_key_integration"
+    assert names[32] == "agent_registry"
     assert [m.version for m in migrations] == list(range(1, len(migrations) + 1))
     for engine in ("sqlite", "postgresql"):
         folder = ROOT / "packages/nexaro_core/database/migrations" / engine

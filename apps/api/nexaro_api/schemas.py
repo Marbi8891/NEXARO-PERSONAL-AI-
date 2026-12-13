@@ -86,6 +86,24 @@ class UserAgentUpdateRequest(BaseModel):
     status: str | None = Field(default=None, pattern=r"^(active|disabled)$")
 
 
+class _AgentEnterpriseFields(BaseModel):
+    """Campos del registro de agentes de organización (Enterprise M2). Los valida
+    `products.agent_runtime.registry`; aquí solo se acotan tamaños."""
+
+    role: str | None = Field(default=None, pattern=r"^(coordinator|worker|supervisor)$")
+    capabilities: list[str] | None = Field(default=None, max_length=20)
+    autonomy_level: int | None = Field(default=None, ge=1, le=4)
+    execution_limits: dict[str, int | float] | None = Field(default=None, max_length=10)
+
+
+class OrgAgentCreateRequest(UserAgentCreateRequest, _AgentEnterpriseFields):
+    pass
+
+
+class OrgAgentUpdateRequest(UserAgentUpdateRequest, _AgentEnterpriseFields):
+    pass
+
+
 class ConversationRenameRequest(BaseModel):
     # El servicio normaliza espacios y vuelve a comprobar el límite (MAX_TITLE_CHARS).
     title: str = Field(min_length=1, max_length=200)

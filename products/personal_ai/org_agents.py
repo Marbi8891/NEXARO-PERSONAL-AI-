@@ -3,7 +3,9 @@ pertenecen a una organización. Los crean y cambian quienes tienen `agents:manag
 administrador); los usan en el chat quienes tienen `agents:run` (también los miembros). Los
 permisos los comprueba la API; este módulo solo filtra por organización.
 
-Se guardan en la tabla `agents` (0002 + 0011); `system_prompt` son las instrucciones.
+Se guardan en la tabla `agents` (0002 + 0011); `system_prompt` son las instrucciones. Desde
+Enterprise M2, rol, capacidades, autonomía y límites viven en la versión vigente de
+`agent_versions`; las versiones las crea el registro (`nexaro_api.agent_registry`), no este módulo.
 """
 
 import json
@@ -24,12 +26,24 @@ from products.personal_ai.custom_agents import (
 MAX_AGENTS_PER_ORGANIZATION = 100
 FIELDS = ("name", "description", "category", "base_agent", "instructions", "tools", "model")
 
+# Metadatos en `agents`; comportamiento del registro en la versión vigente.
+_SELECT = (
+    "SELECT a.id, a.organization_id, a.name, a.description, a.category, a.base_agent,"
+    " a.system_prompt, a.tools, a.model, a.status, a.created_by, a.created_at, a.updated_at,"
+    " a.role, a.current_version AS version, v.capabilities, v.autonomy_level,"
+    " v.execution_limits FROM agents a JOIN agent_versions v"
+    " ON v.agent_id = a.id AND v.organization_id = a.organization_id"
+    " AND v.version = a.current_version"
+)
+
 
 def _row(row: sqlite3.Row) -> dict[str, Any]:
     item = dict(row)
     item["instructions"] = item.pop("system_prompt")
     item["description"] = item["description"] or ""
     item["tools"] = json.loads(item["tools"])
+    item["capabilities"] = json.loads(item["capabilities"])
+    item["execution_limits"] = json.loads(item["execution_limits"])
     item["custom"] = True
     item["scope"] = "organization"
     return item
@@ -37,9 +51,7 @@ def _row(row: sqlite3.Row) -> dict[str, Any]:
 
 def list_agents(db: sqlite3.Connection, organization_id: str) -> list[dict[str, Any]]:
     rows = db.execute(
-        "SELECT id, organization_id, name, description, category, base_agent, system_prompt,"
-        " tools, model, status, created_by, created_at, updated_at FROM agents"
-        " WHERE organization_id = ? ORDER BY name",
+        _SELECT + " WHERE a.organization_id = ? ORDER BY a.name",
         (organization_id,),
     ).fetchall()
     return [_row(r) for r in rows]
@@ -47,9 +59,7 @@ def list_agents(db: sqlite3.Connection, organization_id: str) -> list[dict[str, 
 
 def get_agent(db: sqlite3.Connection, organization_id: str, agent_id: str) -> dict[str, Any]:
     row = db.execute(
-        "SELECT id, organization_id, name, description, category, base_agent, system_prompt,"
-        " tools, model, status, created_by, created_at, updated_at FROM agents"
-        " WHERE id = ? AND organization_id = ?",
+        _SELECT + " WHERE a.id = ? AND a.organization_id = ?",
         (agent_id, organization_id),
     ).fetchone()
     if row is None:
@@ -69,8 +79,14 @@ def _name_taken(
 
 
 def create_agent(
-    db: sqlite3.Connection, organization_id: str, user_id: str, data: dict[str, Any]
-) -> dict[str, Any]:
+    db: sqlite3.Connection,
+    organization_id: str,
+    user_id: str,
+    data: dict[str, Any],
+    role: str = "worker",
+) -> str:
+    """Inserta el agente con `current_version = 1` y devuelve su id. Quien llama crea la versión 1
+    en la misma transacción (sin ella, el agente no aparece: la lectura une con su versión)."""
     clean = validate_agent_data(data)
     count = db.execute(
         "SELECT COUNT(*) FROM agents WHERE organization_id = ?", (organization_id,)
@@ -84,8 +100,8 @@ def create_agent(
     agent_id = str(uuid.uuid4())
     db.execute(
         "INSERT INTO agents (id, organization_id, name, description, category, base_agent,"
-        " system_prompt, tools, model, status, created_by, updated_at)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)",
+        " system_prompt, tools, model, status, created_by, role, current_version, updated_at)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, CURRENT_TIMESTAMP)",
         (
             agent_id,
             organization_id,
@@ -98,26 +114,39 @@ def create_agent(
             clean["model"],
             clean["status"],
             user_id,
+            role,
         ),
     )
-    return get_agent(db, organization_id, agent_id)
+    return agent_id
 
 
-def update_agent(
-    db: sqlite3.Connection, organization_id: str, agent_id: str, changes: dict[str, Any]
-) -> dict[str, Any]:
-    current = get_agent(db, organization_id, agent_id)
-    merged = {k: current[k] for k in (*FIELDS, "status")}
+def merge_changes(current: dict[str, Any], changes: dict[str, Any]) -> dict[str, Any]:
+    """Estado del agente tras aplicar `changes` (sin validar)."""
+    merged = {k: v for k, v in current.items() if k in (*FIELDS, "status")}
     if "base_agent" in changes and "tools" not in changes:
         merged.pop("tools")  # al cambiar de base, por defecto todas las herramientas de la nueva
     merged.update(changes)
-    clean = validate_agent_data(merged)
+    return merged
+
+
+def update_agent(
+    db: sqlite3.Connection,
+    organization_id: str,
+    agent_id: str,
+    changes: dict[str, Any],
+    *,
+    role: str,
+    version: int,
+) -> None:
+    """Escribe metadatos, rol y versión vigente. La versión `version` ya debe existir."""
+    current = get_agent(db, organization_id, agent_id)
+    clean = validate_agent_data(merge_changes(current, changes))
     if _name_taken(db, organization_id, clean["name"], agent_id):
         raise AgentValidationError("La organización ya tiene un agente con ese nombre")
     db.execute(
         "UPDATE agents SET name = ?, description = ?, category = ?, base_agent = ?,"
-        " system_prompt = ?, tools = ?, model = ?, status = ?, updated_at = CURRENT_TIMESTAMP"
-        " WHERE id = ? AND organization_id = ?",
+        " system_prompt = ?, tools = ?, model = ?, status = ?, role = ?, current_version = ?,"
+        " updated_at = CURRENT_TIMESTAMP WHERE id = ? AND organization_id = ?",
         (
             clean["name"],
             clean["description"],
@@ -127,24 +156,21 @@ def update_agent(
             json.dumps(clean["tools"]),
             clean["model"],
             clean["status"],
+            role,
+            version,
             agent_id,
             organization_id,
         ),
     )
-    return get_agent(db, organization_id, agent_id)
 
 
-def duplicate_agent(
-    db: sqlite3.Connection, organization_id: str, user_id: str, agent_id: str
-) -> dict[str, Any]:
-    """La copia nace desactivada, como la de un agente personal."""
-    source = get_agent(db, organization_id, agent_id)
+def copy_name(db: sqlite3.Connection, organization_id: str, source: dict[str, Any]) -> str:
+    """«Nombre (copia)», «Nombre (copia 2)»... libre en la organización."""
     name, n = f"{source['name']} (copia)"[:MAX_NAME], 2
     while _name_taken(db, organization_id, name, None):
         name = f"{source['name']} (copia {n})"[:MAX_NAME]
         n += 1
-    data = {k: source[k] for k in FIELDS if k != "name"}
-    return create_agent(db, organization_id, user_id, {**data, "name": name, "status": "disabled"})
+    return name
 
 
 def delete_agent(db: sqlite3.Connection, organization_id: str, agent_id: str) -> None:

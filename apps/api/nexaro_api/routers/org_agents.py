@@ -3,16 +3,21 @@ duplicarlos y borrarlos con `agents:manage` (propietario y administrador). Usarl
 pide `agents:run`, que se comprueba al resolver el agente.
 
 No ser miembro es un 404 de la organización; un agente de otra organización, 404 del agente.
+
+Registro (Enterprise M2): un cambio de comportamiento crea una versión inmutable; las versiones se
+consultan con `agents:read`. Un agente con ejecuciones no se borra (409): se desactiva.
 """
 
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
+from nexaro_api import agent_registry as service
 from nexaro_api.deps import Ctx, OrgAccess, client_ip, require_permission, validate_origin
-from nexaro_api.schemas import UserAgentCreateRequest, UserAgentUpdateRequest
+from nexaro_api.schemas import OrgAgentCreateRequest, OrgAgentUpdateRequest
 from nexaro_core.audit import record_event
 from nexaro_core.database import begin_write
+from products.agent_runtime import registry
 from products.personal_ai import org_agents as store
 from products.personal_ai.custom_agents import AgentNotFoundError, AgentValidationError
 
@@ -50,7 +55,7 @@ def list_org_agents(organization_id: str, access: CanRead, ctx: Ctx) -> dict[str
 @router.post("", status_code=201)
 def create_org_agent(
     organization_id: str,
-    body: UserAgentCreateRequest,
+    body: OrgAgentCreateRequest,
     request: Request,
     access: CanManage,
     ctx: Ctx,
@@ -59,7 +64,7 @@ def create_org_agent(
     try:
         with ctx.database.connect() as db:
             begin_write(db)
-            agent = store.create_agent(
+            agent = service.create(
                 db, organization_id, access.user["id"], body.model_dump(exclude_none=True)
             )
     except AgentValidationError as error:
@@ -81,7 +86,7 @@ def get_org_agent(organization_id: str, agent_id: str, access: CanRead, ctx: Ctx
 def update_org_agent(
     organization_id: str,
     agent_id: str,
-    body: UserAgentUpdateRequest,
+    body: OrgAgentUpdateRequest,
     request: Request,
     access: CanManage,
     ctx: Ctx,
@@ -90,8 +95,12 @@ def update_org_agent(
     try:
         with ctx.database.connect() as db:
             begin_write(db)
-            agent = store.update_agent(
-                db, organization_id, agent_id, body.model_dump(exclude_unset=True)
+            agent = service.update(
+                db,
+                organization_id,
+                agent_id,
+                body.model_dump(exclude_unset=True),
+                access.user["id"],
             )
     except AgentNotFoundError:
         raise NOT_FOUND from None
@@ -109,7 +118,7 @@ def duplicate_org_agent(
     try:
         with ctx.database.connect() as db:
             begin_write(db)
-            agent = store.duplicate_agent(db, organization_id, access.user["id"], agent_id)
+            agent = service.duplicate(db, organization_id, access.user["id"], agent_id)
     except AgentNotFoundError:
         raise NOT_FOUND from None
     except AgentValidationError as error:
@@ -126,7 +135,33 @@ def delete_org_agent(
     try:
         with ctx.database.connect() as db:
             begin_write(db)
-            store.delete_agent(db, organization_id, agent_id)
+            service.delete(db, organization_id, agent_id)
     except AgentNotFoundError:
         raise NOT_FOUND from None
+    except service.AgentInUseError:
+        raise HTTPException(
+            status_code=409, detail="El agente tiene ejecuciones: desactívalo en lugar de borrarlo"
+        ) from None
     _audit(ctx, request, access, "org_agent.delete", organization_id, agent_id)
+
+
+@router.get("/{agent_id}/versions")
+def list_org_agent_versions(
+    organization_id: str, agent_id: str, access: CanRead, ctx: Ctx
+) -> dict[str, Any]:
+    try:
+        with ctx.database.connect() as db:
+            return {"versions": registry.list_versions(db, organization_id, agent_id)}
+    except registry.VersionNotFoundError:
+        raise NOT_FOUND from None
+
+
+@router.get("/{agent_id}/versions/{version}")
+def get_org_agent_version(
+    organization_id: str, agent_id: str, version: int, access: CanRead, ctx: Ctx
+) -> dict[str, Any]:
+    try:
+        with ctx.database.connect() as db:
+            return registry.get_version(db, organization_id, agent_id, version)
+    except registry.VersionNotFoundError:
+        raise HTTPException(status_code=404, detail="Versión no encontrada") from None
