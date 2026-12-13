@@ -379,6 +379,18 @@ class ModelPullRequest(BaseModel):
     model: str = Field(min_length=1, max_length=200, pattern=MODEL_NAME)
 
 
+class WritingStyleProfileCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=300)
+    instructions: str = Field(min_length=1, max_length=2000)
+
+
+class WritingStyleProfileUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    description: str | None = Field(default=None, max_length=300)
+    instructions: str | None = Field(default=None, min_length=1, max_length=2000)
+
+
 class NaturalizeRequest(BaseModel):
     """NEXARO Natural Writing Engine (ADR-0034). El texto no se guarda."""
 
@@ -399,6 +411,7 @@ class NaturalizeRequest(BaseModel):
         default_factory=list, max_length=3
     )
     project_id: str | None = Field(default=None, max_length=64)
+    style_profile_id: str | None = Field(default=None, max_length=64)
     model: str | None = MODEL_FIELD
     temperature: float | None = Field(default=None, ge=0.0, le=2.0)
 

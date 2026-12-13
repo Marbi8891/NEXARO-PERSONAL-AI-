@@ -53,3 +53,4 @@ Una decisión aceptada no se cambia en silencio: se propone un *DECISION REVIEW*
 | [0057](0057-response-feedback.md) | Valoración de respuestas (NEXARO Intelligence, fase 1): tabla propia, motivo cerrado, informe sin aprendizaje automático | Propuesta |
 | [0058](0058-hybrid-document-search.md) | Búsqueda híbrida local en documentos: embeddings de Ollama en la tabla `embeddings`, numpy en memoria, fusión RRF y degradación a BM25 | Propuesta |
 | [0059](0059-project-documents.md) | Documentos de proyecto: `documents.project_id` en la organización del proyecto; el chat del proyecto busca solo en ellos | Propuesta |
+| [0060](0060-writing-style-profiles.md) | Perfiles de estilo explícitos y privados para Writing | Aceptada |

@@ -128,6 +128,11 @@ def platform_migrations() -> list[Migration]:
             "project_documents",
             MIGRATIONS_DIR / "sqlite" / "0029_project_documents.sql",
         ),
+        sql_migration(
+            30,
+            "writing_style_profiles",
+            MIGRATIONS_DIR / "sqlite" / "0030_writing_style_profiles.sql",
+        ),
     ]
 
 

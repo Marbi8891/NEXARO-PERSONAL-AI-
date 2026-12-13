@@ -821,7 +821,7 @@ await check("proyecto: un archivo pasa a su conocimiento y el detalle lo lista (
 await check("agentes: la lista viene de la API, se envía el elegido y se recuerda", async () => {
   await enterChat();
   const ids = radios("chat-agent").map((r) => r.value);
-  assert.deepEqual(ids, ["general", "developer", "security", "research", "productivity", "data", "tutor"]);
+  assert.deepEqual(ids, ["general", "developer", "security", "research", "writer", "productivity", "data", "tutor"]);
   assert.equal(picked("chat-agent"), "general", "por defecto, el agente general");
   let sent = null;
   const realFetch = globalThis.fetch;
@@ -1068,14 +1068,19 @@ await check("writing: crear, escribir, guardar, propuesta del asistente aplicada
   globalThis.fetch = async (path, opts) => { if (String(path).endsWith("/assist")) sent = JSON.parse(opts.body); return realFetch(path, opts); };
   try {
     [...document.querySelectorAll(".assist-action")].find((b) => b.textContent === "Mejorar redacción").click();
-    await until(() => $(".proposal-actions"), "propuesta");
+    await until(() => {
+      const proposal = $(".assist .proposal");
+      return proposal && !proposal.hidden && proposal.querySelector(".proposal-actions button");
+    }, "propuesta del asistente");
   } finally {
     globalThis.fetch = realFetch;
   }
   assert.deepEqual([sent.action, sent.text], ["improve", "Primer"], "solo viaja la selección");
   assert.equal($("#writing-text").value, "Primer borrador de la carta.", "la propuesta no cambia el texto sola");
   assert.ok(!$(".proposal b"), "la propuesta del modelo se muestra como texto");
-  [...document.querySelectorAll(".proposal-actions button")].find((b) => b.textContent === "Aplicar").click();
+  const applyProposal = document.querySelector(".assist .proposal .proposal-actions button.button.primary");
+  assert.ok(applyProposal && applyProposal.textContent.trim() === "Aplicar", "botón Aplicar visible en la propuesta");
+  applyProposal.click();
   assert.equal($("#writing-text").value, "Hola <b>mundo</b> desde el modelo falso borrador de la carta.");
   [...document.querySelectorAll(".writing-tools button")].find((b) => b.textContent === "Guardar").click();
   await until(() => $(".writing-status").textContent === "Guardado", "guardado con la propuesta");
