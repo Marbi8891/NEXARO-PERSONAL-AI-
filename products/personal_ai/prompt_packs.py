@@ -203,6 +203,8 @@ def _store_pack(
 def import_pack(db: Any, organization_id: str, user_id: str, raw: Any) -> dict[str, Any]:
     manifest = validate_manifest(raw)
     pack = manifest["pack"]
+    if pack["id"].startswith("official."):
+        raise PromptPackError("El espacio de identificadores official.* está reservado")
     exists = db.execute(
         "SELECT 1 FROM prompt_packs WHERE organization_id = ? AND pack_id = ? AND version = ?",
         (organization_id, pack["id"], pack["version"]),
