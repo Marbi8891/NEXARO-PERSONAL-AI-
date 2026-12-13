@@ -24,6 +24,7 @@ from nexaro_api.routers import (
     admin,
     agent_approvals,
     agent_executions,
+    agent_runs,
     agent_workspaces,
     agents,
     api_keys,
@@ -55,6 +56,7 @@ from nexaro_core.config import Settings, get_settings
 from nexaro_core.database import Database
 from nexaro_core.observability import RequestMetrics, configure_logging, request_id_var
 from nexaro_core.security import ConcurrencyGuard, RateLimiter
+from products.agent_runtime.runner import Runner
 from products.personal_ai.service import PersonalAIService
 
 logger = logging.getLogger("nexaro")
@@ -177,7 +179,20 @@ def create_app(
             monitor_task = asyncio.create_task(
                 control_monitor.run(settings.control_sample_seconds), name="control-monitor"
             )
+        runs_task = None
+        if settings.agent_runs_enabled:
+            runner = Runner(
+                database,
+                handlers={},  # el orquestador (M3) y las herramientas (M6) registran los suyos
+                lease_seconds=settings.agent_runs_lease_seconds,
+                poll_seconds=settings.agent_runs_poll_seconds,
+            )
+            runs_task = asyncio.create_task(runner.run(), name="agent-runs")
         yield
+        if runs_task is not None:
+            runs_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await runs_task
         if monitor_task is not None:
             monitor_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
@@ -276,6 +291,7 @@ def create_app(
         control,
         agent_approvals,
         agent_executions,
+        agent_runs,
         dashboard,
         documents,
         expenses,

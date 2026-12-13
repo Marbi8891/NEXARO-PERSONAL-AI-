@@ -5,6 +5,10 @@ Conocimiento/RAG, ejecución de agentes, Tasks y el AI Router (docs/architecture
 Ningún código las usa todavía. Estos tests fijan lo que esas integraciones darán por hecho:
 columnas, claves foráneas compuestas por organización (sin mezcla) y valores permitidos.
 Si una migración las cambia, debe hacerlo a propósito y actualizar este contrato.
+
+Enterprise M4 (ADR-EAP-002) cambia `agent_runs` a propósito: siete estados del contrato, agentes
+integrados, idempotencia, plazos y versión del agente. Sus reglas nuevas se prueban en
+tests/integration/test_agent_run_engine.py y test_agent_runs_api.py; `tasks` no cambia.
 """
 
 import sqlite3
@@ -22,8 +26,10 @@ EXPECTED_COLUMNS = {
         "id", "organization_id", "chunk_id", "model", "dimensions", "vector", "created_at",
     ],
     "agent_runs": [
-        "id", "organization_id", "agent_id", "triggered_by", "status", "error_kind",
-        "started_at", "finished_at", "created_at",
+        "id", "organization_id", "agent_id", "agent_version", "builtin_agent", "parent_run_id",
+        "triggered_by", "status", "error_kind", "goal_digest", "idempotency_key",
+        "autonomy_level", "limits_json", "deadline_at", "request_id", "started_at",
+        "finished_at", "created_at", "updated_at",
     ],
     "tasks": [
         "id", "organization_id", "agent_run_id", "title", "status", "due_at",
@@ -81,7 +87,7 @@ def test_agent_runs_and_tasks_cannot_cross_organizations(db: sqlite3.Connection)
     db.execute(
         "INSERT INTO agent_runs (id, organization_id, agent_id) VALUES (?, ?, ?)", (run, a, agent)
     )
-    assert db.execute("SELECT status FROM agent_runs").fetchone()["status"] == "queued"
+    assert db.execute("SELECT status FROM agent_runs").fetchone()["status"] == "pending"
     with pytest.raises(sqlite3.IntegrityError):
         db.execute(
             "INSERT INTO agent_runs (id, organization_id, agent_id) VALUES (?, ?, ?)",
@@ -99,7 +105,7 @@ def test_agent_runs_and_tasks_cannot_cross_organizations(db: sqlite3.Connection)
     with pytest.raises(sqlite3.IntegrityError):
         db.execute(
             "UPDATE agent_runs SET status = 'paused' WHERE id = ?", (run,)
-        )  # estados cerrados: queued, running, succeeded, failed, canceled
+        )  # estados cerrados: los siete de contracts.TaskStatus (M4)
 
 
 def test_embeddings_follow_their_chunk_and_organization(db: sqlite3.Connection) -> None:

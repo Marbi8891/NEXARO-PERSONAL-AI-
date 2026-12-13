@@ -435,6 +435,14 @@ def test_12e_no_route_exposes_agents_tasks_or_embeddings_without_a_scoped_test(a
         # (test_versions_are_isolated_and_need_read_permission).
         ("GET", "/api/organizations/{organization_id}/agents/{agent_id}/versions"),
         ("GET", "/api/organizations/{organization_id}/agents/{agent_id}/versions/{version}"),
+        # Ejecuciones (Enterprise M4): otra organización o ajeno = 404 en
+        # tests/integration/test_agent_runs_api.py (test_roles_and_isolation).
+        ("GET", "/api/organizations/{organization_id}/runs"),
+        ("POST", "/api/organizations/{organization_id}/runs"),
+        ("GET", "/api/organizations/{organization_id}/runs/{run_id}"),
+        ("GET", "/api/organizations/{organization_id}/runs/{run_id}/messages"),
+        ("POST", "/api/organizations/{organization_id}/runs/{run_id}/cancel"),
+        ("POST", "/api/organizations/{organization_id}/runs/{run_id}/resolve"),
         ("GET", "/api/organizations/{organization_id}/prompts"),
         ("POST", "/api/organizations/{organization_id}/prompts"),
         ("POST", "/api/organizations/{organization_id}/prompts/install"),

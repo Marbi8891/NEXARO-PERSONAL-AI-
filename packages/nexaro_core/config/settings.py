@@ -168,6 +168,15 @@ class Settings(BaseSettings):
     agent_execution_max_output_bytes: int = Field(
         default=64 * 1024, ge=1024, le=256 * 1024, alias="AGENT_EXECUTION_MAX_OUTPUT_BYTES"
     )
+    # Motor de ejecuciones de agentes (Enterprise M4, ADR-EAP-002). Desactivado: no arranca el
+    # bucle; las ejecuciones se pueden crear y consultar, pero ningún paso se ejecuta.
+    agent_runs_enabled: bool = Field(default=False, alias="AGENT_RUNS_ENABLED")
+    agent_runs_lease_seconds: int = Field(
+        default=300, ge=30, le=3600, alias="AGENT_RUNS_LEASE_SECONDS"
+    )
+    agent_runs_poll_seconds: float = Field(
+        default=2.0, ge=0.1, le=60, alias="AGENT_RUNS_POLL_SECONDS"
+    )
     # NEXARO Control Center (ADR-0052). Muestreo de métricas, servicios y alertas; 0 lo desactiva.
     control_sample_seconds: int = Field(default=60, ge=0, le=3600, alias="CONTROL_SAMPLE_SECONDS")
     control_retention_days: int = Field(default=7, ge=1, le=90, alias="CONTROL_RETENTION_DAYS")

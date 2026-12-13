@@ -1,6 +1,6 @@
 # ADR-EAP-002: Modelo de ejecución de agentes y contratos v1
 
-- **Estado:** Propuesta
+- **Estado:** Aceptada e implementada en M4 (2026-12-13), con los ajustes del anexo
 - **Fecha:** 2026-12-13
 - **Relacionado:** ADR-0005, ADR-0024 (agentes de organización), ADR-0050 (aprobaciones), ADR-0051 (ejecutor), ADR-RUST-PYTHON-001, ADR-APEX-OS-001 (PR #120, propuesta), `docs/architecture/reserved-tables.md`
 
@@ -83,3 +83,15 @@ Sigue siendo la tabla de tareas de equipo. Una ejecución puede crear tareas par
 
 - `tests/unit/test_reserved_tables.py` cambiará **a propósito** en M4 (el propio test lo pide).
 - `agent_approvals` necesitará `organization_id` y `run_step_id` opcionales (aditivo, M5).
+
+## Anexo: ajustes al implementar (M4, 2026-12-13)
+
+| Propuesta | Implementado | Motivo |
+|---|---|---|
+| Arrendamiento (`lease_owner`, `lease_expires_at`) en `agent_runs` | En `agent_run_steps` | Lo que se reclama y se recupera es un paso, no la ejecución |
+| Columna `version` para concurrencia optimista | Sin columna | `BEGIN IMMEDIATE` (un único escritor) y `WHERE status = 'pending'` en el `UPDATE` bastan. Lo prueba el test de reclamadores concurrentes |
+| `project_id` | Aplazado | Ningún consumidor lo usa aún; llegará con la Fábrica F1 como columna nula |
+| Reconstrucción de `agent_runs` copiando filas | Además se copia y vuelve a crear `tasks` | Dentro de la transacción de migración no se pueden desactivar las claves foráneas, y SQLite cuenta la violación de un `DROP` aunque luego el `RENAME` la resuelva |
+| `attempt` en la ejecución | En el paso | Los reintentos son por paso |
+| Se añade | `agent_version` en la ejecución | Saber con qué versión del registro (M2) trabajó |
+

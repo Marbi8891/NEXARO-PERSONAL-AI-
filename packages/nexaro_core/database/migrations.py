@@ -109,6 +109,9 @@ def platform_migrations() -> list[Migration]:
         sql_migration(24, "control_center", MIGRATIONS_DIR / "sqlite" / "0024_control_center.sql"),
         sql_migration(25, "iam", MIGRATIONS_DIR / "sqlite" / "0025_iam.sql"),
         sql_migration(26, "agent_registry", MIGRATIONS_DIR / "sqlite" / "0026_agent_registry.sql"),
+        sql_migration(
+            27, "agent_run_engine", MIGRATIONS_DIR / "sqlite" / "0027_agent_run_engine.sql"
+        ),
     ]
 
 
