@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import io
 import zipfile
+
+import pytest
 from collections.abc import Callable
 
 from fastapi.testclient import TestClient
@@ -78,7 +80,7 @@ def test_zip_import_does_not_raise_global_body_limit_for_other_routes(
 ) -> None:
     user = logged_in("limits-zip@example.com")
     # Bytes pseudoaleatorios para que el ZIP supere 200 B sin superar 1.000 B por archivo.
-    content = bytes((index * 73 + 19) % 256 for index in range(700)).replace(b"\x00", b"x")
+    content = bytes(32 + ((index * 73 + 19) % 90) for index in range(700))
     archive = make_zip({"nota.md": content})
     imported = import_zip(user, archive)
     assert imported.status_code == 201, imported.text
