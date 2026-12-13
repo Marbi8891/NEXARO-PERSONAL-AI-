@@ -361,6 +361,29 @@ class OllamaProvider:
             raise ProviderError(f"Ollama rechazó el borrado ({response.status_code})")
         return True
 
+    async def embed(self, model: str, texts: list[str], timeout: float) -> list[list[float]]:
+        """Vectores de `texts` con un modelo de embeddings local (`/api/embed`), en el mismo orden.
+        404 = modelo no instalado (ModelNotAvailableError): quien llama vuelve a búsqueda léxica."""
+        try:
+            response = await self._http.post(
+                f"{self._base_url}/api/embed",
+                json={"model": model, "input": texts, "keep_alive": self._keep_alive or "5m"},
+                timeout=timeout,
+            )
+        except httpx.TimeoutException as exc:
+            raise ProviderTimeoutError("Ollama agotó el tiempo de espera") from exc
+        except httpx.TransportError as exc:
+            raise ProviderUnavailableError("Ollama no está disponible") from exc
+        if response.status_code >= 400:
+            raise _status_error(response.status_code, response.content, model)
+        try:
+            vectors = response.json()["embeddings"]
+            if not isinstance(vectors, list) or len(vectors) != len(texts):
+                raise ValueError("número de vectores distinto del de textos")
+            return [[float(x) for x in v] for v in vectors]
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ProviderError("Respuesta de embeddings no válida de Ollama") from exc
+
     async def health(self) -> bool:
         try:
             response = await self._http.get(

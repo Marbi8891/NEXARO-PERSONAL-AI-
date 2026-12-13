@@ -142,6 +142,33 @@ await check("renombrar conversación desde el historial: título propio y Cancel
   await until(() => $(".history-title")?.textContent === "Mi primera charla", "título nuevo en el historial");
   // El historial se vuelve a pedir a la API tras renombrar: el título viene del servidor.
 });
+await check("valorar respuesta: no útil con motivo, se guarda en el servidor y se puede quitar", async () => {
+  const answer = () => [...document.querySelectorAll(".message.assistant")].pop();
+  await until(() => answer()?.querySelector('[data-rating="down"]'), "botones de valoración");
+  const down = answer().querySelector('[data-rating="down"]');
+  assert.equal(answer().querySelector(".message-reasons").hidden, true, "sin motivos hasta pulsar «no útil»");
+  down.click();
+  await until(() => down.getAttribute("aria-pressed") === "true" && !answer().querySelector(".message-reasons").hidden, "no útil pulsado");
+  answer().querySelector('[data-reason="incomplete"]').click();
+  await until(() => answer().querySelector('[data-reason="incomplete"]').getAttribute("aria-pressed") === "true", "motivo pulsado");
+  // Lo que se ve sale del servidor al reabrir la conversación.
+  const id = decodeURIComponent(location.hash.split("/").pop());
+  // La interfaz es optimista: se espera a que el PUT llegue al servidor antes de comprobarlo.
+  let saved = null;
+  for (let i = 0; i < 40 && saved?.reason !== "incomplete"; i++) {
+    const data = await (await fetch(`/api/conversations/${encodeURIComponent(id)}`)).json();
+    saved = data.messages.filter((m) => m.role === "assistant").pop().feedback;
+    if (saved?.reason !== "incomplete") await sleep(50);
+  }
+  assert.deepEqual(saved, { rating: "down", reason: "incomplete" });
+  [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Nueva")).click();
+  await until(() => $(".welcome"), "fuera de la conversación");
+  location.hash = `#/chat/${encodeURIComponent(id)}`;
+  await until(() => answer()?.querySelector('[data-rating="down"]')?.getAttribute("aria-pressed") === "true", "estado restaurado");
+  answer().querySelector('[data-rating="down"]').click(); // misma valoración otra vez: la quita
+  await until(() => answer().querySelector('[data-rating="down"]').getAttribute("aria-pressed") === "false", "valoración quitada");
+  await until(() => answer().querySelector(".message-reasons").hidden, "motivos ocultos");
+});
 await check("modelo: la lista viene del proveedor, el elegido se usa y la conversación lo recuerda", async () => {
   [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Nueva")).click();
   await until(() => $(".welcome") && $("#chat-model") && !$("#chat-model").closest(".popover-anchor").hidden && radios("chat-model").length === 4, "selector de modelo");
@@ -332,6 +359,18 @@ await check("admin: usuarios con estado MFA y pestaña Seguridad de cuentas sin 
   assert.ok(!/argon2|secret_enc|code_hash/.test(text()));
   location.hash = "#/control/usuarios";
   await until(() => text().includes("pend@x.io"), "vuelta a usuarios");
+});
+await check("Control Center (admin): IA y modelos → Calidad muestra las valoraciones del servidor", async () => {
+  location.hash = "#/control/ia";
+  await until(() => [...document.querySelectorAll('[role="tab"]')].some((b) => b.textContent === "Calidad"), "pestaña Calidad");
+  [...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent === "Calidad").click();
+  // La valoración del usuario se quitó en su paso: no hay filas, sino el estado vacío.
+  await until(() => text().includes("Sin valoraciones"), "tabla de calidad vacía");
+  // Conocimiento (ADR-0058): sin EMBEDDING_MODEL la búsqueda es BM25 y el botón no se puede usar.
+  [...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent === "Conocimiento").click();
+  await until(() => text().includes("Solo BM25"), "estado del índice");
+  const indexButton = [...document.querySelectorAll("button")].find((b) => b.textContent === "Indexar lo pendiente");
+  assert.equal(indexButton.disabled, true, "sin modelo de embeddings no se puede indexar");
 });
 await check("panel de admin: sección de plataforma con cifras reales", async () => {
   location.hash = "#/dashboard";
@@ -763,10 +802,26 @@ await check("chat con documentos: opt-in, envía la organización y muestra las 
     globalThis.fetch = realFetch;
   }
 });
+await check("proyecto: un archivo pasa a su conocimiento y el detalle lo lista (ADR-0059)", async () => {
+  const { api } = await import(pathToFileURL(`${REPO}/frontend/js/api.js`).href);
+  const { organizations } = await api.organizations();
+  const project = await api.createProject({ name: "Atlas E2E", document_organization_id: organizations[0].id });
+  const file = new Blob(["La fianza del proyecto Atlas es de tres mensualidades."], { type: "text/plain" });
+  await api.uploadFile(file, "fianza-atlas.txt", { projectId: project.id });
+  location.hash = `#/projects/${encodeURIComponent(project.id)}`;
+  await until(() => text().includes("Conocimiento del proyecto"), "tarjeta de conocimiento");
+  assert.ok(text().includes("Sin documentos propios"));
+  assert.ok(text().includes("los ven sus miembros con permiso de lectura"), "se avisa de quién los ve");
+  [...document.querySelectorAll("button")].find((b) => b.textContent === "Añadir al conocimiento").click();
+  await until(() => $(".project-knowledge") && $(".project-knowledge").textContent.includes("fianza-atlas"), "documento en el conocimiento");
+  const detail = await api.project(project.id);
+  assert.equal(detail.documents.length, 1);
+  assert.equal(detail.documents[0].project_id, project.id);
+});
 await check("agentes: la lista viene de la API, se envía el elegido y se recuerda", async () => {
   await enterChat();
   const ids = radios("chat-agent").map((r) => r.value);
-  assert.deepEqual(ids, ["general", "developer", "security", "research", "productivity", "data", "tutor"]);
+  assert.deepEqual(ids, ["general", "developer", "security", "research", "writer", "productivity", "data", "tutor"]);
   assert.equal(picked("chat-agent"), "general", "por defecto, el agente general");
   let sent = null;
   const realFetch = globalThis.fetch;
@@ -1013,14 +1068,19 @@ await check("writing: crear, escribir, guardar, propuesta del asistente aplicada
   globalThis.fetch = async (path, opts) => { if (String(path).endsWith("/assist")) sent = JSON.parse(opts.body); return realFetch(path, opts); };
   try {
     [...document.querySelectorAll(".assist-action")].find((b) => b.textContent === "Mejorar redacción").click();
-    await until(() => $(".proposal-actions"), "propuesta");
+    await until(() => {
+      const proposal = $(".assist .proposal");
+      return proposal && !proposal.hidden && proposal.querySelector(".proposal-actions button");
+    }, "propuesta del asistente");
   } finally {
     globalThis.fetch = realFetch;
   }
   assert.deepEqual([sent.action, sent.text], ["improve", "Primer"], "solo viaja la selección");
   assert.equal($("#writing-text").value, "Primer borrador de la carta.", "la propuesta no cambia el texto sola");
   assert.ok(!$(".proposal b"), "la propuesta del modelo se muestra como texto");
-  [...document.querySelectorAll(".proposal-actions button")].find((b) => b.textContent === "Aplicar").click();
+  const applyProposal = document.querySelector(".assist .proposal .proposal-actions button.button.primary");
+  assert.ok(applyProposal && applyProposal.textContent.trim() === "Aplicar", "botón Aplicar visible en la propuesta");
+  applyProposal.click();
   assert.equal($("#writing-text").value, "Hola <b>mundo</b> desde el modelo falso borrador de la carta.");
   [...document.querySelectorAll(".writing-tools button")].find((b) => b.textContent === "Guardar").click();
   await until(() => $(".writing-status").textContent === "Guardado", "guardado con la propuesta");

@@ -10,7 +10,7 @@ from ai_gateway.errors import PolicyError, ProviderError, ProviderUnavailableErr
 from ai_gateway.gateway import Gateway, Route
 from ai_gateway.policy import GatewayPolicy
 from ai_gateway.schemas import ChatMessage, CompletionRequest, CompletionResult, StreamChunk
-from ai_gateway.usage import UsageStore, init_usage_schema
+from ai_gateway.usage import ModelPrice, UsageStore, init_usage_schema
 from nexaro_core.database import Database
 
 
@@ -329,6 +329,8 @@ def test_exhausted_cloud_budget_does_not_spend_the_half_open_probe(tmp_path: Pat
             cloud_monthly_budget_usd=1.0,
         ),
         cloud=frozenset({"bedrock"}),
+        # Sin precio el coste no es estimable y la reserva se deniega antes de llamar (fail-closed).
+        prices={("bedrock", "m"): ModelPrice(0.000001, 0.000001)},
         usage=store,
         sleep=no_sleep,
         clock=clock,
