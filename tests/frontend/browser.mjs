@@ -4,6 +4,7 @@ import chromium from "@sparticuz/chromium";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium as playwright } from "playwright-core";
+import { totp } from "./totp.mjs";
 
 const BASE = `http://127.0.0.1:${process.env.NEXARO_E2E_PORT ?? "8765"}`;
 const OUT = new URL("../../docs/design/screenshots/", import.meta.url).pathname;
@@ -33,12 +34,41 @@ async function scenario(name, { scheme, viewport }, run) {
   console.log("ok -", name);
 }
 
-async function login(page, email) {
+// El administrador tiene MFA obligatorio (ADR-0056). Da de alta su TOTP la primera vez; después
+// cada escenario reutiliza esa sesión completa (un código TOTP solo vale una vez por paso de 30 s).
+// `fresh` obliga a entrar por el formulario con un código de recuperación (tras cerrar sesión).
+const ADMIN = "studio@x.io";
+let adminCookies = null;
+let recoveryCodes = [];
+
+async function login(page, email, { fresh = false } = {}) {
+  const account = email === "admin@x.io" ? ADMIN : email;
+  if (account === ADMIN && adminCookies && !fresh) {
+    await page.context().addCookies(adminCookies);
+    await page.goto("/");
+    await page.waitForSelector(".app");
+    return;
+  }
   await page.goto("/");
-  await page.fill("#email", email);
+  await page.fill("#email", account);
   await page.fill("#password", "correct-horse-battery");
   await page.click("button[type=submit]");
+  await page.waitForSelector(".app, #totp-secret, #mfa-code");
+  if (await page.locator("#totp-secret").count()) {
+    const secret = await page.locator("#totp-secret").textContent();
+    await page.fill("#totp-code", totp(secret));
+    await page.getByRole("button", { name: "Activar" }).click();
+    await page.waitForSelector(".recovery-codes-list li");
+    recoveryCodes = await page.locator(".recovery-codes-list code").allTextContents();
+    await page.check("#codes-saved");
+    await page.getByRole("button", { name: "Continuar" }).click();
+  } else if (await page.locator("#mfa-code").count()) {
+    await page.getByRole("button", { name: "Usar un código de recuperación" }).click();
+    await page.fill("#mfa-code", recoveryCodes.shift());
+    await page.getByRole("button", { name: "Verificar" }).click();
+  }
   await page.waitForSelector(".app");
+  if (account === ADMIN && !fresh) adminCookies = await page.context().cookies();
 }
 
 // Un menú desplegable debe verse entero: Playwright hace clic aunque el elemento esté dentro de
@@ -541,7 +571,7 @@ await scenario("proyectos: crear, conversar dentro con su contexto visible y mov
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }, { width: 390, height: 844 }]) {
   await scenario(`cuenta: el menú muestra «Cerrar sesión» y cierra la sesión (${viewport.width}px)`, { scheme: "light", viewport }, async (page) => {
-    await login(page, "admin@x.io");
+    await login(page, "admin@x.io", { fresh: true }); // sesión propia: cerrarla no afecta a las demás
     if (viewport.width < 900) await page.getByRole("button", { name: "Abrir navegación" }).click();
     await page.locator(".user-trigger").click();
     await assertMenuVisible(page, ".account-menu", "Cerrar sesión");

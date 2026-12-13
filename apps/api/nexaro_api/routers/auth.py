@@ -20,7 +20,7 @@ from nexaro_api.schemas import (
     ReauthRequest,
     RegisterRequest,
 )
-from nexaro_core.audit import pseudonymize, record_event
+from nexaro_core.audit import account_events, pseudonymize, record_event
 from nexaro_core.identity import (
     authenticate,
     change_password,
@@ -311,3 +311,12 @@ def reauthenticate(
         raise HTTPException(status_code=403, detail="La contraseña no es correcta")
     ctx.limiter.clear(key)
     return {"reauthenticated": True, "valid_seconds": ctx.settings.iam_reauth_window_seconds}
+
+
+@router.get("/security/events")
+def my_security_events(session: FullSession, ctx: Ctx, limit: int = 50) -> dict[str, Any]:
+    """Historial de seguridad de la propia cuenta: accesos, intentos fallidos, cambios de MFA y
+    acciones de administradores sobre ella. Sin detalles internos."""
+    with ctx.database.connect() as db:
+        events = account_events(db, user_id=session.user_id, email=session.email, limit=limit)
+    return {"events": events}

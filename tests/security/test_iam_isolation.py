@@ -39,3 +39,25 @@ def test_session_endpoints_require_a_session(client: TestClient) -> None:
     assert (
         client.post("/api/auth/reauth", json={"password": "x"}, headers=HEADERS).status_code == 401
     )
+
+
+def test_security_history_shows_only_the_own_account(
+    client: TestClient, logged_in: Callable[..., TestClient]
+) -> None:
+    alice = logged_in("alice@example.com")
+    bob = logged_in("bob@example.com")
+    # Intento fallido contra la cuenta de Alice (sin sesión): aparece en su historial.
+    client.post(
+        "/api/auth/login",
+        json={"email": "ALICE@example.com", "password": "no-es-la-clave"},
+        headers=HEADERS,
+    )
+    alice_events = alice.get("/api/auth/security/events").json()["events"]
+    bob_events = bob.get("/api/auth/security/events").json()["events"]
+    alice_logins = [e for e in alice_events if e["action"] == "auth.login"]
+    assert {e["outcome"] for e in alice_logins} == {"success", "failure"}
+    assert all(e["outcome"] == "success" for e in bob_events if e["action"] == "auth.login")
+    assert all(
+        set(e) == {"id", "occurred_at", "action", "outcome", "ip", "by_admin"} for e in alice_events
+    )
+    assert client.get("/api/auth/security/events").status_code == 401

@@ -210,9 +210,6 @@ def main() -> None:
         database_path=Path(tempfile.mkdtemp()) / "e2e.db",
         frontend_path=repo / "frontend",
         allowed_origins=frozenset({ORIGIN}),
-        # En esta PR aún no existe la pantalla de alta del segundo factor (llega en la fase 3,
-        # que vuelve a activar el MFA obligatorio de administradores en estas pruebas).
-        iam_mfa_required_for_admins=False,
         # Control Center: muestreo real cada 2 s para que haya series y alertas que ver.
         CONTROL_SAMPLE_SECONDS=2,
         CONTROLLER_SOCKET=controller_socket,
@@ -222,6 +219,9 @@ def main() -> None:
     migrate(database)
     accounts: list[tuple[str, str, bool]] = [
         ("admin@x.io", "admin", True),
+        # Administrador propio de browser.mjs (Chromium real): da de alta su TOTP allí, así el
+        # E2E puede probar el alta obligatoria de admin@x.io desde cero.
+        ("studio@x.io", "admin", True),
         ("user@x.io", "user", True),
         ("pend@x.io", "user", False),
     ]

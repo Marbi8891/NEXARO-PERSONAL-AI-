@@ -12,6 +12,13 @@ export function onUnauthorized(handler) {
   unauthorizedHandler = handler;
 }
 
+// 403 del servidor porque falta el segundo factor (ADR-0056): la app lleva a esa pantalla.
+let mfaHandler = () => {};
+export function onMfaRequired(handler) {
+  mfaHandler = handler;
+}
+const MFA_CODES = new Set(["mfa_required", "enrollment_required"]);
+
 function messageFrom(data, status) {
   const detail = data?.detail;
   if (typeof detail === "string") return detail;
@@ -38,6 +45,7 @@ export async function request(path, { method = "GET", body, session = true } = {
   if (!response.ok) {
     // 401 en una ruta con sesión = sesión caducada. En login/me es una respuesta normal.
     if (response.status === 401 && session) unauthorizedHandler();
+    if (response.status === 403 && MFA_CODES.has(data?.detail?.code)) mfaHandler(data.detail.code);
     throw new ApiError(response.status, messageFrom(data, response.status), data?.detail ?? null);
   }
   return data;
@@ -192,6 +200,18 @@ export const api = {
   login: (email, password) => request("/api/auth/login", { method: "POST", body: { email, password }, session: false }),
   register: (email, password) => request("/api/auth/register", { method: "POST", body: { email, password }, session: false }),
   logout: () => request("/api/auth/logout", { method: "POST" }),
+  reauth: (password) => request("/api/auth/reauth", { method: "POST", body: { password } }),
+  sessions: () => request("/api/auth/sessions"),
+  revokeSession: (sessionId) => request(`/api/auth/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" }),
+  revokeOtherSessions: () => request("/api/auth/sessions/revoke-all", { method: "POST" }),
+  mfaStatus: () => request("/api/auth/mfa"),
+  totpSetup: () => request("/api/auth/mfa/totp/setup", { method: "POST" }),
+  totpConfirm: (code) => request("/api/auth/mfa/totp/confirm", { method: "POST", body: { code } }),
+  mfaVerify: (code) => request("/api/auth/mfa/verify", { method: "POST", body: { code } }),
+  mfaRecovery: (code) => request("/api/auth/mfa/recovery", { method: "POST", body: { code } }),
+  totpDisable: (password, code) => request("/api/auth/mfa/disable", { method: "POST", body: { password, code } }),
+  regenerateRecoveryCodes: () => request("/api/auth/mfa/recovery-codes", { method: "POST" }),
+  securityEvents: () => request("/api/auth/security/events?limit=30"),
   health: () => request("/api/health", { session: false }),
 
   dashboard: (days = 14) => request(`/api/dashboard?days=${days}`),

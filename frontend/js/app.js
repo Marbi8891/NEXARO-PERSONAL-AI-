@@ -1,6 +1,8 @@
-import { api, onUnauthorized } from "./api.js";
+import { api, onMfaRequired, onUnauthorized } from "./api.js";
 import { defineRoutes, dropShell, navigate, startRouter } from "./router.js";
-import { rememberConversation, setNotice, setUser } from "./state.js";
+import { rememberConversation, setMfa, setNotice, setUser } from "./state.js";
+import { accountSecurityView } from "./views/account-security.js";
+import { mfaSetupView, mfaVerifyView } from "./views/mfa.js";
 import { agentsView } from "./views/agents.js";
 import { chatView } from "./views/chat.js";
 import { controlView } from "./views/control.js";
@@ -29,6 +31,9 @@ export async function boot(root) {
   defineRoutes([
     { pattern: /^\/login$/, guest: true, view: loginView },
     { pattern: /^\/register$/, guest: true, view: registerView },
+    // Segundo factor pendiente (ADR-0056): pantallas de acceso sin menú.
+    { pattern: /^\/mfa$/, mfa: true, view: mfaVerifyView },
+    { pattern: /^\/mfa\/setup$/, mfa: true, view: mfaSetupView },
     { pattern: /^\/dashboard$/, nav: "dashboard", view: dashboardView },
     { pattern: /^\/chat(?:\/([^/]+))?$/, nav: "chat", view: chatView },
     { pattern: /^\/agents$/, nav: "agents", view: agentsView },
@@ -55,6 +60,7 @@ export async function boot(root) {
     { pattern: /^\/security$/, admin: true, redirect: "/control/seguridad" },
     // Ajustes de la cuenta. /profile se mantiene: es el enlace «Perfil» del menú de usuario.
     { pattern: /^\/(?:settings|profile)$/, nav: "settings", view: profileView },
+    { pattern: /^\/settings\/security$/, nav: "settings", view: accountSecurityView },
   ]);
 
   // Sesión caducada en cualquier llamada autenticada: volver al acceso con un aviso.
@@ -66,9 +72,17 @@ export async function boot(root) {
     navigate("/login");
   });
 
+  // El servidor dice que falta el segundo factor (p. ej. otra pestaña cerró la sesión elevada).
+  onMfaRequired((code) => {
+    setMfa(code);
+    dropShell();
+    navigate(code === "enrollment_required" ? "/mfa/setup" : "/mfa");
+  });
+
   try {
     const data = await api.me();
     setUser(data.user);
+    setMfa(data.mfa);
   } catch {
     setUser(null);
   }
