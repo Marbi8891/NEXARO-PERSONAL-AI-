@@ -58,6 +58,18 @@ def test_official_pack_catalogue_and_install_are_idempotent(logged_in: Factory) 
     assert second.json()["installed_prompt_ids"] == first.json()["installed_prompt_ids"]
     assert client.get(f"/api/organizations/{org}/prompts").json()["total"] == 20
 
+    catalogue = client.get(
+        "/api/prompt-catalogue", params={"category": "Desarrollo de software"}
+    ).json()
+    catalogue_id = catalogue["items"][0]["id"]
+    individual_install = client.post(
+        f"/api/organizations/{org}/prompts/install",
+        json={"catalogue_id": catalogue_id},
+        headers=HEADERS,
+    )
+    assert individual_install.status_code == 201
+    assert client.get(f"/api/organizations/{org}/prompts").json()["total"] == 20
+
 
 def test_organization_pack_export_import_and_install(logged_in: Factory) -> None:
     source, source_org = org_client(logged_in, "pack-source")
