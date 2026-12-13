@@ -55,3 +55,13 @@ Una decisión aceptada no se cambia en silencio: se propone un *DECISION REVIEW*
 | [0058](0058-hybrid-document-search.md) | Búsqueda híbrida local en documentos: embeddings de Ollama en la tabla `embeddings`, numpy en memoria, fusión RRF y degradación a BM25 | Propuesta |
 | [0059](0059-project-documents.md) | Documentos de proyecto: `documents.project_id` en la organización del proyecto; el chat del proyecto busca solo en ellos | Propuesta |
 | [0060](0060-writing-style-profiles.md) | Perfiles de estilo explícitos y privados para Writing | Aceptada |
+
+## Serie Enterprise Agent Platform (`ADR-EAP-NNN`)
+
+No consume la numeración general (ver ADR-EAP-003). Arquitectura en [`docs/enterprise/`](../enterprise/ENTERPRISE_ARCHITECTURE.md).
+
+| ADR | Título | Estado |
+|---|---|---|
+| [EAP-001](ADR-EAP-001-persistence.md) | Persistencia: SQLite en ejecución, código nuevo preparado para PostgreSQL | Aceptada |
+| [EAP-002](ADR-EAP-002-agent-execution-model.md) | Modelo de ejecución: `agent_runs` ampliada, pasos y mensajes; contratos v1 en Python | Propuesta |
+| [EAP-003](ADR-EAP-003-migration-and-adr-numbering.md) | Numeración de migraciones y ADR entre ramas | Propuesta |
