@@ -100,7 +100,7 @@ def test_zip_import_requires_session_and_same_origin(
     assert client.post(
         "/api/files/import-zip",
         content=archive,
-        headers={"Content-Type": "application/zip"},
+        headers={**HEADERS, "Content-Type": "application/zip"},
     ).status_code == 401
     user = logged_in("origin-zip@example.com")
     denied = user.post(
