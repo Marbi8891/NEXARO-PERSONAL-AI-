@@ -1,6 +1,8 @@
-/* NEXARO — tokens de diseño. Blanco cálido / carbón cálido y el verde NEXARO como único acento. ÚNICA fuente de valores visuales de la interfaz.
+/* NEXARO STUDIO 2.0 — tokens de diseño. ÚNICA fuente de valores visuales de la interfaz.
+   Blanco cálido / carbón cálido y el verde NEXARO como único acento de interacción.
    Capa 1 (primitivos): la paleta con nombre. Capa 2 (semánticos): lo que usan los componentes.
-   Los componentes solo usan tokens semánticos; un color nuevo se añade aquí, nunca en otra hoja. */
+   Los componentes solo usan tokens semánticos; un color nuevo se añade aquí, nunca en otra hoja.
+   tests/unit/test_design_tokens.py resuelve light-dark() y exige WCAG AA en ambos temas. */
 @font-face {
   font-family: "Inter";
   src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2");
@@ -16,18 +18,22 @@
   --warm-0: #ffffff;
   --warm-25: #fbfaf8;   /* fondo claro */
   --warm-50: #f4f3ef;   /* barra lateral clara */
+  --warm-75: #f1efea;   /* hundido claro (cabeceras de tabla, pistas) */
   --warm-100: #efede8;  /* rellenos suaves */
   --warm-150: #e8e6e0;  /* activo en barra lateral */
   --warm-200: #e4e2dc;  /* bordes */
+  --warm-250: #d9d6ce;  /* bordes marcados */
   --stone-500: #858279;
   --stone-600: #65635c;
   --stone-900: #23221f; /* texto: negro suave */
   --carbon-950: #171816; /* barra lateral oscura */
+  --carbon-925: #1a1b19; /* hundido oscuro */
   --carbon-900: #1c1d1b; /* fondo oscuro */
   --carbon-850: #232422; /* superficies elevadas (composer, menús) */
   --carbon-800: #2a2b28;
   --carbon-750: #2d2e2b;
   --carbon-700: #353632; /* bordes */
+  --carbon-650: #42433f; /* bordes marcados */
   --carbon-500: #7f7d75;
   --sand-400: #a8a69e;
   --sand-100: #ecebe5;  /* texto: blanco cálido */
@@ -43,9 +49,12 @@
   /* Fondo del QR de la app autenticadora: blanco también en tema oscuro (los lectores lo necesitan). */
   --qr-bg: #fff;
   --panel-2: light-dark(var(--warm-100), var(--carbon-800));
+  --sunken: light-dark(var(--warm-75), var(--carbon-925));
   --border: light-dark(var(--warm-200), var(--carbon-700));
+  --border-strong: light-dark(var(--warm-250), var(--carbon-650));
   --border-input: light-dark(var(--stone-500), var(--carbon-500));
   --surface-glass: light-dark(var(--warm-25), var(--carbon-900));
+  --surface-hover: light-dark(rgb(35 34 31 / 4.5%), rgb(236 235 229 / 6%));
   --scrim: rgb(10 10 9 / 55%);
 
   /* ---- Texto ---- */
@@ -60,6 +69,7 @@
   --accent-soft: light-dark(rgb(77 111 37 / 8%), rgb(196 228 108 / 8%));
   --accent-line: light-dark(rgb(77 111 37 / 28%), rgb(196 228 108 / 26%));
   --focus: light-dark(var(--lime-700), var(--lime-400));
+  --focus-ring: 0 0 0 3px light-dark(rgb(101 143 47 / 22%), rgb(196 228 108 / 22%));
 
   /* ---- Barra lateral: ligeramente diferenciada del fondo en ambos temas ---- */
   --sidebar: light-dark(var(--warm-50), var(--carbon-950));
@@ -79,7 +89,7 @@
   --code-num: light-dark(#8a4d0f, #ecbd7c);
   --code-com: light-dark(#6c6a62, #9d9b93);
 
-  /* ---- Estados ---- */
+  /* ---- Estados: comunican estado, nunca decoran ---- */
   --ok: light-dark(#26774b, #9cda74);
   --ok-bg: light-dark(#eaf4e4, #1d3322);
   --warn: light-dark(#89641e, #e9c575);
@@ -99,26 +109,38 @@
   --font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --fs-2xs: 0.6875rem; /* 11 px: mínimo legible (etiquetas, metadatos) */
-  --fs-xs: 0.75rem;
-  --fs-sm: 0.8125rem;
-  --fs-md: 0.9375rem;
+  --fs-xs: 0.75rem;    /* 12 px */
+  --fs-sm: 0.8125rem;  /* 13 px: interfaz densa (tablas, menús, formularios) */
+  --fs-md: 0.9375rem;  /* 15 px: texto de interfaz */
+  --fs-base: 1rem;     /* 16 px: lectura (mensajes) */
   --fs-lg: 1.125rem;
   --fs-xl: 1.5rem;
   --fs-2xl: 2rem;
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 650;
+  --lh-tight: 1.25;
+  --lh-ui: 1.5;
+  --lh-reading: 1.7;
+  --tracking-tight: -0.015em;
+  --tracking-title: -0.02em;
 
-  /* ---- Espaciado y forma ---- */
+  /* ---- Espaciado (base 4 px) y forma ---- */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
   --space-5: 1.5rem;
   --space-6: 2rem;
-  --radius-sm: 6px;
-  --radius: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 24px; /* composer */
+  --space-7: 3rem;
+  --radius-xs: 4px;   /* insignias */
+  --radius-sm: 6px;   /* controles */
+  --radius: 10px;     /* áreas, tarjetas, menús */
+  --radius-lg: 14px;  /* diálogos, acceso */
+  --radius-xl: 24px;  /* composer */
   --radius-pill: 999px;
-  --radius-xs: 4px;
+  --control-height-sm: 32px;
   --control-height: 40px;
   --touch-target: 44px;
 
@@ -128,21 +150,32 @@
   --shadow-overlay: 0 12px 32px light-dark(rgb(26 36 29 / 12%), rgb(0 0 0 / 40%));
   --shadow-auth: 0 16px 48px light-dark(rgb(26 36 29 / 8%), rgb(0 0 0 / 32%));
 
-  /* ---- Movimiento ---- */
+  /* ---- Capas (z-index): un único orden para toda la interfaz ---- */
+  --z-sticky: 5;
+  --z-drawer-scrim: 20;
+  --z-drawer: 30;
+  --z-popover: 40;
+  --z-toast: 50;
+
+  /* ---- Movimiento: corto y funcional; prefers-reduced-motion lo anula en base.css ---- */
   --ease: cubic-bezier(.2, .7, .2, 1);
-  --transition-fast: .14s var(--ease);
-  --transition: .2s var(--ease);
+  --duration-fast: .14s;
+  --duration: .2s;
+  --transition-fast: var(--duration-fast) var(--ease);
+  --transition: var(--duration) var(--ease);
 
   /* ---- Marco de la aplicación ---- */
   --sidebar-width: 264px;
-  --sidebar-width-collapsed: 68px;
-  --topbar-height: 56px;
-  --content-max: 1440px;
-  --reading-max: 760px;
+  --sidebar-width-collapsed: 60px;
+  --topbar-height: 52px;
+  --content-max: 1200px;   /* módulos: formularios, tablas y paneles */
+  --content-wide: 1440px;  /* vistas de trabajo a dos columnas (Writing, Code) */
+  --reading-max: 760px;    /* conversación */
   --content-gutter: clamp(1rem, 2.5vw, 2rem);
 
   /* ---- Puntos de corte. Las media queries no admiten var(): estos valores se repiten
-     literalmente en las hojas; si cambias uno, búscalo por su valor. ---- */
+     literalmente en las hojas; si cambias uno, búscalo por su valor.
+     móvil hasta 760 px, tablet hasta 1050 px, escritorio por encima ---- */
   --bp-mobile: 760px;
   --bp-tablet: 1050px;
 }

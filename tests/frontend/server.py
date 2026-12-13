@@ -224,6 +224,9 @@ def main() -> None:
         ("studio@x.io", "admin", True),
         ("user@x.io", "user", True),
         ("pend@x.io", "user", False),
+        # Solo para los escenarios de Studio 2.0 de browser.mjs: no comparte el historial ni el
+        # límite de mensajes por minuto con las demás cuentas.
+        ("ui@x.io", "user", True),
     ]
     with database.connect() as db:
         for email, role, approved in accounts:

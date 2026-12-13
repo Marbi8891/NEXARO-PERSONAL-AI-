@@ -13,31 +13,27 @@ import { navigate } from "../router.js";
 import { clear, formatDate, h } from "../dom.js";
 import { auditPanel, iamPanel, modelsPanel, opsPanel, usagePanel, usersPanel } from "./admin.js";
 import { securityPanel } from "./security.js";
+import { CONTROL_SECTIONS } from "../control-sections.js";
 
-// [id, etiqueta, render, ¿se refresca solo?]. Las secciones con formularios no se refrescan solas
-// para no borrar lo que se está escribiendo.
-const GROUPS = [
-  ["Estado", [
-    ["resumen", "Resumen", overviewSection, true],
-    ["alertas", "Alertas", alertsSection, true],
-    ["infraestructura", "Infraestructura", infraSection, true],
-    ["rendimiento", "Rendimiento", performanceSection, true],
-    ["logs", "Logs", logsSection, false],
-  ]],
-  ["Plataforma", [
-    ["ia", "IA y modelos", aiSection, false],
-    ["agentes", "Agentes", agentsSection, true],
-    ["backups", "Backups", backupsSection, false],
-    ["sistema", "Sistema", systemSection, true],
-  ]],
-  ["Gobierno", [
-    ["seguridad", "Seguridad", securitySection, false],
-    ["usuarios", "Usuarios", usersPanel, false],
-    // NEXARO IAM (ADR-0056): MFA, sesiones y política de cuentas.
-    ["cuentas", "Seguridad de cuentas", iamPanel, false],
-    ["auditoria", "Auditoría", auditPanel, false],
-  ]],
-];
+// Qué pinta cada sección y si se refresca sola. Las secciones con formularios no se refrescan
+// solas para no borrar lo que se está escribiendo. Nombres y orden: control-sections.js.
+const RENDER = {
+  resumen: [overviewSection, true],
+  alertas: [alertsSection, true],
+  infraestructura: [infraSection, true],
+  rendimiento: [performanceSection, true],
+  logs: [logsSection, false],
+  ia: [aiSection, false],
+  agentes: [agentsSection, true],
+  backups: [backupsSection, false],
+  sistema: [systemSection, true],
+  seguridad: [securitySection, false],
+  usuarios: [usersPanel, false],
+  // NEXARO IAM (ADR-0056): MFA, sesiones y política de cuentas.
+  cuentas: [iamPanel, false],
+  auditoria: [auditPanel, false],
+};
+const GROUPS = CONTROL_SECTIONS.map(([group, items]) => [group, items.map(([id, label]) => [id, label, ...RENDER[id]])]);
 const SECTIONS = new Map(GROUPS.flatMap(([, items]) => items.map((item) => [item[0], item])));
 const REFRESH = [["0", "Sin actualizar"], ["15", "Cada 15 s"], ["30", "Cada 30 s"], ["60", "Cada minuto"]];
 const REFRESH_KEY = "nexaro_control_refresh";
@@ -191,7 +187,7 @@ async function overviewSection(panel, { reload }) {
     pageSize: 50,
       empty: { title: "Sin operaciones recientes" },
       columns: [
-        { key: "occurred_at", label: "Fecha", value: (e) => formatDate(e.occurred_at) },
+        { key: "occurred_at", label: "Fecha", className: "nowrap", value: (e) => formatDate(e.occurred_at) },
         { key: "action", label: "Acción", className: "mono" },
         { key: "outcome", label: "Resultado", render: (e) => badge(e.outcome === "success" ? "ok" : "bad", e.outcome === "success" ? "Correcto" : "Fallo") },
         { key: "target_id", label: "Objetivo", className: "mono", value: (e) => e.target_id ?? "—" },
@@ -427,7 +423,7 @@ async function logsSection(panel, { reload }) {
     pageSize: 50,
     empty: { title: "Sin registros", text: "Nada coincide con el filtro. El búfer del backend es en memoria: se vacía al reiniciar." },
     columns: [
-      { key: "ts", label: "Hora", value: (e) => formatDate(e.ts) },
+      { key: "ts", label: "Hora", className: "nowrap", value: (e) => formatDate(e.ts) },
       { key: "level", label: "Nivel", render: (e) => badge(LEVEL_TONE[e.level], e.level) },
       { key: "logger", label: "Origen", className: "mono" },
       { key: "message", label: "Mensaje", className: "log-message", value: logText, render: (e) => h("span", { class: "mono" }, logText(e)) },
@@ -496,7 +492,7 @@ async function aiStatusPanel(panel) {
         { key: "name", label: "Modelo", className: "mono" },
         { key: "size_bytes", label: "Memoria", value: (m) => bytes(m.size_bytes) },
         { key: "vram_bytes", label: "En GPU", value: (m) => (typeof m.vram_bytes !== "number" ? "—" : m.vram_bytes > 0 ? bytes(m.vram_bytes) : "No (CPU)") },
-        { key: "expires_at", label: "Se descarga", value: (m) => (m.expires_at ? formatDate(m.expires_at) : "—") },
+        { key: "expires_at", label: "Se descarga", className: "nowrap", value: (m) => (m.expires_at ? formatDate(m.expires_at) : "—") },
       ],
     }).element,
     dataTable({
@@ -525,7 +521,7 @@ async function aiStatusPanel(panel) {
         { key: "model", label: "Modelo", className: "mono" },
         { key: "status", label: "Resultado", className: "mono" },
         { key: "n", label: "Veces" },
-        { key: "last_at", label: "Última", value: (r) => formatDate(r.last_at) },
+        { key: "last_at", label: "Última", className: "nowrap", value: (r) => formatDate(r.last_at) },
       ],
     }).element,
     dataTable({
@@ -535,7 +531,7 @@ async function aiStatusPanel(panel) {
     pageSize: 50,
       empty: { title: "Sin decisiones", text: "Se registran al usar el modo automático del chat. Se pierden al reiniciar." },
       columns: [
-        { key: "at", label: "Hora", value: (d) => formatDate(d.at) },
+        { key: "at", label: "Hora", className: "nowrap", value: (d) => formatDate(d.at) },
         { key: "task", label: "Tarea" },
         { key: "model", label: "Modelo", className: "mono" },
         { key: "confidence", label: "Confianza", value: (d) => (typeof d.confidence === "number" ? d.confidence.toFixed(2) : "—") },
@@ -581,7 +577,7 @@ async function agentsSection(panel) {
     pageSize: 50,
       empty: { title: "Sin ejecuciones", text: exec.enabled ? "Aparecerán al aprobar herramientas en un proyecto." : "La ejecución está desactivada." },
       columns: [
-        { key: "occurred_at", label: "Fecha", value: (r) => formatDate(r.occurred_at) },
+        { key: "occurred_at", label: "Fecha", className: "nowrap", value: (r) => formatDate(r.occurred_at) },
         { key: "outcome", label: "Resultado", render: (r) => badge(r.outcome === "success" ? "ok" : "bad", r.outcome === "success" ? "Correcta" : "Fallida") },
         { key: "tool", label: "Herramienta", className: "mono", value: (r) => r.details?.tool ?? "—" },
         { key: "exit_code", label: "Salida", value: (r) => r.details?.exit_code ?? "—" },
@@ -622,7 +618,7 @@ async function backupsSection(panel) {
         empty: { title: "Sin copias", text: "Programa scripts/backup_nexaro.ps1 (register_backup_task.ps1)." },
         columns: [
           { key: "name", label: "Copia", className: "mono" },
-          { key: "created_at", label: "Fecha", value: (b) => (b.created_at ? formatDate(b.created_at) : "—") },
+          { key: "created_at", label: "Fecha", className: "nowrap", value: (b) => (b.created_at ? formatDate(b.created_at) : "—") },
           { key: "reason", label: "Motivo", value: (b) => b.reason ?? "—" },
           { key: "schema_version", label: "Esquema", value: (b) => b.schema_version ?? "—" },
           { key: "size_bytes", label: "Tamaño", value: (b) => bytes(b.size_bytes) },
@@ -725,7 +721,7 @@ async function systemSection(panel, { reload }) {
       { key: "name", label: "Servicio", className: "mono" },
       { key: "state", label: "Estado", render: (s) => badge(s.state === "running" ? "ok" : "bad", s.state ?? "—") },
       { key: "health", label: "Salud", value: (s) => s.health ?? "Sin healthcheck" },
-      { key: "started_at", label: "Arrancado", value: (s) => (s.state === "running" && s.started_at ? formatDate(s.started_at) : "—") },
+      { key: "started_at", label: "Arrancado", className: "nowrap", value: (s) => (s.state === "running" && s.started_at ? formatDate(s.started_at) : "—") },
       { key: "restart_count", label: "Reinicios", value: (s) => s.restart_count ?? "—" },
       {
         key: "actions",
@@ -747,7 +743,7 @@ async function systemSection(panel, { reload }) {
     pageSize: 50,
     empty: { title: "Sin operaciones" },
     columns: [
-      { key: "ts", label: "Fecha", value: (e) => formatDate(e.ts) },
+      { key: "ts", label: "Fecha", className: "nowrap", value: (e) => formatDate(e.ts) },
       { key: "event", label: "Evento", className: "mono" },
       { key: "action", label: "Acción", value: (e) => ACTION_TEXT[e.action] ?? e.action ?? "—" },
       { key: "service", label: "Servicio", value: (e) => e.service ?? (e.action ? "Todos" : "—") },

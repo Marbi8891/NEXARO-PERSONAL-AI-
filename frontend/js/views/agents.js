@@ -5,9 +5,19 @@ import { field } from "../components/form.js";
 import { errorState, loadingState } from "../components/states.js";
 import { dataTable } from "../components/table.js";
 import { toast } from "../components/toast.js";
+import { agentIcon, toolLabel, TOOLS } from "../agent-meta.js";
+import { icon } from "../components/icons.js";
+import { navigate } from "../router.js";
+import { rememberAgent, rememberConversation } from "../state.js";
 import { append, clear, formatDate, h } from "../dom.js";
 
-const TOOL_LABELS = { documents: "Consultar documentos" };
+// Empieza una conversación nueva con ese agente ya elegido (el chat lee el agente recordado al
+// cargar; una conversación abierta impondría el agente de su última respuesta).
+function useInChat(id) {
+  rememberAgent(id);
+  rememberConversation(null);
+  navigate("/chat");
+}
 
 function intro() {
   return h("section", { class: "page-intro page-intro-compact" },
@@ -19,24 +29,26 @@ function intro() {
 function builtInCatalogue(builtins) {
   return h("section", { class: "card agent-catalogue" },
     h("div", { class: "section-heading" },
-      h("div", {}, h("h2", {}, "Agentes integrados")),
+      h("div", {}, h("h2", {}, "Agentes integrados"), h("p", {}, `«${TOOLS.documents.label}» ${TOOLS.documents.permission.charAt(0).toLowerCase()}${TOOLS.documents.permission.slice(1)}`)),
       h("span", { class: "period-label" }, `${builtins.length} agentes`),
     ),
-    h("div", { class: "agent-grid" }, builtins.map((agent) =>
-      h("article", { class: "agent-card" },
+    h("div", { class: "agent-grid" }, builtins.map((agent) => {
+      const tools = agent.tools || [];
+      return h("article", { class: "agent-card" },
         h("div", { class: "agent-card-top" },
-          h("span", { class: "agent-mark", "aria-hidden": "true" }, (agent.name || agent.id).slice(0, 1).toUpperCase()),
+          h("span", { class: "agent-mark", "aria-hidden": "true" }, icon(agentIcon(agent), { size: 16 })),
           h("span", { class: "agent-id" }, agent.id),
         ),
         h("h3", {}, agent.name),
         h("p", {}, agent.description || "Agente integrado de NEXARO."),
         h("div", { class: "agent-tools" },
-          ...(agent.tools || []).length
-            ? agent.tools.map((tool) => h("span", { class: "agent-chip" }, TOOL_LABELS[tool] ?? tool))
+          ...tools.length
+            ? tools.map((tool) => h("span", { class: "agent-chip", title: TOOLS[tool]?.permission ?? "" }, toolLabel(tool)))
             : [h("span", { class: "agent-chip muted-chip" }, "Sin herramientas adicionales")],
         ),
-      ),
-    )),
+        h("button", { class: "button secondary small agent-use", type: "button", "aria-label": `Usar ${agent.name} en el chat`, onclick: () => useInChat(agent.id) }, "Usar en el chat"),
+      );
+    })),
   );
 }
 
@@ -60,11 +72,11 @@ export async function agentsView({ container, shell }) {
   const formCard = h("section", { class: "card agent-form-card" });
   const listArea = h("section", { class: "card custom-agents-panel" },
     h("div", { class: "section-heading" },
-      h("div", {}, h("h2", {}, "Tus agentes")),
-      h("span", { class: "period-label" }, "Acciones y permisos"),
+      h("div", {}, h("h2", {}, "Tus agentes"), h("p", {}, "Heredan las reglas de seguridad y, como máximo, las herramientas de su agente base.")),
+      h("button", { class: "button secondary small", type: "button", onclick: () => { showForm(null); formCard.scrollIntoView?.({ block: "start", behavior: "smooth" }); formCard.querySelector("input")?.focus({ preventScroll: true }); } }, icon("plus", { size: 14 }), "Crear agente"),
     ),
   );
-  append(body, [intro(), catalogue, formCard, listArea]);
+  append(body, [intro(), catalogue, listArea, formCard]);
   showForm(null);
   await reload();
 
@@ -84,8 +96,8 @@ export async function agentsView({ container, shell }) {
           { key: "name", label: "Nombre" },
           { key: "category", label: "Categoría" },
           { key: "base_agent", label: "Basado en", value: (agent) => builtins.find((base) => base.id === agent.base_agent)?.name ?? agent.base_agent },
-          { key: "status", label: "Estado", value: (agent) => (agent.status === "active" ? "Activo" : "Desactivado") },
-          { key: "updated_at", label: "Actualizado", value: (agent) => formatDate(agent.updated_at) },
+          { key: "status", label: "Estado", value: (agent) => (agent.status === "active" ? "Activo" : "Desactivado"), render: (agent) => h("span", { class: `badge ${agent.status === "active" ? "ok" : ""}` }, agent.status === "active" ? "Activo" : "Desactivado") },
+          { key: "updated_at", label: "Actualizado", className: "nowrap", value: (agent) => formatDate(agent.updated_at) },
           {
             key: "actions",
             label: "Acciones",
@@ -94,7 +106,8 @@ export async function agentsView({ container, shell }) {
             className: "actions",
             render: (agent) =>
               h("div", { class: "row-actions" },
-                h("button", { class: "button secondary small", type: "button", "aria-label": `Editar ${agent.name}`, onclick: () => showForm(agent) }, "Editar"),
+                agent.status === "active" ? h("button", { class: "button small", type: "button", "aria-label": `Usar ${agent.name} en el chat`, onclick: () => useInChat(agent.id) }, "Usar") : null,
+                h("button", { class: "button secondary small", type: "button", "aria-label": `Editar ${agent.name}`, onclick: () => { showForm(agent); formCard.scrollIntoView?.({ block: "start", behavior: "smooth" }); } }, "Editar"),
                 h("button", { class: "button secondary small", type: "button", "aria-label": `Duplicar ${agent.name}`, onclick: () => run(() => api.duplicateCustomAgent(agent.id), "Copia creada (desactivada).") }, "Duplicar"),
                 h("button", { class: "button secondary small", type: "button", "aria-label": `${agent.status === "active" ? "Desactivar" : "Activar"} ${agent.name}`, onclick: () => run(() => api.updateCustomAgent(agent.id, { status: agent.status === "active" ? "disabled" : "active" }), agent.status === "active" ? "Agente desactivado." : "Agente activado.") }, agent.status === "active" ? "Desactivar" : "Activar"),
                 h("button", { class: "button danger small", type: "button", "aria-label": `Borrar ${agent.name}`, onclick: async () => {
@@ -140,7 +153,7 @@ export async function agentsView({ container, shell }) {
       toolsBox.replaceChildren(
         h("legend", {}, "Herramientas"),
         ...(allowed.length
-          ? allowed.map((tool) => h("label", { class: "choice" }, h("input", { type: "checkbox", name: "agent-tool", value: tool, checked: selected.includes(tool) }), h("span", {}, TOOL_LABELS[tool] ?? tool)))
+          ? allowed.map((tool) => h("label", { class: "choice" }, h("input", { type: "checkbox", name: "agent-tool", value: tool, checked: selected.includes(tool) }), h("span", {}, toolLabel(tool))))
           : [h("span", { class: "hint" }, "Este agente base no tiene herramientas.")]),
       );
     }

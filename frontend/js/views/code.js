@@ -7,15 +7,12 @@ import { emptyState, errorState, loadingState } from "../components/states.js";
 import { toast } from "../components/toast.js";
 
 export async function codeView({ container, shell }) {
-  shell.setTitle("NEXARO CODE");
+  shell.setTitle("Code");
   const page = h("section", { class: "page-body code-page" });
-  const intro = h("header", { class: "code-intro" },
-    h("div", {},
-      h("p", { class: "eyebrow" }, "DEVELOPMENT WORKSPACE"),
-      h("h2", {}, "Tu espacio de código"),
-      h("p", { class: "muted" }, "Explora los archivos de tus proyectos y consulta su contenido desde NEXARO."),
-    ),
-    h("span", { class: "code-mode-pill", role: "status" }, "Solo lectura · Fase inicial"),
+  // Una línea de contexto y el estado real del módulo: el título es el de la cabecera.
+  const intro = h("header", { class: "page-intro page-intro-compact" },
+    h("p", { class: "page-intro-meta" }, "Explora los archivos de tus proyectos y consulta su contenido desde NEXARO."),
+    h("span", { class: "badge", role: "status" }, "Solo lectura, fase inicial"),
   );
   const projectSelect = h("select", { class: "input code-project-select", "aria-label": "Seleccionar proyecto" },
     h("option", { value: "" }, "Selecciona un proyecto"),

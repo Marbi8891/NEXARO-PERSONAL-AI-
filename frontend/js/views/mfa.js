@@ -234,13 +234,24 @@ export function showRecoveryCodes(container, codes, onContinue) {
 export function mfaSetupView({ container }) {
   document.title = "Activa la verificación en dos pasos · NEXARO";
   const body = h("div", { class: "stack-tight" });
+  const heading = h("h1", {}, "Activa la verificación en dos pasos");
+  const intro = h("p", {}, "Tu cuenta la necesita para continuar. Además de la contraseña, pediremos un código de tu móvil.");
+  let alternative = null;
   const card = authCard(
-    h("h1", {}, "Activa la verificación en dos pasos"),
-    h("p", {}, "Tu cuenta la necesita para continuar. Además de la contraseña, pediremos un código de tu móvil."),
+    heading,
+    intro,
     body,
     h("p", { class: "auth-alt" }, h("button", { class: "link-button", type: "button", onclick: logout }, "Cerrar sesión")),
   );
-  const done = (codes) => (codes.length ? showRecoveryCodes(body, codes, finish) : finish());
+  // Segundo paso: el alta ya está hecha. El encabezado lo dice y desaparece la alternativa de passkey,
+  // para que en pantalla solo quede lo que falta (guardar los códigos).
+  const done = (codes) => {
+    if (!codes.length) return finish();
+    heading.textContent = "Verificación en dos pasos activada";
+    intro.remove();
+    alternative?.remove();
+    return showRecoveryCodes(body, codes, finish);
+  };
   body.append(totpEnrollment({ onDone: done }));
   if (passkeysSupported()) {
     const error = h("p", { class: "form-error", role: "alert" });
@@ -255,7 +266,8 @@ export function mfaSetupView({ container }) {
       }
     });
     const inner = card.querySelector(".auth-card");
-    inner.insertBefore(h("div", { class: "stack-tight" }, h("p", { class: "hint" }, "¿Tienes Windows Hello, Touch ID o una llave de seguridad?"), usePasskey, error), inner.lastElementChild);
+    alternative = h("div", { class: "stack-tight auth-alternative" }, h("p", { class: "hint" }, "¿Tienes Windows Hello, Touch ID o una llave de seguridad?"), usePasskey, error);
+    inner.insertBefore(alternative, inner.lastElementChild);
   }
   container.append(card);
 }

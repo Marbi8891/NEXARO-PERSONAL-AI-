@@ -90,7 +90,7 @@ export async function usersPanel(panel) {
       },
       { key: "last_login_at", label: "Último acceso", value: (u) => u.last_login_at ?? "", render: (u) => (u.last_login_at ? shortDate(u.last_login_at) : "Nunca") },
       { key: "active_sessions", label: "Sesiones" },
-      { key: "created_at", label: "Alta", value: (u) => formatDate(u.created_at) },
+      { key: "created_at", label: "Alta", className: "nowrap", value: (u) => formatDate(u.created_at) },
       {
         key: "actions",
         label: "Acciones",
@@ -259,7 +259,7 @@ export async function auditPanel(panel) {
     filters: [{ key: "outcome", label: "Resultado", options: [["success", "Correcto"], ["failure", "Fallo"], ["denied", "Denegado"]] }],
     empty: { title: "Sin eventos", text: "No hay eventos que coincidan." },
     columns: [
-      { key: "occurred_at", label: "Fecha", value: (e) => e.occurred_at, render: (e) => formatDate(e.occurred_at) },
+      { key: "occurred_at", label: "Fecha", className: "nowrap", value: (e) => e.occurred_at, render: (e) => formatDate(e.occurred_at) },
       { key: "action", label: "Acción", className: "mono" },
       { key: "outcome", label: "Resultado", render: (e) => h("span", { class: `badge ${e.outcome === "success" ? "ok" : "bad"}` }, e.outcome) },
       { key: "target", label: "Objetivo", className: "mono", value: (e) => [e.target_type, e.target_id].filter(Boolean).join(":") },
@@ -538,7 +538,7 @@ export async function opsPanel(panel) {
       { key: "name", label: "Modelo", className: "mono" },
       { key: "size_bytes", label: "Memoria", value: (m) => bytes(m.size_bytes) },
       { key: "vram_bytes", label: "En GPU", value: (m) => (typeof m.vram_bytes !== "number" ? "—" : m.vram_bytes > 0 ? bytes(m.vram_bytes) : "No (CPU)") },
-      { key: "expires_at", label: "Se descarga", value: (m) => (m.expires_at ? formatDate(m.expires_at) : "—") },
+      { key: "expires_at", label: "Se descarga", className: "nowrap", value: (m) => (m.expires_at ? formatDate(m.expires_at) : "—") },
     ],
     rows: s.ollama.loaded?.models ?? [],
   });
@@ -560,7 +560,7 @@ export async function opsPanel(panel) {
     empty: { title: "Sin errores", text: "No ha habido errores 5xx desde el último arranque." },
     search: false,
     columns: [
-      { key: "ts", label: "Hora", value: (e) => formatDate(e.ts) },
+      { key: "ts", label: "Hora", className: "nowrap", value: (e) => formatDate(e.ts) },
       { key: "method", label: "Método" },
       { key: "path", label: "Ruta", className: "mono" },
       { key: "status", label: "Estado" },

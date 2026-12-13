@@ -37,8 +37,8 @@ export function conversationHistory() {
     id: "history-search",
     class: "history-search",
     type: "search",
-    placeholder: "Buscar conversaciones",
-    "aria-label": "Buscar conversaciones",
+    placeholder: "Filtrar conversaciones",
+    "aria-label": "Filtrar conversaciones",
     autocomplete: "off",
     oninput: (event) => {
       query = fold(event.target.value.trim());
@@ -138,6 +138,8 @@ export function conversationHistory() {
     rename,
     remove,
     focusSearch: () => search.focus(),
+    // Conversaciones ya cargadas (las usa la paleta de comandos sin pedir nada al servidor).
+    items: () => [...items],
     setActive(id) {
       active = id;
       draw();
