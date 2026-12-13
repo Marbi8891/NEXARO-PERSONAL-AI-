@@ -328,31 +328,6 @@ def export_organization_pack(
     return manifest
 
 
-@router.post("/packs/{pack_id}/{version}/install")
-def install_organization_pack(
-    organization_id: str, pack_id: str, version: str,
-    request: Request, body: PromptPackInstallRequest,
-    access: CanWrite, ctx: Ctx,
-) -> dict[str, Any]:
-    validate_origin(request, ctx)
-    with ctx.database.connect() as db:
-        begin_write(db)
-        manifest = pack_svc.get_pack(db, organization_id, pack_id, version)
-        if manifest is None:
-            raise HTTPException(status_code=404, detail="Pack o versión no encontrados")
-        try:
-            result = pack_svc.install_pack(
-                db, organization_id, access.user["id"], manifest, body.conflict_strategy
-            )
-        except pack_svc.PromptPackError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
-        _audit_pack(
-            db, "prompt_pack.install", access, request, pack_id, organization_id,
-            version=version, installed_now=result["installed_now"],
-        )
-    return result
-
-
 @router.post("/packs/official/{pack_id}/install")
 def install_official_pack(
     organization_id: str, pack_id: str, request: Request,
@@ -374,5 +349,30 @@ def install_official_pack(
             db, "prompt_pack.install", access, request, pack_id, organization_id,
             version=manifest["pack"]["version"], source="official",
             installed_now=result["installed_now"],
+        )
+    return result
+
+
+@router.post("/packs/{pack_id}/{version}/install")
+def install_organization_pack(
+    organization_id: str, pack_id: str, version: str,
+    request: Request, body: PromptPackInstallRequest,
+    access: CanWrite, ctx: Ctx,
+) -> dict[str, Any]:
+    validate_origin(request, ctx)
+    with ctx.database.connect() as db:
+        begin_write(db)
+        manifest = pack_svc.get_pack(db, organization_id, pack_id, version)
+        if manifest is None:
+            raise HTTPException(status_code=404, detail="Pack o versión no encontrados")
+        try:
+            result = pack_svc.install_pack(
+                db, organization_id, access.user["id"], manifest, body.conflict_strategy
+            )
+        except pack_svc.PromptPackError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        _audit_pack(
+            db, "prompt_pack.install", access, request, pack_id, organization_id,
+            version=version, installed_now=result["installed_now"],
         )
     return result
