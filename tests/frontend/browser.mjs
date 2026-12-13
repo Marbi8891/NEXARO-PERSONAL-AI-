@@ -327,7 +327,7 @@ await scenario("chat: copiar mensaje al portapapeles y Ajustes desde el menú", 
   await page.press("#message", "Enter");
   await page.waitForSelector(".message.assistant .message-copy");
   await page.locator(".message.assistant .message-copy").last().click();
-  await page.waitForSelector(".message.assistant .message-copy:has-text('Copiado')");
+  await page.waitForFunction(() => [...document.querySelectorAll(".message.assistant .message-copy")].some((button) => button.getAttribute("aria-label") === "Copiado"));
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   assert.equal(copied, "Hola <b>mundo</b> desde el modelo falso", "se copia el texto original, no el HTML pintado");
   await page.getByRole("button", { name: /Menú de usuario/ }).click();
