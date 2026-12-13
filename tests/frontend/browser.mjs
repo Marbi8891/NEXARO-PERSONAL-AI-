@@ -319,15 +319,27 @@ await scenario("barra lateral contraída: solo iconos, se recuerda y se puede ex
 });
 
 await scenario("chat: copiar mensaje al portapapeles y Ajustes desde el menú", { scheme: "light", viewport: { width: 1280, height: 800 } }, async (page) => {
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
+  // Portapapeles determinista: Chromium CI puede denegar permisos aunque el origen sea localhost.
+  // Se simula la API del navegador, manteniendo el clic y la actualización visual reales.
+  await page.context().addInitScript(() => {
+    let copied = "";
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (value) => { copied = String(value); },
+        readText: async () => copied,
+      },
+    });
+  });
   // admin: user@x.io debe llegar sin conversaciones al E2E de jsdom, que comparte la base de datos.
   await login(page, "admin@x.io");
   await page.goto("/#/chat");
   await page.fill("#message", "texto para copiar");
   await page.press("#message", "Enter");
   await page.waitForSelector(".message.assistant .message-copy");
-  await page.locator(".message.assistant .message-copy").last().click();
-  await page.waitForSelector(".message.assistant .message-copy:has-text('Copiado')");
+  await page.waitForSelector(".message.assistant .message-copy[aria-label='Copiar mensaje']");
+  await page.locator(".message.assistant .message-copy[aria-label='Copiar mensaje']").last().click();
+  await page.waitForSelector(".message.assistant .message-copy[aria-label='Copiado']");
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   assert.equal(copied, "Hola <b>mundo</b> desde el modelo falso", "se copia el texto original, no el HTML pintado");
   await page.getByRole("button", { name: /Menú de usuario/ }).click();

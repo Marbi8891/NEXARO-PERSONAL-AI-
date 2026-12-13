@@ -46,6 +46,7 @@ from nexaro_api.routers import (
 )
 from nexaro_core.config import Settings, get_settings
 from nexaro_core.database import Database
+from nexaro_core.files.archive import MAX_ARCHIVE_BYTES
 from nexaro_core.observability import RequestMetrics, configure_logging, request_id_var
 from nexaro_core.security import ConcurrencyGuard, RateLimiter
 from products.personal_ai.service import PersonalAIService
@@ -216,7 +217,10 @@ def create_app(
     app.add_middleware(
         BodyLimitMiddleware,
         max_bytes=settings.max_body_bytes,
-        overrides={("POST", "/api/files"): max(settings.max_body_bytes, settings.file_max_bytes)},
+        overrides={
+            ("POST", "/api/files"): max(settings.max_body_bytes, settings.file_max_bytes),
+            ("POST", "/api/files/import-zip"): max(settings.max_body_bytes, MAX_ARCHIVE_BYTES),
+        },
     )
     # El último añadido es el más externo: mide también los 413 del límite de cuerpo.
     app.add_middleware(RequestContextMiddleware, metrics=ctx.metrics)

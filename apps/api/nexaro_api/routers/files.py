@@ -15,6 +15,7 @@ from nexaro_api.schemas import FileUpdateRequest
 from nexaro_core import files
 from nexaro_core.audit import record_event
 from nexaro_core.database import begin_write
+from nexaro_core.files.archive import MAX_ARCHIVE_BYTES, InvalidArchiveError, inspect_archive
 
 router = APIRouter(prefix="/api/files", tags=["files"])
 
@@ -88,6 +89,80 @@ async def upload(
     except files.FileStorageError as exc:
         raise _error(exc) from None
     return stored
+
+
+@router.post("/import-zip", status_code=201)
+async def import_zip(
+    request: Request,
+    user: CurrentUser,
+    ctx: Ctx,
+    project_id: Annotated[str | None, Query(max_length=64)] = None,
+) -> dict[str, Any]:
+    """Importa ZIP de forma acotada; guarda cada archivo compatible en una sola transacción."""
+    validate_origin(request, ctx)
+    content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    accepted_types = {
+        "application/zip",
+        "application/x-zip-compressed",
+        "application/octet-stream",
+    }
+    if content_type not in accepted_types:
+        raise HTTPException(status_code=415, detail="Se esperaba un archivo ZIP")
+    data = await request.body()
+    if len(data) > MAX_ARCHIVE_BYTES:
+        raise HTTPException(status_code=413, detail="El ZIP supera el límite de 100 MB")
+    try:
+        archive = inspect_archive(data, max_file_bytes=ctx.settings.file_max_bytes)
+    except InvalidArchiveError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    created: list[dict[str, Any]] = []
+    skipped = archive.skipped
+    try:
+        with ctx.database.connect() as db:
+            begin_write(db)
+            for entry in archive.entries:
+                try:
+                    stored = files.store_file(
+                        db,
+                        user["id"],
+                        name=entry.name,
+                        content_type=entry.mime_type,
+                        data=entry.data,
+                        max_bytes=ctx.settings.file_max_bytes,
+                        quota_bytes=ctx.settings.file_quota_bytes,
+                        project_id=project_id,
+                        source="files",
+                    )
+                except files.InvalidFileError:
+                    skipped += 1
+                    continue
+                created.append(stored)
+            if not created:
+                raise HTTPException(status_code=422, detail="No hay archivos válidos para importar")
+            record_event(
+                db,
+                "file.import_zip",
+                "success",
+                actor_user_id=user["id"],
+                target_type="file_archive",
+                target_id=None,
+                ip=client_ip(request),
+                details={
+                    "imported": len(created),
+                    "skipped": skipped,
+                    "expanded_bytes": archive.expanded_bytes,
+                },
+            )
+    except files.FileStorageError as exc:
+        raise _error(exc) from None
+
+    return {
+        "imported": len(created),
+        "skipped": skipped,
+        "expanded_bytes": archive.expanded_bytes,
+        "files": created,
+    }
 
 
 @router.get("/{file_id}")

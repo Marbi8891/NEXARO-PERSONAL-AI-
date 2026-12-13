@@ -272,6 +272,8 @@ export const api = {
   files: ({ projectId = null, kind = null } = {}) => request(`/api/files${fileQuery({ project_id: projectId, kind })}`),
   uploadFile: async (content, name, { projectId = null, source = "files" } = {}) =>
     (await raw(`/api/files${fileQuery({ name, project_id: projectId, source })}`, { method: "POST", body: content, type: content.type || "application/octet-stream" })).json(),
+  importZip: async (content, { projectId = null } = {}) =>
+    (await raw(`/api/files/import-zip${fileQuery({ project_id: projectId })}`, { method: "POST", body: content, type: "application/zip" })).json(),
   file: (fileId) => request(`/api/files/${id(fileId)}`),
   fileText: async (fileId) => (await raw(`/api/files/${id(fileId)}/content`)).text(),
   fileUrl: (fileId) => `/api/files/${id(fileId)}/content`,
