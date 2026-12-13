@@ -1,5 +1,29 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/control-center` (ADR-0052)
+
+### Añadido
+- **NEXARO Control Center** (`#/control`): una sola vista de administración con navegación interna.
+  - Secciones: Resumen, Alertas, Infraestructura, Rendimiento, Logs, IA y modelos, Agentes,
+    Backups, Sistema, Seguridad, Usuarios y Auditoría.
+  - Actualización automática configurable; escritorio y móvil.
+- **Monitorización:** muestreo periódico (`CONTROL_SAMPLE_SECONDS`) de CPU (cgroup), memoria,
+  disco, peticiones, latencia, 5xx y generaciones; series de 1 h a 7 días con umbrales.
+- **Alertas** INFO, WARNING y CRITICAL: deduplicadas, reconocibles, con histéresis, escalado e
+  historial. Umbrales editables y auditados.
+- **Logs:** búfer en memoria del backend y logs de contenedores, redactados, con filtros,
+  correlación por `request_id` y exportación auditada.
+- **Servicio `controller`** (perfil `control`): el único con acceso a Docker. Lista cerrada de
+  servicios, un cerrojo, timeouts, verificación del estado real, fallos parciales, diario propio y
+  página de recuperación local con token para arrancar la plataforma con el backend apagado.
+- **API** `/api/control/*` (solo administradores, límite por administrador). Migración 24.
+- Documentación: `docs/CONTROL_CENTER.md`.
+
+### Cambiado
+- `#/admin` y `#/security` redirigen al Control Center; el menú de usuario tiene una sola entrada.
+- `#/models` ya no duplica el estado de las rutas del gateway: enlaza al Control Center.
+- Los avisos de administración enlazan a las secciones del Control Center.
+
 ## [Sin publicar] — rama `feat/backup-agent-workspaces`
 
 ### Añadido

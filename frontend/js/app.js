@@ -3,9 +3,9 @@ import { defineRoutes, dropShell, navigate, startRouter } from "./router.js";
 import { rememberConversation, setMfa, setNotice, setUser } from "./state.js";
 import { accountSecurityView } from "./views/account-security.js";
 import { mfaSetupView, mfaVerifyView } from "./views/mfa.js";
-import { adminView } from "./views/admin.js";
 import { agentsView } from "./views/agents.js";
 import { chatView } from "./views/chat.js";
+import { controlView } from "./views/control.js";
 import { dashboardView } from "./views/dashboard.js";
 import { documentsView } from "./views/documents.js";
 import { experiencesView } from "./views/experiences.js";
@@ -24,8 +24,8 @@ import { datalabView } from "./views/datalab.js";
 import { projectView, projectsView } from "./views/projects.js";
 import { writingView } from "./views/writing.js";
 import { promptsView } from "./views/prompts.js";
-import { securityView } from "./views/security.js";
 import { registerView } from "./views/register.js";
+import { codeView } from "./views/code.js";
 
 export async function boot(root) {
   defineRoutes([
@@ -40,6 +40,7 @@ export async function boot(root) {
     { pattern: /^\/capabilities$/, nav: "capabilities", view: capabilitiesView },
     { pattern: /^\/models$/, nav: "models", view: modelsView },
     { pattern: /^\/experiences$/, nav: "experiences", view: experiencesView },
+    { pattern: /^\/code$/, nav: "code", view: codeView },
     { pattern: /^\/projects$/, nav: "projects", view: projectsView },
     { pattern: /^\/projects\/([^/]+)$/, nav: "projects", view: projectView },
     { pattern: /^\/writing(?:\/([^/]+))?$/, nav: "writing", view: writingView },
@@ -53,8 +54,10 @@ export async function boot(root) {
     { pattern: /^\/finance$/, nav: "finance", view: financeView },
     { pattern: /^\/developer$/, nav: "developer", view: developerView },
     { pattern: /^\/organizations$/, nav: "organizations", view: organizationsView },
-    { pattern: /^\/security$/, nav: "security", admin: true, view: securityView },
-    { pattern: /^\/admin$/, nav: "admin", admin: true, view: adminView },
+    // NEXARO Control Center (ADR-0052): toda la administración en una vista con secciones.
+    { pattern: /^\/control(?:\/([a-z]+))?$/, nav: "control", admin: true, view: controlView },
+    { pattern: /^\/admin$/, admin: true, redirect: "/control/usuarios" },
+    { pattern: /^\/security$/, admin: true, redirect: "/control/seguridad" },
     // Ajustes de la cuenta. /profile se mantiene: es el enlace «Perfil» del menú de usuario.
     { pattern: /^\/(?:settings|profile)$/, nav: "settings", view: profileView },
     { pattern: /^\/settings\/security$/, nav: "settings", view: accountSecurityView },
