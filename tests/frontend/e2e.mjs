@@ -1013,14 +1013,17 @@ await check("writing: crear, escribir, guardar, propuesta del asistente aplicada
   globalThis.fetch = async (path, opts) => { if (String(path).endsWith("/assist")) sent = JSON.parse(opts.body); return realFetch(path, opts); };
   try {
     [...document.querySelectorAll(".assist-action")].find((b) => b.textContent === "Mejorar redacción").click();
-    await until(() => $(".proposal-actions"), "propuesta");
+    await until(() => {
+      const proposal = $(".assist .proposal");
+      return proposal && !proposal.hidden && proposal.querySelector(".proposal-actions button");
+    }, "propuesta del asistente");
   } finally {
     globalThis.fetch = realFetch;
   }
   assert.deepEqual([sent.action, sent.text], ["improve", "Primer"], "solo viaja la selección");
   assert.equal($("#writing-text").value, "Primer borrador de la carta.", "la propuesta no cambia el texto sola");
   assert.ok(!$(".proposal b"), "la propuesta del modelo se muestra como texto");
-  const applyProposal = document.querySelector(".proposal > .proposal-actions > button.button.primary");
+  const applyProposal = document.querySelector(".assist .proposal .proposal-actions button.button.primary");
   assert.ok(applyProposal && applyProposal.textContent.trim() === "Aplicar", "botón Aplicar visible en la propuesta");
   applyProposal.click();
   assert.equal($("#writing-text").value, "Hola <b>mundo</b> desde el modelo falso borrador de la carta.");
