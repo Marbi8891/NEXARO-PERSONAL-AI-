@@ -1,5 +1,23 @@
 # Changelog
 
+## [Sin publicar] — rama `feature/tailscale-private-network` (ADR-0053)
+
+### Añadido
+- **NEXARO Private Network** en el Control Center (`#/control/red`), en solo lectura.
+  - Pestañas: estado de Tailscale y de Serve, dispositivos, servicios, diagnóstico, seguridad y
+    plan de activación con el puerto real.
+  - Alertas: Funnel activo, Serve mal dirigido, Ollama expuesto, URL privada caída, equipos no
+    reconocidos y agente sin actualizar.
+- `remote_access.ps1`:
+  - acciones `snapshot`, `install-task` y `uninstall-task`, con un agente de lectura cada minuto;
+  - diario `operations.jsonl`.
+
+### Corregido
+- `remote_access.ps1` publicaba siempre `127.0.0.1:8001`. En el ThinkPad, ese puerto es otro
+  servicio; ahora el puerto se detecta y `enable` comprueba antes que es el de NEXARO.
+- Funnel se detecta en el JSON de `tailscale serve status`, no buscando texto.
+- `REMOTE_ACCESS.md` usaba rutas antiguas (`C:\Users\pc\NEXARO-PERSONAL-AI-`).
+
 ## [Sin publicar] — rama `feat/control-center` (ADR-0052)
 
 ### Añadido
