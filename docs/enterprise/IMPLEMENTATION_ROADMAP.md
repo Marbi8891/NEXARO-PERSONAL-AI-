@@ -17,18 +17,30 @@ flowchart LR
     P0 --> M2[M2 Registry]
     M2 --> M4[M4 Task Engine]
     M4 --> M6[M6 Tools + MCP]
-    M6 --> M3[M3 Orchestrator]
-    M3 --> M5[M5 Autonomy]
-    M5 --> M7[M7 Supervisor]
+    M6 --> F1[F1 Fábrica: AUDIT]
+    F1 --> M3[M3 Orchestrator]
+    M3 --> F2[F2 Fábrica: AUDIT + IA]
+    F2 --> M5[M5 Autonomy]
+    M5 --> F3[F3 Fábrica: EVOLVE]
+    F3 --> M7[M7 Supervisor]
     M7 --> M8[M8 Command Center]
     M8 --> M9[M9 Hardening]
     M9 --> M10[M10 Rendimiento]
     M10 --> M11[M11 RC]
 ```
 
-**Previo a M2:** hecho. ADR-EAP-001 aceptada (SQLite preparado para PostgreSQL) y grupo A de
-[PR_TRIAGE.md](PR_TRIAGE.md) integrado en `main` con la PR #177. `main` llega hasta la migración 0030,
-así que M2 empieza en la **0031**, o en la siguiente libre al fusionar (ADR-EAP-003).
+**Previo a M2:** hecho.
+
+- ADR-EAP-001 aceptada (SQLite preparado para PostgreSQL).
+- Grupo A de [PR_TRIAGE.md](PR_TRIAGE.md) integrado en `main` con la PR #177.
+- La cadena PLD (#143 → #144) llegó después con la **0031**.
+
+Por eso M2 toma la **0032** y M4 la **0033**, salvo que se fusione antes otra PR con migración
+(ADR-EAP-003).
+
+**Fábrica (F1–F5):** las fases de producto de
+[SOFTWARE_FACTORY.md](SOFTWARE_FACTORY.md) (ADR-EAP-004) se intercalan en la ruta crítica. Cada una
+es la primera consumidora real del hito anterior.
 
 ## Validación común a todas las fases
 
@@ -163,6 +175,7 @@ ejecuciones bloqueadas, restauración incluyendo workspaces).
 | Recurso | Reservado para | Notas |
 |---|---|---|
 | Migraciones 0026–0030 | Ocupadas en `main` (#175, #170, #163 ×2, #176) | PR_TRIAGE.md §5 |
-| Migración 0031 | Enterprise M2 | Si no se fusiona antes otra con migración |
-| Siguientes migraciones | M2, M4, M5, M6 en ese orden | Número definitivo al fusionar |
+| Migración 0031 | `api_key_integration` (PLD, #144) | Fusionada el 2026-12-13 |
+| Migraciones 0032 y 0033 | Enterprise M2 y M4 | Si no se fusiona antes otra con migración |
+| Siguientes migraciones | M6, F1, M5 en ese orden | Número definitivo al fusionar |
 | ADR | Serie `ADR-EAP-NNN` | No consume la serie numérica general |

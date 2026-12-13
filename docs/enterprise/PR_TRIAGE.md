@@ -135,7 +135,37 @@ Por línea de producto, con lo que cada una aporta a la plataforma de agentes:
 | Gobierno y docs | #115, #113, #65, #58, #28 | Varias sin conflicto | Baja | Revisar y cerrar lo obsoleto (#58 ya lo está por fechas) |
 | Fuera de alcance | #67 `c1-academy` | Sin conflicto | Ninguna | **VERIFY**: preparación de un examen C1 dentro de NEXARO Personal AI; probablemente pertenece a otro repositorio |
 
-## 7. Limitaciones
+## 7. Ejecución posterior (2026-12-13, noche)
+
+Aprobado por el propietario, ejecutado desde la sesión de la Fábrica (ADR-EAP-004).
+
+**Cerradas sin fusionar, con comentario y sin borrar ramas:**
+
+- #93: coincide con el grupo C.
+- #83, #89, #154 y #155 (Patch Engine y plantillas de la Fábrica).
+
+**Discrepancia con el §6:** el §6 recomendaba conservar #154. Se cerró porque su trabajo se portará a
+las fases F3 y F5 de `SOFTWARE_FACTORY.md` sobre el motor de M4, y no como un motor aparte. Las cuatro
+PR se pueden reabrir y sus ramas siguen intactas. #152 y la cadena #80 → #92 siguen abiertas: #91 y
+#92 apuntan a la rama de #89, ya cerrada.
+
+**Fusionadas en `main`:**
+
+| PR | Migración | Notas |
+|---|---|---|
+| #181 | — | Carrera `-wal`/`-shm` en `/api/control/overview`, que hacía fallar el E2E de forma intermitente |
+| #143 | — | `main` integrado en su rama. Conflicto de agentes integrados resuelto conservando `writer` y `milo` |
+| #144 | **0031** `api_key_integration` | Antes era la 0026. `authenticate_api_key` conserva los scopes efectivos por rol (#172) y la atribución a la integración (ADR-0055). Control Center: pestañas Calidad, Conocimiento e Integraciones |
+
+**Siguen abiertas:** #145 y #146, todavía sobre la rama de #144. Hay que cambiar su base a `main`
+antes de integrarlas.
+
+**Numeración resultante:** Enterprise M2 → **0032**, M4 → **0033**.
+
+`docs/enterprise/MIGRATION_TRIAGE.md` (PR #179) se elimina: este documento es la única fuente del
+triaje.
+
+## 8. Limitaciones
 
 - El estado abierto/cerrado se tomó de la API pública sin autenticar; el contenido, de las refs de git.
 - El ensayo no incluye las PR del grupo D ni las de Dependabot.

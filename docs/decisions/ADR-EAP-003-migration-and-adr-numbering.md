@@ -1,6 +1,6 @@
 # ADR-EAP-003: Numeración de migraciones y ADR entre ramas
 
-- **Estado:** Propuesta
+- **Estado:** Aceptada el 2026-12-13. Triaje y orden de fusión: [PR_TRIAGE.md](../enterprise/PR_TRIAGE.md)
 - **Fecha:** 2026-12-13
 - **Relacionado:** ADR-0005, `docs/enterprise/TECHNICAL_AUDIT.md` §5.1–5.2
 
