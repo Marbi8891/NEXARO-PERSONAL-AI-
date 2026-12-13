@@ -52,6 +52,11 @@ services:
       AGENT_EXECUTOR_SOCKET: "/run/nexaro-executor/executor.sock"
       AGENT_EXECUTION_TIMEOUT_SECONDS: "${AGENT_EXECUTION_TIMEOUT_SECONDS:-60}"
       AGENT_EXECUTION_MAX_OUTPUT_BYTES: "${AGENT_EXECUTION_MAX_OUTPUT_BYTES:-65536}"
+      # NEXARO Control Center (ADR-0052). Vacío: sin control del ciclo de vida. Con el perfil
+      # `control`, pon CONTROLLER_SOCKET=/run/nexaro-controller/controller.sock en .env.
+      CONTROLLER_SOCKET: "${CONTROLLER_SOCKET:-}"
+      CONTROL_SAMPLE_SECONDS: "${CONTROL_SAMPLE_SECONDS:-60}"
+      CONTROL_RETENTION_DAYS: "${CONTROL_RETENTION_DAYS:-7}"
       AI_MAX_INPUT_CHARS: "${AI_MAX_INPUT_CHARS:-32000}"
       AI_MAX_OUTPUT_TOKENS: "${AI_MAX_OUTPUT_TOKENS:-2048}"
       OBSIDIAN_REQUESTS_PER_MINUTE: "${OBSIDIAN_REQUESTS_PER_MINUTE:-60}"
@@ -87,6 +92,7 @@ services:
       - nexaro_data:/data
       - nexaro_workspaces:/workspaces
       - nexaro_executor:/run/nexaro-executor
+      - nexaro_controller:/run/nexaro-controller
       # El frontend se sirve desde la imagen construida (Dockerfile: COPY frontend ./frontend).
       # Obsidian Vault: bind mount explicitly configured by the user, read-only.
       - ${OBSIDIAN_VAULT_HOST_PATH:-./obsidian-vault}:/knowledge/obsidian:ro
@@ -161,6 +167,63 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Supervisor del NEXARO Control Center (ADR-0052). Solo con el perfil `control`.
+  # - Acceso a Docker: es el ÚNICO contenedor con el socket de Docker, y solo para los servicios de
+  #   CONTROLLER_SERVICES (lista cerrada; nunca se para a sí mismo).
+  # - Volúmenes: ni el de datos, ni la configuración, ni los workspaces. Las copias se montan en
+  #   solo lectura.
+  # - Supervivencia: sigue vivo si se para el backend, así que la página de recuperación
+  #   (127.0.0.1:8003, con token) permite volver a arrancar NEXARO.
+  controller:
+    profiles: ["control"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: nexaro-controller
+    restart: unless-stopped
+    # root para usar el socket de Docker (root:root 660), sin capacidades; grupo 10001 para que el
+    # socket propio sea accesible por el backend.
+    user: "0:10001"
+    command: ["python", "-m", "products.control_center.controller"]
+    environment:
+      CONTROLLER_SOCKET: "/run/nexaro-controller/controller.sock"
+      CONTROLLER_PEER_UID: "10001"
+      CONTROLLER_SERVICES: "${CONTROLLER_SERVICES:-ollama,nexaro-executor,nexaro-backend}"
+      CONTROLLER_SELF: "nexaro-controller"
+      CONTROLLER_STATE_DIR: "/state"
+      CONTROLLER_PORT: "8003"
+      CONTROLLER_ALLOWED_ORIGINS: "http://127.0.0.1:${CONTROLLER_PORT:-8003},http://localhost:${CONTROLLER_PORT:-8003}"
+      CONTROLLER_BACKUPS_DIR: "/backups"
+      CONTROLLER_ACTION_TIMEOUT: "${CONTROLLER_ACTION_TIMEOUT:-180}"
+    ports:
+      - "127.0.0.1:${CONTROLLER_PORT:-8003}:8003"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - nexaro_controller:/run/nexaro-controller
+      - nexaro_controller_state:/state
+      - ${NEXARO_BACKUP_ROOT:-~/NEXARO-Backups}:/backups:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 64
+    mem_limit: 128m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8003/status.json', timeout=3).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   ollama:
     profiles: ["ollama"]
     # ASSUMPTION: misma imagen que ~/Docker/ollama-local. Fija una versión o digest tras la
@@ -200,6 +263,8 @@ volumes:
   nexaro_data:
   nexaro_workspaces:
   nexaro_executor:
+  nexaro_controller:
+  nexaro_controller_state:
   ollama_models:
 
 networks:

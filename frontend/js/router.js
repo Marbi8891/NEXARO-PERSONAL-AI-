@@ -54,6 +54,8 @@ export async function render() {
   if (user && route?.guest) return navigate("/chat");
   if (user && !route) return navigate("/chat");
   if (route?.admin && user.role !== "admin") return navigate("/chat");
+  // Rutas antiguas que ahora viven en otra (p. ej. #/admin y #/security en el Control Center).
+  if (route?.redirect) return navigate(route.redirect);
 
   leave();
   if (route.guest) {

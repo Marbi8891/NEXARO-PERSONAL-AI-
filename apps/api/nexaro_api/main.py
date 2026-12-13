@@ -1,3 +1,5 @@
+import asyncio
+import contextlib
 import logging
 import mimetypes
 from collections.abc import AsyncIterator, Awaitable, Callable
@@ -12,6 +14,8 @@ from ai_gateway.providers.base import ChatProvider
 from ai_gateway.router import ROUTER_TASKS, Weights
 from nexaro_api.bootstrap import migrate
 from nexaro_api.context import AppContext
+from nexaro_api.control import logbuffer
+from nexaro_api.control.monitor import Monitor
 from nexaro_api.gateway import build_gateway
 from nexaro_api.limits import BodyLimitMiddleware
 from nexaro_api.request_context import RequestContextMiddleware
@@ -26,6 +30,7 @@ from nexaro_api.routers import (
     capabilities,
     career,
     chat,
+    control,
     dashboard,
     datalab,
     documents,
@@ -145,11 +150,16 @@ def create_app(
             router_quality=load_quality(settings.router_quality_file),
         ),
         metrics=RequestMetrics(),
+        control_limiter=RateLimiter(
+            settings.control_requests_per_minute, 60, settings.login_max_tracked_keys
+        ),
     )
+    control_monitor = Monitor(ctx)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         configure_logging(settings.log_level, settings.log_format)
+        logbuffer.install(settings.control_log_buffer)  # tras configure_logging (lo reinicia)
         database.ensure_parent()
         try:
             migrate(database)
@@ -157,7 +167,16 @@ def create_app(
             # No se arranca con un esquema a medias ni se silencia el fallo.
             logger.exception("Fallo en la migración; se aborta el arranque")
             raise
+        monitor_task = None
+        if settings.control_sample_seconds > 0:
+            monitor_task = asyncio.create_task(
+                control_monitor.run(settings.control_sample_seconds), name="control-monitor"
+            )
         yield
+        if monitor_task is not None:
+            monitor_task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await monitor_task
         close = getattr(provider, "aclose", None)
         if close is not None:  # cierra el cliente HTTP único hacia Ollama
             await close()
@@ -177,6 +196,7 @@ def create_app(
         openapi_url="/openapi.json" if docs_enabled else None,
     )
     app.state.ctx = ctx
+    app.state.control_monitor = control_monitor
 
     # Definido antes que `security_headers`: queda por dentro, así su 403 también lleva cabeceras.
     @app.middleware("http")
@@ -246,6 +266,7 @@ def create_app(
         chat,
         agents,
         agent_workspaces,
+        control,
         agent_approvals,
         agent_executions,
         dashboard,

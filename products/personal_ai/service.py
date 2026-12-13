@@ -6,7 +6,7 @@ import re
 import sqlite3
 import time
 import uuid
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -218,6 +218,9 @@ class PersonalAIService:
             quality=router_quality,
         )
         self._last_models: OrderedDict[str, str] = OrderedDict()
+        # Últimas decisiones del router para el Control Center: solo metadatos (Decision.to_dict
+        # ya excluye el texto del mensaje); sin conversación ni usuario.
+        self._recent_routing: deque[dict[str, Any]] = deque(maxlen=50)
 
     @property
     def model(self) -> str:
@@ -423,6 +426,9 @@ class PersonalAIService:
         elapsed = round((time.perf_counter() - started) * 1000, 1)
         view = decision.to_dict(self._model)
         view["select_ms"] = elapsed
+        self._recent_routing.appendleft(
+            {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **view}
+        )
         # Solo metadatos: nunca el texto del mensaje.
         logger.info(
             "router task=%s confidence=%s ambiguous=%s secondary=%s model=%s reason=%s"
@@ -441,6 +447,10 @@ class PersonalAIService:
         )
         fallbacks = list(decision.fallbacks) if decision.model is not None else None
         return decision.model, fallbacks, view
+
+    def recent_routing(self) -> list[dict[str, Any]]:
+        """Últimas decisiones del router (las más recientes primero), sin texto ni usuario."""
+        return list(self._recent_routing)
 
     async def router_status(self) -> dict[str, Any]:
         """Inventario del router para la interfaz: modelos instalados con lo declarado y lo

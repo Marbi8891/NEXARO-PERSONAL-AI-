@@ -409,6 +409,12 @@ def test_12e_no_route_exposes_agents_tasks_or_embeddings_without_a_scoped_test(a
         ("POST", "/api/admin/users/{user_id}/approve"),
         ("POST", "/api/admin/users/{user_id}/reject"),
         ("PATCH", "/api/admin/users/{user_id}/active"),
+        # Control Center (ADR-0052): recursos de la plataforma, no de un usuario; solo
+        # administradores (tests/integration/test_control_center.py, 401/403 en todas).
+        ("GET", "/api/control/services/{name}/events"),
+        ("PUT", "/api/control/thresholds/{key}"),
+        ("POST", "/api/control/alerts/{alert_id}/acknowledge"),
+        ("POST", "/api/control/backups/{name}/verify"),
         ("GET", "/api/obsidian/note/{note_path:path}"),
         # Integración v1.0 (PRs #8-#11). Aislamiento probado en tests/security/
         # test_v1_route_isolation.py y en test_custom_agents, test_org_agents, test_prompt_library
@@ -528,7 +534,7 @@ def test_legacy_orphans_survive_the_migration_untouched_and_invisible(
             "INSERT INTO messages (conversation_id, role, content) VALUES ('huerfana', 'user', ?)",
             ("dato antiguo",),
         )
-    assert run_migrations(database, migrations) == list(range(8, 24))
+    assert run_migrations(database, migrations) == list(range(8, 25))
     with database.connect() as db:
         assert db.execute("SELECT user_id FROM conversations").fetchall()[0]["user_id"] is None
         assert db.execute("SELECT COUNT(*) AS n FROM messages").fetchone()["n"] == 1
@@ -724,6 +730,7 @@ def test_migration_numbering_keeps_message_agent_as_7_and_ownership_as_13() -> N
     assert names[21] == "career"
     assert names[22] == "career_verification"
     assert names[23] == "agent_approvals"
+    assert names[24] == "control_center"
     assert [m.version for m in migrations] == list(range(1, len(migrations) + 1))
     for engine in ("sqlite", "postgresql"):
         folder = ROOT / "packages/nexaro_core/database/migrations" / engine
@@ -746,7 +753,7 @@ def test_main_database_with_migration_7_upgrades_to_13_keeping_agents(tmp_path: 
             "INSERT INTO messages (conversation_id, role, content, agent)"
             " VALUES ('c1', 'assistant', 'hola', 'tutor')"
         )
-    assert run_migrations(database, migrations) == list(range(8, 24))
+    assert run_migrations(database, migrations) == list(range(8, 25))
     assert run_migrations(database, migrations) == []
     with database.connect() as db:
         row = db.execute(
@@ -756,7 +763,7 @@ def test_main_database_with_migration_7_upgrades_to_13_keeping_agents(tmp_path: 
             r["name"] for r in db.execute("SELECT name FROM schema_migrations ORDER BY version")
         ]
     assert (row["content"], row["agent"]) == ("hola", "tutor")
-    assert names[6] == "message_agent" and names[-1] == "agent_approvals"
+    assert names[6] == "message_agent" and names[-1] == "control_center"
 
 
 def test_database_from_the_old_security_branch_is_rejected_not_reinterpreted(

@@ -16,7 +16,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 COMPOSE = (ROOT / "compose.yaml").read_text(encoding="utf-8")
 BACKEND = COMPOSE.split("\n  backend:\n", 1)[1].split("\n  executor:\n", 1)[0]
-EXECUTOR = COMPOSE.split("\n  executor:\n", 1)[1].split("\n  ollama:\n", 1)[0]
+EXECUTOR = COMPOSE.split("\n  executor:\n", 1)[1].split("\n  controller:\n", 1)[0]
+CONTROLLER = COMPOSE.split("\n  controller:\n", 1)[1].split("\n  ollama:\n", 1)[0]
 OLLAMA = COMPOSE.split("\n  ollama:\n", 1)[1].split("\nvolumes:\n", 1)[0]
 STACK = ROOT / "scripts" / "stack.sh"
 MAKEFILE = (ROOT / "Makefile").read_text(encoding="utf-8")
@@ -72,12 +73,37 @@ def test_executor_is_opt_in_isolated_and_never_sees_the_data_volume() -> None:
     assert "chmod 0710 /workspaces" in DOCKERFILE
 
 
+def test_controller_is_opt_in_and_the_only_service_with_docker_access() -> None:
+    # Control Center (ADR-0052): el socket de Docker solo lo ve el controller, nunca el backend.
+    assert 'profiles: ["control"]' in CONTROLLER
+    assert "- /var/run/docker.sock:/var/run/docker.sock" in CONTROLLER
+    assert COMPOSE.count("/var/run/docker.sock:/var/run/docker.sock") == 1
+    assert "docker.sock" not in BACKEND and "docker.sock" not in EXECUTOR
+    assert len(re.findall(r"docker\.sock", COMPOSE)) == 2  # el montaje, origen y destino
+    # Sin datos, sin configuración y sin workspaces; las copias, en solo lectura.
+    assert "nexaro_data" not in CONTROLLER and "/workspaces" not in CONTROLLER
+    assert ":/backups:ro" in CONTROLLER
+    assert 'user: "0:10001"' in CONTROLLER
+    for required in ("read_only: true", "- ALL", "no-new-privileges:true", "pids_limit:"):
+        assert required in CONTROLLER, required
+    assert "mem_limit:" in CONTROLLER and "healthcheck:" in CONTROLLER
+    # La página de recuperación solo escucha en localhost.
+    assert '- "127.0.0.1:${CONTROLLER_PORT:-8003}:8003"' in CONTROLLER
+    # Nunca se gestiona a sí mismo y el backend lo usa solo si se configura.
+    assert 'CONTROLLER_SELF: "nexaro-controller"' in CONTROLLER
+    assert 'CONTROLLER_SOCKET: "${CONTROLLER_SOCKET:-}"' in BACKEND
+    assert "- nexaro_controller:/run/nexaro-controller" in BACKEND
+    assert "chown 0:10001 /run/nexaro-controller /state" in DOCKERFILE
+    assert "chmod 0700 /state" in DOCKERFILE
+
+
 def test_ollama_has_a_real_healthcheck_and_persistent_models() -> None:
     assert 'test: ["CMD", "ollama", "list"]' in OLLAMA  # consulta la API del servidor
     assert "start_period:" in OLLAMA
     assert "- ollama_models:/root/.ollama" in OLLAMA
     assert re.search(
-        r"^volumes:\n  nexaro_data:\n  nexaro_workspaces:\n  nexaro_executor:\n  ollama_models:$",
+        r"^volumes:\n  nexaro_data:\n  nexaro_workspaces:\n  nexaro_executor:\n"
+        r"  nexaro_controller:\n  nexaro_controller_state:\n  ollama_models:$",
         COMPOSE,
         re.MULTILINE,
     )
