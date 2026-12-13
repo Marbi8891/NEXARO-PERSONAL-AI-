@@ -32,6 +32,9 @@ def build_gateway(settings: Settings, database: Database) -> Gateway:
                 settings.aws_region, timeout_seconds=settings.ai_timeout_seconds
             )
             routes.append(Route(name, settings.bedrock_model_id))
+            # Settings exige ambos precios cuando Bedrock está en AI_PROVIDER_ORDER.
+            assert settings.bedrock_price_input_per_1k is not None
+            assert settings.bedrock_price_output_per_1k is not None
             prices[(name, settings.bedrock_model_id)] = ModelPrice(
                 settings.bedrock_price_input_per_1k,
                 settings.bedrock_price_output_per_1k,
