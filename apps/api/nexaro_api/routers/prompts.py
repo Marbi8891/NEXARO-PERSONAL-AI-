@@ -145,6 +145,14 @@ def install(
     return {**prompt, "installed_now": created}
 
 
+@router.get("/packs")
+def list_organization_packs(
+    organization_id: str, access: CanRead, ctx: Ctx
+) -> dict[str, Any]:
+    with ctx.database.connect() as db:
+        return {"items": pack_svc.list_packs(db, organization_id)}
+
+
 @router.get("/{prompt_id}")
 def get_one(organization_id: str, prompt_id: str, access: CanRead, ctx: Ctx) -> dict[str, Any]:
     with ctx.database.connect() as db:
@@ -266,14 +274,6 @@ def _audit_pack(
 @catalogue_router.get("/packs")
 def list_official_packs(user: CurrentUser) -> dict[str, Any]:
     return {"items": pack_svc.official_packs()}
-
-
-@router.get("/packs")
-def list_organization_packs(
-    organization_id: str, access: CanRead, ctx: Ctx
-) -> dict[str, Any]:
-    with ctx.database.connect() as db:
-        return {"items": pack_svc.list_packs(db, organization_id)}
 
 
 @router.post("/packs", status_code=201)
