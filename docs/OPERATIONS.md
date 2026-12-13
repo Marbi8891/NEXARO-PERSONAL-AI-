@@ -84,29 +84,43 @@ Las migraciones son aditivas y se aplican al arranque en una transacción. No ex
 atrás exige restaurar la copia previa. Una base de un esquema más nuevo (u otra rama) hace que el
 backend no arranque, sin modificarla.
 
-## 6 bis. Monitorización
+## 6 bis. Monitorización y Control Center
 
-**Administración → Operaciones** (`GET /api/admin/status`, solo administradores): estado del backend,
-Ollama y el modelo, integridad y versión de la base, agentes, CPU/memoria del contenedor, disco del
-volumen, peticiones y latencia p50/p95, generaciones en curso frente al límite
-(`CHAT_MAX_CONCURRENT`; por encima, el modelo responde «ocupado»), modelos que Ollama tiene cargados
-en memoria ahora (`/api/ps`: tamaño, si usa GPU y cuándo se descarga), generación de las últimas
-24 h, últimos errores 5xx (con su `request_id`) y estado de la última copia (escrito por
-`backup_nexaro.ps1`).
+Toda la administración está en el **Control Center** (`#/control`, solo administradores): estado de
+los servicios, recursos, rendimiento con histórico y umbrales, alertas, logs con correlación por
+`request_id`, IA y modelos, agentes, copias, seguridad, usuarios, auditoría y control del ciclo de
+vida. Guía completa: [CONTROL_CENTER.md](CONTROL_CENTER.md).
+
+El antiguo panel de operaciones (`GET /api/admin/status`) sigue existiendo y se muestra en
+Control Center → Infraestructura: backend, Ollama y el modelo, integridad y versión de la base,
+agentes, CPU/memoria del contenedor, disco del volumen, peticiones y latencia p50/p95, generaciones
+en curso frente al límite (`CHAT_MAX_CONCURRENT`), modelos cargados en Ollama (`/api/ps`),
+generación de las últimas 24 h, últimos errores 5xx y estado de la última copia.
 
 En Docker Desktop para Windows, la CPU y la memoria que se ven son las de la máquina virtual de
 Docker (WSL2), no las de Windows: sirven para comparar en el tiempo, no como cifra del equipo.
 
 Logs: una línea JSON por evento en la salida del contenedor, con `request_id` (también en la cabecera
 `X-Request-ID` de cada respuesta), sin cuerpos, consultas ni secretos. Rotación por Docker
-(`json-file`, 10 MiB × 5). Para investigar un error del panel:
+(`json-file`, 10 MiB × 5). El Control Center guarda además los últimos `CONTROL_LOG_BUFFER`
+registros en memoria para buscarlos y exportarlos. Para investigar un error con Docker:
 
 ```powershell
 docker logs nexaro-backend 2>&1 | Select-String <request_id>
 ```
 
-Las métricas de peticiones están en memoria (se reinician con el contenedor); el histórico de uso del
-modelo está en la base (`/api/admin/usage`).
+Las métricas de peticiones están en memoria (se reinician con el contenedor); las series del
+Control Center están en la base (`metric_samples`, `CONTROL_RETENTION_DAYS` días) y el histórico de
+uso del modelo también (`/api/admin/usage`).
+
+## 6 ter. Apagar, arrancar y recuperar
+
+Con el perfil `control` (servicio `controller`, el único con acceso a Docker), Control Center →
+Sistema arranca, para, reinicia y recupera servicios, y apaga o arranca toda la plataforma con
+verificación real del estado. Con el backend apagado, se vuelve a arrancar desde la página de
+recuperación `http://127.0.0.1:8003` con el token de `docker exec nexaro-controller cat /state/token`.
+Procedimiento completo, resultados posibles y riesgos: [CONTROL_CENTER.md](CONTROL_CENTER.md),
+secciones 6 y 7.
 
 ## 7. Comprobación de contenedores
 
@@ -135,7 +149,8 @@ El nombre de servicio puede variar según el Compose usado; el archivo del proye
 - Mantén el acceso local mientras no hayas configurado un despliegue remoto seguro; para el acceso remoto usa solo Tailscale Serve ([REMOTE_ACCESS.md](../REMOTE_ACCESS.md)).
 - En producción, HTTPS y cookies Secure son obligatorios por configuración.
 - No abras el puerto de Ollama a Internet.
-- No publiques el panel de administración sin revisar autenticación y controles.
+- No publiques el Control Center sin revisar autenticación y controles. La página de recuperación
+  del controller (puerto 8003) solo escucha en `127.0.0.1`: no la publiques.
 - Actualiza dependencias y fija imágenes.
 - Revisa logs y auditoría; evita copiar datos sensibles.
 - Usa copias de seguridad verificadas.

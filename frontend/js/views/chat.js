@@ -545,9 +545,11 @@ export async function chatView({ container, params, shell }) {
     node.append(h("div", { class: "message-actions" }, button));
   }
 
-  // Valoración de una respuesta (ADR-0052): útil / no útil y, si no lo fue, un motivo de una lista
+  // Valoración de una respuesta (ADR-0057): útil / no útil y, si no lo fue, un motivo de una lista
   // cerrada (sin texto libre). Pulsar otra vez la misma valoración la quita. Los botones usan
   // aria-pressed para que el estado se anuncie; los motivos son botones normales, sin menús.
+  // Clase propia `message-rate`, no `message-copy`: los selectores del botón de copiar no deben
+  // encontrarlos (fallo detectado en el test de Chromium, PR #168).
   const REASONS = [
     ["incorrect", "Incorrecta"],
     ["incomplete", "Incompleta"],
@@ -558,7 +560,7 @@ export async function chatView({ container, params, shell }) {
   ];
   function addFeedback(node, messageId, initial) {
     let current = initial; // { rating, reason } | null
-    const make = (rating, name, label) => h("button", { class: "message-copy message-rate", type: "button", "aria-label": label, title: label, "aria-pressed": "false", "data-rating": rating }, icon(name, { size: 15 }));
+    const make = (rating, name, label) => h("button", { class: "message-rate", type: "button", "aria-label": label, title: label, "aria-pressed": "false", "data-rating": rating }, icon(name, { size: 15 }));
     const up = make("up", "thumbUp", "Respuesta útil");
     const down = make("down", "thumbDown", "Respuesta no útil");
     const reasons = h("div", { class: "message-reasons", role: "group", "aria-label": "¿Qué falló?", hidden: true },
@@ -569,19 +571,26 @@ export async function chatView({ container, params, shell }) {
       reasons.hidden = current?.rating !== "down";
       for (const b of reasons.children) b.setAttribute("aria-pressed", String(current?.reason === b.dataset.reason));
     }
-    async function save(rating, reason = null) {
-      const previous = current;
+    // Los envíos van en cola: dos peticiones simultáneas podrían llegar al servidor en otro orden
+    // y la última pulsación se perdería. `saved` es lo que el servidor ha confirmado.
+    let saved = initial;
+    let queue = Promise.resolve();
+    function save(rating, reason = null) {
       const clearing = reason === null && current?.rating === rating;
-      current = clearing ? null : { rating, reason };
+      const next = clearing ? null : { rating, reason };
+      current = next;
       render();
-      try {
-        if (clearing) await api.clearMessageRating(messageId);
-        else await api.rateMessage(messageId, rating, reason);
-      } catch (error) {
-        current = previous;
-        render();
-        toast(error.message || "No se pudo guardar la valoración.", { error: true });
-      }
+      queue = queue.then(async () => {
+        try {
+          if (next) await api.rateMessage(messageId, next.rating, next.reason);
+          else await api.clearMessageRating(messageId);
+          saved = next;
+        } catch (error) {
+          current = saved;
+          render();
+          toast(error.message || "No se pudo guardar la valoración.", { error: true });
+        }
+      });
     }
     up.addEventListener("click", () => save("up"));
     down.addEventListener("click", () => save("down"));
@@ -749,7 +758,7 @@ export async function chatView({ container, params, shell }) {
     let sources = null;
     let routing = null; // NEXARO Router: qué modelo eligió (se muestra al terminar)
     let served = null; // modelo que respondió y respaldos usados (fragmento final)
-    let answerId = null; // id de la respuesta guardada: permite valorarla (ADR-0052)
+    let answerId = null; // id de la respuesta guardada: permite valorarla (ADR-0057)
     const documentOrganizationId = !documentsBar.hidden && !useDocuments.disabled && useDocuments.checked ? documentsOrg.value : null;
     controller = new AbortController();
     try {

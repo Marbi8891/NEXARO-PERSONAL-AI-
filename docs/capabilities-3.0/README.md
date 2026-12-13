@@ -98,8 +98,8 @@ Clasificación: **1** implementado y probado · **2** parcial · **3** diseñado
 | Clasificación de tarea y enrutado por turno | 1 | NEXARO Router, ADR-0049, `router_rules.json` |
 | Registro y comparación técnica de modelos | 1 | APEX A3, `/api/admin/models/registry` |
 | Evaluación offline de calidad de código | 1 | `scripts/eval`, `AI_EVALUATION.md` (Docker) |
-| **Valoración de respuestas y calidad por modelo** | **1 (nuevo, fase 1)** | ADR-0052 |
-| Aprender de valoraciones verificadas | 3 | decidido como proceso humano con umbral (ADR-0052); automático: no |
+| **Valoración de respuestas y calidad por modelo** | **1 (nuevo, fase 1)** | ADR-0057 |
+| Aprender de valoraciones verificadas | 3 | decidido como proceso humano con umbral (ADR-0057); automático: no |
 
 ### F. Connect
 
@@ -141,7 +141,7 @@ en código existente.
 
 **Lo que no se hace** (y por qué): base de datos vectorial externa (sin justificación con este
 volumen), segundo router (el Router actual ya clasifica y mide), microservicios (el ejecutor ya está
-separado por seguridad, no por moda), ajuste automático del router con valoraciones (ADR-0052).
+separado por seguridad, no por moda), ajuste automático del router con valoraciones (ADR-0057).
 
 ## 4. Roadmap priorizado
 
@@ -177,7 +177,7 @@ un router HTTP (`apps/api/nexaro_api/routers/feedback.py`) siguiendo el patrón 
 
 ## 6. Cambios de base de datos y API
 
-**Migración 24 `message_feedback`** (SQLite y PostgreSQL): ver ADR-0052. Solo añade una columna
+**Migración 26 `message_feedback`** (SQLite y PostgreSQL): ver ADR-0057. Solo añade una columna
 nula y una tabla; no reescribe datos. `tests/integration/test_upgrade_paths.py` actualiza desde
 todas las versiones anteriores sin pérdida.
 
@@ -193,13 +193,13 @@ todas las versiones anteriores sin pérdida.
 
 | Archivo | Cambio |
 |---|---|
-| `packages/nexaro_core/database/migrations/{sqlite,postgresql}/0024_message_feedback.sql` | columna + tabla + triggers |
-| `packages/nexaro_core/database/migrations.py` | registra la 24 |
+| `packages/nexaro_core/database/migrations/{sqlite,postgresql}/0026_message_feedback.sql` | columna + tabla + triggers |
+| `packages/nexaro_core/database/migrations.py` | registra la 26 |
 | `products/personal_ai/feedback.py` | valorar, quitar, informe (2 consultas, sin N+1) |
 | `products/personal_ai/service.py` | guarda el modelo servido; guarda antes de `done` y devuelve `message_id`; conversación con `model` y `feedback` en una consulta |
 | `apps/api/nexaro_api/routers/feedback.py`, `schemas.py`, `main.py` | API |
 | `frontend/js/views/chat.js`, `api.js`, `components/icons.js`, `css/studio.css` | botones de valoración y motivos |
-| `frontend/js/views/models.js` | tarjeta «Calidad percibida» (admin) |
+| `frontend/js/views/control.js` | pestaña «Calidad» en Control Center → IA y modelos (admin) |
 | `tests/…` | ver §8 |
 | `docs/decisions/0052-response-feedback.md`, `API.md`, `CHANGELOG.md`, este documento | documentación |
 
@@ -214,7 +214,7 @@ todas las versiones anteriores sin pérdida.
 | Unitarias nuevas | `tests/unit/test_message_feedback_store.py` (11) |
 | Integración / API nuevas | `tests/integration/test_message_feedback.py` (14) |
 | Seguridad / autorización nuevas | `tests/security/test_feedback_isolation.py` (2) + inventario de rutas |
-| Migración | `test_upgrade_paths.py` (todas las versiones → 24), `test_conversation_isolation.py` (v7 → 24) |
+| Migración | `test_upgrade_paths.py` (todas las versiones → 26), `test_conversation_isolation.py` (v7 → 26) |
 | Escenarios de fallo probados | ajena, mensaje de usuario, inexistente, sin sesión, sin Origin, Origin ajeno, valor inválido, motivo con «up», texto libre, campos extra, ventana fuera de rango, INSERT directo saltándose el servicio, cambio de autor, cascada |
 | **No verificado** | `test_postgres_schema.py` (sin `pgserver` en Python 3.13) · `make up && make smoke` (sin Docker) · navegador real (`BROWSER=1`) · Ollama real. **VERIFY** en el equipo del propietario |
 
@@ -230,7 +230,7 @@ Docker: la fase 1 no cambia `Dockerfile`, `compose.yaml` ni dependencias; las mi
 | Fuga de contenido por el informe | agregado sin contenido ni usuarios | test busca textos y emails en la respuesta |
 | Datos personales en auditoría | solo acción + id | `test_audit_records_the_action_but_not_the_opinion` |
 | Almacenar texto del usuario | motivo cerrado; `extra="forbid"` | tests 422 |
-| Envenenar el router con valoraciones | no hay aprendizaje automático; umbral `MIN_SAMPLE` | ADR-0052 |
+| Envenenar el router con valoraciones | no hay aprendizaje automático; umbral `MIN_SAMPLE` | ADR-0057 |
 | Duplicar respuestas al cancelar | guardado sin punto de cancelación + bandera | test de recuento |
 | Retención | cascada al borrar mensaje/conversación | tests de cascada |
 
@@ -245,7 +245,7 @@ valoraciones de sus propias conversaciones; el informe es orientativo y se prese
   (cadena #31). Si el rediseño 2.0 está en una rama local o sin subir, **no se ha visto**.
 - Para minimizar conflictos con un rediseño, el cambio de frontend de esta rama es aditivo y
   localizado: una función nueva en `chat.js` (`addFeedback`), dos líneas en `addMessage` y en el
-  manejo de `done`, dos iconos, una tarjeta en `models.js` y estilos al final de `studio.css`.
+  manejo de `done`, dos iconos, una pestaña en `control.js` y estilos en `studio.css` (clase propia `message-rate`).
 - **Contrato para Studio 2.0:** si reescribe el chat, basta con (a) leer `message_id` del evento
   `done` y `feedback` de cada mensaje en `GET /api/conversations/{id}`, y (b) llamar a
   `PUT/DELETE /api/messages/{id}/feedback`. El backend no depende del frontend.

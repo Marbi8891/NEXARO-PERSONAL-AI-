@@ -1,4 +1,4 @@
-"""Aislamiento de la valoración de respuestas (ADR-0052): nadie valora ni ve valoraciones ajenas y
+"""Aislamiento de la valoración de respuestas (ADR-0057): nadie valora ni ve valoraciones ajenas y
 el informe agregado es solo para administradores y no contiene contenido ni usuarios."""
 
 from collections.abc import Callable

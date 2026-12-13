@@ -1,4 +1,4 @@
-"""Reglas de `products.personal_ai.feedback` y de la migración 24 (ADR-0052).
+"""Reglas de `products.personal_ai.feedback` y de la migración 26 (ADR-0057).
 
 La base de datos repite las reglas del servicio (propiedad, solo respuestas, motivo solo con
 valoración negativa, autor inmutable): un INSERT directo que se salte el servicio también falla.

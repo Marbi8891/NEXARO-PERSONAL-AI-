@@ -1,6 +1,7 @@
+import { pathToFileURL } from "node:url";
+import { totp } from "./totp.mjs";
 import { JSDOM } from "jsdom";
 import assert from "node:assert/strict";
-import { pathToFileURL } from "node:url";
 
 const nativeFetch = globalThis.fetch;
 const BASE = `http://127.0.0.1:${process.env.NEXARO_E2E_PORT ?? "8765"}`;
@@ -65,18 +66,44 @@ await boot(document.getElementById("app"));
 await check("sin sesión redirige a login", async () => {
   await until(() => $("form.auth-card") && location.hash === "#/login", "login");
 });
+await check("¿Has olvidado tu contraseña?: respuesta genérica, sin revelar la cuenta", async () => {
+  [...document.querySelectorAll("a")].find((a) => a.textContent.includes("olvidado")).click();
+  location.hash = "#/forgot";
+  await until(() => $("#forgot-email"), "formulario de recuperación");
+  fill("#forgot-email", "nadie@x.io");
+  submit($("#forgot-email").form);
+  await until(() => text().includes("Si existe una cuenta"), "mensaje genérico");
+  location.hash = "#/reset/token-falso-de-prueba-123456";
+  await until(() => $("#reset-password"), "pantalla de nueva contraseña");
+  assert.equal(location.hash, "#/reset", "el token no se queda en la barra de direcciones");
+  fill("#reset-password", "una frase nueva y segura"); fill("#reset-repeat", "una frase nueva y segura");
+  submit($("#reset-password").form);
+  await until(() => text().includes("no es válido o ha caducado"), "token rechazado por el servidor");
+  location.hash = "#/login";
+  await until(() => $("form.auth-card #email"), "vuelta al login");
+});
 await check("login con clave incorrecta muestra error y no entra", async () => {
   fill("#email", "user@x.io"); fill("#password", "mala-clave-123456");
   submit($("form.auth-card"));
   await until(() => $(".form-error").textContent.length > 0, "error");
   assert.equal(location.hash, "#/login");
 });
-await check("login correcto entra al chat con nav sin Administración", async () => {
+await check("login correcto entra al chat con nav sin Control Center", async () => {
   fill("#password", "correct-horse-battery");
   submit($("form.auth-card"));
   await until(() => $(".app") && location.hash.startsWith("#/chat"), "chat");
-  assert.ok(!text().includes("Administración"));
+  assert.ok(!text().includes("Control Center"));
   assert.ok(text().includes("Organizaciones"));
+});
+await check("Ajustes → Seguridad muestra estado explicado, sesiones y actividad", async () => {
+  location.hash = "#/settings/security";
+  await until(() => text().includes("Estado de la cuenta") && $(".session-list li"), "seguridad de la cuenta");
+  assert.ok(text().includes("Básica"), "solo contraseña = nivel básico");
+  assert.ok(text().includes("Cómo se calcula"), "el nivel se explica");
+  assert.ok(text().includes("Esta sesión"));
+  assert.ok(text().includes("Inicio de sesión"), "historial con el login");
+  await enterChat();
+  await until(() => $("#message"), "vuelta al chat");
 });
 await check("enviar mensaje: respuesta como texto (sin HTML interpretado)", async () => {
   const ta = $("#message"); ta.value = "hola";
@@ -218,6 +245,15 @@ await check("usuario normal no accede a #/admin", async () => {
   location.hash = "#/admin";
   await until(() => location.hash.startsWith("#/chat"), "redirect");
 });
+await check("usuario normal no accede al Control Center (ni a la vista ni a la API)", async () => {
+  location.hash = "#/control/sistema";
+  await until(() => location.hash.startsWith("#/chat"), "redirect");
+  // Ocultar la vista no es la protección: el servidor rechaza la API.
+  const res = await fetch("/api/control/overview");
+  assert.equal(res.status, 403);
+  const action = await fetch("/api/control/system/actions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "shutdown", confirm: "CONFIRMAR" }) });
+  assert.equal(action.status, 403);
+});
 await check("usuario normal no accede a #/security", async () => {
   location.hash = "#/security";
   await until(() => location.hash.startsWith("#/chat"), "redirect");
@@ -282,18 +318,53 @@ await boot(document.getElementById("app"));
 await until(() => $("form.auth-card"), "login admin");
 fill("#email", "admin@x.io"); fill("#password", "correct-horse-battery");
 submit($("form.auth-card"));
-await until(() => $(".app"), "admin app");
 
-await check("admin ve Administración y la usa", async () => {
-  assert.ok(text().includes("Administración"));
-  location.hash = "#/admin";
-  await until(() => text().includes("pend@x.io"), "users");
+await check("admin sin MFA solo puede activarlo: QR, código y códigos de recuperación", async () => {
+  await until(() => location.hash === "#/mfa/setup" && $("#totp-secret"), "alta MFA obligatoria");
+  assert.ok(!$(".app"), "sin menú hasta completar el MFA");
+  assert.ok($("img.totp-qr").getAttribute("src").startsWith("data:image/svg+xml"));
+  assert.equal((await fetch("/api/projects")).status, 403, "el servidor bloquea el resto de la API");
+  const secret = $("#totp-secret").textContent.replace(/\s+/g, "");
+  fill("#totp-code", "000000");
+  submit($("#totp-code").form);
+  await until(() => $(".totp-enrollment .form-error")?.textContent.length > 0, "código incorrecto");
+  fill("#totp-code", totp(secret));
+  submit($("#totp-code").form);
+  await until(() => document.querySelectorAll(".recovery-codes-list li").length === 10, "códigos de recuperación");
+  const next = [...document.querySelectorAll("button")].find((b) => b.textContent === "Continuar");
+  assert.ok(next.disabled, "no se continúa sin confirmar que se han guardado");
+  $("#codes-saved").checked = true;
+  $("#codes-saved").dispatchEvent(new window.Event("change"));
+  next.click();
+  await until(() => $(".app"), "admin app");
+  assert.equal((await fetch("/api/projects")).status, 200);
 });
-await check("modelos (admin): tarjeta «Calidad percibida» con las valoraciones del servidor", async () => {
-  location.hash = "#/models";
-  await until(() => text().includes("Calidad percibida"), "tarjeta de calidad");
+
+await check("admin ve una sola entrada Control Center y #/admin redirige a Usuarios", async () => {
+  assert.equal([...document.querySelectorAll(".menu-item")].filter((a) => a.textContent === "Control Center").length, 1);
+  assert.ok(!document.querySelector('a[href="#/admin"]') && !document.querySelector('a[href="#/security"]'), "sin enlaces antiguos");
+  location.hash = "#/admin";
+  await until(() => location.hash === "#/control/usuarios" && text().includes("pend@x.io"), "users");
+  assert.equal($('.control-nav a[aria-current="page"]').textContent, "Usuarios");
+});
+await check("admin: usuarios con estado MFA y pestaña Seguridad de cuentas sin secretos", async () => {
+  assert.ok(text().includes("Segundo factor"));
+  assert.ok(text().includes("Sin MFA"), "los usuarios sin segundo factor se ven");
+  location.hash = "#/control/cuentas";
+  await until(() => text().includes("Administradores protegidos"), "panel IAM");
+  assert.equal($('.control-nav a[aria-current="page"]').textContent, "Seguridad de cuentas");
+  assert.match(text(), /\d+\/\d+/, "administradores con MFA / total");
+  assert.ok(text().includes("Exigirlo a todos"));
+  assert.ok(!/argon2|secret_enc|code_hash/.test(text()));
+  location.hash = "#/control/usuarios";
+  await until(() => text().includes("pend@x.io"), "vuelta a usuarios");
+});
+await check("Control Center (admin): IA y modelos → Calidad muestra las valoraciones del servidor", async () => {
+  location.hash = "#/control/ia";
+  await until(() => [...document.querySelectorAll('[role="tab"]')].some((b) => b.textContent === "Calidad"), "pestaña Calidad");
+  [...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent === "Calidad").click();
   // La valoración del usuario se quitó en su paso: no hay filas, sino el estado vacío.
-  assert.ok(text().includes("Sin valoraciones"));
+  await until(() => text().includes("Sin valoraciones"), "tabla de calidad vacía");
 });
 await check("panel de admin: sección de plataforma con cifras reales", async () => {
   location.hash = "#/dashboard";
@@ -301,12 +372,13 @@ await check("panel de admin: sección de plataforma con cifras reales", async ()
   assert.ok(text().includes("Cuentas"));
   assert.ok(text().includes("Accesos fallidos"));
   assert.ok(text().includes("Pendientes: 1"));
-  location.hash = "#/admin"; // las comprobaciones siguientes parten de Administración
+  location.hash = "#/admin"; // las comprobaciones siguientes parten de Usuarios
   await until(() => text().includes("pend@x.io"), "users");
 });
 await check("seguridad: cifras reales de la auditoría y cambio de periodo", async () => {
   location.hash = "#/security";
-  await until(() => $(".stats") && text().includes("Accesos fallidos"), "seguridad");
+  await until(() => location.hash === "#/control/seguridad" && $(".stats") && text().includes("Accesos fallidos"), "seguridad");
+  assert.ok(text().includes("Controles de seguridad") && text().includes("Sesiones activas"));
   const stats = () => Object.fromEntries([...document.querySelectorAll(".stat")].map((s) => [s.querySelector("dt").textContent, Number(s.querySelector("dd").textContent)]));
   assert.ok(stats()["Accesos fallidos"] >= 1, "el acceso fallido de la prueba anterior debe aparecer");
   assert.ok($(".chart"), "gráfico de fallos por día");
@@ -314,7 +386,7 @@ await check("seguridad: cifras reales de la auditoría y cambio de periodo", asy
   const select = $("#sec-days");
   select.value = "7"; select.dispatchEvent(new window.Event("change"));
   await until(() => text().includes("Últimos 7 días"), "periodo 7");
-  location.hash = "#/admin"; // las comprobaciones siguientes parten de Administración
+  location.hash = "#/admin"; // las comprobaciones siguientes parten de Usuarios
   await until(() => text().includes("pend@x.io"), "users");
 });
 await check("admin aprueba un usuario pendiente", async () => {
@@ -335,10 +407,12 @@ await check("admin crea un usuario", async () => {
   await until(() => text().includes("creado@x.io"), "created");
 });
 await check("auditoría lista eventos y filtra", async () => {
-  [...document.querySelectorAll("[role=tab]")].find((b) => b.textContent === "Auditoría").click();
+  location.hash = "#/control/auditoria";
   await until(() => text().includes("auth.login"), "audit");
 });
 await check("uso del modelo se muestra", async () => {
+  location.hash = "#/control/ia";
+  await until(() => [...document.querySelectorAll("[role=tab]")].some((b) => b.textContent.startsWith("Uso")), "pestañas de IA");
   [...document.querySelectorAll("[role=tab]")].find((b) => b.textContent.startsWith("Uso")).click();
   await until(() => text().includes("Coste del mes"), "usage");
 });
@@ -378,7 +452,7 @@ await check("modelos: instalar con progreso, errores claros y desinstalar (no el
   await until(() => !row("phi4-mini") && $("#model-pull-name"), "desinstalado");
 });
 await check("operaciones: estado real de servicios, base de datos y copias", async () => {
-  [...document.querySelectorAll("[role=tab]")].find((b) => b.textContent === "Operaciones").click();
+  location.hash = "#/control/infraestructura";
   await until(() => text().includes("Estado de los servicios"), "ops");
   assert.ok(text().includes("Íntegra"), "la base de datos de pruebas está íntegra");
   assert.ok(text().includes("Sin configurar"), "sin BACKUP_STATUS_PATH no se inventa una copia");
@@ -387,6 +461,125 @@ await check("operaciones: estado real de servicios, base de datos y copias", asy
   const loaded = [...document.querySelectorAll("table")].find((t) => t.querySelector("caption")?.textContent === "Modelos en memoria ahora");
   assert.ok(loaded && loaded.textContent.includes("qwen2.5:3b") && loaded.textContent.includes("No (CPU)"), "modelo cargado en CPU");
 });
+// --- NEXARO Control Center (ADR-0052) ---
+const navTo = async (section, ready, label) => {
+  location.hash = `#/control/${section}`;
+  await until(() => location.hash === `#/control/${section}` && $(".control-panel") && !$(".control-panel > .state[role=status]") && ready(), label);
+};
+const toastText = () => [...document.querySelectorAll(".toast")].map((t) => t.textContent).join(" | ");
+await check("control center: resumen con estado global, servicios y recursos reales", async () => {
+  location.hash = "#/control";
+  await until(() => $(".control-status") && document.querySelectorAll(".service-tile").length >= 4, "resumen");
+  assert.equal($('.control-nav a[aria-current="page"]').textContent, "Resumen");
+  assert.ok(text().includes("Base de datos") && text().includes("Temperatura") && text().includes("No disponible"), "lo que no se mide se dice");
+  assert.ok($("#control-refresh"), "auto-refresco configurable");
+});
+await check("control center: rendimiento con series reales y umbrales validados", async () => {
+  await navTo("rendimiento", () => document.querySelectorAll(".line-chart").length >= 3, "gráficos con muestras");
+  const row = [...document.querySelectorAll("tbody tr")].find((tr) => tr.textContent.includes("CPU del backend"));
+  const [warning, critical] = row.querySelectorAll("input");
+  warning.value = "99"; critical.value = "50";
+  [...row.querySelectorAll("button")].find((b) => b.textContent === "Guardar").click();
+  await until(() => /menor o igual/.test(toastText()), "aviso > crítico rechazado en el cliente");
+  warning.value = "70"; critical.value = "90";
+  [...row.querySelectorAll("button")].find((b) => b.textContent === "Guardar").click();
+  await until(() => /guardado/.test(toastText()), "umbral guardado");
+  const cpuWarning = async () => (await (await fetch("/api/control/thresholds")).json()).thresholds.find((t) => t.key === "cpu_percent").warning;
+  assert.equal(await cpuWarning(), 70);
+  await until(() => [...document.querySelectorAll("tbody tr")].find((tr) => tr.textContent.includes("CPU del backend"))?.querySelector("input")?.value === "70", "repintado");
+  [...[...document.querySelectorAll("tbody tr")].find((tr) => tr.textContent.includes("CPU del backend")).querySelectorAll("button")].find((b) => b.textContent === "Restaurar").click();
+  let restored = null;
+  for (let i = 0; i < 40 && restored !== 80; i++) {
+    await sleep(100);
+    restored = await cpuWarning();
+  }
+  assert.equal(restored, 80, "restaurar vuelve al valor por defecto");
+});
+await check("control center: alertas (lista y filtro)", async () => {
+  await navTo("alertas", () => text().includes("Alertas activas") || text().includes("Sin alertas"), "alertas");
+  const select = $("#alert-filter");
+  select.value = "all"; select.dispatchEvent(new window.Event("change"));
+  // Se repinta con el filtro elegido (la tabla vacía muestra su estado «Sin alertas» en lugar del título).
+  await until(() => $("#alert-filter")?.value === "all" && (text().includes("Historial de alertas") || text().includes("Sin alertas")), "historial");
+});
+await check("control center: logs redactados, correlación por petición y exportación auditada", async () => {
+  await navTo("logs", () => document.querySelectorAll(".log-message").length > 0, "registros del backend");
+  assert.ok(!$("#control-refresh"), "los logs no se refrescan solos (formulario)");
+  const button = $("td button.link-button");
+  button.click();
+  await until(() => $("#log-request-id")?.value.length > 0, "filtro por request_id");
+  const rid = $("#log-request-id").value;
+  const rows = [...document.querySelectorAll("tbody tr")];
+  assert.ok(rows.length >= 1 && rows.every((tr) => tr.textContent.includes(rid.slice(0, 12))), "solo registros de esa petición");
+  const href = [...document.querySelectorAll("a.button")].find((a) => a.textContent === "Exportar JSON").getAttribute("href");
+  assert.match(href, new RegExp(`request_id=${rid}`));
+  const res = await fetch(href);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("content-disposition"), /attachment/);
+  assert.ok(!(await res.text()).includes("correct-horse-battery"), "sin contraseñas en la exportación");
+  const audit = await (await fetch("/api/admin/audit?limit=20&action=control.logs.export")).json();
+  assert.ok(audit.events.length >= 1, "la exportación queda en la auditoría");
+});
+await check("control center: backups con historial y verificación de integridad", async () => {
+  await navTo("backups", () => text().includes("nexaro-20261207-013604-daily"), "historial de copias");
+  assert.ok(text().includes("Sin configurar"), "la última copia sigue sin BACKUP_STATUS_PATH: no se inventa");
+  assert.ok(text().includes("Restaurar una copia") && text().includes("-IntoLiveVolume"));
+  document.querySelector('button[aria-label="Verificar nexaro-20261207-013604-daily"]').click();
+  await until(() => text().includes("Íntegra (1 archivos)"), "verificación real de SHA256SUMS");
+});
+const dialogAnswer = async (value) => {
+  await until(() => document.querySelector("dialog[open] #dialog-input"), "diálogo de confirmación escrita");
+  fill("dialog[open] #dialog-input", value);
+  submit(document.querySelector("dialog[open] form"));
+};
+const serviceRow = (name) => [...document.querySelectorAll("tbody tr")].find((tr) => tr.querySelector("td")?.textContent === name);
+await check("control center: sistema para y arranca con confirmación escrita, verificación y diario", async () => {
+  await navTo("sistema", () => serviceRow("ollama"), "servicios gestionados");
+  const button = (row, label) => [...row.querySelectorAll("button")].find((b) => b.textContent === label);
+  // Sin la palabra exacta, el servidor rechaza la parada (no basta con ocultar o pulsar).
+  button(serviceRow("ollama"), "Parar").click();
+  await dialogAnswer("si");
+  await until(() => /Escribe CONFIRMAR/.test(toastText()), "rechazo sin CONFIRMAR");
+  await until(() => serviceRow("ollama") && button(serviceRow("ollama"), "Parar"), "sigue en marcha");
+  button(serviceRow("ollama"), "Parar").click();
+  await dialogAnswer("CONFIRMAR");
+  await until(() => /Parar: completado y verificado/.test(toastText()), "parada verificada");
+  await until(() => serviceRow("ollama")?.textContent.includes("exited") && button(serviceRow("ollama"), "Arrancar"), "parado");
+  button(serviceRow("ollama"), "Arrancar").click();
+  await until(() => document.querySelector("dialog[open]"), "confirmación de arranque");
+  [...document.querySelectorAll("dialog[open] button")].find((b) => b.textContent === "Arrancar").click();
+  await until(() => /Arrancar: completado y verificado/.test(toastText()), "arranque verificado");
+  await until(() => serviceRow("ollama")?.textContent.includes("running"), "en marcha");
+  await until(() => text().includes("Diario del controller") && text().includes("admin@x.io"), "diario con el actor");
+  for (const action of ["control.system.request", "control.system.action"]) {
+    const audit = await (await fetch(`/api/admin/audit?limit=50&action=${action}`)).json();
+    assert.equal(audit.events.length, 2, `${action}: parada y arranque auditados (el intento sin CONFIRMAR no llega al controller)`);
+  }
+});
+await check("control center: logs y estadísticas de contenedores a través del controller", async () => {
+  location.hash = "#/control/logs";
+  await until(() => $("#log-source") && [...$("#log-source").options].some((o) => o.value === "container:ollama"), "origen de contenedor");
+  fill("#log-request-id", ""); // la prueba anterior dejó un filtro por petición
+  $("#log-source").value = "container:ollama";
+  submit($("form.log-filters"));
+  await until(() => text().includes("fallo de prueba"), "línea del contenedor");
+  assert.ok([...document.querySelectorAll(".badge")].some((b) => b.textContent === "ERROR"), "nivel deducido de level=ERROR");
+  $("#log-source").value = "backend";
+  submit($("form.log-filters"));
+  await until(() => $("#log-source").value === "backend" && !text().includes("fallo de prueba"), "vuelta al backend");
+  await navTo("infraestructura", () => text().includes("Contenedores en marcha"), "estadísticas de Docker");
+});
+await check("control center: agentes e IA con datos reales", async () => {
+  await navTo("agentes", () => text().includes("Ejecución de herramientas"), "agentes");
+  assert.ok(text().includes("Desactivada") && text().includes("no ofrece una cancelación segura"));
+  location.hash = "#/control/ia";
+  await until(() => [...document.querySelectorAll("[role=tab]")].some((b) => b.textContent === "Estado"), "pestañas de IA");
+  [...document.querySelectorAll("[role=tab]")].find((b) => b.textContent === "Estado").click();
+  await until(() => text().includes("Modelo y router") || $(".error-state"), "estado de IA");
+  assert.ok(!$(".error-state"), $(".error-state")?.textContent);
+  assert.ok(text().includes("Modelos en memoria ahora") && (text().includes("Últimas decisiones del router") || text().includes("Sin decisiones")));
+});
+
 await check("admin sin organizaciones: la biblioteca de prompts crea su espacio Personal", async () => {
   const { api } = await import(pathToFileURL(`${REPO}/frontend/js/api.js`).href);
   // Con BROWSER=1 el navegador real ya ha creado organizaciones: entonces no debe crearse nada.

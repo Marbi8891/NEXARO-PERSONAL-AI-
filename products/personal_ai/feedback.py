@@ -1,4 +1,4 @@
-"""NEXARO Intelligence, fase 1 (ADR-0052): valoración de respuestas y calidad por modelo.
+"""NEXARO Intelligence, fase 1 (ADR-0057): valoración de respuestas y calidad por modelo.
 
 Una persona valora una respuesta del asistente de su propia conversación (útil / no útil y, si no
 fue útil, un motivo de una lista cerrada). El agregado por modelo y agente es para el
@@ -6,7 +6,7 @@ administrador y nunca incluye contenido de mensajes ni quién valoró.
 
 Lo que este módulo NO hace, a propósito: cambiar el enrutado. Con pocas valoraciones de una sola
 persona, ajustar el NEXARO Router automáticamente sería aprender del ruido. El agregado marca
-`enough_data` y la decisión de cambiar reglas sigue siendo humana (ADR-0052, «verified feedback»).
+`enough_data` y la decisión de cambiar reglas sigue siendo humana (ADR-0057, «verified feedback»).
 """
 
 import sqlite3

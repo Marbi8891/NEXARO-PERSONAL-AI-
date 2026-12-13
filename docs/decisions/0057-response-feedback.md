@@ -1,4 +1,4 @@
-# ADR-0052: Valoración de respuestas (NEXARO Intelligence, fase 1)
+# ADR-0057: Valoración de respuestas (NEXARO Intelligence, fase 1)
 
 - **Estado:** Propuesta (PR draft pendiente de revisión)
 - **Fecha:** 2026-12-13
@@ -22,7 +22,7 @@ no se puede evaluar con datos propios.
 | | Opción | Ventaja | Problema |
 |---|---|---|---|
 | A | Columna `rating` en `messages` | Sin tabla nueva | Mezcla opinión con contenido; sin autor ni fecha; reglas difíciles en BD |
-| **B** | **Tabla `message_feedback` (1 por respuesta) + `messages.model`** | Reglas en BD (propiedad, solo respuestas, motivo cerrado), cascada al borrar, agregado barato | Una migración (v24) |
+| **B** | **Tabla `message_feedback` (1 por respuesta) + `messages.model`** | Reglas en BD (propiedad, solo respuestas, motivo cerrado), cascada al borrar, agregado barato | Una migración (v26) |
 | C | Reutilizar `audit_events` | Sin esquema | La auditoría no es un almacén de producto; agregar sobre ella es caro y mezcla propósitos |
 
 Sobre el contenido de la valoración:
@@ -43,7 +43,7 @@ Sobre aprender de la valoración:
 
 **B + motivo cerrado + informe sin aprendizaje automático.**
 
-- **Migración 24** (SQLite y PostgreSQL):
+- **Migración 26** (SQLite y PostgreSQL):
   - `messages.model`: modelo **servido** (el que respondió, no el pedido). NULL en mensajes antiguos
     y en negativas del guard.
   - `message_feedback`: `message_id` (PK, cascada), `user_id`, `rating` ∈ {-1, 1}, `reason` ∈
@@ -64,8 +64,8 @@ Sobre aprender de la valoración:
 - **Auditoría:** `message.feedback` y `message.feedback_clear` con el id del mensaje; nunca la
   valoración ni el motivo (son opinión del usuario).
 - **Interfaz:** botones «útil / no útil» bajo cada respuesta (con `aria-pressed`), motivos como
-  botones al pulsar «no útil», pulsar otra vez quita la valoración. Tarjeta «Calidad percibida» en
-  Modelos para administradores.
+  botones al pulsar «no útil», pulsar otra vez quita la valoración. Pestaña «Calidad» en Control
+  Center → IA y modelos (solo administradores).
 
 ## Trade-offs y consecuencias
 

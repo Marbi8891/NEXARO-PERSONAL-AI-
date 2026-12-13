@@ -1,4 +1,4 @@
-"""NEXARO Intelligence, fase 1 (ADR-0052): valoración de respuestas por API.
+"""NEXARO Intelligence, fase 1 (ADR-0057): valoración de respuestas por API.
 
 Cubre el flujo feliz, la propiedad (404 indistinguible), el origen, la validación, la auditoría sin
 contenido, el borrado en cascada y el informe solo para administradores.

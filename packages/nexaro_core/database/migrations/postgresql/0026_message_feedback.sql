@@ -1,5 +1,5 @@
--- NEXARO Intelligence, fase 1 (ADR-0052). Mismas columnas y reglas que
--- sqlite/0024_message_feedback.sql.
+-- NEXARO Intelligence, fase 1 (ADR-0057). Mismas columnas y reglas que
+-- sqlite/0026_message_feedback.sql.
 ALTER TABLE messages ADD COLUMN model text;
 
 CREATE TABLE message_feedback (

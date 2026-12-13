@@ -12,6 +12,13 @@ export function onUnauthorized(handler) {
   unauthorizedHandler = handler;
 }
 
+// 403 del servidor porque falta el segundo factor (ADR-0056): la app lleva a esa pantalla.
+let mfaHandler = () => {};
+export function onMfaRequired(handler) {
+  mfaHandler = handler;
+}
+const MFA_CODES = new Set(["mfa_required", "enrollment_required"]);
+
 function messageFrom(data, status) {
   const detail = data?.detail;
   if (typeof detail === "string") return detail;
@@ -38,6 +45,7 @@ export async function request(path, { method = "GET", body, session = true } = {
   if (!response.ok) {
     // 401 en una ruta con sesión = sesión caducada. En login/me es una respuesta normal.
     if (response.status === 401 && session) unauthorizedHandler();
+    if (response.status === 403 && MFA_CODES.has(data?.detail?.code)) mfaHandler(data.detail.code);
     throw new ApiError(response.status, messageFrom(data, response.status), data?.detail ?? null);
   }
   return data;
@@ -192,6 +200,24 @@ export const api = {
   login: (email, password) => request("/api/auth/login", { method: "POST", body: { email, password }, session: false }),
   register: (email, password) => request("/api/auth/register", { method: "POST", body: { email, password }, session: false }),
   logout: () => request("/api/auth/logout", { method: "POST" }),
+  reauth: (password) => request("/api/auth/reauth", { method: "POST", body: { password } }),
+  sessions: () => request("/api/auth/sessions"),
+  revokeSession: (sessionId) => request(`/api/auth/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" }),
+  revokeOtherSessions: () => request("/api/auth/sessions/revoke-all", { method: "POST" }),
+  mfaStatus: () => request("/api/auth/mfa"),
+  totpSetup: () => request("/api/auth/mfa/totp/setup", { method: "POST" }),
+  totpConfirm: (code) => request("/api/auth/mfa/totp/confirm", { method: "POST", body: { code } }),
+  mfaVerify: (code) => request("/api/auth/mfa/verify", { method: "POST", body: { code } }),
+  mfaRecovery: (code) => request("/api/auth/mfa/recovery", { method: "POST", body: { code } }),
+  totpDisable: (password, code) => request("/api/auth/mfa/disable", { method: "POST", body: { password, code } }),
+  regenerateRecoveryCodes: () => request("/api/auth/mfa/recovery-codes", { method: "POST" }),
+  securityEvents: () => request("/api/auth/security/events?limit=30"),
+  passkeys: () => request("/api/auth/passkeys"),
+  passkeyRegisterOptions: () => request("/api/auth/passkeys/register/options", { method: "POST" }),
+  passkeyRegister: (challengeId, credential, name) => request("/api/auth/passkeys/register", { method: "POST", body: { challenge_id: challengeId, credential, name } }),
+  passkeyAuthOptions: () => request("/api/auth/passkeys/authenticate/options", { method: "POST", session: false }),
+  passkeyAuthenticate: (challengeId, credential) => request("/api/auth/passkeys/authenticate", { method: "POST", body: { challenge_id: challengeId, credential }, session: false }),
+  removePasskey: (passkeyId) => request(`/api/auth/passkeys/${encodeURIComponent(passkeyId)}`, { method: "DELETE" }),
   health: () => request("/api/health", { session: false }),
 
   dashboard: (days = 14) => request(`/api/dashboard?days=${days}`),
@@ -210,7 +236,7 @@ export const api = {
   conversation: (conversationId) => request(`/api/conversations/${id(conversationId)}`),
   renameConversation: (conversationId, title) => request(`/api/conversations/${id(conversationId)}`, { method: "PATCH", body: { title } }),
   deleteConversation: (conversationId) => request(`/api/conversations/${id(conversationId)}`, { method: "DELETE" }),
-  // NEXARO Intelligence (ADR-0052): valoración de una respuesta propia.
+  // NEXARO Intelligence (ADR-0057): valoración de una respuesta propia.
   rateMessage: (messageId, rating, reason = null) => request(`/api/messages/${id(String(messageId))}/feedback`, { method: "PUT", body: { rating, reason } }),
   clearMessageRating: (messageId) => request(`/api/messages/${id(String(messageId))}/feedback`, { method: "DELETE" }),
   feedbackReport: (days = 30) => request(`/api/admin/intelligence/feedback?days=${encodeURIComponent(days)}`),
@@ -289,6 +315,13 @@ export const api = {
   adminApprove: (userId) => request(`/api/admin/users/${id(userId)}/approve`, { method: "POST" }),
   adminReject: (userId) => request(`/api/admin/users/${id(userId)}/reject`, { method: "POST" }),
   adminSetActive: (userId, active) => request(`/api/admin/users/${id(userId)}/active`, { method: "PATCH", body: { active } }),
+  adminIam: (days = 14) => request(`/api/admin/iam?days=${days}`),
+  adminSetMfaPolicy: (requiredAll) => request("/api/admin/settings/mfa", { method: "PATCH", body: { required_all: requiredAll } }),
+  adminUserSessions: (userId) => request(`/api/admin/users/${id(userId)}/sessions`),
+  adminRevokeUserSessions: (userId, reason) => request(`/api/admin/users/${id(userId)}/sessions/revoke`, { method: "POST", body: { reason } }),
+  adminResetMfa: (userId, reason) => request(`/api/admin/users/${id(userId)}/mfa/reset`, { method: "POST", body: { reason } }),
+  forgotPassword: (email) => request("/api/auth/password/forgot", { method: "POST", body: { email }, session: false }),
+  resetPassword: (token, newPassword) => request("/api/auth/password/reset", { method: "POST", body: { token, new_password: newPassword }, session: false }),
   adminSetRegistration: (enabled) => request("/api/admin/settings/registration", { method: "PATCH", body: { enabled } }),
   adminAudit: (action) => request(`/api/admin/audit?limit=100${action ? `&action=${id(action)}` : ""}`),
   adminSecurity: (days = 14) => request(`/api/admin/security?days=${days}`),
@@ -297,6 +330,24 @@ export const api = {
   adminModelRegistry: (days = 7) => request(`/api/admin/models/registry?days=${encodeURIComponent(days)}`),
   adminDeleteModel: (name) => request(`/api/admin/models?name=${id(name)}`, { method: "DELETE" }),
   adminStatus: () => request("/api/admin/status"),
+  // NEXARO Control Center (ADR-0052): solo administradores; el servidor lo comprueba siempre.
+  controlOverview: () => request("/api/control/overview"),
+  controlServices: () => request("/api/control/services"),
+  controlServiceEvents: (name) => request(`/api/control/services/${id(name)}/events?limit=50`),
+  controlMetrics: (range = "1h") => request(`/api/control/metrics?range=${id(range)}`),
+  controlSetThreshold: (key, warning, critical) => request(`/api/control/thresholds/${id(key)}`, { method: "PUT", body: { warning, critical } }),
+  controlAlerts: (status = "active") => request(`/api/control/alerts?status=${id(status)}`),
+  controlAcknowledge: (alertId) => request(`/api/control/alerts/${id(alertId)}/acknowledge`, { method: "POST" }),
+  controlLogs: (query) => request(`/api/control/logs${fileQuery(query)}`),
+  controlLogsExportUrl: (query) => `/api/control/logs/export${fileQuery(query)}`,
+  controlAi: () => request("/api/control/ai"),
+  controlAgents: () => request("/api/control/agents"),
+  controlBackups: () => request("/api/control/backups"),
+  controlVerifyBackup: (name) => request(`/api/control/backups/${id(name)}/verify`, { method: "POST" }),
+  controlSecurity: (days = 14) => request(`/api/control/security?days=${id(days)}`),
+  controlSystem: () => request("/api/control/system"),
+  controlSystemStats: () => request("/api/control/system/stats"),
+  controlSystemAction: (body) => request("/api/control/system/actions", { method: "POST", body }),
   changePassword: (current_password, new_password) => request("/api/auth/password", { method: "POST", body: { current_password, new_password } }),
 
   apiKeys: (orgId) => request(`/api/organizations/${id(orgId)}/api-keys`),

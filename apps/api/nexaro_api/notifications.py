@@ -39,8 +39,8 @@ def build_notifications(
                 "id": "pending-approvals",
                 "severity": "warning",
                 "title": f"{pending_approvals} {noun}",
-                "text": "Revísalas en Administración.",
-                "href": "#/admin",
+                "text": "Revísalas en Control Center, Usuarios.",
+                "href": "#/control/usuarios",
             }
         )
     if failed_logins >= FAILED_LOGIN_THRESHOLD:
@@ -49,8 +49,8 @@ def build_notifications(
                 "id": "failed-logins",
                 "severity": "warning",
                 "title": f"{failed_logins} intentos de acceso fallidos en la última hora",
-                "text": "Consulta la auditoría por si fuese un ataque de fuerza bruta.",
-                "href": "#/admin",
+                "text": "Consulta la seguridad por si fuese un ataque de fuerza bruta.",
+                "href": "#/control/seguridad",
             }
         )
     if registration_open:
@@ -60,7 +60,7 @@ def build_notifications(
                 "severity": "info",
                 "title": "El registro público está abierto",
                 "text": "Cualquiera puede solicitar acceso (requiere tu aprobación).",
-                "href": "#/admin",
+                "href": "#/control/usuarios",
             }
         )
     return notes

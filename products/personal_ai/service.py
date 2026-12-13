@@ -6,7 +6,7 @@ import re
 import sqlite3
 import time
 import uuid
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass
 from typing import Any
@@ -75,7 +75,7 @@ def classify_query(message: str) -> str:
 
 
 def _message_out(row: sqlite3.Row, attachments: list[dict[str, Any]]) -> dict[str, Any]:
-    """Mensaje para la API: columnas de `messages`, adjuntos y la valoración propia (ADR-0052)."""
+    """Mensaje para la API: columnas de `messages`, adjuntos y la valoración propia (ADR-0057)."""
     data = {k: row[k] for k in ("id", "role", "content", "agent", "model", "created_at")}
     data["attachments"] = attachments
     data["feedback"] = feedback.as_api(row["feedback_rating"], row["feedback_reason"])
@@ -226,6 +226,9 @@ class PersonalAIService:
             quality=router_quality,
         )
         self._last_models: OrderedDict[str, str] = OrderedDict()
+        # Últimas decisiones del router para el Control Center: solo metadatos (Decision.to_dict
+        # ya excluye el texto del mensaje); sin conversación ni usuario.
+        self._recent_routing: deque[dict[str, Any]] = deque(maxlen=50)
 
     @property
     def model(self) -> str:
@@ -431,6 +434,9 @@ class PersonalAIService:
         elapsed = round((time.perf_counter() - started) * 1000, 1)
         view = decision.to_dict(self._model)
         view["select_ms"] = elapsed
+        self._recent_routing.appendleft(
+            {"at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **view}
+        )
         # Solo metadatos: nunca el texto del mensaje.
         logger.info(
             "router task=%s confidence=%s ambiguous=%s secondary=%s model=%s reason=%s"
@@ -449,6 +455,10 @@ class PersonalAIService:
         )
         fallbacks = list(decision.fallbacks) if decision.model is not None else None
         return decision.model, fallbacks, view
+
+    def recent_routing(self) -> list[dict[str, Any]]:
+        """Últimas decisiones del router (las más recientes primero), sin texto ni usuario."""
+        return list(self._recent_routing)
 
     async def router_status(self) -> dict[str, Any]:
         """Inventario del router para la interfaz: modelos instalados con lo declarado y lo
@@ -627,7 +637,7 @@ class PersonalAIService:
         served_model: str | None = None,
     ) -> int:
         """Guarda la respuesta y devuelve su id. `served_model` es el modelo que respondió de
-        verdad (ADR-0052: base de la valoración por modelo). Una elección explícita de modelo
+        verdad (ADR-0057: base de la valoración por modelo). Una elección explícita de modelo
         (`model`) solo se recuerda en la conversación cuando ha producido respuesta: un modelo que
         falla no queda fijado."""
         with self._database.connect() as db:
@@ -718,7 +728,7 @@ class PersonalAIService:
                     for piece in pending_chunks:
                         safe_parts.append(piece)
                         yield {"event": "token", "content": piece}
-                # Se guarda ANTES de `done` para poder devolver el id (valoración, ADR-0052).
+                # Se guarda ANTES de `done` para poder devolver el id (valoración, ADR-0057).
                 # Escritura breve y síncrona, como la del `finally`: no hay punto de cancelación
                 # entre el INSERT y marcarla como hecha, así nunca se guarda dos veces.
                 if safe_parts:
@@ -917,7 +927,7 @@ class PersonalAIService:
                 db, conversation_id, user_id, organization_id=organization_id
             )
             # Mensajes solo después de comprobar la propiedad de la conversación.
-            # Con la valoración propia de cada respuesta (ADR-0052) en la misma consulta.
+            # Con la valoración propia de cada respuesta (ADR-0057) en la misma consulta.
             rows = db.execute(
                 """
                 SELECT m.id, m.role, m.content, m.agent, m.model, m.created_at,

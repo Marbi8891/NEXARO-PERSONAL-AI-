@@ -1,4 +1,4 @@
-"""NEXARO Intelligence, fase 1 (ADR-0052): valorar respuestas y ver la calidad por modelo.
+"""NEXARO Intelligence, fase 1 (ADR-0057): valorar respuestas y ver la calidad por modelo.
 
 - Valorar o quitar la valoración: solo con sesión (no con claves de API) y solo respuestas del
   asistente de conversaciones propias. Ajena, de usuario o inexistente: 404 sin distinguir.

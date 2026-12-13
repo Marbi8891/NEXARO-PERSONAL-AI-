@@ -3,15 +3,38 @@
 ## [Sin publicar] — rama `feature/nexaro-capabilities-3.0` (NEXARO AI 3.0, fase 1)
 
 ### Añadido
-- **Valoración de respuestas** (ADR-0052): útil / no útil y motivo cerrado bajo cada respuesta.
+- **Valoración de respuestas** (ADR-0057): útil / no útil y motivo cerrado bajo cada respuesta.
   - Solo el dueño de la conversación; 404 indistinguible para lo ajeno; sin texto libre.
   - Informe «Calidad percibida» por modelo y agente para administradores, con umbral de muestra.
   - No cambia el NEXARO Router automáticamente: la señal sirve para decidir.
-- **Migración 24:** `messages.model` (modelo que respondió) y tabla `message_feedback`.
+- **Migración 26:** `messages.model` (modelo que respondió) y tabla `message_feedback`.
 - **Auditoría y roadmap de capacidades 3.0** en `docs/capabilities-3.0/README.md`.
 
 ### Cambiado
 - `POST /api/chat/stream`: la respuesta se guarda antes del evento `done`, que ahora lleva `message_id`.
+## [Sin publicar] — rama `feat/control-center` (ADR-0052)
+
+### Añadido
+- **NEXARO Control Center** (`#/control`): una sola vista de administración con navegación interna.
+  - Secciones: Resumen, Alertas, Infraestructura, Rendimiento, Logs, IA y modelos, Agentes,
+    Backups, Sistema, Seguridad, Usuarios y Auditoría.
+  - Actualización automática configurable; escritorio y móvil.
+- **Monitorización:** muestreo periódico (`CONTROL_SAMPLE_SECONDS`) de CPU (cgroup), memoria,
+  disco, peticiones, latencia, 5xx y generaciones; series de 1 h a 7 días con umbrales.
+- **Alertas** INFO, WARNING y CRITICAL: deduplicadas, reconocibles, con histéresis, escalado e
+  historial. Umbrales editables y auditados.
+- **Logs:** búfer en memoria del backend y logs de contenedores, redactados, con filtros,
+  correlación por `request_id` y exportación auditada.
+- **Servicio `controller`** (perfil `control`): el único con acceso a Docker. Lista cerrada de
+  servicios, un cerrojo, timeouts, verificación del estado real, fallos parciales, diario propio y
+  página de recuperación local con token para arrancar la plataforma con el backend apagado.
+- **API** `/api/control/*` (solo administradores, límite por administrador). Migración 24.
+- Documentación: `docs/CONTROL_CENTER.md`.
+
+### Cambiado
+- `#/admin` y `#/security` redirigen al Control Center; el menú de usuario tiene una sola entrada.
+- `#/models` ya no duplica el estado de las rutas del gateway: enlaza al Control Center.
+- Los avisos de administración enlazan a las secciones del Control Center.
 
 ## [Sin publicar] — rama `feat/backup-agent-workspaces`
 

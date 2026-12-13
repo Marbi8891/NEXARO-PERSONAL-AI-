@@ -1,5 +1,5 @@
--- NEXARO Intelligence, fase 1 (ADR-0052): valoración de respuestas. Ver
--- postgresql/0024_message_feedback.sql.
+-- NEXARO Intelligence, fase 1 (ADR-0057): valoración de respuestas. Ver
+-- postgresql/0026_message_feedback.sql.
 --
 -- `messages.model`: modelo que realmente respondió (el servido, no el pedido; con el NEXARO Router
 -- puede cambiar en cada turno). NULL en mensajes anteriores a esta migración y en negativas.
