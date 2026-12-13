@@ -13,7 +13,7 @@ que reescribir.
 ```mermaid
 flowchart LR
     M0[M0 Auditoría ✔] --> M1[M1 Contratos ✔]
-    M1 --> P0{{"Triage PR +<br/>migraciones 0026-0029"}}
+    M1 --> P0{{"Integrar grupo A<br/>del triaje (0026-0030)"}}
     P0 --> M2[M2 Registry]
     M2 --> M4[M4 Task Engine]
     M4 --> M6[M6 Tools + MCP]
@@ -26,8 +26,9 @@ flowchart LR
     M10 --> M11[M11 RC]
 ```
 
-**Bloqueante previo a M2:** decidir ADR-EAP-001 (persistencia) y aplicar ADR-EAP-003 (fusionar o
-renumerar las migraciones pendientes), porque M2 añadirá la siguiente migración.
+**Previo a M2:** ADR-EAP-001 aceptada (SQLite preparado para PostgreSQL). Queda integrar el grupo A
+de [PR_TRIAGE.md](PR_TRIAGE.md) en el orden de su §5 para que M2 tome la siguiente migración libre
+sin colisiones. M2 puede desarrollarse en paralelo: su número se asigna al fusionar (ADR-EAP-003).
 
 ## Validación común a todas las fases
 
@@ -161,6 +162,6 @@ ejecuciones bloqueadas, restauración incluyendo workspaces).
 
 | Recurso | Reservado para | Notas |
 |---|---|---|
-| Migraciones 0026–0029 | PR pendientes (ADR-EAP-003) | NEEDS_HUMAN: confirmar cuáles siguen abiertas |
+| Migraciones 0026–0030 | #170, #163 (2), #176, #175 en ese orden | PR_TRIAGE.md §5 |
 | Siguientes migraciones | M2, M4, M5, M6 en ese orden | Número definitivo al fusionar |
 | ADR | Serie `ADR-EAP-NNN` | No consume la serie numérica general |

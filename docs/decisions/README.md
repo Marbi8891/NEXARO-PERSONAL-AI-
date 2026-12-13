@@ -61,6 +61,6 @@ No consume la numeración general (ver ADR-EAP-003). Arquitectura en [`docs/ente
 
 | ADR | Título | Estado |
 |---|---|---|
-| [EAP-001](ADR-EAP-001-persistence.md) | Persistencia: SQLite en ejecución, código nuevo preparado para PostgreSQL | Propuesta (NEEDS_HUMAN) |
+| [EAP-001](ADR-EAP-001-persistence.md) | Persistencia: SQLite en ejecución, código nuevo preparado para PostgreSQL | Aceptada |
 | [EAP-002](ADR-EAP-002-agent-execution-model.md) | Modelo de ejecución: `agent_runs` ampliada, pasos y mensajes; contratos v1 en Python | Propuesta |
 | [EAP-003](ADR-EAP-003-migration-and-adr-numbering.md) | Numeración de migraciones y ADR entre ramas | Propuesta |
