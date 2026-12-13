@@ -1,5 +1,5 @@
--- Registro de agentes (Enterprise M2, ADR-EAP-002). Par de sqlite/0026_agent_registry.sql.
--- Número provisional: se renumera al fusionar (docs/enterprise/MIGRATION_TRIAGE.md).
+-- Registro de agentes (Enterprise M2, ADR-EAP-002). Par de sqlite/0032_agent_registry.sql.
+-- Era la 0026 en la rama; 0032 al fusionar (docs/enterprise/PR_TRIAGE.md §7).
 ALTER TABLE agents ADD COLUMN role text NOT NULL DEFAULT 'worker'
     CHECK (role IN ('coordinator', 'worker', 'supervisor'));
 ALTER TABLE agents ADD COLUMN current_version integer NOT NULL DEFAULT 1 CHECK (current_version >= 1);

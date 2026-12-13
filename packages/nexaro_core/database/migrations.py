@@ -108,7 +108,35 @@ def platform_migrations() -> list[Migration]:
         ),
         sql_migration(24, "control_center", MIGRATIONS_DIR / "sqlite" / "0024_control_center.sql"),
         sql_migration(25, "iam", MIGRATIONS_DIR / "sqlite" / "0025_iam.sql"),
-        sql_migration(26, "agent_registry", MIGRATIONS_DIR / "sqlite" / "0026_agent_registry.sql"),
+        sql_migration(
+            26,
+            "cloud_budget_reservations",
+            MIGRATIONS_DIR / "sqlite" / "0026_cloud_budget_reservations.sql",
+        ),
+        sql_migration(
+            27,
+            "prompt_packs",
+            MIGRATIONS_DIR / "sqlite" / "0027_prompt_packs.sql",
+        ),
+        sql_migration(
+            28,
+            "message_feedback",
+            MIGRATIONS_DIR / "sqlite" / "0028_message_feedback.sql",
+        ),
+        sql_migration(
+            29,
+            "project_documents",
+            MIGRATIONS_DIR / "sqlite" / "0029_project_documents.sql",
+        ),
+        sql_migration(
+            30,
+            "writing_style_profiles",
+            MIGRATIONS_DIR / "sqlite" / "0030_writing_style_profiles.sql",
+        ),
+        sql_migration(
+            31, "api_key_integration", MIGRATIONS_DIR / "sqlite" / "0031_api_key_integration.sql"
+        ),
+        sql_migration(32, "agent_registry", MIGRATIONS_DIR / "sqlite" / "0032_agent_registry.sql"),
     ]
 
 

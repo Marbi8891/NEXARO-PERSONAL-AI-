@@ -78,6 +78,13 @@ AGENTS: dict[str, Agent] = {
             long_code_answers=False,
         ),
         Agent(
+            "writer",
+            "NEXARO Writer",
+            "Creación, edición y revisión de documentos con estilo natural y control de fidelidad.",
+            DOCUMENTS,
+            long_code_answers=False,
+        ),
+        Agent(
             "productivity",
             "Gestor de productividad",
             "Planificar, priorizar y dividir el trabajo en pasos.",
@@ -95,6 +102,15 @@ AGENTS: dict[str, Agent] = {
             "tutor",
             "Tutor de programación",
             "Te guía con pistas en vez de darte la solución.",
+            frozenset(),
+            long_code_answers=False,
+        ),
+        # Tutor de Python Learning Dashboard (ADR-0054). Mismo mínimo privilegio que el tutor:
+        # sin documentos, solo el contexto de la lección que envía PLD.
+        Agent(
+            "milo",
+            "Milo, tutor de PLD",
+            "Tutor de Python Learning Dashboard: explica y da pistas progresivas.",
             frozenset(),
             long_code_answers=False,
         ),

@@ -1,4 +1,4 @@
--- Registro de agentes (Enterprise M2, ADR-EAP-002). Par de postgresql/0026_agent_registry.sql.
+-- Registro de agentes (Enterprise M2, ADR-EAP-002). Par de postgresql/0032_agent_registry.sql.
 -- Solo añade: columnas en `agents` y la tabla `agent_versions`. No borra ni reescribe nada.
 --
 -- Una versión es una instantánea inmutable de lo que define el COMPORTAMIENTO de un agente: rol,
@@ -6,7 +6,7 @@
 -- descripción, categoría y estado son metadatos: cambiarlos no crea versión. Una ejecución (M4)
 -- guardará la versión que usó.
 --
--- Número provisional: se renumera al fusionar (docs/enterprise/MIGRATION_TRIAGE.md).
+-- Era la 0026 en la rama; 0032 al fusionar (docs/enterprise/PR_TRIAGE.md §7).
 ALTER TABLE agents ADD COLUMN role TEXT NOT NULL DEFAULT 'worker'
     CHECK (role IN ('coordinator', 'worker', 'supervisor'));
 ALTER TABLE agents ADD COLUMN current_version INTEGER NOT NULL DEFAULT 1 CHECK (current_version >= 1);

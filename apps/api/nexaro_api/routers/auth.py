@@ -97,46 +97,65 @@ def login(request: Request, credentials: LoginRequest, ctx: Ctx) -> JSONResponse
     ip_key, email_key = f"ip:{ip}", f"email:{credentials.email.strip().lower()}"
     limiter, ip_limiter = ctx.limiter, ctx.ip_limiter
 
-    if ip_limiter.is_limited(ip_key) or limiter.is_limited(email_key):
+    # Reservar IP y cuenta antes de calcular scrypt. La reserva cuenta mientras la petición
+    # está en curso, por lo que peticiones concurrentes no pueden superar el límite antes de
+    # registrar sus fallos.
+    ip_reservation = ip_limiter.reserve(ip_key)
+    if ip_reservation is None:
+        raise HTTPException(status_code=429, detail="Demasiados intentos. Inténtalo más tarde.")
+    email_reservation = limiter.reserve(email_key)
+    if email_reservation is None:
+        ip_limiter.resolve(ip_key, ip_reservation, failed=False)
         raise HTTPException(status_code=429, detail="Demasiados intentos. Inténtalo más tarde.")
 
-    with ctx.database.connect() as db:
-        user = authenticate(db, credentials.email, credentials.password)
-        token = ""
-        if user is None:
-            record_event(db, "auth.login", "failure", target_id=email_ref, ip=ip)
-        else:
-            user_agent = request.headers.get("user-agent")
-            token, session_id = create_iam_session(
-                db,
-                user["id"],
-                lifetime=timedelta(seconds=ctx.settings.session_max_age_seconds),
-                user_agent=user_agent,
-                ip=ip,
-            )
-            record_event(db, "auth.login", "success", actor_user_id=user["id"], ip=ip)
-            if is_new_device(db, user["id"], user_agent, exclude_session_id=session_id):
-                record_event(
+    completed = False
+    user = None
+    token = ""
+    try:
+        with ctx.database.connect() as db:
+            user = authenticate(db, credentials.email, credentials.password)
+            if user is None:
+                record_event(db, "auth.login", "failure", target_id=email_ref, ip=ip)
+            else:
+                user_agent = request.headers.get("user-agent")
+                token, session_id = create_iam_session(
                     db,
-                    "auth.new_device",
-                    "success",
-                    actor_user_id=user["id"],
-                    target_type="session",
-                    target_id=session_id,
+                    user["id"],
+                    lifetime=timedelta(seconds=ctx.settings.session_max_age_seconds),
+                    user_agent=user_agent,
                     ip=ip,
                 )
+                record_event(db, "auth.login", "success", actor_user_id=user["id"], ip=ip)
+                if is_new_device(db, user["id"], user_agent, exclude_session_id=session_id):
+                    record_event(
+                        db,
+                        "auth.new_device",
+                        "success",
+                        actor_user_id=user["id"],
+                        target_type="session",
+                        target_id=session_id,
+                        ip=ip,
+                    )
+        completed = True
+    finally:
+        if not completed:
+            # Error inesperado del almacén: no contabilizar una contraseña fallida.
+            ip_limiter.resolve(ip_key, ip_reservation, failed=False)
+            limiter.resolve(email_key, email_reservation, failed=False)
 
     if user is None:
-        ip_limiter.record(ip_key)
-        limiter.record(email_key)
+        ip_limiter.resolve(ip_key, ip_reservation, failed=True)
+        limiter.resolve(email_key, email_reservation, failed=True)
         if limiter.is_limited(email_key) or ip_limiter.is_limited(ip_key):
             # Una sola vez, al cruzar el umbral: evita que un ataque llene la auditoría.
             with ctx.database.connect() as db:
                 record_event(db, "auth.lockout", "denied", target_id=email_ref, ip=ip)
         raise HTTPException(status_code=401, detail="Credenciales incorrectas")
 
-    # Solo se limpia el contador de la cuenta. Si un login válido reiniciara el de la IP,
-    # quien tenga una cuenta propia podría intercalar accesos para seguir adivinando.
+    ip_limiter.resolve(ip_key, ip_reservation, failed=False)
+    limiter.resolve(email_key, email_reservation, failed=False)
+    # Solo se limpia el contador de la cuenta. No se reinicia el de la IP: una cuenta válida
+    # no debe permitir a un tercero intercalar accesos para seguir adivinando desde esa IP.
     limiter.clear(email_key)
 
     with ctx.database.connect() as db:

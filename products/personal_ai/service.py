@@ -40,11 +40,12 @@ from nexaro_core.security.prompt_injection import (
 from nexaro_core.timeseries import fill_days, last_days
 from products.personal_ai import attachments as att
 from products.personal_ai import documents as docs
-from products.personal_ai import projects
+from products.personal_ai import feedback, projects
 from products.personal_ai.agents import get_agent
 from products.personal_ai.custom_agents import AgentProfile
 from products.personal_ai.guard import REFUSAL, restricted_topic
 from products.personal_ai.history import stable_window_start
+from products.personal_ai.knowledge import Knowledge
 from products.personal_ai.prompts import build_system_prompt
 
 logger = logging.getLogger("nexaro.chat")
@@ -72,6 +73,14 @@ def classify_query(message: str) -> str:
     if _CODE_HINTS.search(message):
         return "code"
     return "short" if len(message.strip()) <= SHORT_QUERY_CHARS else "default"
+
+
+def _message_out(row: sqlite3.Row, attachments: list[dict[str, Any]]) -> dict[str, Any]:
+    """Mensaje para la API: columnas de `messages`, adjuntos y la valoración propia (ADR-0057)."""
+    data = {k: row[k] for k in ("id", "role", "content", "agent", "model", "created_at")}
+    data["attachments"] = attachments
+    data["feedback"] = feedback.as_api(row["feedback_rating"], row["feedback_reason"])
+    return data
 
 
 def _source(hit: docs.Hit) -> dict[str, Any]:
@@ -171,6 +180,11 @@ class ChatOutcome:
     sources: list[dict[str, Any]] | None = None  # None: no se consultaron documentos
     attachments: list[dict[str, Any]] | None = None  # None: mensaje sin adjuntos
     routing: dict[str, Any] | None = None  # None: no se usó NEXARO Router (ADR-0032)
+    # Modelo que respondió y tokens (None: turno rechazado sin consultar al modelo o el proveedor
+    # no los informa). Los expone la API de servicio (ADR-0054).
+    model: str | None = None
+    input_tokens: int | None = None
+    output_tokens: int | None = None
 
 
 @dataclass(frozen=True)
@@ -200,8 +214,11 @@ class PersonalAIService:
         router_threshold: float | None = None,
         router_max_params_b: float | None = None,
         router_quality: Mapping[str, Mapping[str, float]] | None = None,
+        knowledge: Knowledge | None = None,
     ) -> None:
         self._database = database
+        # Sin índice semántico configurado, la recuperación es BM25 (comportamiento anterior).
+        self.knowledge = knowledge or Knowledge(database, None, "")
         self._provider = provider
         self._model = model
         self._output_tokens = output_tokens or {}
@@ -256,7 +273,9 @@ class PersonalAIService:
                 self._record_refusal, user_id, message, conversation_id, organization_id, record
             )
             return ChatOutcome(refused_id, REFUSAL)
-        hits = await asyncio.to_thread(self._retrieve, document_organization_id, message)
+        hits = await self._retrieve(
+            document_organization_id, message, user_id, conversation_id, project_id
+        )
         conv_id, turn = await asyncio.to_thread(
             self._begin_turn, user_id, message, conversation_id, organization_id, project_id
         )
@@ -301,16 +320,25 @@ class PersonalAIService:
             self._discard_turn(conv_id, turn)
             raise
 
+        served = (result.metrics.model if result.metrics else None) or result.model
         if routing is not None:
-            served = (result.metrics.model if result.metrics else None) or result.model
             self._remember_model(conv_id, served)
             routing = {**routing, "served_model": served}
         answer = result.content
         if inspect_output(answer).decision == "block":
             answer = OUTPUT_BLOCK_MESSAGE
-        await asyncio.to_thread(self._save_answer, conv_id, answer, record, model)
+        await asyncio.to_thread(self._save_answer, conv_id, answer, record, model, served)
         sources = None if hits is None else [_source(h) for h in hits]
-        return ChatOutcome(conv_id, answer, sources, summary, routing)
+        return ChatOutcome(
+            conv_id,
+            answer,
+            sources,
+            summary,
+            routing,
+            model=(result.metrics.model if result.metrics else None) or result.model,
+            input_tokens=result.input_tokens,
+            output_tokens=result.output_tokens,
+        )
 
     async def open_stream(
         self,
@@ -341,7 +369,9 @@ class PersonalAIService:
                 self._record_refusal, user_id, message, conversation_id, organization_id, record
             )
             return refused_id, _refusal_events()
-        hits = await asyncio.to_thread(self._retrieve, document_organization_id, message)
+        hits = await self._retrieve(
+            document_organization_id, message, user_id, conversation_id, project_id
+        )
         conv_id, turn = await asyncio.to_thread(
             self._begin_turn, user_id, message, conversation_id, organization_id, project_id
         )
@@ -562,13 +592,58 @@ class PersonalAIService:
                 ],
             )
 
-    def _retrieve(self, organization_id: str | None, message: str) -> list[docs.Hit] | None:
+    async def _retrieve(
+        self,
+        organization_id: str | None,
+        message: str,
+        user_id: str,
+        conversation_id: str | None,
+        project_id: str | None,
+    ) -> list[docs.Hit] | None:
         """Lectura previa al turno: si falla no queda nada que deshacer. El permiso sobre la
-        organización lo comprueba el router; aquí solo se busca."""
+        organización lo comprueba el router; aquí solo se busca. Híbrida si hay índice semántico
+        (ADR-0058); si no, BM25 como siempre. En una conversación de un proyecto con documentos
+        en esa organización, solo en los del proyecto (ADR-0059)."""
         if organization_id is None:
             return None
+        scope = await asyncio.to_thread(
+            self._document_project, user_id, conversation_id, project_id, organization_id
+        )
+        found = await self.knowledge.retrieve(organization_id, message, DOCUMENT_FRAGMENTS, scope)
+        hits: list[docs.Hit] = found.hits
+        return hits
+
+    def _document_project(
+        self,
+        user_id: str,
+        conversation_id: str | None,
+        project_id: str | None,
+        organization_id: str,
+    ) -> str | None:
+        """Proyecto cuyos documentos acotan la búsqueda, o None (toda la organización). Es el de
+        la conversación existente o, si se está creando, el `project_id` pedido; siempre que sea
+        del usuario, su organización de documentos sea esta y tenga algún documento activo."""
         with self._database.connect() as db:
-            return docs.search(db, organization_id, message, DOCUMENT_FRAGMENTS)
+            row = db.execute(
+                """
+                SELECT p.id FROM projects p
+                WHERE p.owner_user_id = ? AND p.document_organization_id = ?
+                  AND p.id = CASE WHEN ? IS NULL THEN ? ELSE (
+                        SELECT c.project_id FROM conversations c WHERE c.id = ? AND c.user_id = ?
+                      ) END
+                  AND EXISTS (SELECT 1 FROM documents d
+                              WHERE d.project_id = p.id AND d.deleted_at IS NULL)
+                """,
+                (
+                    user_id,
+                    organization_id,
+                    conversation_id,
+                    project_id,
+                    conversation_id,
+                    user_id,
+                ),
+            ).fetchone()
+        return str(row["id"]) if row else None
 
     def _begin_turn(
         self,
@@ -621,21 +696,30 @@ class PersonalAIService:
         return conversation_id
 
     def _save_answer(
-        self, conversation_id: str, content: str, agent: str, model: str | None = None
-    ) -> None:
-        """Guarda la respuesta. Una elección explícita de modelo solo se recuerda en la
-        conversación cuando ha producido respuesta: un modelo que falla no queda fijado."""
+        self,
+        conversation_id: str,
+        content: str,
+        agent: str,
+        model: str | None = None,
+        served_model: str | None = None,
+    ) -> int:
+        """Guarda la respuesta y devuelve su id. `served_model` es el modelo que respondió de
+        verdad (ADR-0057: base de la valoración por modelo). Una elección explícita de modelo
+        (`model`) solo se recuerda en la conversación cuando ha producido respuesta: un modelo que
+        falla no queda fijado."""
         with self._database.connect() as db:
-            db.execute(
-                "INSERT INTO messages (conversation_id, role, content, agent)"
-                " VALUES (?, 'assistant', ?, ?)",
-                (conversation_id, content, agent),
+            cursor = db.execute(
+                "INSERT INTO messages (conversation_id, role, content, agent, model)"
+                " VALUES (?, 'assistant', ?, ?, ?)",
+                (conversation_id, content, agent, served_model),
             )
+            message_id = int(cursor.lastrowid or 0)
             if model is not None:
                 db.execute(
                     "UPDATE conversations SET model = ? WHERE id = ?",
                     (None if model == AUTO_MODEL else model, conversation_id),
                 )
+        return message_id
 
     def _discard_turn(self, conversation_id: str, turn: _Turn) -> None:
         """Deshace un turno que no produjo respuesta: quita su mensaje de usuario y, si la
@@ -668,6 +752,8 @@ class PersonalAIService:
         cancelled = False
         blocked = False
         metrics = None
+        saved_id: int | None = None
+        served: str | None = request.model_override or self._model
         try:
             if routing is not None:
                 yield {"event": "routing", "routing": routing}
@@ -695,8 +781,8 @@ class PersonalAIService:
                 if chunk.done:
                     completed = True
                     metrics = chunk.metrics
+            served = (metrics.model if metrics else None) or request.model_override or self._model
             if completed and routing is not None:
-                served = (metrics.model if metrics else None) or request.model_override
                 self._remember_model(conversation_id, served)
             if completed:
                 if blocked or inspect_output(pending).decision == "block":
@@ -709,10 +795,18 @@ class PersonalAIService:
                     for piece in pending_chunks:
                         safe_parts.append(piece)
                         yield {"event": "token", "content": piece}
+                # Se guarda ANTES de `done` para poder devolver el id (valoración, ADR-0057).
+                # Escritura breve y síncrona, como la del `finally`: no hay punto de cancelación
+                # entre el INSERT y marcarla como hecha, así nunca se guarda dos veces.
+                if safe_parts:
+                    saved_id = self._save_answer(
+                        conversation_id, "".join(safe_parts), agent, model, served
+                    )
                 yield {
                     "event": "done",
                     "truncated": bool(metrics and metrics.done_reason == "length"),
                     "metrics": metrics.model_dump() if metrics else None,
+                    "message_id": saved_id,
                 }
                 if metrics:
                     logger.info(
@@ -743,10 +837,12 @@ class PersonalAIService:
             yield {"event": "error", "code": info.code, "message": info.message}
         finally:
             # Solo se persiste texto que ya pasó el control de salida y pudo enviarse al cliente.
-            if safe_parts and (completed or cancelled):
-                self._save_answer(conversation_id, "".join(safe_parts), agent, model)
-            else:
-                self._discard_turn(conversation_id, turn)
+            # Si ya se guardó antes de `done`, no se toca nada.
+            if saved_id is None:
+                if safe_parts and (completed or cancelled):
+                    self._save_answer(conversation_id, "".join(safe_parts), agent, model, served)
+                else:
+                    self._discard_turn(conversation_id, turn)
 
     @staticmethod
     def _claim_conversation(
@@ -898,12 +994,16 @@ class PersonalAIService:
                 db, conversation_id, user_id, organization_id=organization_id
             )
             # Mensajes solo después de comprobar la propiedad de la conversación.
+            # Con la valoración propia de cada respuesta (ADR-0057) en la misma consulta.
             rows = db.execute(
                 """
-                SELECT id, role, content, agent, created_at FROM messages
-                WHERE conversation_id = ? ORDER BY id ASC
+                SELECT m.id, m.role, m.content, m.agent, m.model, m.created_at,
+                       f.rating AS feedback_rating, f.reason AS feedback_reason
+                FROM messages m
+                LEFT JOIN message_feedback f ON f.message_id = m.id AND f.user_id = ?
+                WHERE m.conversation_id = ? ORDER BY m.id ASC
                 """,
-                (conversation_id,),
+                (user_id, conversation_id),
             ).fetchall()
 
             # Proyecto de la conversación (ADR-0027): id, nombre y si tiene instrucciones.
@@ -938,7 +1038,7 @@ class PersonalAIService:
             )
         return {
             "conversation": {**dict(conversation), "project": project},
-            "messages": [{**dict(r), "attachments": by_message.get(r["id"], [])} for r in rows],
+            "messages": [_message_out(r, by_message.get(r["id"], [])) for r in rows],
         }
 
     def rename_conversation(self, user_id: str, conversation_id: str, title: str) -> str:

@@ -3,7 +3,7 @@
 import asyncio
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 
 from ai_gateway.errors import PolicyError, ProviderError
 from ai_gateway.schemas import ChatMessage, CompletionRequest
@@ -55,12 +55,30 @@ def _hit(h: docs.Hit) -> dict[str, Any]:
 
 
 @router.get("")
-def list_all(organization_id: str, access: CanRead, ctx: Ctx) -> dict[str, Any]:
+def list_all(
+    organization_id: str,
+    access: CanRead,
+    ctx: Ctx,
+    project_id: Annotated[str | None, Query(max_length=64)] = None,
+) -> dict[str, Any]:
     with ctx.database.connect() as db:
         return {
-            "documents": docs.list_documents(db, organization_id),
+            "documents": docs.list_documents(db, organization_id, project_id),
             "limits": {"max_chars": docs.MAX_CHARS, "max_documents": docs.MAX_DOCUMENTS},
         }
+
+
+def _check_project(ctx: Ctx, access: OrgAccess, organization_id: str, project_id: str) -> None:
+    """ADR-0059: solo en un proyecto propio cuya organización de documentos sea esta. Ajeno,
+    inexistente o de otra organización: el mismo 404 (no se revela qué proyectos existen)."""
+    with ctx.database.connect() as db:
+        found = db.execute(
+            "SELECT 1 FROM projects WHERE id = ? AND owner_user_id = ?"
+            " AND document_organization_id = ?",
+            (project_id, access.user["id"], organization_id),
+        ).fetchone()
+    if found is None:
+        raise HTTPException(status_code=404, detail="Proyecto no encontrado")
 
 
 def _store(
@@ -74,7 +92,10 @@ def _store(
     source: str | None,
     mime_type: str | None,
     file_id: str | None = None,
+    project_id: str | None = None,
 ) -> dict[str, Any]:
+    if project_id is not None:
+        _check_project(ctx, access, organization_id, project_id)
     with ctx.database.connect() as db:
         begin_write(db)
         try:
@@ -87,6 +108,7 @@ def _store(
                 source=source,
                 mime_type=mime_type,
                 file_id=file_id,
+                project_id=project_id,
             )
         except docs.DocumentError as exc:
             raise HTTPException(status_code=_ERRORS[type(exc)], detail=str(exc)) from exc
@@ -102,9 +124,17 @@ def _store(
                 "organization": organization_id,
                 "chunks": created["chunk_count"],
                 **({"from_file": True} if file_id else {}),
+                **({"project": project_id} if project_id else {}),
             },
         )
     return created
+
+
+def _index_later(background: BackgroundTasks, ctx: Ctx, organization_id: str) -> None:
+    """Índices tras responder (ADR-0058): BM25 en memoria y, si está activa, la semántica. La
+    subida no espera. Las tareas en segundo plano solo corren si la respuesta sale bien; lo que
+    falle del indexado semántico queda pendiente para «Indexar lo pendiente»."""
+    background.add_task(ctx.personal_ai.knowledge.refresh, organization_id)
 
 
 @router.post("", status_code=201)
@@ -114,8 +144,10 @@ def create(
     request: Request,
     access: CanWrite,
     ctx: Ctx,
+    background: BackgroundTasks,
 ) -> dict[str, Any]:
     validate_origin(request, ctx)
+    _index_later(background, ctx, organization_id)
     return _store(
         ctx,
         request,
@@ -125,6 +157,7 @@ def create(
         content=body.content,
         source=body.source,
         mime_type=body.mime_type,
+        project_id=body.project_id,
     )
 
 
@@ -134,8 +167,10 @@ async def create_from_pdf(
     request: Request,
     access: CanWrite,
     ctx: Ctx,
+    background: BackgroundTasks,
     title: Annotated[str, Query(min_length=1, max_length=200)],
     source: Annotated[str | None, Query(max_length=255)] = None,
+    project_id: Annotated[str | None, Query(max_length=64)] = None,
 ) -> dict[str, Any]:
     """PDF con texto como cuerpo binario crudo (`Content-Type: application/pdf`). El tamaño lo
     limita `MAX_BODY_BYTES`; la extracción corre en un hilo para no bloquear el servidor."""
@@ -149,6 +184,7 @@ async def create_from_pdf(
         text = await asyncio.to_thread(pdf.extract_text, data)
     except docs.DocumentError as exc:
         raise HTTPException(status_code=_ERRORS[type(exc)], detail=str(exc)) from exc
+    _index_later(background, ctx, organization_id)
     return await asyncio.to_thread(
         _store,
         ctx,
@@ -159,6 +195,7 @@ async def create_from_pdf(
         content=text,
         source=source,
         mime_type="application/pdf",
+        project_id=project_id,
     )
 
 
@@ -169,6 +206,8 @@ async def create_from_file(
     request: Request,
     access: CanWrite,
     ctx: Ctx,
+    background: BackgroundTasks,
+    project_id: Annotated[str | None, Query(max_length=64)] = None,
 ) -> dict[str, Any]:
     """Copia a Conocimiento el texto de un archivo propio del almacenamiento común (ADR-0030).
     Exige `documents:write` en la organización y ser el dueño del archivo (si no, 404)."""
@@ -183,6 +222,7 @@ async def create_from_file(
     except docs.DocumentError as exc:
         raise HTTPException(status_code=_ERRORS[type(exc)], detail=str(exc)) from exc
     title = meta["name"].rsplit(".", 1)[0] or meta["name"]
+    _index_later(background, ctx, organization_id)
     return await asyncio.to_thread(
         _store,
         ctx,
@@ -194,14 +234,21 @@ async def create_from_file(
         source=meta["name"],
         mime_type=meta["mime_type"],
         file_id=file_id,
+        project_id=project_id,
     )
 
 
 @router.delete("/{document_id}", status_code=204)
 def delete(
-    organization_id: str, document_id: str, request: Request, access: CanWrite, ctx: Ctx
+    organization_id: str,
+    document_id: str,
+    request: Request,
+    access: CanWrite,
+    ctx: Ctx,
+    background: BackgroundTasks,
 ) -> None:
     validate_origin(request, ctx)
+    _index_later(background, ctx, organization_id)  # reconstruye el BM25 sin el documento
     with ctx.database.connect() as db:
         begin_write(db)
         if not docs.delete_document(db, organization_id, document_id):
@@ -219,14 +266,14 @@ def delete(
 
 
 @router.get("/search")
-def search(
+async def search(
     organization_id: str, access: CanRead, ctx: Ctx, q: str, limit: int = 5
 ) -> dict[str, Any]:
     if not q.strip() or len(q) > 500:
         raise HTTPException(status_code=422, detail="Consulta no válida")
-    with ctx.database.connect() as db:
-        hits = docs.search(db, organization_id, q, min(max(limit, 1), 20))
-    return {"results": [_hit(h) for h in hits]}
+    found = await ctx.personal_ai.knowledge.retrieve(organization_id, q, min(max(limit, 1), 20))
+    # `mode`: «hybrid» o «lexical» (ADR-0058); dice cómo se buscó, nunca qué hay en el índice.
+    return {"results": [_hit(h) for h in found.hits], "mode": found.mode}
 
 
 @router.post("/ask")
@@ -242,8 +289,9 @@ async def ask(
     validate_origin(request, ctx)
     if restricted_topic(body.question) is not None:
         return {"answer": REFUSAL, "sources": []}
-    with ctx.database.connect() as db:
-        hits = docs.search(db, organization_id, body.question, TOP_FRAGMENTS)
+    hits = (
+        await ctx.personal_ai.knowledge.retrieve(organization_id, body.question, TOP_FRAGMENTS)
+    ).hits
     if not hits:
         return {"answer": NO_ANSWER, "sources": []}
 

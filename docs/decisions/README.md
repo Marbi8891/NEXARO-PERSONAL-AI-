@@ -49,7 +49,13 @@ Una decisión aceptada no se cambia en silencio: se propone un *DECISION REVIEW*
 | [0049](0049-router-topic-per-turn-with-switch-cost.md) | Router por temática en cada turno, con coste de cambio, inventario declarado/medido y respaldo por modelo | Propuesta |
 | [0050](0050-agent-approvals-server-side.md) | Aprobaciones de operaciones de agentes en el servidor, de un solo uso y ligadas a la operación exacta | Propuesta |
 | [0051](0051-agent-executor-service.md) | Ejecución de agentes en un servicio aislado: sin red, uid propio, Landlock por ejecución y aprobación por operación | Aceptada |
+| [0054](0054-pld-service-integration.md) | Integración con Python Learning Dashboard por `/api/v1/chat`: agente Milo, `store=false`, SENTINEL y respuesta uniforme | Propuesta |
+| [0055](0055-pld-integration-admin.md) | Integración con Python Learning Dashboard en Administración: claves marcadas, métricas agregadas e interruptor | Propuesta |
 | [0056](0056-nexaro-iam.md) | NEXARO IAM: Argon2id, sesiones con nivel de autenticación, MFA (TOTP, passkeys, códigos), recuperación; Google aplazado | Aceptada |
+| [0057](0057-response-feedback.md) | Valoración de respuestas (NEXARO Intelligence, fase 1): tabla propia, motivo cerrado, informe sin aprendizaje automático | Propuesta |
+| [0058](0058-hybrid-document-search.md) | Búsqueda híbrida local en documentos: embeddings de Ollama en la tabla `embeddings`, numpy en memoria, fusión RRF y degradación a BM25 | Propuesta |
+| [0059](0059-project-documents.md) | Documentos de proyecto: `documents.project_id` en la organización del proyecto; el chat del proyecto busca solo en ellos | Propuesta |
+| [0060](0060-writing-style-profiles.md) | Perfiles de estilo explícitos y privados para Writing | Aceptada |
 
 ## Serie Enterprise Agent Platform (`ADR-EAP-NNN`)
 
@@ -57,6 +63,6 @@ No consume la numeración general (ver ADR-EAP-003). Arquitectura en [`docs/ente
 
 | ADR | Título | Estado |
 |---|---|---|
-| [EAP-001](ADR-EAP-001-persistence.md) | Persistencia: SQLite en ejecución, código nuevo preparado para PostgreSQL | Propuesta (NEEDS_HUMAN) |
+| [EAP-001](ADR-EAP-001-persistence.md) | Persistencia: SQLite en ejecución, código nuevo preparado para PostgreSQL | Aceptada |
 | [EAP-002](ADR-EAP-002-agent-execution-model.md) | Modelo de ejecución: `agent_runs` ampliada, pasos y mensajes; contratos v1 en Python | Propuesta |
 | [EAP-003](ADR-EAP-003-migration-and-adr-numbering.md) | Numeración de migraciones y ADR entre ramas | Propuesta |

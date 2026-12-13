@@ -11,7 +11,7 @@ import { dataTable } from "../components/table.js";
 import { toast } from "../components/toast.js";
 import { navigate } from "../router.js";
 import { clear, formatDate, h } from "../dom.js";
-import { auditPanel, iamPanel, modelsPanel, opsPanel, usagePanel, usersPanel } from "./admin.js";
+import { auditPanel, iamPanel, integrationsPanel, modelsPanel, opsPanel, usagePanel, usersPanel } from "./admin.js";
 import { securityPanel } from "./security.js";
 
 // [id, etiqueta, render, ¿se refresca solo?]. Las secciones con formularios no se refrescan solas
@@ -444,7 +444,15 @@ async function logsSection(panel, { reload }) {
 // --- IA y modelos ----------------------------------------------------------------------------
 
 async function aiSection(panel) {
-  const tabs = [["estado", "Estado", aiStatusPanel], ["modelos", "Modelos", modelsPanel], ["uso", "Uso y coste", usagePanel]];
+  const tabs = [
+    ["estado", "Estado", aiStatusPanel],
+    ["modelos", "Modelos", modelsPanel],
+    ["calidad", "Calidad", qualityPanel],
+    ["conocimiento", "Conocimiento", knowledgePanel],
+    ["uso", "Uso y coste", usagePanel],
+    // Python Learning Dashboard (ADR-0055): integración por claves de API con el agente Milo.
+    ["integraciones", "Integraciones", integrationsPanel],
+  ];
   const body = h("div", { class: "stack" });
   const buttons = tabs.map(([key, text, render]) => h("button", { type: "button", role: "tab", "aria-selected": String(key === ui.aiTab), onclick: () => select(key, render) }, text));
   async function select(key, render) {
@@ -544,6 +552,64 @@ async function aiStatusPanel(panel) {
         { key: "select_ms", label: "Elección", value: (d) => ms(d.select_ms) },
       ],
     }).element,
+  );
+}
+
+// Calidad percibida (ADR-0057): valoraciones de las personas por modelo y agente. Por debajo del
+// mínimo de muestra el porcentaje se ve, pero marcado como no concluyente. No cambia el router.
+const REASON_LABELS = { incorrect: "incorrecta", incomplete: "incompleta", ignored_instructions: "no siguió instrucciones", unsafe: "insegura", too_slow: "lenta", other: "otro" };
+async function qualityPanel(panel) {
+  const report = await api.feedbackReport(30);
+  clear(panel).append(
+    card(null, h("p", { class: "hint" }, `Valoraciones de respuestas de los últimos ${report.days} días. Sirven para decidir cambios en el router; no lo cambian solas.`)),
+    dataTable({
+      caption: "Valoraciones por modelo y agente",
+      rows: report.groups,
+      toolbar: false,
+      pageSize: 50,
+      empty: { title: "Sin valoraciones", text: "Aparecerán cuando alguien valore respuestas en el chat." },
+      columns: [
+        { key: "model", label: "Modelo", className: "mono", value: (g) => g.model ?? "Sin modelo registrado" },
+        { key: "agent", label: "Agente", value: (g) => g.agent ?? "—" },
+        { key: "up", label: "Útiles" },
+        { key: "down", label: "No útiles" },
+        { key: "approval_rate", label: "Aprobación", value: (g) => (g.approval_rate === null ? "—" : `${Math.round(g.approval_rate * 100)} %`) },
+        { key: "enough_data", label: "Muestra", render: (g) => (g.enough_data ? badge("ok", "Suficiente") : badge("warn", `Menos de ${report.min_sample}`)) },
+        { key: "reasons", label: "Motivos", sortable: false, value: (g) => Object.entries(g.reasons).map(([k, n]) => `${REASON_LABELS[k] ?? k} ${n}`).join(", ") || "—" },
+      ],
+    }).element,
+  );
+}
+
+// Índice semántico de documentos (ADR-0058). Solo recuentos: nunca contenido. Sin modelo de
+// embeddings configurado la búsqueda es BM25 y aquí se explica cómo activarla.
+async function knowledgePanel(panel) {
+  const s = await api.knowledgeStatus();
+  const share = s.chunks ? Math.round((s.indexed / s.chunks) * 100) : 0;
+  const reindex = h("button", { class: "button", type: "button", disabled: !s.enabled || s.pending === 0 }, "Indexar lo pendiente");
+  reindex.addEventListener("click", async () => {
+    reindex.disabled = true;
+    try {
+      await api.knowledgeReindex();
+      toast("Indexado en marcha. Con CPU puede tardar unos minutos; vuelve a abrir esta pestaña para ver el avance.");
+    } catch (error) {
+      reindex.disabled = false;
+      toast(error.message || "No se pudo iniciar el indexado.", { error: true });
+    }
+  });
+  clear(panel).append(
+    card("Búsqueda en documentos",
+      h("dl", { class: "stats" },
+        stat("Modo", s.enabled ? "Híbrida (BM25 + semántica)" : "Solo BM25", s.enabled ? null : "EMBEDDING_MODEL vacío"),
+        stat("Modelo de embeddings", s.model ? h("span", { class: "mono" }, s.model) : "—"),
+        stat("Fragmentos indexados", `${s.indexed} de ${s.chunks}`, s.chunks ? `${share} %` : null),
+        stat("Pendientes", String(s.pending), s.other_model_vectors ? `${s.other_model_vectors} vectores de otro modelo (se ignoran)` : null),
+      ),
+      s.enabled
+        ? h("p", { class: "hint" }, "Los documentos nuevos se indexan solos al subirlos. Si Ollama no estaba disponible, quedan pendientes: indéxalos aquí. Mientras tanto, la búsqueda usa BM25.")
+        : h("p", { class: "hint" }, "Para activarla: instala un modelo de embeddings en Ollama (p. ej. bge-m3), pon EMBEDDING_MODEL en el .env y reinicia el backend. Todo se calcula en local."),
+      h("div", { class: "actions" }, reindex),
+    ),
   );
 }
 

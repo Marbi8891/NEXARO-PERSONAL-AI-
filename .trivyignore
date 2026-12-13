@@ -1,0 +1,8 @@
+# Exclusiones revisadas del escaneo de la imagen (job `docker` de CI). Cada una con motivo y caducidad.
+#
+# CVE-2025-47273 — setuptools < 78.1.1, path traversal en `setuptools.package_index.PackageIndex`.
+# Origen del hallazgo: el SBOM que pip 26.3.1 incluye en `pip/_vendor/bom.cdx.json` declara
+# setuptools 70.3.0 porque pip vendoriza su `pkg_resources/__init__.py`. pip NO incluye
+# `package_index`, que es el módulo vulnerable. El setuptools instalado en la imagen es 84.2.1
+# (Dockerfile). Revisar al subir pip: si su SBOM deja de declarar 70.3.0, borrar esta línea.
+CVE-2025-47273 exp:2027-03-31

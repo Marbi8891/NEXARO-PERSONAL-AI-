@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from ai_gateway.router import Task as RouterTask
 from nexaro_core.api_keys import DEFAULT_SCOPES
@@ -50,6 +50,20 @@ class ChatRequest(BaseModel):
         return self.agent or self.mode
 
 
+class ServiceChatRequest(ChatRequest):
+    """Cuerpo de `POST /api/v1/chat` (clave de API). `store=False` (ADR-0054): NEXARO responde
+    sin guardar la conversación; el cliente aporta el contexto en cada mensaje (minimización de
+    datos para servicios como Python Learning Dashboard)."""
+
+    store: bool = True
+
+    @model_validator(mode="after")
+    def _ephemeral_has_no_conversation(self) -> "ServiceChatRequest":
+        if not self.store and self.conversation_id is not None:
+            raise ValueError("store=false no admite conversation_id")
+        return self
+
+
 class UserAgentCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=80)
     description: str = Field(default="", max_length=300)
@@ -93,6 +107,19 @@ class OrgAgentUpdateRequest(UserAgentUpdateRequest, _AgentEnterpriseFields):
 class ConversationRenameRequest(BaseModel):
     # El servicio normaliza espacios y vuelve a comprobar el límite (MAX_TITLE_CHARS).
     title: str = Field(min_length=1, max_length=200)
+
+
+class MessageFeedbackRequest(BaseModel):
+    """Valoración de una respuesta (ADR-0057). El motivo solo con «down»; lo comprueba el
+    servicio y la base de datos."""
+
+    model_config = {"extra": "forbid"}
+
+    rating: Literal["up", "down"]
+    reason: (
+        Literal["incorrect", "incomplete", "ignored_instructions", "unsafe", "too_slow", "other"]
+        | None
+    ) = None
 
 
 class LoginRequest(BaseModel):
@@ -163,6 +190,10 @@ class RegistrationSettingRequest(BaseModel):
     enabled: bool
 
 
+class IntegrationSettingRequest(BaseModel):
+    enabled: bool
+
+
 class UserActiveRequest(BaseModel):
     active: bool
 
@@ -187,6 +218,8 @@ class ApiKeyCreateRequest(BaseModel):
     scopes: list[str] = Field(
         default_factory=lambda: list(DEFAULT_SCOPES), min_length=1, max_length=5
     )
+    # 'pld': clave de Python Learning Dashboard; su uso aparece en Administración (ADR-0055)
+    integration: Literal["pld"] | None = None
 
 
 class DocumentCreateRequest(BaseModel):
@@ -194,6 +227,8 @@ class DocumentCreateRequest(BaseModel):
     content: str = Field(min_length=1, max_length=400_000)  # el servicio aplica el límite real
     source: str | None = Field(default=None, max_length=255)
     mime_type: str | None = Field(default=None, max_length=100)
+    # ADR-0059: proyecto propio cuya organización de documentos es esta (si no, 404).
+    project_id: str | None = Field(default=None, max_length=64)
 
 
 class DocumentAskRequest(BaseModel):
@@ -382,6 +417,18 @@ class ModelPullRequest(BaseModel):
     model: str = Field(min_length=1, max_length=200, pattern=MODEL_NAME)
 
 
+class WritingStyleProfileCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=300)
+    instructions: str = Field(min_length=1, max_length=2000)
+
+
+class WritingStyleProfileUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    description: str | None = Field(default=None, max_length=300)
+    instructions: str | None = Field(default=None, min_length=1, max_length=2000)
+
+
 class NaturalizeRequest(BaseModel):
     """NEXARO Natural Writing Engine (ADR-0034). El texto no se guarda."""
 
@@ -402,6 +449,7 @@ class NaturalizeRequest(BaseModel):
         default_factory=list, max_length=3
     )
     project_id: str | None = Field(default=None, max_length=64)
+    style_profile_id: str | None = Field(default=None, max_length=64)
     model: str | None = MODEL_FIELD
     temperature: float | None = Field(default=None, ge=0.0, le=2.0)
 
@@ -616,3 +664,19 @@ class CareerMatchRequest(BaseModel):
     model: str | None = Field(default=None, max_length=200)
     # `offer.requirements_revision` de los requisitos revisados (los veredictos son de esos).
     requirements_revision: str = Field(min_length=1, max_length=64)
+
+
+class PromptPackCreateRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    description: str = Field(default="", max_length=1000)
+    prompt_ids: list[str] = Field(min_length=1, max_length=100)
+    version: str = Field(default="1.0.0", min_length=5, max_length=40)
+
+
+class PromptPackImportRequest(BaseModel):
+    manifest: dict[str, Any]
+
+
+class PromptPackInstallRequest(BaseModel):
+    # La política debe decidirse explícitamente antes de registrar la instalación idempotente.
+    conflict_strategy: Literal["skip", "duplicate"]

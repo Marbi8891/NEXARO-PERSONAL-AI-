@@ -168,9 +168,12 @@ def create_document(
     source: str | None = None,
     mime_type: str | None = None,
     file_id: str | None = None,
+    project_id: str | None = None,
 ) -> dict[str, Any]:
     """Debe llamarse dentro de una transacción de escritura. `file_id`: archivo del almacenamiento
-    común del que sale el texto (ADR-0030); el documento es una copia y sobrevive a su borrado."""
+    común del que sale el texto (ADR-0030); el documento es una copia y sobrevive a su borrado.
+    `project_id` (ADR-0059): proyecto propio cuya organización de documentos es esta; lo comprueba
+    quien llama y, además, un trigger de la base de datos."""
     text = content.replace("\x00", "").replace("\r\n", "\n").strip()
     if not text:
         raise EmptyDocumentError("El documento está vacío")
@@ -193,8 +196,8 @@ def create_document(
     db.execute(
         """
         INSERT INTO documents (id, organization_id, title, source, mime_type, size_bytes, sha256,
-                               status, created_by, file_id)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'processed', ?, ?)
+                               status, created_by, file_id, project_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'processed', ?, ?, ?)
         """,
         (
             document_id,
@@ -206,6 +209,7 @@ def create_document(
             digest,
             created_by,
             file_id,
+            project_id,
         ),
     )
     chunks = split_chunks(text)
@@ -220,22 +224,32 @@ def create_document(
             for i, c in enumerate(chunks)
         ],
     )
-    return {"id": document_id, "title": title, "chunk_count": len(chunks), "size_bytes": len(text)}
+    return {
+        "id": document_id,
+        "title": title,
+        "chunk_count": len(chunks),
+        "size_bytes": len(text),
+        "project_id": project_id,
+    }
 
 
-def list_documents(db: sqlite3.Connection, organization_id: str) -> list[dict[str, Any]]:
+def list_documents(
+    db: sqlite3.Connection, organization_id: str, project_id: str | None = None
+) -> list[dict[str, Any]]:
+    """Documentos activos de la organización; con `project_id`, solo los de ese proyecto."""
     rows = db.execute(
         """
         SELECT d.id, d.title, d.source, d.size_bytes, d.created_at, u.email AS created_by_email,
-               COUNT(c.id) AS chunk_count
+               d.project_id, COUNT(c.id) AS chunk_count
         FROM documents d
         LEFT JOIN users u ON u.id = d.created_by
         LEFT JOIN document_chunks c ON c.document_id = d.id
         WHERE d.organization_id = ? AND d.deleted_at IS NULL
+          AND (? IS NULL OR d.project_id = ?)
         GROUP BY d.id
         ORDER BY d.created_at DESC, d.rowid DESC
         """,
-        (organization_id,),
+        (organization_id, project_id, project_id),
     ).fetchall()
     return [dict(r) for r in rows]
 

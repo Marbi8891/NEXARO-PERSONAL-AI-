@@ -13,7 +13,7 @@ que reescribir.
 ```mermaid
 flowchart LR
     M0[M0 Auditoría ✔] --> M1[M1 Contratos ✔]
-    M1 --> P0{{"Triage PR +<br/>migraciones 0026-0029"}}
+    M1 --> P0{{"Grupo A del triaje ✔<br/>(#177, 0026-0030)"}}
     P0 --> M2[M2 Registry]
     M2 --> M4[M4 Task Engine]
     M4 --> M6[M6 Tools + MCP]
@@ -26,8 +26,9 @@ flowchart LR
     M10 --> M11[M11 RC]
 ```
 
-**Bloqueante previo a M2:** decidir ADR-EAP-001 (persistencia) y aplicar ADR-EAP-003 (fusionar o
-renumerar las migraciones pendientes), porque M2 añadirá la siguiente migración.
+**Previo a M2:** hecho. ADR-EAP-001 aceptada (SQLite preparado para PostgreSQL) y grupo A de
+[PR_TRIAGE.md](PR_TRIAGE.md) integrado en `main` con la PR #177. `main` llega hasta la migración 0030,
+así que M2 empieza en la **0031**, o en la siguiente libre al fusionar (ADR-EAP-003).
 
 ## Validación común a todas las fases
 
@@ -56,7 +57,7 @@ paridad PostgreSQL en CI con 3.12), `tests/frontend/run.sh`, `cargo test` y `cli
 
 **Hecho (rama `feat/enterprise-m2-agent-registry`):**
 
-- Migración aditiva `0026_agent_registry` (número provisional: se renumera al fusionar), en SQLite y
+- Migración aditiva `0032_agent_registry` (era la 0026 hasta fusionar; ver PR_TRIAGE.md §7), en SQLite y
   PostgreSQL. En PostgreSQL incluye RLS.
 - `products/agent_runtime/registry.py`: reglas y versiones. No importa de otros productos.
 - `apps/api/nexaro_api/agent_registry.py`: compone los agentes de `personal_ai` con las
@@ -184,6 +185,7 @@ ejecuciones bloqueadas, restauración incluyendo workspaces).
 
 | Recurso | Reservado para | Notas |
 |---|---|---|
-| Migraciones 0026–0029 | PR pendientes (ADR-EAP-003) | NEEDS_HUMAN: confirmar cuáles siguen abiertas |
+| Migraciones 0026–0030 | Ocupadas en `main` (#175, #170, #163 ×2, #176) | PR_TRIAGE.md §5 |
+| Migración 0031 | Enterprise M2 | Si no se fusiona antes otra con migración |
 | Siguientes migraciones | M2, M4, M5, M6 en ese orden | Número definitivo al fusionar |
 | ADR | Serie `ADR-EAP-NNN` | No consume la serie numérica general |
