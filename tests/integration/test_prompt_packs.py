@@ -1,4 +1,5 @@
 """Prompt Packs M1: manifiestos, aislamiento, conflictos e idempotencia."""
+
 from collections.abc import Callable
 
 from fastapi.testclient import TestClient
@@ -20,9 +21,7 @@ PROMPT = {
 
 def org_client(logged_in: Factory, slug: str) -> tuple[TestClient, str]:
     client = logged_in("owner@example.com", role="admin")
-    response = client.post(
-        "/api/organizations", json={"name": slug, "slug": slug}, headers=HEADERS
-    )
+    response = client.post("/api/organizations", json={"name": slug, "slug": slug}, headers=HEADERS)
     assert response.status_code == 201, response.text
     return client, str(response.json()["id"])
 
@@ -44,13 +43,11 @@ def test_official_pack_catalogue_and_install_are_idempotent(logged_in: Factory) 
     packs = catalogue.json()["items"]
     assert len(packs) == 8
     assert {p["id"] for p in packs} >= {
-        "official.desarrollo-de-software", "official.ciberseguridad"
+        "official.desarrollo-de-software",
+        "official.ciberseguridad",
     }
 
-    path = (
-        f"/api/organizations/{org}/prompts/packs/"
-        "official/official.desarrollo-de-software/install"
-    )
+    path = f"/api/organizations/{org}/prompts/packs/official/official.desarrollo-de-software/install"
     first = client.post(path, json={"conflict_strategy": "skip"}, headers=HEADERS)
     second = client.post(path, json={"conflict_strategy": "skip"}, headers=HEADERS)
     assert first.status_code == second.status_code == 200
@@ -73,9 +70,7 @@ def test_organization_pack_export_import_and_install(logged_in: Factory) -> None
     pack = created.json()
     assert pack["source"] == "organization" and pack["prompt_count"] == 1
 
-    exported = source.get(
-        f"/api/organizations/{source_org}/prompts/packs/{pack['id']}/export"
-    )
+    exported = source.get(f"/api/organizations/{source_org}/prompts/packs/{pack['id']}/export")
     assert exported.status_code == 200
     manifest = exported.json()
     assert manifest["schema_version"] == "1.0"
@@ -96,10 +91,7 @@ def test_organization_pack_export_import_and_install(logged_in: Factory) -> None
     )
     assert duplicate_import.status_code == 409
 
-    path = (
-        f"/api/organizations/{target_org}/prompts/packs/"
-        f"{pack['id']}/{pack['version']}/install"
-    )
+    path = f"/api/organizations/{target_org}/prompts/packs/{pack['id']}/{pack['version']}/install"
     installed = target.post(path, json={"conflict_strategy": "skip"}, headers=HEADERS)
     again = target.post(path, json={"conflict_strategy": "skip"}, headers=HEADERS)
     assert installed.status_code == again.status_code == 200
@@ -146,18 +138,16 @@ def test_pack_conflict_policy_is_explicit(logged_in: Factory) -> None:
         headers=HEADERS,
     )
     assert imported.status_code == 201
-    duplicate_path = (
-        f"/api/organizations/{target_org}/prompts/packs/"
-        f"{pack['id']}/1.0.1/install"
-    )
+    duplicate_path = f"/api/organizations/{target_org}/prompts/packs/{pack['id']}/1.0.1/install"
     duplicated = target.post(
         duplicate_path, json={"conflict_strategy": "duplicate"}, headers=HEADERS
     )
     assert duplicated.status_code == 200
     assert len(duplicated.json()["installed_prompt_ids"]) == 1
-    names = [p["name"] for p in target.get(
-        f"/api/organizations/{target_org}/prompts"
-    ).json()["items"]]
+    names = [
+        p["name"]
+        for p in target.get(f"/api/organizations/{target_org}/prompts").json()["items"]
+    ]
     assert "Pack demo (copia)" in names
 
 
@@ -184,11 +174,15 @@ def test_pack_access_is_scoped_to_organization(logged_in: Factory) -> None:
         "/api/organizations", json={"name": "Tenant B", "slug": "pack-tenant-b"}, headers=HEADERS
     ).json()["id"]
     assert owner.get(f"/api/organizations/{other}/prompts/packs").json()["items"] == []
-    assert owner.get(
-        f"/api/organizations/{other}/prompts/packs/{pack['id']}/export"
-    ).status_code == 404
-    assert owner.post(
-        f"/api/organizations/{other}/prompts/packs",
-        json={"name": "Robo", "prompt_ids": [prompt["id"]]},
-        headers=HEADERS,
-    ).status_code == 422
+    assert (
+        owner.get(f"/api/organizations/{other}/prompts/packs/{pack['id']}/export").status_code
+        == 404
+    )
+    assert (
+        owner.post(
+            f"/api/organizations/{other}/prompts/packs",
+            json={"name": "Robo", "prompt_ids": [prompt["id"]]},
+            headers=HEADERS,
+        ).status_code
+        == 422
+    )
