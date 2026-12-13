@@ -10,7 +10,9 @@ from products.personal_ai.self_awareness import capability_system_rules
 
 # Modo heredado de ADR-0020: equivale al agente del mismo nombre (ADR-0022).
 Mode = Literal["general", "tutor"]
-AgentId = Literal["general", "developer", "security", "research", "productivity", "data", "tutor", "writer"]
+AgentId = Literal[
+    "general", "developer", "security", "research", "productivity", "data", "tutor", "writer"
+]
 
 SYSTEM_PROMPT_TEMPLATE = (
     "IDENTIDAD OFICIAL:\n"
