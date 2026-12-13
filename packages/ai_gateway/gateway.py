@@ -765,6 +765,8 @@ class Gateway:
         latency_ms: float | None = None,
         error_kind: str | None = None,
         error: Exception | None = None,
+        reservation_id: str | None = None,
+        reserved_cost_usd: float | None = None,
     ) -> None:
         self._log(request, route, status, result, latency_ms, error_kind, error)
         if self._usage is None:
@@ -787,6 +789,8 @@ class Gateway:
                 metrics=result.metrics if result else None,
                 cost_usd=self._cost(route, result) if status == "ok" else None,
                 error_kind=error_kind,
+                reservation_id=reservation_id,
+                reserved_cost_usd=reserved_cost_usd,
             )
         except Exception:  # el registro de uso nunca debe tumbar una respuesta ya obtenida
             logger.exception("No se pudo registrar el uso del modelo")
