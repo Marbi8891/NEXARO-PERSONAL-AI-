@@ -21,7 +21,7 @@ from pydantic import BaseModel, Field
 
 from ai_gateway.usage import UsageStore
 from nexaro_api import system_status
-from nexaro_api.control import alerts, logbuffer, metrics, services
+from nexaro_api.control import alerts, logbuffer, metrics, network, services
 from nexaro_api.deps import AdminUser, Ctx, client_ip, validate_origin
 from nexaro_core.audit import list_events, record_event, security_summary
 from nexaro_core.identity import get_registration_enabled
@@ -712,3 +712,24 @@ async def verify_backup(name: str, request: Request, admin: Admin, ctx: Ctx) -> 
         name,
     )
     return verification
+
+
+# --- NEXARO Private Network (ADR-0053) ------------------------------------------------------
+# Solo lectura: el backend no puede cambiar Tailscale (vive en Windows). Las operaciones que
+# cambian la red las hace el propietario con scripts/remote_access.ps1; `plan` le da los comandos.
+
+
+@router.get("/network")
+async def network_status(admin: Admin, ctx: Ctx) -> dict[str, Any]:
+    report = await asyncio.to_thread(network.report, ctx.settings)
+    active = await asyncio.to_thread(alerts.list_alerts, ctx.database, "active", 200)
+    report["alerts"] = [a for a in active if str(a["rule"]).startswith("network_")]
+    return report
+
+
+@router.get("/network/plan")
+async def network_plan(admin: Admin, ctx: Ctx) -> dict[str, Any]:
+    snapshot = await asyncio.to_thread(
+        network.load, ctx.settings.network_status_path, ctx.settings.network_stale_seconds
+    )
+    return {"state": snapshot["state"], "steps": network.plan(snapshot, ctx.settings)}
