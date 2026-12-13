@@ -7,9 +7,22 @@ from collections.abc import Callable
 
 from fastapi.testclient import TestClient
 
-from tests.conftest import HEADERS
+from nexaro_core.config import Settings
+from tests.conftest import HEADERS, ORIGIN
 
 Factory = Callable[..., TestClient]
+
+
+@pytest.fixture
+def settings(tmp_path):
+    return Settings(
+        database_path=tmp_path / "nexaro.db",
+        frontend_path=tmp_path / "sin-frontend",
+        allowed_origins=frozenset({ORIGIN}),
+        MAX_BODY_BYTES=200,
+        FILE_MAX_BYTES=1000,
+        FILE_QUOTA_BYTES=2500,
+    )
 
 
 def make_zip(entries: dict[str, bytes]) -> bytes:
@@ -64,7 +77,9 @@ def test_zip_import_does_not_raise_global_body_limit_for_other_routes(
     logged_in: Factory,
 ) -> None:
     user = logged_in("limits-zip@example.com")
-    archive = make_zip({"nota.md": b"x" * 300})
+    # Bytes pseudoaleatorios para que el ZIP supere 200 B sin superar 1.000 B por archivo.
+    content = bytes((index * 73 + 19) % 256 for index in range(700)).replace(b"\x00", b"x")
+    archive = make_zip({"nota.md": content})
     imported = import_zip(user, archive)
     assert imported.status_code == 201, imported.text
     # El límite global por defecto sigue aplicándose a rutas distintas de archivos.
