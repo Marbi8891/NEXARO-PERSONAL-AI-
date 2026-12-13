@@ -47,7 +47,10 @@ def test_official_pack_catalogue_and_install_are_idempotent(logged_in: Factory) 
         "official.desarrollo-de-software", "official.ciberseguridad"
     }
 
-    path = f"/api/organizations/{org}/prompts/packs/official/official.desarrollo-de-software/install"
+    path = (
+        f"/api/organizations/{org}/prompts/packs/"
+        "official/official.desarrollo-de-software/install"
+    )
     first = client.post(path, json={"conflict_strategy": "skip"}, headers=HEADERS)
     second = client.post(path, json={"conflict_strategy": "skip"}, headers=HEADERS)
     assert first.status_code == second.status_code == 200
