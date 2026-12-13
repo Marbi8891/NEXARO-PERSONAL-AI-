@@ -85,15 +85,19 @@ def inspect_archive(data: bytes, *, max_file_bytes: int) -> ArchiveResult:
                     raise InvalidArchiveError(f"El ZIP supera el máximo de {MAX_ENTRIES} entradas")
                 if info.is_dir():
                     continue
-                if "__MACOSX/" in info.filename or PurePosixPath(info.filename).name.startswith("._"):
+                if (
+                    "__MACOSX/" in info.filename
+                    or PurePosixPath(info.filename).name.startswith("._")
+                ):
                     skipped += 1
                     continue
                 parts = _safe_parts(info.filename)
-                if parts is None:
+                if not parts:
                     skipped += 1
                     continue
                 mode = info.external_attr >> 16
-                if stat.S_ISLNK(mode):
+                file_type = stat.S_IFMT(mode)
+                if file_type not in {0, stat.S_IFREG}:
                     skipped += 1
                     continue
                 if info.flag_bits & 0x1:
@@ -109,7 +113,8 @@ def inspect_archive(data: bytes, *, max_file_bytes: int) -> ArchiveResult:
                         skipped += 1
                         continue
                     try:
-                        nested = _read_bounded(archive, info, MAX_EXPANDED_BYTES - expanded + info.file_size)
+                        nested_limit = MAX_EXPANDED_BYTES - expanded + info.file_size
+                        nested = _read_bounded(archive, info, nested_limit)
                     except (RuntimeError, zipfile.BadZipFile, OSError):
                         raise InvalidArchiveError("No se ha podido leer un ZIP interno") from None
                     visit(nested, full_parts[:-1], depth + 1)
