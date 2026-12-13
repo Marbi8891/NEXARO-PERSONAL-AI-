@@ -162,3 +162,44 @@ def test_sql_files_are_numbered_without_gaps() -> None:
     sqlite_files = sorted((PG_DIR.parent / "sqlite").glob("*.sql"))
     assert [p.name for p in sqlite_files] == [p.name for p in sorted(PG_DIR.glob("*.sql"))][1:]
     assert sqlite3.sqlite_version  # los de SQLite empiezan en 0002: la 1 es la línea base en Python
+
+
+
+def test_prompt_pack_tables_are_tenant_isolated_for_a_non_superuser(pg: str) -> None:
+    with connect(pg) as conn:
+        org_a, org_b = seed_org(conn, "packs-a"), seed_org(conn, "packs-b")
+        pack_id, install_id = uuid.uuid4(), uuid.uuid4()
+        conn.execute(
+            "INSERT INTO prompt_packs (id, organization_id, pack_id, version, name, manifest) "
+            "VALUES (%s, %s, 'org.pack-a', '1.0.0', 'Pack A', %s)",
+            (pack_id, org_a, '{"schema_version":"1.0","pack":{},"prompts":[]}'),
+        )
+        conn.execute(
+            "INSERT INTO prompt_pack_installs (id, organization_id, pack_id, version) "
+            "VALUES (%s, %s, 'org.pack-a', '1.0.0')",
+            (install_id, org_a),
+        )
+        conn.execute("DROP ROLE IF EXISTS nexaro_app")
+        conn.execute("CREATE ROLE nexaro_app NOLOGIN")
+        conn.execute(
+            "GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO nexaro_app"
+        )
+        conn.execute("SET ROLE nexaro_app")
+        assert conn.execute("SELECT count(*) FROM prompt_packs").fetchone()[0] == 0
+        assert conn.execute("SELECT count(*) FROM prompt_pack_installs").fetchone()[0] == 0
+        conn.execute("SELECT set_config('nexaro.organization_id', %s, false)", (org_a,))
+        assert conn.execute("SELECT count(*) FROM prompt_packs").fetchone()[0] == 1
+        assert conn.execute("SELECT count(*) FROM prompt_pack_installs").fetchone()[0] == 1
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            conn.execute(
+                "INSERT INTO prompt_packs (id, organization_id, pack_id, version, name, manifest) "
+                "VALUES (%s, %s, 'org.pack-b', '1.0.0', 'Pack B', %s)",
+                (uuid.uuid4(), org_b, '{"schema_version":"1.0","pack":{},"prompts":[]}'),
+            )
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            conn.execute(
+                "INSERT INTO prompt_pack_installs (id, organization_id, pack_id, version) "
+                "VALUES (%s, %s, 'org.pack-b', '1.0.0')",
+                (uuid.uuid4(), org_b),
+            )
+        conn.execute("RESET ROLE")
