@@ -162,6 +162,23 @@ def test_invalid_manifest_is_rejected_without_persisting(logged_in: Factory) -> 
         headers=HEADERS,
     )
     assert response.status_code == 422
+    forged_official = {
+        "schema_version": "1.0",
+        "pack": {
+            "id": "official.injected",
+            "name": "Pack oficial falso",
+            "description": "",
+            "version": "1.0.0",
+            "author": "untrusted",
+        },
+        "prompts": [PROMPT],
+    }
+    reserved = client.post(
+        f"/api/organizations/{org}/prompts/packs/import",
+        json={"manifest": forged_official},
+        headers=HEADERS,
+    )
+    assert reserved.status_code == 422
     assert client.get(f"/api/organizations/{org}/prompts/packs").json()["items"] == []
 
 
