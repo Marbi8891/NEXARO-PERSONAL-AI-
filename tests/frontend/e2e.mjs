@@ -821,7 +821,7 @@ await check("proyecto: un archivo pasa a su conocimiento y el detalle lo lista (
 await check("agentes: la lista viene de la API, se envía el elegido y se recuerda", async () => {
   await enterChat();
   const ids = radios("chat-agent").map((r) => r.value);
-  assert.deepEqual(ids, ["general", "developer", "security", "research", "writer", "productivity", "data", "tutor"]);
+  assert.deepEqual(ids, ["general", "developer", "security", "research", "writer", "productivity", "data", "tutor", "milo"]);
   assert.equal(picked("chat-agent"), "general", "por defecto, el agente general");
   let sent = null;
   const realFetch = globalThis.fetch;
