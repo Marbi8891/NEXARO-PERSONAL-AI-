@@ -568,9 +568,11 @@ class Gateway:
         price = self._prices.get((route.provider, route.model))
         if price is None or price.input_per_1k <= 0 or price.output_per_1k <= 0:
             return None
-        input_upper_bound = sum(
-            len(message.content.encode("utf-8")) + 16 for message in routed.messages
-        )
+        # No usamos tokens observados ni una estimación media para autorizar gasto. El límite
+        # de entrada se calcula con el máximo de caracteres admitido por política y un factor
+        # conservador por tokenización; así el presupuesto no depende de la longitud del prompt
+        # concreto ni queda infravalorado por scripts/idiomas con tokenización menos eficiente.
+        input_upper_bound = self._policy.max_input_chars * 4 + len(routed.messages) * 32
         output_upper_bound = routed.max_output_tokens or self._policy.max_output_tokens
         estimate = estimate_cost(price, input_upper_bound, output_upper_bound)
         return estimate if estimate is not None and math.isfinite(estimate) and estimate > 0 else None
