@@ -49,6 +49,7 @@ def test_every_agent_extends_the_general_prompt(agent: str) -> None:
     if agent == "writer":
         assert "AGENTE ESPECIALISTA DE ESCRITURA NEXARO WRITER" in prompt
         assert "No inventes hechos, fuentes ni referencias" in prompt
+        assert r"\n" not in prompt
 
 
 def test_agents_endpoint_requires_a_session(client: TestClient, logged_in: Factory) -> None:
