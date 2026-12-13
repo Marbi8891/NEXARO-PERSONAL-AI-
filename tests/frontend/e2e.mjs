@@ -1020,7 +1020,9 @@ await check("writing: crear, escribir, guardar, propuesta del asistente aplicada
   assert.deepEqual([sent.action, sent.text], ["improve", "Primer"], "solo viaja la selección");
   assert.equal($("#writing-text").value, "Primer borrador de la carta.", "la propuesta no cambia el texto sola");
   assert.ok(!$(".proposal b"), "la propuesta del modelo se muestra como texto");
-  [...document.querySelectorAll(".proposal .proposal-actions button")].find((b) => b.textContent === "Aplicar").click();
+  const applyProposal = document.querySelector(".proposal > .proposal-actions > button.button.primary");
+  assert.ok(applyProposal && applyProposal.textContent.trim() === "Aplicar", "botón Aplicar visible en la propuesta");
+  applyProposal.click();
   assert.equal($("#writing-text").value, "Hola <b>mundo</b> desde el modelo falso borrador de la carta.");
   [...document.querySelectorAll(".writing-tools button")].find((b) => b.textContent === "Guardar").click();
   await until(() => $(".writing-status").textContent === "Guardado", "guardado con la propuesta");
