@@ -6,6 +6,7 @@ no saben si hablan con un modelo local, con Bedrock o con una cadena de respaldo
 
 import asyncio
 import logging
+import math
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from dataclasses import dataclass
@@ -43,6 +44,10 @@ class Route:
     model: str
 
 
+class BudgetDeniedError(PolicyError):
+    """La petición cloud no se pudo reservar dentro del presupuesto mensual."""
+
+
 class Gateway:
     def __init__(
         self,
@@ -52,6 +57,7 @@ class Gateway:
         *,
         cloud: frozenset[str] = frozenset(),
         prices: Mapping[tuple[str, str], ModelPrice] | None = None,
+        max_request_costs: Mapping[str, float] | None = None,
         usage: UsageStore | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         clock: Callable[[], float] = time.monotonic,
@@ -74,6 +80,7 @@ class Gateway:
         self._policy = policy
         self._cloud = cloud
         self._prices = prices or {}
+        self._max_request_costs = max_request_costs or {}
         self._usage = usage
         self._sleep = sleep
         self._breakers: dict[str, CircuitBreakerProtocol] = {
