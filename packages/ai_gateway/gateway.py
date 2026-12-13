@@ -544,10 +544,19 @@ class Gateway:
         raise PolicyError("Ningún proveedor permitido por la política")
 
     async def _denial(self, route: Route) -> str | None:
-        if route.provider in self._cloud and not self._policy.allow_cloud:
-            return "cloud_disabled"
-        # La comprobación de gasto se realiza reservando importe justo antes de cada invocación.
-        # Aquí solo se comprueba la política y el cortacircuitos, sin carreras check-then-spend.
+        if route.provider in self._cloud:
+            if not self._policy.allow_cloud:
+                return "cloud_disabled"
+            # Filtro previo, no autorización: la reserva atómica de `_reserve_budget` es la que
+            # autoriza el gasto. Rechazar aquí un mes ya agotado evita gastar la única sonda de
+            # un circuito semiabierto (abandonarla reinicia el cooldown). Una carrera entre esta
+            # lectura y la reserva solo puede llevar a que la reserva deniegue después.
+            budget = self._policy.cloud_monthly_budget_usd
+            if budget is not None and self._usage is not None:
+                spent = await asyncio.to_thread(self._usage.month_cost_usd)
+                if spent >= budget:
+                    return "budget_exceeded"
+        # Lo último: `allow()` gasta la sonda de un circuito semiabierto.
         if not self._breakers[route.provider].allow():
             return "circuit_open"
         return None
