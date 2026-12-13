@@ -10,13 +10,14 @@ Estado: implementación en revisión. Alcance asociado a ADR-0053.
 - El manifiesto usa `schema_version: 1.0`, un identificador estable, versión SemVer y entre 1 y 100 prompts.
 - La importación valida tamaño, metadatos, variables y plantillas con las reglas actuales de Prompt Library. Una misma combinación de identificador y versión no se puede importar dos veces en una organización.
 - La instalación queda registrada por organización, identificador y versión. Repetirla devuelve el resultado previo sin duplicar prompts.
-- Los conflictos de nombre requieren elegir `skip` o `duplicate`. La primera opción omite el prompt; la segunda crea una copia con sufijo. No hay sobrescritura automática.
+- Los conflictos de nombre requieren elegir explícitamente `skip` o `duplicate` antes de instalar. La primera opción omite el prompt; la segunda crea una copia con sufijo. No hay sobrescritura automática.
 
 ## API
 
 | Método | Ruta | Función |
 |---|---|---|
 | GET | `/api/prompt-catalogue/packs` | Lista los packs oficiales |
+| GET | `/api/prompt-catalogue/packs/{pack_id}/export` | Exporta el manifiesto portable de un pack oficial |
 | POST | `/api/organizations/{org}/prompts/packs/official/{pack_id}/install` | Instala un pack oficial |
 | GET | `/api/organizations/{org}/prompts/packs` | Lista packs de la organización |
 | POST | `/api/organizations/{org}/prompts/packs` | Crea un pack desde prompts existentes |
