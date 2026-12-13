@@ -11,7 +11,7 @@ import { dataTable } from "../components/table.js";
 import { toast } from "../components/toast.js";
 import { navigate } from "../router.js";
 import { clear, formatDate, h } from "../dom.js";
-import { auditPanel, iamPanel, modelsPanel, opsPanel, usagePanel, usersPanel } from "./admin.js";
+import { auditPanel, iamPanel, integrationsPanel, modelsPanel, opsPanel, usagePanel, usersPanel } from "./admin.js";
 import { securityPanel } from "./security.js";
 
 // [id, etiqueta, render, ¿se refresca solo?]. Las secciones con formularios no se refrescan solas
@@ -444,7 +444,15 @@ async function logsSection(panel, { reload }) {
 // --- IA y modelos ----------------------------------------------------------------------------
 
 async function aiSection(panel) {
-  const tabs = [["estado", "Estado", aiStatusPanel], ["modelos", "Modelos", modelsPanel], ["calidad", "Calidad", qualityPanel], ["conocimiento", "Conocimiento", knowledgePanel], ["uso", "Uso y coste", usagePanel]];
+  const tabs = [
+    ["estado", "Estado", aiStatusPanel],
+    ["modelos", "Modelos", modelsPanel],
+    ["calidad", "Calidad", qualityPanel],
+    ["conocimiento", "Conocimiento", knowledgePanel],
+    ["uso", "Uso y coste", usagePanel],
+    // Python Learning Dashboard (ADR-0055): integración por claves de API con el agente Milo.
+    ["integraciones", "Integraciones", integrationsPanel],
+  ];
   const body = h("div", { class: "stack" });
   const buttons = tabs.map(([key, text, render]) => h("button", { type: "button", role: "tab", "aria-selected": String(key === ui.aiTab), onclick: () => select(key, render) }, text));
   async function select(key, render) {

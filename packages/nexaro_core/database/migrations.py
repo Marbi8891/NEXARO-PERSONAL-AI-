@@ -133,6 +133,9 @@ def platform_migrations() -> list[Migration]:
             "writing_style_profiles",
             MIGRATIONS_DIR / "sqlite" / "0030_writing_style_profiles.sql",
         ),
+        sql_migration(
+            31, "api_key_integration", MIGRATIONS_DIR / "sqlite" / "0031_api_key_integration.sql"
+        ),
     ]
 
 

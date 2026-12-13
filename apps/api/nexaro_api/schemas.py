@@ -172,6 +172,10 @@ class RegistrationSettingRequest(BaseModel):
     enabled: bool
 
 
+class IntegrationSettingRequest(BaseModel):
+    enabled: bool
+
+
 class UserActiveRequest(BaseModel):
     active: bool
 
@@ -196,6 +200,8 @@ class ApiKeyCreateRequest(BaseModel):
     scopes: list[str] = Field(
         default_factory=lambda: list(DEFAULT_SCOPES), min_length=1, max_length=5
     )
+    # 'pld': clave de Python Learning Dashboard; su uso aparece en Administración (ADR-0055)
+    integration: Literal["pld"] | None = None
 
 
 class DocumentCreateRequest(BaseModel):

@@ -109,4 +109,4 @@ mismo punto de control. Es la opción más simple que cubre los riesgos reales d
 - **Claves de API y dispositivos IDE** no pasan por MFA: son credenciales de larga duración por
   diseño (ADR-0009). Riesgo aceptado y documentado.
 - **El limitador de intentos** sigue en memoria (ADR-0003): se reinicia con el proceso.
-- **Numeración:** la migración es la `0025_iam`. La 0024 es `control_center` (#141, fusionada antes y ya aplicada en la base de producción). `0024_api_key_integration` (#144) y las ramas IDE tendrán que renumerarse cuando se fusionen. Las ADR 0052-0055 están tomadas por otras PR; por eso esta es la 0056.
+- **Numeración:** la migración es la `0025_iam`. La 0024 es `control_center` (#141, fusionada antes y ya aplicada en la base de producción). `0026_api_key_integration` (#144) va después; las ramas IDE tendrán que renumerarse cuando se fusionen. Las ADR 0052-0055 están tomadas por otras PR; por eso esta es la 0056.
