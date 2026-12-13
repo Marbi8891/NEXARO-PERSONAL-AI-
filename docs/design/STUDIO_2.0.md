@@ -1,7 +1,7 @@
 # NEXARO Studio 2.0: informe de entrega
 
 Rama `feature/nexaro-studio-2.0`, creada desde `main` (4c25ce8). Decisión de arquitectura:
-[ADR-0056](../decisions/0056-nexaro-studio-2.md). Sistema de diseño:
+[ADR-0057](../decisions/0057-nexaro-studio-2.md). Sistema de diseño:
 [design-system.md](../design-system.md).
 
 ## 1. Auditoría inicial del frontend
@@ -42,7 +42,7 @@ de ellas.
 
 - **Evolución, no sustitución:** mismo blanco cálido/carbón cálido, lima solo para acción, foco e
   indicador; Inter; símbolo y wordmark sin cambios; conversación como pantalla principal.
-- **Una definición por regla** (ADR-0056). 1.764 → 1.469 líneas de CSS, con más componentes.
+- **Una definición por regla** (ADR-0057). 1.764 → 1.469 líneas de CSS, con más componentes.
 - **Tokens nuevos** en `tokens.css`: `--sunken`, `--border-strong`, `--surface-hover`,
   `--focus-ring`, `--fs-base`, pesos y alturas de línea, `--space-7`, `--control-height-sm`,
   capas `--z-*`, `--duration-*`, `--content-wide`. `--content-max` = 1200 px para módulos.
@@ -109,7 +109,7 @@ fichas en 390 px; Ajustes sin huecos y `[hidden]` en Finanzas). `tests/frontend/
 | `tests/frontend/browser.mjs` | +4 escenarios: paleta, agentes, conversación en oscuro y móvil |
 | `tests/frontend/server.py` | Cuenta `studio@x.io` para los escenarios nuevos |
 | `tests/frontend/shots.mjs` | **Nuevo:** capturas rápidas de todas las vistas (herramienta de desarrollo) |
-| `docs/…` | ADR-0056, este informe, sistema de diseño y capturas |
+| `docs/…` | ADR-0057, este informe, sistema de diseño y capturas |
 
 ## 4. Capturas
 
@@ -139,7 +139,7 @@ documentos, administración, seguridad, tema claro y oscuro y móvil (`m-*.png`,
   una baldosa lima desde Studio 1. No se ha cambiado el activo de marca.
 - En el selector de archivo nativo, el texto del botón («Seleccionar archivo») lo pone el
   navegador según su idioma.
-- Conflictos previsibles con las PR #139, #146, #149, #150 y #152 (ver ADR-0056).
+- Conflictos previsibles con las PR #139, #146, #149, #150 y #152 (ver ADR-0057).
 
 ## 7. Despliegue
 

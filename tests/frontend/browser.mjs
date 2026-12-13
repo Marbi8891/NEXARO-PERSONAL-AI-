@@ -4,6 +4,7 @@ import chromium from "@sparticuz/chromium";
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { chromium as playwright } from "playwright-core";
+import { totp } from "./totp.mjs";
 
 const BASE = `http://127.0.0.1:${process.env.NEXARO_E2E_PORT ?? "8765"}`;
 const OUT = new URL("../../docs/design/screenshots/", import.meta.url).pathname;
@@ -33,12 +34,41 @@ async function scenario(name, { scheme, viewport }, run) {
   console.log("ok -", name);
 }
 
-async function login(page, email) {
+// El administrador tiene MFA obligatorio (ADR-0056). Da de alta su TOTP la primera vez; después
+// cada escenario reutiliza esa sesión completa (un código TOTP solo vale una vez por paso de 30 s).
+// `fresh` obliga a entrar por el formulario con un código de recuperación (tras cerrar sesión).
+const ADMIN = "studio@x.io";
+let adminCookies = null;
+let recoveryCodes = [];
+
+async function login(page, email, { fresh = false } = {}) {
+  const account = email === "admin@x.io" ? ADMIN : email;
+  if (account === ADMIN && adminCookies && !fresh) {
+    await page.context().addCookies(adminCookies);
+    await page.goto("/");
+    await page.waitForSelector(".app");
+    return;
+  }
   await page.goto("/");
-  await page.fill("#email", email);
+  await page.fill("#email", account);
   await page.fill("#password", "correct-horse-battery");
   await page.click("button[type=submit]");
+  await page.waitForSelector(".app, #totp-secret, #mfa-code");
+  if (await page.locator("#totp-secret").count()) {
+    const secret = await page.locator("#totp-secret").textContent();
+    await page.fill("#totp-code", totp(secret));
+    await page.getByRole("button", { name: "Activar" }).click();
+    await page.waitForSelector(".recovery-codes-list li");
+    recoveryCodes = await page.locator(".recovery-codes-list code").allTextContents();
+    await page.check("#codes-saved");
+    await page.getByRole("button", { name: "Continuar" }).click();
+  } else if (await page.locator("#mfa-code").count()) {
+    await page.getByRole("button", { name: "Usar un código de recuperación" }).click();
+    await page.fill("#mfa-code", recoveryCodes.shift());
+    await page.getByRole("button", { name: "Verificar" }).click();
+  }
   await page.waitForSelector(".app");
+  if (account === ADMIN && !fresh) adminCookies = await page.context().cookies();
 }
 
 // Un menú desplegable debe verse entero: Playwright hace clic aunque el elemento esté dentro de
@@ -80,9 +110,9 @@ for (const [tag, scheme, viewport] of shots) {
     assert.equal(await page.locator(".message b").count(), 0, "el HTML del modelo debe verse como texto");
     await page.screenshot({ path: `${OUT}${tag}-chat.png` });
 
-    await page.goto("/#/admin");
-    await page.waitForSelector("table");
-    await page.screenshot({ path: `${OUT}${tag}-admin.png` });
+    await page.goto("/#/control");
+    await page.waitForSelector(".service-tile");
+    await page.screenshot({ path: `${OUT}${tag}-control.png` });
   });
 }
 
@@ -107,7 +137,7 @@ await scenario("menú de usuario, perfil y tema", { scheme: "light", viewport: {
 
 await scenario("tabla y confirmación en administración", { scheme: "light", viewport: { width: 1280, height: 800 } }, async (page) => {
   await login(page, "admin@x.io");
-  await page.goto("/#/admin");
+  await page.goto("/#/control/usuarios");
   await page.waitForSelector("table");
   await page.getByLabel("Buscar", { exact: true }).fill("pend");
   assert.equal(await page.locator("tbody tr").count(), 1);
@@ -124,7 +154,7 @@ await scenario("tabla y confirmación en administración", { scheme: "light", vi
 
 await scenario("administración: instalar un modelo con progreso", { scheme: "light", viewport: { width: 1280, height: 860 } }, async (page) => {
   await login(page, "admin@x.io");
-  await page.goto("/#/admin");
+  await page.goto("/#/control/ia");
   await page.getByRole("tab", { name: "Modelos" }).click();
   await page.getByLabel("Modelo de la biblioteca de Ollama").fill("gemma3:1b");
   await page.locator(".model-install").getByRole("button", { name: "Instalar", exact: true }).click();
@@ -245,13 +275,35 @@ await scenario("seguridad: resumen y sin desbordamiento (escritorio y móvil)", 
   for (let i = 0; i < 3; i++) {
     await page.evaluate(() => fetch("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: "intruso@x.io", password: "clave-incorrecta-123" }) }));
   }
-  await page.goto("/#/security");
+  await page.goto("/#/security"); // redirige al Control Center, sección Seguridad
   await page.waitForSelector(".chart");
+  assert.equal(await page.evaluate(() => location.hash), "#/control/seguridad");
   await page.screenshot({ path: `${OUT}d-light-security.png` });
   await page.setViewportSize({ width: 390, height: 780 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert.ok(overflow <= 0, `desbordamiento horizontal: ${overflow}px`);
 });
+
+// NEXARO Control Center (ADR-0052): capturas de cada sección en escritorio (claro y oscuro) y en
+// móvil, sin desbordamiento horizontal ni errores de consola.
+const CONTROL_SECTIONS = [["resumen", ".service-tile"], ["rendimiento", ".line-chart"], ["logs", ".log-message"], ["alertas", ".control-panel .card"], ["infraestructura", ".data-table"], ["sistema", ".control-panel .data-table"], ["backups", ".stats"], ["seguridad", ".chart, .stats"]];
+for (const [tag, scheme, viewport] of [["d-light", "light", { width: 1366, height: 900 }], ["d-dark", "dark", { width: 1366, height: 900 }], ["m-light", "light", { width: 390, height: 844 }]]) {
+  await scenario(`control center ${tag}`, { scheme, viewport }, async (page) => {
+    await login(page, "admin@x.io");
+    // Muestras reales del monitor (cada 2 s en el servidor de pruebas) para que las series se vean.
+    await page.waitForTimeout(5000);
+    for (const [section, ready] of CONTROL_SECTIONS) {
+      await page.goto(`/#/control/${section}`);
+      await page.waitForSelector(`.control-nav a[aria-current="page"][href="#/control/${section}"]`);
+      await page.waitForSelector(ready);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.ok(overflow <= 1, `${section}: desbordamiento horizontal ${overflow}px`);
+      if (["resumen", "rendimiento", "logs"].includes(section) || tag === "d-light") await page.screenshot({ path: `${OUT}${tag}-control-${section}.png`, fullPage: tag !== "m-light" });
+    }
+    // El texto visible no usa el punto medio (regla de estilo del proyecto).
+    assert.ok(!(await page.evaluate(() => document.body.innerText.includes("\u00b7"))), "sin punto medio en la interfaz");
+  });
+}
 
 await scenario("cajón de navegación en móvil", { scheme: "light", viewport: { width: 390, height: 780 } }, async (page) => {
   await login(page, "user@x.io");
@@ -291,8 +343,8 @@ await scenario("modelos: lista real del proveedor y rutas del gateway (admin)", 
   const names = await page.locator(".models-grid tbody td:first-child .mono").allTextContents();
   assert.ok(names.includes("qwen2.5:3b"), `el modelo del proveedor debe aparecer: ${names}`);
   assert.equal(await page.locator(".model-default").count(), 1, "se marca el modelo predeterminado");
-  await page.waitForSelector("text=Rutas del gateway");
-  assert.ok((await page.locator("table").last().locator("tbody tr").count()) >= 1, "el admin ve las rutas");
+  // Las rutas del gateway ya no se duplican aquí: el admin tiene el enlace al Control Center.
+  assert.equal(await page.locator("a[href='#/control/ia']").count(), 1);
   // NEXARO Router (ADR-0049): declarado frente a medido y estado de cada modelo.
   const routerTable = page.locator("table", { has: page.locator("caption", { hasText: "Modelos para el router" }) });
   assert.ok((await routerTable.locator("tbody tr").count()) >= 2, "el router lista los instalados");
@@ -338,7 +390,7 @@ await scenario("chat: copiar mensaje al portapapeles y Ajustes desde el menú", 
 
 await scenario("administración: las pestañas son visibles", { scheme: "light", viewport: { width: 1366, height: 768 } }, async (page) => {
   await login(page, "admin@x.io");
-  await page.goto("/#/admin");
+  await page.goto("/#/control/ia");
   await page.waitForSelector("table");
   const tabs = await page.locator("[role=tab]").evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height));
   assert.ok(tabs.length >= 3 && tabs.every((height) => height >= 32), `pestañas aplastadas: ${tabs}`);
@@ -519,7 +571,7 @@ await scenario("proyectos: crear, conversar dentro con su contexto visible y mov
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }, { width: 390, height: 844 }]) {
   await scenario(`cuenta: el menú muestra «Cerrar sesión» y cierra la sesión (${viewport.width}px)`, { scheme: "light", viewport }, async (page) => {
-    await login(page, "admin@x.io");
+    await login(page, "admin@x.io", { fresh: true }); // sesión propia: cerrarla no afecta a las demás
     if (viewport.width < 900) await page.getByRole("button", { name: "Abrir navegación" }).click();
     await page.locator(".user-trigger").click();
     await assertMenuVisible(page, ".account-menu", "Cerrar sesión");
@@ -718,11 +770,11 @@ await scenario("paleta de comandos: Ctrl+K, teclado y navegación real", { schem
   await page.keyboard.press("Control+k");
   await page.waitForSelector(".palette[open]");
   assert.equal(await page.evaluate(() => document.activeElement?.classList.contains("palette-input")), true, "el foco va al buscador");
-  await page.keyboard.type("seg");
-  assert.equal(await page.locator(".palette-option[aria-selected='true'] .palette-name").textContent(), "Seguridad");
+  await page.keyboard.type("logs");
+  assert.equal(await page.locator(".palette-option[aria-selected='true'] .palette-name").textContent(), "Logs");
   await page.screenshot({ path: `${OUT}d-light-palette.png` });
   await page.keyboard.press("Enter");
-  await page.waitForSelector("#page-title:has-text('Seguridad')");
+  await page.waitForSelector(".control-nav-link[aria-current='page']:has-text('Logs')");
   assert.equal(await page.locator(".palette[open]").count(), 0, "se cierra al elegir");
   await page.getByRole("button", { name: "Buscar módulos, conversaciones y acciones" }).first().click();
   await page.waitForSelector(".palette[open]");
@@ -731,10 +783,10 @@ await scenario("paleta de comandos: Ctrl+K, teclado y navegación real", { schem
   assert.equal(await page.locator(".palette[open]").count(), 0, "Escape cierra");
 });
 
-// Con studio@x.io: el límite de mensajes al modelo es por usuario y por minuto
+// Con ui@x.io: el límite de mensajes al modelo es por usuario y por minuto
 // (CHAT_REQUESTS_PER_MINUTE) y el E2E espera historiales vacíos en sus propias cuentas.
 await scenario("agentes: catálogo con iconos, permisos y uso directo en el chat", { scheme: "light", viewport: { width: 1440, height: 900 } }, async (page) => {
-  await login(page, "studio@x.io");
+  await login(page, "ui@x.io");
   await page.goto("/#/agents");
   await page.waitForSelector(".agent-card .agent-use");
   await page.screenshot({ path: `${OUT}d-light-agents.png` });
@@ -750,7 +802,7 @@ await scenario("agentes: catálogo con iconos, permisos y uso directo en el chat
 
 for (const [tag, scheme, viewport] of [["d-dark", "dark", { width: 1440, height: 900 }], ["m-dark", "dark", { width: 390, height: 844 }]]) {
   await scenario(`conversación con código y metadatos (${tag})`, { scheme, viewport }, async (page) => {
-    await login(page, "studio@x.io");
+    await login(page, "ui@x.io");
     await page.goto("/#/chat");
     await page.getByRole("button", { name: "Escribir código" }).click();
     await page.fill("#message", "dame codigo");
@@ -764,7 +816,7 @@ for (const [tag, scheme, viewport] of [["d-dark", "dark", { width: 1440, height:
 
 await scenario("módulos en móvil: las tablas son fichas sin desplazamiento horizontal", { scheme: "light", viewport: { width: 390, height: 844 } }, async (page) => {
   await login(page, "admin@x.io");
-  await page.goto("/#/admin");
+  await page.goto("/#/control/usuarios");
   await page.waitForSelector("#admin-panel .data-table tbody tr");
   const layout = await page.evaluate(() => {
     const table = document.querySelector("#admin-panel .data-table");
@@ -794,14 +846,14 @@ await scenario("ajustes y finanzas: sin huecos de rejilla ni botones ocultos a l
 
 // Matriz de resoluciones del encargo: sin desbordamiento horizontal y con navegación accesible.
 const VIEWPORTS = [[1920, 1080], [1440, 900], [1366, 768], [768, 1024], [390, 844], [360, 800]];
-await scenario("resoluciones: panel, chat, modelos y administración sin desbordamiento", { scheme: "dark", viewport: { width: 1920, height: 1080 } }, async (page) => {
+await scenario("resoluciones: panel, chat, modelos y Control Center sin desbordamiento", { scheme: "dark", viewport: { width: 1920, height: 1080 } }, async (page) => {
   await login(page, "admin@x.io");
   for (const [width, height] of VIEWPORTS) {
     await page.setViewportSize({ width, height });
     await page.reload(); // el marco decide su estado inicial (barra contraída en tablet) al cargarse
     await page.waitForSelector(".app");
     if (width === 768) assert.equal(await page.evaluate(() => document.querySelector(".app").dataset.sidebar), "collapsed", "en tablet la barra empieza contraída");
-    for (const [route, title, ready] of [["dashboard", "Panel", ".stats"], ["chat", null, ".composer"], ["models", "Modelos", ".models-grid"], ["admin", "Administración", "#admin-panel table"], ["writing", "Writing", ".writing-list .writing-new"], ["datalab", "Data Lab", ".datalab-drop"], ["files", "Archivos", ".files-list"], ["learning", "Learning Hub", "#learning-status"]]) {
+    for (const [route, title, ready] of [["dashboard", "Panel", ".stats"], ["chat", null, ".composer"], ["models", "Modelos", ".models-grid"], ["control", "Control Center", ".service-tile"], ["writing", "Writing", ".writing-list .writing-new"], ["datalab", "Data Lab", ".datalab-drop"], ["files", "Archivos", ".files-list"], ["learning", "Learning Hub", "#learning-status"]]) {
       await page.goto(`/#/${route}`);
       if (title) await page.waitForSelector(`#page-title:has-text('${title}')`);
       await page.waitForSelector(ready);
@@ -822,7 +874,7 @@ await scenario("resoluciones: panel, chat, modelos y administración sin desbord
       const small = await page.locator(".composer .button, .page-intro .button").evaluateAll((els) => els.filter((el) => el.offsetParent && el.getBoundingClientRect().height < 40).length);
       assert.equal(small, 0, `${width}px #/${route}: botones principales demasiado pequeños`);
     }
-    if (width === 768) await page.screenshot({ path: `${OUT}t-dark-admin-768.png` });
+    if (width === 768) await page.screenshot({ path: `${OUT}t-dark-control-768.png` });
     if (width === 1440) {
       await page.goto("/#/learning");
       await page.waitForSelector("#learning-status");

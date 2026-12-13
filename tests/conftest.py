@@ -1,8 +1,13 @@
+import os
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
+
+# El bucle de supervisión del Control Center no corre en segundo plano en los tests: escribiría
+# en la base y llamaría al proveedor a destiempo. Sus tests lo ejecutan de forma explícita.
+os.environ.setdefault("CONTROL_SAMPLE_SECONDS", "0")
 from fastapi.testclient import TestClient
 
 from ai_gateway.schemas import CompletionRequest, CompletionResult
@@ -35,6 +40,14 @@ class FakeProvider:
 
     async def health(self) -> bool:
         return self.healthy
+
+
+@pytest.fixture(autouse=True)
+def _admin_mfa_off_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    """El MFA obligatorio para administradores (ADR-0056) se prueba con su valor real en
+    tests/security/test_iam_mfa.py, que lo activa de forma explícita. En el resto de pruebas se
+    desactiva para no tener que dar de alta TOTP con cada administrador de otros módulos."""
+    monkeypatch.setenv("IAM_MFA_REQUIRED_FOR_ADMINS", "false")
 
 
 @pytest.fixture

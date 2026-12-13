@@ -8,6 +8,7 @@
 import { api } from "./api.js";
 import { brand } from "./components/brand.js";
 import { commandPalette, shortcutLabel } from "./components/command-palette.js";
+import { CONTROL_SECTIONS } from "./control-sections.js";
 import { conversationHistory } from "./components/history.js";
 import { icon } from "./components/icons.js";
 import { notificationBell } from "./components/notifications.js";
@@ -15,7 +16,7 @@ import { userMenu } from "./components/user-menu.js";
 import { clear, h } from "./dom.js";
 import { availableExperiences, experiencePrefs } from "./experiences.js";
 import { navigate } from "./router.js";
-import { rememberConversation, rememberSidebar, rememberedSidebar, setNotice, setUser } from "./state.js";
+import { getUser, rememberConversation, rememberSidebar, rememberedSidebar, setNotice, setUser } from "./state.js";
 import { LABELS as THEME_LABELS, getTheme, nextTheme, setTheme } from "./theme.js";
 
 const HEALTH_INTERVAL_MS = 60_000;
@@ -103,7 +104,12 @@ export function createShell({ user }) {
     };
     const destinations = [
       ...availableExperiences().map((e) => ({ id: e.id, name: e.name, description: e.description, icon: e.icon, keywords: e.category, run: go(e.href) })),
-      { id: "settings", name: "Ajustes", description: "Cuenta, tema y seguridad de acceso.", icon: "settings", keywords: "perfil cuenta contraseña", run: go("#/settings") },
+      { id: "settings", name: "Ajustes", description: "Cuenta, tema y contraseña.", icon: "settings", keywords: "perfil cuenta contraseña tema", run: go("#/settings") },
+      { id: "account-security", name: "Seguridad de la cuenta", description: "Segundo factor, passkeys, códigos de recuperación y sesiones.", icon: "security", keywords: "mfa totp passkey sesiones recuperación", run: go("#/settings/security") },
+      // Secciones del Control Center: solo administradores (el servidor lo exige igualmente).
+      ...(getUser()?.role === "admin"
+        ? CONTROL_SECTIONS.flatMap(([group, items]) => items.map(([id, label]) => ({ id: `control-${id}`, name: label, description: `Control Center, ${group.toLowerCase()}`, icon: "admin", keywords: "control administración admin", run: go(`#/control/${id}`) })))
+        : []),
     ];
     const conversations = history.items().map((item) => ({
       id: item.id,

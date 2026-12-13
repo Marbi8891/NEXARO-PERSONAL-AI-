@@ -13,8 +13,9 @@ function compare(a, b) {
 /**
  * columns: [{ key, label, value?(row), render?(row), sortable? = true, search? = true }]
  * filters: [{ key, label, options: [[valor, texto]], match?(row, valor) }]
+ * toolbar: false quita búsqueda y filas por página (tablas cortas de estado).
  */
-export function dataTable({ caption, columns, rows = [], pageSize = 10, filters = [], searchLabel = "Buscar", empty, initialSort = null }) {
+export function dataTable({ caption, columns, rows = [], pageSize = 10, filters = [], searchLabel = "Buscar", empty, initialSort = null, toolbar: withToolbar = true }) {
   let data = rows;
   let query = "";
   let page = 0;
@@ -70,7 +71,7 @@ export function dataTable({ caption, columns, rows = [], pageSize = 10, filters 
     // Recuento junto al título, salvo que el título ya lo diga («Catálogo (100)»).
     count.textContent = data.length && !/\(\d+\)/.test(caption) ? String(data.length) : "";
     // Sin filas no hay nada que buscar ni paginar: solo el estado vacío.
-    toolbar.hidden = !data.length;
+    toolbar.hidden = !withToolbar || !data.length; // toolbar: false → tablas cortas de estado
     if (!data.length) {
       region.append(emptyState(empty ?? { title: "Sin datos", text: "Todavía no hay elementos." }));
       return;
