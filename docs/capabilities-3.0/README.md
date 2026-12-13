@@ -1,6 +1,6 @@
 # NEXARO AI 3.0 — Ampliación de capacidades
 
-- **Rama:** `feature/nexaro-capabilities-3.0` (desde `main` @ `4c25ce8`, 2026-12-10)
+- **Rama:** `feature/nexaro-capabilities-3.0` (desde `main` @ `4c25ce8`; integra `main` @ `1997e9b`)
 - **Fecha:** 2026-12-13
 - **Estado:** auditoría y roadmap entregados; **fase 1 (Intelligence: valoración de respuestas)
   implementada y verificada**; fases 2-7 propuestas, sin implementar.
@@ -205,18 +205,32 @@ todas las versiones anteriores sin pérdida.
 
 ## 8. Resultados de pruebas
 
+Tras integrar `main` @ `1997e9b` (Control Center + NEXARO IAM), 2026-12-13:
+
 | Comprobación | Resultado |
 |---|---|
-| `pytest` completo | **1458 passed, 24 skipped** (línea base 1430 → +28, 0 fallos) |
-| `ruff check` / `ruff format --check` | OK |
-| `mypy packages apps products` | OK (140 archivos) |
-| E2E frontend (jsdom, API real, modelo falso) | **57 comprobaciones OK** (2 nuevas) |
-| Unitarias nuevas | `tests/unit/test_message_feedback_store.py` (11) |
-| Integración / API nuevas | `tests/integration/test_message_feedback.py` (14) |
-| Seguridad / autorización nuevas | `tests/security/test_feedback_isolation.py` (2) + inventario de rutas |
+| `pytest` completo | **1654 passed, 24 skipped, 0 fallos** |
+| `ruff check` / `ruff format --check` / `mypy` | OK (163 archivos) |
+| E2E frontend (jsdom, API real, modelo falso) | **70 OK** (2 nuevas) |
+| Navegador real (Chromium, `BROWSER=1`) | **todo OK**, incluido «copiar mensaje» con el selector original |
+| Pruebas nuevas | unitarias (11), integración/API (14), aislamiento (2) + inventario de rutas |
 | Migración | `test_upgrade_paths.py` (todas las versiones → 26), `test_conversation_isolation.py` (v7 → 26) |
-| Escenarios de fallo probados | ajena, mensaje de usuario, inexistente, sin sesión, sin Origin, Origin ajeno, valor inválido, motivo con «up», texto libre, campos extra, ventana fuera de rango, INSERT directo saltándose el servicio, cambio de autor, cascada |
-| **No verificado** | `test_postgres_schema.py` (sin `pgserver` en Python 3.13) · `make up && make smoke` (sin Docker) · navegador real (`BROWSER=1`) · Ollama real. **VERIFY** en el equipo del propietario |
+| Escenarios de fallo probados | ajena, mensaje de usuario, inexistente, sin sesión, sin Origin, Origin ajeno, valor inválido, motivo con «up», texto libre, campos extra, ventana fuera de rango, INSERT directo saltándose el servicio, cambio de autor, cascada, dos pulsaciones seguidas (orden de envío) |
+| **No verificado** | `test_postgres_schema.py` (sin `pgserver` en Python 3.13) · `make up && make smoke` (sin Docker) · Ollama real. **VERIFY** en el equipo del propietario |
+
+Dos defectos encontrados y corregidos al integrar:
+
+1. Los botones de valoración compartían la clase `message-copy`, y el escenario de Chromium
+   pulsaba «no útil» creyendo que era «copiar». Ese fallo lo aisló el propietario en #168. Ahora
+   tienen la clase propia `message-rate`, y #168 ya no es necesaria (es inocua si se fusiona).
+2. Si se pulsaba «no útil» y enseguida un motivo, salían dos PUT simultáneos. El servidor podía
+   procesarlos en otro orden y quedarse sin el motivo. Ahora los envíos de cada respuesta van en
+   cola y gana siempre la última pulsación.
+
+**Inestabilidad que ya existe en `main`:** en este entorno de 2 núcleos, el E2E de `main` sin
+cambios falla de forma intermitente en «¿Has olvidado tu contraseña?» (timeout de 5 s del
+helper `until`). Con esta rama ocurre lo mismo y en el mismo paso; cuando ese paso pasa, las
+70 comprobaciones pasan.
 
 Docker: la fase 1 no cambia `Dockerfile`, `compose.yaml` ni dependencias; las migraciones viajan con
 `COPY packages`. Compatible por construcción; **no ejecutado** aquí (VERIFY con `make up`).
@@ -239,18 +253,21 @@ valoraciones de sus propias conversaciones; el informe es orientativo y se prese
 
 ## 10. Estrategia de ramas y dependencias
 
-- Rama `feature/nexaro-capabilities-3.0` desde `main` @ `4c25ce8`. No toca `main` ni otras ramas.
-- **NEXARO STUDIO 2.0:** **UNKNOWN** qué rama es. En el remoto existen `feat/nexaro-studio-frontend`
-  y `feat/frontend-redesign`, pero su último commit es del 28-29 nov y su trabajo ya está en `main`
-  (cadena #31). Si el rediseño 2.0 está en una rama local o sin subir, **no se ha visto**.
-- Para minimizar conflictos con un rediseño, el cambio de frontend de esta rama es aditivo y
-  localizado: una función nueva en `chat.js` (`addFeedback`), dos líneas en `addMessage` y en el
-  manejo de `done`, dos iconos, una pestaña en `control.js` y estilos en `studio.css` (clase propia `message-rate`).
-- **Contrato para Studio 2.0:** si reescribe el chat, basta con (a) leer `message_id` del evento
-  `done` y `feedback` de cada mensaje en `GET /api/conversations/{id}`, y (b) llamar a
+- Rama `feature/nexaro-capabilities-3.0`: sale de `main` @ `4c25ce8` y lleva `main` @ `1997e9b`
+  integrado con un merge (sin reescribir historial, para no romper la PR apilada #168).
+- **NEXARO STUDIO 2.0** está en `feature/nexaro-studio-2.0`. Su base es `main` @ `4c25ce8`, la
+  anterior a Control Center e IAM, así que ya choca con `main` en `security.js`, `table.js`,
+  `studio.css`, `chat.js` y capturas, con independencia de esta rama.
+- **Choque de ADR:** Studio 2.0 usa `0056-nexaro-studio-2.md`, y en `main` el 0056 es IAM. Al
+  fusionarla hay que renumerarlo (VERIFY). Esta rama usa el **0057** para no sumar otro choque.
+- Solapes de esta rama con Studio 2.0: `chat.js` (función `addFeedback`, dos líneas en
+  `addMessage` y en `done`) y `studio.css` (selectores `.message-rate` junto a `.message-copy` y
+  estilos de motivos).
+- **Contrato para Studio 2.0:** si reescribe el chat, solo tiene que (a) leer `message_id` del
+  evento `done` y `feedback` de cada mensaje en `GET /api/conversations/{id}`, y (b) llamar a
   `PUT/DELETE /api/messages/{id}/feedback`. El backend no depende del frontend.
-- Orden de fusión recomendado: cualquiera; si ambas tocan `chat.js`, fusionar primero Studio 2.0 y
-  reaplicar `addFeedback` encima (≈ 60 líneas).
+- Orden de fusión recomendado: primero Studio 2.0 (rebasada sobre `main`) y después esta rama,
+  reaplicando `addFeedback` y los selectores `.message-rate` (≈ 80 líneas).
 
 ## 11. Decisiones pendientes (NEEDS_HUMAN)
 
