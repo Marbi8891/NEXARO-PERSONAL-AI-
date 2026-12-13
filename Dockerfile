@@ -24,8 +24,11 @@ RUN groupadd --gid 10001 nexaro \
 # boto3 (~70 MB) solo si se van a usar Bedrock/SageMaker: docker build --build-arg INSTALL_AWS=1
 ARG INSTALL_AWS=0
 COPY requirements/ requirements/
-RUN pip install --no-cache-dir -r requirements/base.txt \
-    && if [ "$INSTALL_AWS" = "1" ]; then pip install --no-cache-dir -r requirements/aws.txt; fi
+# pip 26.3.1 incorpora msgpack 1.2.4; evita CVE-2026-114613 en la copia
+# vendorizada de pip que incluye la imagen base (pip 26.2.2 llevaba msgpack 1.1.2).
+RUN python -m pip install --no-cache-dir --upgrade "pip==26.3.1" \
+    && python -m pip install --no-cache-dir -r requirements/base.txt \
+    && if [ "$INSTALL_AWS" = "1" ]; then python -m pip install --no-cache-dir -r requirements/aws.txt; fi
 
 COPY packages ./packages
 COPY products ./products
