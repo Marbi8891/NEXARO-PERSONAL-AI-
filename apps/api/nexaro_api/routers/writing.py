@@ -16,9 +16,9 @@ from nexaro_api.schemas import (
     NaturalizeRequest,
     WritingAssistRequest,
     WritingCreateRequest,
-    WritingUpdateRequest,
     WritingStyleProfileCreateRequest,
     WritingStyleProfileUpdateRequest,
+    WritingUpdateRequest,
 )
 from nexaro_core.audit import record_event
 from nexaro_core.database import begin_write
