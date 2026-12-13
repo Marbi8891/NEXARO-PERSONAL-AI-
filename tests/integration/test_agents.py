@@ -36,7 +36,7 @@ def test_registry_has_the_required_agents_and_keeps_the_tutor() -> None:
     assert all(tool in TOOL_PERMISSIONS for a in AGENTS.values() for tool in a.tools)
     assert AGENTS["tutor"].tools == frozenset()  # mínimo privilegio: no lee documentos
     assert AGENTS["writer"].tools == frozenset({"documents"})
-    assert AGENTS["writer"].long_code_answers is False\n    assert AGENTS["writer"].tools == frozenset({"documents"})\n    assert AGENTS["writer"].long_code_answers is False
+    assert AGENTS["writer"].long_code_answers is False
 
 
 @pytest.mark.parametrize("agent", list(AGENTS))
@@ -45,7 +45,10 @@ def test_every_agent_extends_the_general_prompt(agent: str) -> None:
     prompt = build_system_prompt(agent)
     assert prompt.startswith(SYSTEM_PROMPT)
     assert REFUSAL in prompt
-    assert (prompt == SYSTEM_PROMPT) == (agent == "general")\n    if agent == "writer":\n        assert "AGENTE ESPECIALISTA DE ESCRITURA NEXARO WRITER" in prompt\n        assert "No inventes hechos, fuentes ni referencias" in prompt
+    assert (prompt == SYSTEM_PROMPT) == (agent == "general")
+    if agent == "writer":
+        assert "AGENTE ESPECIALISTA DE ESCRITURA NEXARO WRITER" in prompt
+        assert "No inventes hechos, fuentes ni referencias" in prompt
 
 
 def test_agents_endpoint_requires_a_session(client: TestClient, logged_in: Factory) -> None:
