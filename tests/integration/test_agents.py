@@ -18,7 +18,15 @@ from tests.integration.test_chat_documents import setup_org, upload
 
 Factory = Callable[..., TestClient]
 CODE_QUESTION = "Escribe una función en Python que invierta una lista"
-REQUIRED = ["general", "developer", "security", "research", "writer", "productivity", "data"]
+REQUIRED = [
+    "general",
+    "developer",
+    "security",
+    "research",
+    "writer",
+    "productivity",
+    "data",
+]
 
 
 def agent_events(database: Database) -> list[dict[str, Any]]:
