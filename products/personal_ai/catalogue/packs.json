@@ -1,0 +1,177 @@
+{
+  "schema_version": "1.0",
+  "packs": [
+    {
+      "id": "official.aprendizaje",
+      "name": "Aprendizaje",
+      "description": "Prompts para tutoría, estudio, práctica y evaluación.",
+      "version": "1.0.0",
+      "category": "Aprendizaje",
+      "catalogue_ids": [
+        "catalog-051-personal-tutor",
+        "catalog-052-socratic-tutor",
+        "catalog-053-exam-simulator",
+        "catalog-054-active-recall-generator",
+        "catalog-055-spaced-repetition-assistant",
+        "catalog-056-study-planner",
+        "catalog-057-lesson-explainer",
+        "catalog-058-knowledge-gap-analyzer",
+        "catalog-059-exercise-generator",
+        "catalog-060-learning-path-designer",
+        "catalog-061-flashcard-generator",
+        "catalog-062-quiz-generator",
+        "catalog-063-practical-lab-designer",
+        "catalog-064-academic-mentor",
+        "catalog-065-progress-evaluator"
+      ]
+    },
+    {
+      "id": "official.ciberseguridad",
+      "name": "Ciberseguridad",
+      "description": "Prompts de seguridad defensiva, análisis y aprendizaje en laboratorios autorizados.",
+      "version": "1.0.0",
+      "category": "Ciberseguridad",
+      "catalogue_ids": [
+        "catalog-036-security-analyst",
+        "catalog-037-soc-analyst",
+        "catalog-038-blue-team-mentor",
+        "catalog-039-network-security-analyst",
+        "catalog-040-web-security-tutor",
+        "catalog-041-application-security-auditor",
+        "catalog-042-osint-analyst",
+        "catalog-043-threat-intelligence-analyst",
+        "catalog-044-incident-response-assistant",
+        "catalog-045-vulnerability-assessment-assistant",
+        "catalog-046-security-report-writer",
+        "catalog-047-linux-security-tutor",
+        "catalog-048-network-pentesting-tutor",
+        "catalog-049-ejpt-tutor",
+        "catalog-050-security-architecture-reviewer"
+      ]
+    },
+    {
+      "id": "official.desarrollo-de-software",
+      "name": "Desarrollo de software",
+      "description": "Prompts para diseño, desarrollo, revisión y mantenimiento de software.",
+      "version": "1.0.0",
+      "category": "Desarrollo de software",
+      "catalogue_ids": [
+        "catalog-001-senior-software-architect",
+        "catalog-002-python-developer",
+        "catalog-003-java-developer",
+        "catalog-004-javascript-developer",
+        "catalog-005-typescript-developer",
+        "catalog-006-frontend-developer",
+        "catalog-007-backend-developer",
+        "catalog-008-full-stack-developer",
+        "catalog-009-api-architect",
+        "catalog-010-database-designer",
+        "catalog-011-sql-tutor",
+        "catalog-012-code-reviewer",
+        "catalog-013-debugging-assistant",
+        "catalog-014-refactoring-assistant",
+        "catalog-015-testing-engineer",
+        "catalog-016-devops-engineer",
+        "catalog-017-docker-specialist",
+        "catalog-018-git-assistant",
+        "catalog-019-documentation-generator",
+        "catalog-020-software-requirements-analyst"
+      ]
+    },
+    {
+      "id": "official.escritura-e-investigacion",
+      "name": "Escritura e investigación",
+      "description": "Prompts para redacción, traducción e investigación.",
+      "version": "1.0.0",
+      "category": "Escritura e investigación",
+      "catalogue_ids": [
+        "catalog-096-technical-writer",
+        "catalog-097-report-generator",
+        "catalog-098-academic-research-assistant",
+        "catalog-099-content-editor",
+        "catalog-100-professional-writing-assistant"
+      ]
+    },
+    {
+      "id": "official.ia-y-agentes",
+      "name": "IA y agentes",
+      "description": "Prompts para aplicaciones de IA, agentes, modelos y sistemas RAG.",
+      "version": "1.0.0",
+      "category": "IA y agentes",
+      "catalogue_ids": [
+        "catalog-021-prompt-engineer",
+        "catalog-022-prompt-optimizer",
+        "catalog-023-ai-agent-architect",
+        "catalog-024-multi-agent-architect",
+        "catalog-025-rag-architect",
+        "catalog-026-llm-application-developer",
+        "catalog-027-ollama-specialist",
+        "catalog-028-ai-evaluation-engineer",
+        "catalog-029-ai-workflow-designer",
+        "catalog-030-ai-tool-calling-architect",
+        "catalog-031-ai-automation-consultant",
+        "catalog-032-ai-security-reviewer",
+        "catalog-033-ai-product-architect",
+        "catalog-034-local-ai-consultant",
+        "catalog-035-ai-research-assistant"
+      ]
+    },
+    {
+      "id": "official.idiomas",
+      "name": "Idiomas",
+      "description": "Prompts para aprender idiomas y practicar comunicación.",
+      "version": "1.0.0",
+      "category": "Idiomas",
+      "catalogue_ids": [
+        "catalog-086-arabic-fusha-tutor",
+        "catalog-087-arabic-conversation-partner",
+        "catalog-088-arabic-writing-coach",
+        "catalog-089-arabic-grammar-tutor",
+        "catalog-090-arabic-vocabulary-trainer",
+        "catalog-091-english-ielts-tutor",
+        "catalog-092-english-conversation-partner",
+        "catalog-093-german-tutor",
+        "catalog-094-pronunciation-coach",
+        "catalog-095-translation-assistant"
+      ]
+    },
+    {
+      "id": "official.negocio",
+      "name": "Negocio",
+      "description": "Prompts para estrategia, producto, mercado y operaciones.",
+      "version": "1.0.0",
+      "category": "Negocio",
+      "catalogue_ids": [
+        "catalog-076-startup-validator",
+        "catalog-077-saas-product-strategist",
+        "catalog-078-market-research-analyst",
+        "catalog-079-competitor-analyst",
+        "catalog-080-business-model-designer",
+        "catalog-081-pricing-consultant",
+        "catalog-082-product-manager",
+        "catalog-083-financial-planning-assistant",
+        "catalog-084-marketing-strategist",
+        "catalog-085-sales-assistant"
+      ]
+    },
+    {
+      "id": "official.productividad",
+      "name": "Productividad",
+      "description": "Prompts para organización personal y gestión del trabajo.",
+      "version": "1.0.0",
+      "category": "Productividad",
+      "catalogue_ids": [
+        "catalog-066-personal-assistant",
+        "catalog-067-daily-planner",
+        "catalog-068-weekly-planner",
+        "catalog-069-task-prioritizer",
+        "catalog-070-research-assistant",
+        "catalog-071-decision-assistant",
+        "catalog-072-email-assistant",
+        "catalog-073-meeting-summarizer",
+        "catalog-074-job-application-assistant",
+        "catalog-075-interview-coach"
+      ]
+    }
+  ]
+}
