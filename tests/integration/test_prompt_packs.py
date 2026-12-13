@@ -20,7 +20,8 @@ PROMPT = {
 
 
 def org_client(logged_in: Factory, slug: str) -> tuple[TestClient, str]:
-    client = logged_in("owner@example.com", role="admin")
+    # Cada organización de prueba necesita una identidad única en la BD compartida.
+    client = logged_in(f"{slug}@example.com", role="admin")
     response = client.post("/api/organizations", json={"name": slug, "slug": slug}, headers=HEADERS)
     assert response.status_code == 201, response.text
     return client, str(response.json()["id"])
