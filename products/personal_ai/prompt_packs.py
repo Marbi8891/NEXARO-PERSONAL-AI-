@@ -185,10 +185,13 @@ def list_packs(db: Any, organization_id: str) -> list[dict[str, Any]]:
     } for r in rows]
 
 
-def get_pack(db: Any, organization_id: str, pack_id: str) -> dict[str, Any] | None:
+def get_pack(
+    db: Any, organization_id: str, pack_id: str, version: str | None = None
+) -> dict[str, Any] | None:
     row = db.execute(
         "SELECT manifest FROM prompt_packs WHERE organization_id = ? AND pack_id = ? "
-        "ORDER BY created_at DESC LIMIT 1", (organization_id, pack_id),
+        "AND (? IS NULL OR version = ?) ORDER BY created_at DESC LIMIT 1",
+        (organization_id, pack_id, version, version),
     ).fetchone()
     return validate_manifest(json.loads(row["manifest"])) if row else None
 
