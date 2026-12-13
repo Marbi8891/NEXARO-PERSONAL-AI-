@@ -1,36 +1,43 @@
 # ROADMAP — NEXARO Personal AI
 
-Priorizado según AUDIT_REPORT.md (2026-11-22). P0 > P1 > P2; las P3 esperan. Se trabaja en PR
-pequeños sobre la versión canónica (linaje `backup/macbook`), sin cambiar de framework.
+Actualizado: 2026-11-30. Única hoja de ruta vigente. Origen: auditoría técnica del 30-11-2026
+(`docs/archive/AUDITORIA_TECNICA_2026-11-30.md`, §13-14). Los módulos APEX tienen su detalle en
+`docs/APEX/MASTER_ROADMAP.md`. Las hojas de ruta anteriores están en `docs/archive/`.
 
-## Top 10
+Prioridades: P0 > P1 > P2 > P3. Cada tarea va en un PR pequeño con tests.
 
-| # | P | Tarea | Necesita al propietario |
-|---|---|---|---|
-| 1 | P0 | Consolidar la versión canónica en `main` (fusión de `backup/macbook` + documentación de `main`) y pasar el CI completo en GitHub por primera vez | Sí: aprobar y fusionar el PR |
-| 2 | P0 | Verificar Docker + Ollama real: `make up`, `make model`, `make smoke` (pasos 1, 6, 18, 19 del MVP) | Sí: se ejecuta en su Mac o ThinkPad |
-| 3 | P0 | PR #3: no fusionar tal cual. Añadir autenticación, quitar `python`/`pip`/`npx`/`docker` de la lista o exigir aprobación previa, y llevarlo al monolito como herramienta del registro | Decidir si se integra |
-| 4 | P1 | ✅ (falta por usuario y por agente) Selección de modelo en tiempo real: descubrir modelos de Ollama, modelo por defecto, modelo por conversación, error claro si no está instalado (sin cambio silencioso) | No |
-| 5 | P1 | ✅ Agentes personales (`user_agents`) y de organización (`agents`, ADR-0024): CRUD, duplicar, activar/desactivar; los 7 predefinidos son la base. Falta la pantalla de los de organización | No |
-| 6 | P2 | ✅ Renombrar conversaciones (`PATCH /api/conversations/{id}`) | No |
-| 7 | P2 | Tareas: API sobre la tabla `tasks` (crear, estado, listar, propietario) | No |
-| 8 | P2 | Registro de herramientas: contrato común (nombre, schema, permiso, timeout, auditoría) y herramientas desactivadas si no están configuradas | No |
-| 9 | P2 | Documentos: extractores Markdown, CSV y DOCX; embeddings locales con Ollama como opción junto a BM25 | No |
-| 10 | P2 | ✅ Integrar la biblioteca de prompts (PR #2) como módulo con autenticación (ADR-0025) | Decidido: integrar |
+## P0 — Base y estabilización
 
-## Después (no empezar hasta cerrar lo anterior)
+| Tarea | Estado | Criterio de aceptación |
+|---|---|---|
+| CI en verde del Career Assistant (Bandit) | Hecho (#47) | Job `security` en verde |
+| Configuración de Docker que respeta el `.env` (seguridad y límites) | Hecho (#48, #49) | Test que compara compose con `Settings` |
+| Consolidar la documentación | Hecho (esta revisión) | Una fuente por tema; histórico en `docs/archive/` |
+| Dependabot | Hecho (#49) | PR semanales agrupadas |
+| Limpieza de ramas y PR antiguas | **Pendiente (decisión tuya)** | Lista en `docs/archive/RAMAS_Y_PR_2026-11-30.md` |
+| Umbral de cobertura en CI | Pendiente | `--cov-fail-under` con el valor actual |
 
-- Agent Builder con generación por IA y confirmación antes de guardar.
-- Orquestación secuencial con límites de pasos, tiempo y tokens; luego equipos.
-- Memoria con ámbitos (usuario, agente, proyecto) y expiración.
-- Proveedores OpenAI y Gemini **solo si el propietario lo pide**: implican coste.
-- Capa de acceso PostgreSQL.
-- Terraform AWS: aparcado; nada se crea en AWS sin autorización expresa.
+## P1
 
-## Decisiones pendientes del propietario
+| Tarea | Criterio de aceptación |
+|---|---|
+| Accesibilidad verificada (axe en navegador real) | 0 violaciones serias/críticas en las vistas principales, en CI |
+| Demo reproducible (`make demo` con datos de ejemplo) | Un tercero la levanta en < 10 min con el README |
+| Historial de decisiones del Router y benchmark por tarea | Visible en Administración; informe por modelo y tarea |
+| Suite de prompt injection (directa e indirecta) | Casos en CI con proveedor simulado |
 
-- ~~D1~~: resuelta el 2026-11-22: `backup/macbook` es `main` (PR #4 fusionado).
-- D2: ¿Se integran PR #2 y PR #3 en el monolito o se cierran como prototipos?
-- D4: ¿El selector de modelo es para todos los usuarios o solo para administradores? (ADR-0023 frente a ADR-0019; ahora: todos).
-- ~~D5~~: resuelta el 2026-11-22: ambos (ADR-0024).
-- D3: ¿Se mantienen los módulos Finanzas, Developer y multiorganización dentro de «Personal AI»?
+## P2
+
+- RAG: índice FTS5, embeddings locales, recuperación híbrida y evaluación (recall@k).
+- Lista de modelos permitidos y política de datos por experiencia para la nube.
+- Métricas persistentes y releases etiquetadas.
+
+## P3
+
+- Tool calling con 2-3 herramientas de solo lectura y aprobación humana para las que escriben.
+- Trazas por petición.
+
+## Aplazado
+
+- Consensus Engine y Balance Loader como módulos propios (ver la auditoría, §16).
+- Despliegue en AWS (el Terraform se valida, pero no se aplica).

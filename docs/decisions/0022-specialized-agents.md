@@ -1,6 +1,6 @@
 # ADR-0022: Agentes especializados con herramientas por permiso
 
-- **Estado:** Propuesta (implementada y probada con un modelo falso; pendiente de evaluar la calidad con `qwen2.5:3b`)
+- **Estado:** Propuesta (implementada y probada con un modelo falso; pendiente de evaluar la calidad con `qwen2.5:3b`. Implementada en `main` y cubierta por tests a 2026-11-30; falta la aceptación del propietario)
 - **Fecha:** 2026-11-18
 
 ## Contexto

@@ -64,7 +64,7 @@ pwsh -File C:\Users\pc\NEXARO-PERSONAL-AI-\scripts\backup_nexaro.ps1 -Reason pre
 ```
 
 (El PR #5 `fix/copia-antes-de-migrar` añade además una copia automática dentro del volumen justo
-antes de aplicar migraciones; ver AUDIT_V1.md §4.)
+antes de aplicar migraciones; ver docs/archive/AUDIT_V1.md §4.)
 
 ### Copia diaria automática
 

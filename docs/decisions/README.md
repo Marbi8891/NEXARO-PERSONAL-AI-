@@ -23,11 +23,11 @@ Una decisión aceptada no se cambia en silencio: se propone un *DECISION REVIEW*
 | [0016](0016-gateway-circuit-breaker-and-model-status.md) | Cortacircuitos del gateway y estado de modelos | Aceptada |
 | [0017](0017-documents-in-chat.md) | Documentos en el chat (opt-in) | Aceptada |
 | [0018](0018-pdf-documents.md) | Documentos PDF con texto | Aceptada |
-| [0019](0019-restricted-topics-guard.md) | Bloqueo de preguntas sobre el modelo de IA y la infraestructura interna | Propuesta |
+| [0019](0019-restricted-topics-guard.md) | Bloqueo de preguntas sobre el modelo de IA y la infraestructura interna | Propuesta · implementada en `main` (falta aceptarla) |
 | [0020](0020-tutor-mode.md) | Modo tutor de programación | Aceptada |
 | [0021](0021-compose-ollama-profile-and-smoke.md) | Ollama opcional por perfil, modelo comprobado y prueba de humo | Aceptada |
-| [0022](0022-specialized-agents.md) | Agentes especializados con herramientas por permiso | Propuesta |
-| [0023](0023-model-selection.md) | Selección de modelo por conversación | Propuesta |
+| [0022](0022-specialized-agents.md) | Agentes especializados con herramientas por permiso | Propuesta · implementada en `main` (falta aceptarla) |
+| [0023](0023-model-selection.md) | Selección de modelo por conversación | Propuesta · implementada en `main` (falta aceptarla) |
 | [0024](0024-organization-agents.md) | Agentes personales y de organización | Aceptada |
 | [0025](0025-prompt-library.md) | Biblioteca de prompts como módulo de la plataforma | Aceptada |
 | [0026](0026-conversation-first-interface.md) | Interfaz centrada en la conversación | Aceptada |

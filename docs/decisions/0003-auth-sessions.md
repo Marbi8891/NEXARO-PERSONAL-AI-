@@ -1,6 +1,6 @@
 # ADR-0003 — Autenticación por sesiones con cookie
 
-- **Estado:** Aceptada (ratifica lo implementado en `docs/AUTH_AUDIT.md`)
+- **Estado:** Aceptada (ratifica lo implementado en `docs/archive/AUTH_AUDIT.md`)
 - **Fecha:** 2026-11-08
 
 ## Contexto

@@ -1,6 +1,6 @@
 # ADR-0023: Selección de modelo por conversación
 
-- **Estado:** Propuesta (pendiente de confirmar por el propietario)
+- **Estado:** Propuesta (pendiente de confirmar por el propietario. Implementada en `main` y cubierta por tests a 2026-11-30)
 - **Fecha:** 2026-11-22
 
 ## Contexto

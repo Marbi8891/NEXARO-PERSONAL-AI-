@@ -66,7 +66,7 @@ de paridad contra un PostgreSQL real.
   `PRAGMA quick_check`, estado de copias leído de `BACKUP_STATUS_PATH`).
 - Copias: scripts PowerShell en el host + `scripts/backup/nexaro_backup_helper.py` (solo biblioteca
   estándar) ejecutado dentro de un contenedor de la imagen del backend (BACKUP_RESTORE.md).
-- Obsidian: recurso del propietario, no de una organización (SECURITY_REVIEW_V1.md OBS-1).
+- Obsidian: recurso del propietario, no de una organización (docs/archive/SECURITY_REVIEW_V1.md OBS-1).
 
 ## Límites conocidos
 
