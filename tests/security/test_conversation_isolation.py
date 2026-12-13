@@ -739,6 +739,7 @@ def test_migration_numbering_keeps_message_agent_as_7_and_ownership_as_13() -> N
     assert names[23] == "agent_approvals"
     assert names[24] == "control_center"
     assert names[25] == "iam"
+    assert names[26] == "prompt_packs"
     assert [m.version for m in migrations] == list(range(1, len(migrations) + 1))
     for engine in ("sqlite", "postgresql"):
         folder = ROOT / "packages/nexaro_core/database/migrations" / engine
