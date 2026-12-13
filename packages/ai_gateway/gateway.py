@@ -333,6 +333,15 @@ class Gateway:
             for attempt in range(self._policy.max_retries + 1):
                 if attempt > 0 and not breaker.allow():
                     break  # el fallo anterior abrió el circuito: no se reintenta
+                reservation_id, reserved_cost, budget_denial = await self._reserve_budget(
+                    route, request, routed
+                )
+                if budget_denial is not None:
+                    breaker.abandon_probe()
+                    if model_breaker is not None:
+                        model_breaker.abandon_probe()
+                    await self._record(request, route, "denied", error_kind=budget_denial)
+                    break  # se prueba la siguiente ruta, por ejemplo una local
                 started = time.perf_counter()
                 emitted = False
                 final: InferenceMetrics | None = None
@@ -365,6 +374,8 @@ class Gateway:
                         latency_ms=latency,
                         error_kind=type(exc).__name__,
                         error=exc,
+                        reservation_id=reservation_id,
+                        reserved_cost_usd=reserved_cost,
                     )
                     if emitted:
                         raise
@@ -388,29 +399,51 @@ class Gateway:
                         latency_ms=(time.perf_counter() - started) * 1000,
                         error_kind=type(exc).__name__,
                         error=exc,
+                        reservation_id=reservation_id,
+                        reserved_cost_usd=reserved_cost,
                     )
                     if request.model_fallbacks is not None and index < len(routes) - 1:
                         break  # router: se prueba el siguiente modelo de la cadena
                     raise
                 except (asyncio.CancelledError, GeneratorExit):
-                    # El cliente se fue o pulsó Detener: liberar la sonda sin contar un fallo.
+                    # La reserva se consume conservadoramente: el proveedor pudo procesar la petición.
                     breaker.abandon_probe()
                     if model_breaker is not None:
                         model_breaker.abandon_probe()
                     await asyncio.shield(
-                        self._record_stream(request, route, started, final, "cancelled")
+                        self._record(
+                            request,
+                            route,
+                            "error",
+                            latency_ms=(time.perf_counter() - started) * 1000,
+                            error_kind="cancelled",
+                            reservation_id=reservation_id,
+                            reserved_cost_usd=reserved_cost,
+                        )
                     )
                     raise
-                except Exception:
+                except Exception as exc:
                     breaker.abandon_probe()
                     if model_breaker is not None:
                         model_breaker.abandon_probe()
+                    await self._record(
+                        request,
+                        route,
+                        "error",
+                        latency_ms=(time.perf_counter() - started) * 1000,
+                        error_kind=type(exc).__name__,
+                        error=exc,
+                        reservation_id=reservation_id,
+                        reserved_cost_usd=reserved_cost,
+                    )
                     raise
                 else:
                     breaker.success()
                     if model_breaker is not None:
                         model_breaker.success()
-                    await self._record_stream(request, route, started, final, None)
+                    await self._record_stream(
+                        request, route, started, final, None, reservation_id, reserved_cost
+                    )
                     return
         if last_error is not None:
             raise last_error
@@ -423,6 +456,8 @@ class Gateway:
         started: float,
         metrics: InferenceMetrics | None,
         error_kind: str | None,
+        reservation_id: str | None = None,
+        reserved_cost_usd: float | None = None,
     ) -> None:
         latency = (time.perf_counter() - started) * 1000
         result = CompletionResult(
@@ -434,7 +469,15 @@ class Gateway:
             latency_ms=metrics.total_ms if metrics and metrics.total_ms else latency,
             metrics=metrics,
         )
-        await self._record(request, route, "ok", result=result, error_kind=error_kind)
+        await self._record(
+            request,
+            route,
+            "ok",
+            result=result,
+            error_kind=error_kind,
+            reservation_id=reservation_id,
+            reserved_cost_usd=reserved_cost_usd,
+        )
 
     async def complete(self, request: CompletionRequest) -> CompletionResult:
         chars = sum(len(m.content) for m in request.messages)
@@ -466,6 +509,10 @@ class Gateway:
                 continue
             try:
                 result = await self._attempt(route, request)
+            except BudgetDeniedError:
+                if model_breaker is not None:
+                    model_breaker.abandon_probe()
+                continue
             except ProviderError as exc:
                 if model_breaker is not None:
                     if isinstance(exc, ProviderUnavailableError):
