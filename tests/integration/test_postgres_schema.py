@@ -170,7 +170,7 @@ def test_prompt_pack_tables_are_tenant_isolated_for_a_non_superuser(pg: str) -> 
         pack_id, install_id = uuid.uuid4(), uuid.uuid4()
         conn.execute(
             "INSERT INTO prompt_packs (id, organization_id, pack_id, version, name, manifest) "
-            "VALUES (%s, %s, 'org.pack-a', '1.0.0', 'Pack A', %s)",
+            "VALUES (%s, %s, 'org.pack-a', '1.0.0', 'Pack A', %s::jsonb)",
             (pack_id, org_a, '{"schema_version":"1.0","pack":{},"prompts":[]}'),
         )
         conn.execute(
@@ -192,7 +192,7 @@ def test_prompt_pack_tables_are_tenant_isolated_for_a_non_superuser(pg: str) -> 
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             conn.execute(
                 "INSERT INTO prompt_packs (id, organization_id, pack_id, version, name, manifest) "
-                "VALUES (%s, %s, 'org.pack-b', '1.0.0', 'Pack B', %s)",
+                "VALUES (%s, %s, 'org.pack-b', '1.0.0', 'Pack B', %s::jsonb)",
                 (uuid.uuid4(), org_b, '{"schema_version":"1.0","pack":{},"prompts":[]}'),
             )
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
