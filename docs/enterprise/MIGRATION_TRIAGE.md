@@ -4,7 +4,7 @@
 - **Base:** `main` en `3408380`, con migraciones contiguas de la 0001 a la 0025.
 - **Fuente:** API de GitHub (`pulls?state=open` y `pulls/{n}/files`). Se han revisado 70 PR
   abiertas; 18 añaden migraciones.
-- **Estado:** propuesta. Fusionar o cerrar PR lo decide el propietario.
+- **Estado:** orden de fusión (C) y cierres aprobados por el propietario el 2026-12-13. Las fusiones las hace él.
 
 ## Restricción técnica
 
@@ -59,7 +59,17 @@ Todas reclaman la 0026.
 **ASSUMPTION:** el orden prioriza los arreglos y las PR limpias. Si tienes otras prioridades de
 producto, solo cambian los números; las reglas siguen siendo las mismas.
 
-## D. Pendiente de decisión (NEEDS_HUMAN)
+## D. Ejecutado (2026-12-13)
 
-1. Aprobar el orden de la sección C.
-2. Destino de cada PR del grupo B: cerrar o rehacer. Fusionarlas tal cual rompe `run_migrations`.
+Cerradas sin fusionar, con un comentario en cada una y sin borrar las ramas: #93, #83, #89, #154 y
+#155.
+
+**Consecuencia:** #91 y #92 (IDE ↔ Patch Engine) tienen como base la rama de #89, que se ha
+cerrado. Su destino va con la decisión sobre el IDE de escritorio.
+
+## E. Pendiente de decisión (NEEDS_HUMAN)
+
+1. Las PR del grupo B que siguen abiertas (#63/#64/#66, #72 → #80 con #91/#92, #153 y #158/#159):
+   cerrar o rehacer.
+2. Al fusionar cada PR del grupo A, la siguiente se rebasa y renumera. No se renumera por
+   adelantado: con un hueco en la numeración, `run_migrations` falla y el CI se pondría en rojo.
