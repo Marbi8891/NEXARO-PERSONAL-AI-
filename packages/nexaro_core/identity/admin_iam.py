@@ -146,3 +146,52 @@ def list_sessions_of(db: sqlite3.Connection, user_id: str) -> list[dict[str, Any
         }
         for r in rows
     ]
+
+
+def iam_alert_counts(
+    db: sqlite3.Connection, *, window_minutes: int = 15, sensitive_hours: int = 24
+) -> dict[str, int]:
+    """Cifras para las alertas IAM del Control Center (ADR-0056). Dos consultas agregadas.
+
+    - failures: inicios de sesión y segundos factores fallidos en la ventana corta.
+    - lockouts: bloqueos temporales (contraseña o segundo factor) en la ventana corta.
+    - recoveries: recuperaciones sensibles en las últimas horas (MFA restablecido por un admin,
+      recuperación por consola, uso de códigos de recuperación).
+    - admins_without_mfa: administradores activos sin ningún segundo factor.
+    """
+    row = db.execute(
+        """
+        SELECT
+          COALESCE(SUM(occurred_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)
+                       AND outcome = 'failure'
+                       AND action IN ('auth.login', 'mfa.verify', 'mfa.recovery_code_used')), 0)
+            AS failures,
+          COALESCE(SUM(occurred_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)
+                       AND action IN ('auth.lockout', 'mfa.lockout')), 0) AS lockouts,
+          COALESCE(SUM(outcome = 'success'
+                       AND action IN ('admin.mfa_reset', 'admin.cli_recovery',
+                                      'mfa.recovery_code_used')), 0) AS recoveries
+        FROM audit_events
+        WHERE occurred_at >= strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?)
+        """,
+        (
+            f"-{int(window_minutes)} minutes",
+            f"-{int(window_minutes)} minutes",
+            f"-{int(sensitive_hours)} hours",
+        ),
+    ).fetchone()
+    admins = db.execute(
+        """
+        SELECT COUNT(*) AS n FROM users u
+        WHERE u.role = 'admin' AND u.is_active = 1 AND u.approval_status = 'approved'
+          AND NOT EXISTS(SELECT 1 FROM user_totp t
+                         WHERE t.user_id = u.id AND t.confirmed_at IS NOT NULL)
+          AND NOT EXISTS(SELECT 1 FROM user_passkeys p WHERE p.user_id = u.id)
+        """
+    ).fetchone()
+    return {
+        "failures": int(row["failures"]),
+        "lockouts": int(row["lockouts"]),
+        "recoveries": int(row["recoveries"]),
+        "admins_without_mfa": int(admins["n"]),
+    }

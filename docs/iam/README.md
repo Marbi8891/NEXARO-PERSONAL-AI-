@@ -25,7 +25,7 @@ IAM no es un servicio aparte: hay una sola tabla `users` y una sola tabla `sessi
 | Recuperación de contraseña por correo | IMPLEMENTADO PENDIENTE DE CONFIGURACIÓN (SMTP) |
 | Recuperación desde la consola del servidor | IMPLEMENTADO Y PROBADO |
 | Comprobación de contraseñas filtradas (HIBP) | IMPLEMENTADO PENDIENTE DE CONFIGURACIÓN (desactivada por defecto) |
-| Alertas IAM en el Control Center | PENDIENTE: el Control Center ya está fusionado (#141); conectar los eventos IAM a su tabla `alerts` es el siguiente paso. Los eventos ya están en la auditoría |
+| Alertas IAM en el Control Center | IMPLEMENTADO Y PROBADO |
 | Google Sign-In | PENDIENTE (aplazado por decisión) |
 | Verificación de correo en el registro | PENDIENTE (el registro público está cerrado y lo aprueba un administrador) |
 | Bloqueo progresivo | PARCIALMENTE IMPLEMENTADO (bloqueo temporal por ventana, sin escalado) |
@@ -147,6 +147,19 @@ Todas con `ON DELETE CASCADE` hacia `users` e índice por `user_id`. Par Postgre
 ## Eventos (auditoría)
 
 `auth.login`, `auth.lockout`, `auth.new_device`, `auth.logout`, `auth.reauth`, `auth.password_change`, `auth.password_reset_request`, `auth.password_reset`, `auth.session_revoke`, `auth.session_revoke_all`, `mfa.verify`, `mfa.lockout`, `mfa.totp_enabled`, `mfa.totp_disabled`, `mfa.recovery_code_used`, `mfa.recovery_codes_regenerated`, `passkey.registered`, `passkey.removed`, `admin.mfa_reset`, `admin.mfa_policy`, `admin.sessions_revoke`, `admin.cli_recovery`.
+
+### Alertas en el Control Center
+
+El monitor del Control Center (ADR-0052) evalúa en cada ciclo cuatro reglas sobre la auditoría. Las alertas se deduplican por regla y se resuelven solas cuando la condición desaparece:
+
+| Regla | Severidad | Condición |
+|---|---|---|
+| `iam_failed_logins` | warning ≥10 · critical ≥50 (umbrales editables) | Accesos y segundos factores fallidos en 15 min |
+| `iam_lockouts` | warning ≥1 · critical ≥5 (umbrales editables) | Bloqueos temporales en 15 min |
+| `iam_admin_without_mfa` | warning (con MFA obligatorio) · critical (sin él) | Administradores activos sin ningún segundo factor |
+| `iam_account_recovery` | warning | MFA restablecido por un admin, recuperación por consola o código de recuperación usado en 24 h |
+
+Los mensajes no incluyen correos ni IPs: el detalle está en la auditoría.
 
 Cada evento guarda actor, objetivo, resultado, IP y, en las acciones de administración, el motivo. **Nunca** contraseñas, códigos, tokens ni secretos (lo comprueba `test_iam_mfa.py`).
 
