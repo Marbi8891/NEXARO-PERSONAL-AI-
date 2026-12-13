@@ -13,13 +13,9 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from nexaro_api.deps import Ctx, CurrentUser, client_ip, validate_origin
 from nexaro_api.schemas import FileUpdateRequest
 from nexaro_core import files
-from nexaro_core.files.archive import (
-    MAX_ARCHIVE_BYTES,
-    InvalidArchiveError,
-    inspect_archive,
-)
 from nexaro_core.audit import record_event
 from nexaro_core.database import begin_write
+from nexaro_core.files.archive import MAX_ARCHIVE_BYTES, InvalidArchiveError, inspect_archive
 
 router = APIRouter(prefix="/api/files", tags=["files"])
 
@@ -105,7 +101,12 @@ async def import_zip(
     """Importa ZIP de forma acotada; guarda cada archivo compatible en una sola transacción."""
     validate_origin(request, ctx)
     content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
-    if content_type not in {"application/zip", "application/x-zip-compressed", "application/octet-stream"}:
+    accepted_types = {
+        "application/zip",
+        "application/x-zip-compressed",
+        "application/octet-stream",
+    }
+    if content_type not in accepted_types:
         raise HTTPException(status_code=415, detail="Se esperaba un archivo ZIP")
     data = await request.body()
     if len(data) > MAX_ARCHIVE_BYTES:
