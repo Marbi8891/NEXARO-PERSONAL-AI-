@@ -3,7 +3,7 @@ from collections.abc import Callable
 
 from fastapi.testclient import TestClient
 
-from tests.conftest import ORIGIN, PASSWORD
+from tests.conftest import ORIGIN
 
 HEADERS = {"Origin": ORIGIN}
 Factory = Callable[..., TestClient]
