@@ -317,6 +317,7 @@ class DataAnalyzeRequest(BaseModel):
     question: str = Field(min_length=1, max_length=1000)
     summary: DataSummary
     project_id: str | None = Field(default=None, max_length=64)
+    style_profile_id: str | None = Field(default=None, max_length=64)
     model: str | None = MODEL_FIELD
 
 
@@ -362,6 +363,18 @@ class ModelPullRequest(BaseModel):
     «qwen2.5:3b»). Mismo formato que el selector de modelo del chat."""
 
     model: str = Field(min_length=1, max_length=200, pattern=MODEL_NAME)
+
+
+class WritingStyleProfileCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=300)
+    instructions: str = Field(min_length=1, max_length=2000)
+
+
+class WritingStyleProfileUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    description: str | None = Field(default=None, max_length=300)
+    instructions: str | None = Field(default=None, min_length=1, max_length=2000)
 
 
 class NaturalizeRequest(BaseModel):
