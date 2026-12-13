@@ -184,9 +184,7 @@ def authenticate_api_key(db: sqlite3.Connection, secret: str) -> ApiKeyIdentity 
         ).fetchall()
     }
     effective_scopes = {
-        scope
-        for scope in row["scopes"].split(",")
-        if SCOPE_PERMISSIONS.get(scope) in permissions
+        scope for scope in row["scopes"].split(",") if SCOPE_PERMISSIONS.get(scope) in permissions
     }
     return ApiKeyIdentity(
         row["id"], row["organization_id"], row["created_by"], frozenset(effective_scopes)
