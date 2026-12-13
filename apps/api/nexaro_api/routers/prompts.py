@@ -16,12 +16,16 @@ from nexaro_api.schemas import (
     ChatRequest,
     PromptCreateRequest,
     PromptInstallRequest,
+    PromptPackCreateRequest,
+    PromptPackImportRequest,
+    PromptPackInstallRequest,
     PromptRenderRequest,
     PromptUpdateRequest,
 )
 from nexaro_core.audit import record_event
 from nexaro_core.database import begin_write
 from products.personal_ai import prompt_library as svc
+from products.personal_ai import prompt_packs as pack_svc
 
 router = APIRouter(prefix="/api/organizations/{organization_id}/prompts", tags=["prompts"])
 catalogue_router = APIRouter(prefix="/api/prompt-catalogue", tags=["prompts"])
@@ -244,3 +248,132 @@ def render(
             detail=f"El mensaje resultante supera el máximo del chat ({CHAT_MAX_CHARS} caracteres)",
         )
     return {"message": message, "prompt_id": prompt_id, "version": prompt["version"]}
+
+
+
+def _audit_pack(
+    db: Any, action: str, access: OrgAccess, request: Request,
+    pack_id: str, organization_id: str, **extra: Any,
+) -> None:
+    record_event(
+        db, action, "success", actor_user_id=access.user["id"],
+        target_type="prompt_pack", target_id=pack_id,
+        ip=client_ip(request),
+        details={"organization": organization_id, **extra},
+    )
+
+
+@catalogue_router.get("/packs")
+def list_official_packs(user: CurrentUser) -> dict[str, Any]:
+    return {"items": pack_svc.official_packs()}
+
+
+@router.get("/packs")
+def list_organization_packs(
+    organization_id: str, access: CanRead, ctx: Ctx
+) -> dict[str, Any]:
+    with ctx.database.connect() as db:
+        return {"items": pack_svc.list_packs(db, organization_id)}
+
+
+@router.post("/packs", status_code=201)
+def create_organization_pack(
+    organization_id: str, body: PromptPackCreateRequest, request: Request,
+    access: CanWrite, ctx: Ctx,
+) -> dict[str, Any]:
+    validate_origin(request, ctx)
+    with ctx.database.connect() as db:
+        begin_write(db)
+        try:
+            created = pack_svc.create_pack(
+                db, organization_id, access.user["id"], body.name,
+                body.description, body.prompt_ids, body.version,
+            )
+        except pack_svc.PromptPackError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        _audit_pack(db, "prompt_pack.create", access, request, created["id"], organization_id)
+    return created
+
+
+@router.post("/packs/import", status_code=201)
+def import_organization_pack(
+    organization_id: str, body: PromptPackImportRequest, request: Request,
+    access: CanWrite, ctx: Ctx,
+) -> dict[str, Any]:
+    validate_origin(request, ctx)
+    with ctx.database.connect() as db:
+        begin_write(db)
+        try:
+            imported = pack_svc.import_pack(
+                db, organization_id, access.user["id"], body.manifest
+            )
+        except pack_svc.PromptPackConflict as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        except pack_svc.PromptPackError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        _audit_pack(
+            db, "prompt_pack.import", access, request, imported["id"], organization_id,
+            version=imported["version"],
+        )
+    return imported
+
+
+@router.get("/packs/{pack_id}/export")
+def export_organization_pack(
+    organization_id: str, pack_id: str, access: CanRead, ctx: Ctx
+) -> dict[str, Any]:
+    with ctx.database.connect() as db:
+        manifest = pack_svc.get_pack(db, organization_id, pack_id)
+    if manifest is None:
+        raise HTTPException(status_code=404, detail="Pack no encontrado")
+    return manifest
+
+
+@router.post("/packs/{pack_id}/{version}/install")
+def install_organization_pack(
+    organization_id: str, pack_id: str, version: str,
+    request: Request, body: PromptPackInstallRequest,
+    access: CanWrite, ctx: Ctx,
+) -> dict[str, Any]:
+    validate_origin(request, ctx)
+    with ctx.database.connect() as db:
+        begin_write(db)
+        manifest = pack_svc.get_pack(db, organization_id, pack_id, version)
+        if manifest is None:
+            raise HTTPException(status_code=404, detail="Pack o versión no encontrados")
+        try:
+            result = pack_svc.install_pack(
+                db, organization_id, access.user["id"], manifest, body.conflict_strategy
+            )
+        except pack_svc.PromptPackError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        _audit_pack(
+            db, "prompt_pack.install", access, request, pack_id, organization_id,
+            version=version, installed_now=result["installed_now"],
+        )
+    return result
+
+
+@router.post("/packs/official/{pack_id}/install")
+def install_official_pack(
+    organization_id: str, pack_id: str, request: Request,
+    body: PromptPackInstallRequest, access: CanWrite, ctx: Ctx,
+) -> dict[str, Any]:
+    validate_origin(request, ctx)
+    manifest = pack_svc.official_manifest(pack_id)
+    if manifest is None:
+        raise HTTPException(status_code=404, detail="Pack oficial no encontrado")
+    with ctx.database.connect() as db:
+        begin_write(db)
+        try:
+            result = pack_svc.install_pack(
+                db, organization_id, access.user["id"], manifest, body.conflict_strategy
+            )
+        except pack_svc.PromptPackError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        _audit_pack(
+            db, "prompt_pack.install", access, request, pack_id, organization_id,
+            version=manifest["pack"]["version"], source="official",
+            installed_now=result["installed_now"],
+        )
+    return result
