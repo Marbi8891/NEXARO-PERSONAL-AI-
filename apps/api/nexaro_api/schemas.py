@@ -96,6 +96,15 @@ class ReauthRequest(BaseModel):
     password: str = Field(min_length=1, max_length=1024)
 
 
+class MfaCodeRequest(BaseModel):
+    code: str = Field(min_length=1, max_length=64)
+
+
+class MfaDisableRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=1024)
+    code: str = Field(min_length=1, max_length=64)
+
+
 class AdminCreateUserRequest(RegisterRequest):
     pass
 

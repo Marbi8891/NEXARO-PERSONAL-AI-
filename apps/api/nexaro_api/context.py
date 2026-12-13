@@ -1,6 +1,7 @@
 from dataclasses import dataclass, field
 
 from ai_gateway.providers.base import ChatProvider
+from nexaro_api.iam import TotpKeys
 from nexaro_core.config import Settings
 from nexaro_core.database import Database
 from nexaro_core.observability import RequestMetrics
@@ -23,6 +24,7 @@ class AppContext:
     provider: ChatProvider
     personal_ai: PersonalAIService
     metrics: RequestMetrics  # peticiones, latencia y errores recientes (panel de operaciones)
+    totp_keys: TotpKeys  # cifrador de secretos TOTP (ADR-0056)
     # Control Center: peticiones por administrador y minuto (las de solo lectura también, para que
     # una pestaña con refresco automático mal configurado no sature el backend).
     control_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(120, 60, 1000))
