@@ -433,6 +433,15 @@ def test_12e_no_route_exposes_agents_tasks_or_embeddings_without_a_scoped_test(a
         ("GET", "/api/organizations/{organization_id}/prompts"),
         ("POST", "/api/organizations/{organization_id}/prompts"),
         ("POST", "/api/organizations/{organization_id}/prompts/install"),
+        # Prompt Packs M1: las rutas por organización se cubren en test_prompt_packs;
+        # exportar catálogo oficial es autenticado, no depende de una organización.
+        ("GET", "/api/organizations/{organization_id}/prompts/packs"),
+        ("POST", "/api/organizations/{organization_id}/prompts/packs"),
+        ("POST", "/api/organizations/{organization_id}/prompts/packs/import"),
+        ("GET", "/api/organizations/{organization_id}/prompts/packs/{pack_id}/export"),
+        ("POST", "/api/organizations/{organization_id}/prompts/packs/official/{pack_id}/install"),
+        ("POST", "/api/organizations/{organization_id}/prompts/packs/{pack_id}/{version}/install"),
+        ("GET", "/api/prompt-catalogue/packs/{pack_id}/export"),
         ("GET", "/api/organizations/{organization_id}/prompts/{prompt_id}"),
         ("PATCH", "/api/organizations/{organization_id}/prompts/{prompt_id}"),
         ("DELETE", "/api/organizations/{organization_id}/prompts/{prompt_id}"),
