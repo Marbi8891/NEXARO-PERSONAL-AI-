@@ -73,6 +73,9 @@ def inspect_archive(data: bytes, *, max_file_bytes: int) -> ArchiveResult:
                     raise InvalidArchiveError(f"El ZIP supera el máximo de {MAX_ENTRIES} entradas")
                 if info.is_dir():
                     continue
+                if "__MACOSX/" in info.filename or PurePosixPath(info.filename).name.startswith("._"):
+                    skipped += 1
+                    continue
                 parts = _safe_parts(info.filename)
                 if parts is None:
                     skipped += 1
