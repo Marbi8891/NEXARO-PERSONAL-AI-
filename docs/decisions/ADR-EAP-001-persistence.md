@@ -1,6 +1,6 @@
 # ADR-EAP-001: Persistencia de la plataforma de agentes
 
-- **Estado:** Propuesta — **NEEDS_HUMAN** (decisión del propietario antes de M2)
+- **Estado:** Aceptada por el propietario el 2026-12-13: opción A
 - **Fecha:** 2026-12-13
 - **Relacionado:** ADR-0005 (migraciones, multitenencia y PostgreSQL), ADR-0015 (SQLite WAL), `docs/enterprise/TECHNICAL_AUDIT.md` R-1
 

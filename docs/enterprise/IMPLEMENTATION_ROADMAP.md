@@ -13,21 +13,31 @@ que reescribir.
 ```mermaid
 flowchart LR
     M0[M0 Auditoría ✔] --> M1[M1 Contratos ✔]
-    M1 --> P0{{"Triage PR +<br/>migraciones 0026-0029"}}
+    M1 --> P0{{"Triage PR ✔<br/>orden de fusión aprobado"}}
     P0 --> M2[M2 Registry]
     M2 --> M4[M4 Task Engine]
     M4 --> M6[M6 Tools + MCP]
-    M6 --> M3[M3 Orchestrator]
-    M3 --> M5[M5 Autonomy]
-    M5 --> M7[M7 Supervisor]
+    M6 --> F1[F1 Fábrica: AUDIT]
+    F1 --> M3[M3 Orchestrator]
+    M3 --> F2[F2 Fábrica: AUDIT + IA]
+    F2 --> M5[M5 Autonomy]
+    M5 --> F3[F3 Fábrica: EVOLVE]
+    F3 --> M7[M7 Supervisor]
     M7 --> M8[M8 Command Center]
     M8 --> M9[M9 Hardening]
     M9 --> M10[M10 Rendimiento]
     M10 --> M11[M11 RC]
 ```
 
-**Bloqueante previo a M2:** decidir ADR-EAP-001 (persistencia) y aplicar ADR-EAP-003 (fusionar o
-renumerar las migraciones pendientes), porque M2 añadirá la siguiente migración.
+**Bloqueantes previos a M2:** resueltos el 2026-12-13.
+
+- ADR-EAP-001 aceptada: opción A.
+- ADR-EAP-003 aceptada, con el orden de fusión de
+  [MIGRATION_TRIAGE.md](MIGRATION_TRIAGE.md).
+
+**Fábrica (F1–F5):** las fases de producto de
+[SOFTWARE_FACTORY.md](SOFTWARE_FACTORY.md) (ADR-EAP-004) se intercalan en la ruta crítica. Cada una
+es la primera consumidora real del hito anterior.
 
 ## Validación común a todas las fases
 
@@ -161,6 +171,6 @@ ejecuciones bloqueadas, restauración incluyendo workspaces).
 
 | Recurso | Reservado para | Notas |
 |---|---|---|
-| Migraciones 0026–0029 | PR pendientes (ADR-EAP-003) | NEEDS_HUMAN: confirmar cuáles siguen abiertas |
-| Siguientes migraciones | M2, M4, M5, M6 en ese orden | Número definitivo al fusionar |
+| Migraciones 0026–0031 | #175, #170, #176, #163 (dos) y #144, en ese orden | Aprobado; ver [MIGRATION_TRIAGE.md](MIGRATION_TRIAGE.md) §C |
+| Siguientes migraciones | M2, M4, M6, F1, M5 en ese orden | Número definitivo al fusionar |
 | ADR | Serie `ADR-EAP-NNN` | No consume la serie numérica general |
