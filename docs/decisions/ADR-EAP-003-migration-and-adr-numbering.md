@@ -35,6 +35,7 @@ otra `0026`, el backend se niega a arrancar («La migración 26 aplicada fue mod
    [`docs/enterprise/PR_TRIAGE.md`](../enterprise/PR_TRIAGE.md) §5. Lo valida un ensayo local con
    las siete PR fusionadas y renumeradas (las migraciones de `main` + 0026–0030). El triaje sustituye
    la tabla provisional de la primera versión de esta ADR, hecha sin conocer qué PR seguían abiertas.
+   Aplicado el 2026-12-13 en la PR #177: `main` queda en la migración 0030.
 
 ## Consecuencias
 

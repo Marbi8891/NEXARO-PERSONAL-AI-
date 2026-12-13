@@ -13,7 +13,7 @@ que reescribir.
 ```mermaid
 flowchart LR
     M0[M0 Auditoría ✔] --> M1[M1 Contratos ✔]
-    M1 --> P0{{"Integrar grupo A<br/>del triaje (0026-0030)"}}
+    M1 --> P0{{"Grupo A del triaje ✔<br/>(#177, 0026-0030)"}}
     P0 --> M2[M2 Registry]
     M2 --> M4[M4 Task Engine]
     M4 --> M6[M6 Tools + MCP]
@@ -26,9 +26,9 @@ flowchart LR
     M10 --> M11[M11 RC]
 ```
 
-**Previo a M2:** ADR-EAP-001 aceptada (SQLite preparado para PostgreSQL). Queda integrar el grupo A
-de [PR_TRIAGE.md](PR_TRIAGE.md) en el orden de su §5 para que M2 tome la siguiente migración libre
-sin colisiones. M2 puede desarrollarse en paralelo: su número se asigna al fusionar (ADR-EAP-003).
+**Previo a M2:** hecho. ADR-EAP-001 aceptada (SQLite preparado para PostgreSQL) y grupo A de
+[PR_TRIAGE.md](PR_TRIAGE.md) integrado en `main` con la PR #177. `main` llega hasta la migración 0030,
+así que M2 empieza en la **0031**, o en la siguiente libre al fusionar (ADR-EAP-003).
 
 ## Validación común a todas las fases
 
@@ -162,6 +162,7 @@ ejecuciones bloqueadas, restauración incluyendo workspaces).
 
 | Recurso | Reservado para | Notas |
 |---|---|---|
-| Migraciones 0026–0030 | #170, #163 (2), #176, #175 en ese orden | PR_TRIAGE.md §5 |
+| Migraciones 0026–0030 | Ocupadas en `main` (#175, #170, #163 ×2, #176) | PR_TRIAGE.md §5 |
+| Migración 0031 | Enterprise M2 | Si no se fusiona antes otra con migración |
 | Siguientes migraciones | M2, M4, M5, M6 en ese orden | Número definitivo al fusionar |
 | ADR | Serie `ADR-EAP-NNN` | No consume la serie numérica general |

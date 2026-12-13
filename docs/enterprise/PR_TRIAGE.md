@@ -7,6 +7,11 @@
   #172, #171, #175, #170, #163 y #176 fusionadas y migraciones renumeradas (ver §5).
 - Este documento **no cierra ni fusiona nada**: propone. Lo marcado NEEDS_HUMAN decide el propietario.
 
+> **Actualización 2026-12-13, 23:30:** grupo A integrado en `main` con la PR #177 (merge `fa3972d`),
+> con CI completa en verde. Se fusionaron #173, #172, #171 (incluye #140), #175 (con 3 commits de
+> arreglo), #170 (incluye #167), #163, #176 y #50–#55. Se cerraron #171, que GitHub no marcó sola, y
+> #168. Numeración real en §5. Quedan abiertas 64 PR de los grupos C y D.
+
 ## 1. Resumen
 
 | Grupo | PR | Acción propuesta |
@@ -42,6 +47,10 @@ alinear versiones en M9.
 
 **Aviso #163:** añade `numpy==2.5.5` a `requirements/base.txt` (búsqueda vectorial, ADR-0058). Es la
 primera dependencia pesada de ejecución: justificada en su ADR; revisar el tamaño de la imagen.
+
+**Lección de proceso:** «sin conflicto» no es «lista». #171 fallaba por sí sola el job `docker`: Trivy
+marcaba CVE-2025-47273 en el SBOM que trae pip 26.3.1. Era un falso positivo, documentado en
+`.trivyignore` con caducidad. A partir de ahora, el triaje revisa también la CI de cada PR.
 
 ## 3. Grupo B — arreglar antes
 
@@ -79,18 +88,20 @@ El ensayo demuestra que estas PR solo chocan entre sí en el registro de `migrat
 con las siete fusionadas: **Ruff OK, 1764 tests pasan, 2 fallan (los de #175), 72 comprobaciones E2E
 OK**; Mypy solo con los 2 errores de #175.
 
-Orden recomendado (la migración se numera al fusionar, ADR-EAP-003):
+Orden recomendado (la migración se numera al fusionar, ADR-EAP-003). **Aplicado:** #175 se arregló y
+entró en 4.º lugar, así que la numeración final de `main` es la de la tabla siguiente:
 
 | Orden | PR | Migraciones resultantes | ADR resultantes |
 |---|---|---|---|
 | 1 | #173 | — | — |
 | 2 | #172 | — | — |
 | 3 | #171 | — | — |
-| 4 | #170 | 0026 `prompt_packs` | — |
-| 5 | #163 | 0027 `message_feedback`, 0028 `project_documents` | 0057, 0058, 0059 |
-| 6 | #176 | 0029 `writing_style_profiles` | **0060** (renumerada) |
-| 7 | #175 (cuando esté verde) | 0030 `cloud_budget_reservations` | — |
-| 8 | Enterprise M2 | siguiente libre | serie `ADR-EAP` |
+| 4 | #175 | 0026 `cloud_budget_reservations` | — |
+| 5 | #170 | 0027 `prompt_packs` | — |
+| 6 | #163 | 0028 `message_feedback`, 0029 `project_documents` | 0057, 0058, 0059 |
+| 7 | #176 | 0030 `writing_style_profiles` | **0060** (renumerada) |
+| 8 | Dependabot #52, #53, #54, #55, #50, #51 | — | — |
+| 9 | Enterprise M2 | **0031** o la siguiente libre | serie `ADR-EAP` |
 
 Al renumerar hay que tocar, además del `.sql` (los dos dialectos) y `migrations.py`, las aserciones de
 `tests/security/test_conversation_isolation.py` y las referencias «ADR-0057» **solo** de la PR que cambia
