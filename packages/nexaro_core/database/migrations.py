@@ -108,6 +108,7 @@ def platform_migrations() -> list[Migration]:
         ),
         sql_migration(24, "control_center", MIGRATIONS_DIR / "sqlite" / "0024_control_center.sql"),
         sql_migration(25, "iam", MIGRATIONS_DIR / "sqlite" / "0025_iam.sql"),
+        sql_migration(26, "prompt_packs", MIGRATIONS_DIR / "sqlite" / "0026_prompt_packs.sql"),
     ]
 
 
