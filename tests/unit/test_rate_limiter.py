@@ -36,14 +36,18 @@ def test_keys_are_independent_and_clear_resets_one() -> None:
     assert not limiter.is_limited("a")
 
 
-def test_memory_is_bounded_and_evicts_stale_first() -> None:
+def test_memory_is_bounded_prunes_stale_and_fails_closed_for_new_keys() -> None:
     clock = Clock()
     limiter = make(clock, max_keys=3)
     limiter.record("old")
-    clock.now += 61  # 'old' caduca
+    clock.now += 61  # 'old' caduca y se elimina antes de admitir claves nuevas
     for key in ("a", "b", "c"):
         limiter.record(key)
-    assert limiter.tracked_keys() <= 3
+    assert limiter.tracked_keys() == 3
+    # La tabla está llena de claves activas: una identidad desconocida se bloquea, no expulsa
+    # un contador existente para abrir una vía de evasión.
+    assert limiter.is_limited("old")
+    clock.now += 61
     assert not limiter.is_limited("old")
 
 
