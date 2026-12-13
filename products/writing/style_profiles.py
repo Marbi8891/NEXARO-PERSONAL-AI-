@@ -75,9 +75,7 @@ def get_profile(db: sqlite3.Connection, user_id: str, profile_id: str) -> dict[s
     return _row(row)
 
 
-def create_profile(
-    db: sqlite3.Connection, user_id: str, data: dict[str, Any]
-) -> dict[str, Any]:
+def create_profile(db: sqlite3.Connection, user_id: str, data: dict[str, Any]) -> dict[str, Any]:
     clean = _clean(data)
     (count,) = db.execute(
         "SELECT COUNT(*) FROM writing_style_profiles WHERE owner_user_id = ?", (user_id,)
