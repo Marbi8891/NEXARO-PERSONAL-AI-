@@ -285,6 +285,52 @@ def test_scopes_default_to_chat_and_reject_unknown_ones(logged_in: Factory) -> N
     }
 
 
+def test_key_scopes_are_restricted_after_creator_role_demotion(
+    logged_in: Factory, add_user: Callable, app: object
+) -> None:
+    owner, org = setup_org(logged_in)
+    email = "role-bound-key@example.com"
+    user_id = add_user(email)
+    added = owner.post(
+        f"/api/organizations/{org}/members",
+        json={"email": email, "role": "admin"},
+        headers=HEADERS,
+    )
+    assert added.status_code == 201, added.text
+
+    key_owner = TestClient(owner.app)
+    login_response = key_owner.post(
+        "/api/auth/login",
+        json={"email": email, "password": "correct-horse-battery"},
+        headers=HEADERS,
+    )
+    assert login_response.status_code == 200, login_response.text
+    created = make_key(
+        key_owner,
+        org,
+        "role-bound",
+        scopes=["chat:write", "conversations:read"],
+    )
+    anonymous = TestClient(app)
+
+    before = call(anonymous, created["secret"])
+    assert before.status_code == 200, before.text
+    conversation_id = before.json()["conversation_id"]
+
+    demoted = owner.patch(
+        f"/api/organizations/{org}/members/{user_id}",
+        json={"role": "viewer"},
+        headers=HEADERS,
+    )
+    assert demoted.status_code == 200, demoted.text
+
+    # El viewer conserva lectura, pero ya no puede ejecutar agentes ni enviar chat.
+    assert call(anonymous, created["secret"]).status_code == 403
+    listed = anonymous.get("/api/v1/conversations", headers=bearer(created["secret"]))
+    assert listed.status_code == 200, listed.text
+    assert [item["id"] for item in listed.json()["conversations"]] == [conversation_id]
+
+
 def test_a_key_only_does_what_its_scopes_allow(logged_in: Factory, app: object) -> None:
     admin, org = setup_org(logged_in)
     chat_only = make_key(admin, org, "chat", scopes=["chat:write"])["secret"]

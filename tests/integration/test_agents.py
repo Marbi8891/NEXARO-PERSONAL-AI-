@@ -18,7 +18,15 @@ from tests.integration.test_chat_documents import setup_org, upload
 
 Factory = Callable[..., TestClient]
 CODE_QUESTION = "Escribe una función en Python que invierta una lista"
-REQUIRED = ["general", "developer", "security", "research", "productivity", "data"]
+REQUIRED = [
+    "general",
+    "developer",
+    "security",
+    "research",
+    "writer",
+    "productivity",
+    "data",
+]
 
 
 def agent_events(database: Database) -> list[dict[str, Any]]:
@@ -35,6 +43,8 @@ def test_registry_has_the_required_agents_and_keeps_the_tutor() -> None:
     assert len({a.name for a in AGENTS.values()}) == len(AGENTS)
     assert all(tool in TOOL_PERMISSIONS for a in AGENTS.values() for tool in a.tools)
     assert AGENTS["tutor"].tools == frozenset()  # mínimo privilegio: no lee documentos
+    assert AGENTS["writer"].tools == frozenset({"documents"})
+    assert AGENTS["writer"].long_code_answers is False
 
 
 @pytest.mark.parametrize("agent", list(AGENTS))
@@ -44,6 +54,10 @@ def test_every_agent_extends_the_general_prompt(agent: str) -> None:
     assert prompt.startswith(SYSTEM_PROMPT)
     assert REFUSAL in prompt
     assert (prompt == SYSTEM_PROMPT) == (agent == "general")
+    if agent == "writer":
+        assert "AGENTE ESPECIALISTA DE ESCRITURA NEXARO WRITER" in prompt
+        assert "No inventes hechos, fuentes ni referencias" in prompt
+        assert r"\n" not in prompt
 
 
 def test_agents_endpoint_requires_a_session(client: TestClient, logged_in: Factory) -> None:
