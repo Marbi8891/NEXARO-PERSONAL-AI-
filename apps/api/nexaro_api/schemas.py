@@ -317,7 +317,6 @@ class DataAnalyzeRequest(BaseModel):
     question: str = Field(min_length=1, max_length=1000)
     summary: DataSummary
     project_id: str | None = Field(default=None, max_length=64)
-    style_profile_id: str | None = Field(default=None, max_length=64)
     model: str | None = MODEL_FIELD
 
 
