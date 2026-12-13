@@ -454,6 +454,8 @@ def test_12e_no_route_exposes_agents_tasks_or_embeddings_without_a_scoped_test(a
         ("GET", "/api/writing/{document_id}/versions"),
         ("POST", "/api/writing/{document_id}/versions/{version}/restore"),
         ("POST", "/api/writing/{document_id}/assist"),
+        ("PATCH", "/api/writing/profiles/{profile_id}"),
+        ("DELETE", "/api/writing/profiles/{profile_id}"),
         # Archivos (ADR-0030): aislamiento en tests/security/test_files_isolation.py.
         ("GET", "/api/files/{file_id}"),
         ("GET", "/api/files/{file_id}/content"),
