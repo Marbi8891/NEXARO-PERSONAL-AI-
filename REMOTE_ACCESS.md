@@ -98,7 +98,15 @@ y que responde. Así se evita publicar en la tailnet otro servicio por error.
    ALLOWED_ORIGINS=https://thinkpad.tu-tailnet.ts.net,http://127.0.0.1:8002,http://localhost:8002
    COOKIE_SECURE=true
    NETWORK_KNOWN_DEVICES=thinkpad,pixel,macbook
+   # Passkeys (ADR-0056): ligadas al nombre de Tailscale, el origen canónico acordado
+   IAM_WEBAUTHN_RP_ID=thinkpad.tu-tailnet.ts.net
+   IAM_WEBAUTHN_ORIGIN=https://thinkpad.tu-tailnet.ts.net
    ```
+
+   Una passkey vale solo para el nombre con el que se registró. Las registradas con
+   `localhost` dejan de servir: antes de cambiarlo, comprueba que tienes la app autenticadora o
+   los códigos de recuperación. Después, regístralas de nuevo desde la URL de Tailscale
+   (Ajustes → Seguridad), también en el propio ThinkPad.
 
    Después, recrea solo el backend. Los datos están en el volumen y no se pierden:
 

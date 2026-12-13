@@ -17,6 +17,7 @@ from typing import Any
 from nexaro_api import system_status
 from nexaro_api.context import AppContext
 from nexaro_api.control import alerts, metrics, network, services
+from nexaro_core.identity.admin_iam import iam_alert_counts
 
 logger = logging.getLogger("nexaro.control")
 
@@ -41,6 +42,40 @@ def inference_failures(ctx: AppContext, minutes: int = 15) -> int | None:
     return int(row["n"])
 
 
+def iam_findings(ctx: AppContext, limits: dict[str, dict[str, Any]]) -> list[alerts.Finding]:
+    """Alertas de identidad (ADR-0056) a partir de la auditoría. Sin correos ni IPs en el texto."""
+    try:
+        with ctx.database.connect() as db:
+            counts = iam_alert_counts(db)
+    except sqlite3.Error:
+        return []  # base sin IAM todavía: ni abre ni cierra
+    admins = counts["admins_without_mfa"]
+    recoveries = counts["recoveries"]
+    required = ctx.settings.iam_mfa_required_for_admins
+    return [
+        alerts.numeric("iam_failed_logins", counts["failures"], limits),
+        alerts.numeric("iam_lockouts", counts["lockouts"], limits),
+        alerts.Finding(
+            "iam_admin_without_mfa",
+            "",
+            # Con el MFA obligatorio ese admin no puede hacer nada hasta darlo de alta: aviso.
+            # Sin él, entra solo con contraseña: crítico.
+            ("warning" if required else "critical") if admins else None,
+            f"{admins} administrador(es) sin segundo factor"
+            + ("" if required else " y MFA de administradores desactivado"),
+            admins,
+        ),
+        alerts.Finding(
+            "iam_account_recovery",
+            "",
+            "warning" if recoveries else None,
+            f"{recoveries} recuperación(es) de cuenta en 24 h (MFA restablecido, consola o "
+            "código de recuperación). Revisa la auditoría.",
+            recoveries,
+        ),
+    ]
+
+
 def findings(
     ctx: AppContext,
     sample: dict[str, Any],
@@ -54,6 +89,7 @@ def findings(
         alerts.numeric("disk_percent", sample["disk_percent"], limits),
         alerts.numeric("latency_p95_ms", sample["latency_p95_ms"], limits),
         alerts.numeric("inference_failures", inference_failures(ctx), limits),
+        *iam_findings(ctx, limits),
     ]
     # Tasa de 5xx en el intervalo; con menos de 20 peticiones no es significativa.
     rate = None

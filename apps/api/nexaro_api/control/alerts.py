@@ -42,6 +42,9 @@ DEFAULT_THRESHOLDS = {
         Threshold("latency_p95_ms", "Latencia API p95", "ms", 2000, 5000),
         Threshold("error_rate_5xx", "Errores 5xx", "%", 2, 10),
         Threshold("inference_failures", "Fallos de inferencia (15 min)", "fallos", 3, 10),
+        # NEXARO IAM (ADR-0056): ataques de contraseña o de segundo factor.
+        Threshold("iam_failed_logins", "Accesos fallidos (15 min)", "intentos", 10, 50),
+        Threshold("iam_lockouts", "Bloqueos de cuenta (15 min)", "bloqueos", 1, 5),
     )
 }
 

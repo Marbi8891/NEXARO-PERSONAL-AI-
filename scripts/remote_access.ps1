@@ -151,7 +151,8 @@ function ConvertTo-Device($node, [bool]$isSelf) {
 }
 
 function Get-BackendEnv {
-    # ALLOWED_ORIGINS y COOKIE_SECURE con los que corre el backend (no los del .env sin aplicar).
+    # ALLOWED_ORIGINS, COOKIE_SECURE y el origen de las passkeys (ADR-0056) con los que corre el
+    # backend (no los del .env sin aplicar).
     $docker = Get-Docker
     if (-not $docker) { return $null }
     $envJson = Invoke-Native $docker @('inspect', '-f', '{{json .Config.Env}}', $Backend)
@@ -160,6 +161,7 @@ function Get-BackendEnv {
     return @{
         origins = [string](($envVars | Where-Object { $_ -like 'ALLOWED_ORIGINS=*' }) -split '=', 2)[1]
         secure  = [string](($envVars | Where-Object { $_ -like 'COOKIE_SECURE=*' }) -split '=', 2)[1]
+        rpId    = [string](($envVars | Where-Object { $_ -like 'IAM_WEBAUTHN_RP_ID=*' }) -split '=', 2)[1]
     }
 }
 
@@ -308,6 +310,7 @@ if ($Action -eq 'check') {
         $secure = $cfg.secure
         if ($origins -match 'https://[^,]+\.ts\.net') { Ok 'ALLOWED_ORIGINS incluye la URL de Tailscale' } else { Warn 'ALLOWED_ORIGINS no incluye https://<equipo>.<tailnet>.ts.net: el login remoto dará 403' }
         if ($secure -eq 'true') { Ok 'COOKIE_SECURE=true' } else { Warn 'COOKIE_SECURE no es true (recomendado al usar HTTPS de Tailscale)' }
+        if ($cfg.rpId -match '\.ts\.net$') { Ok "Passkeys ligadas a $($cfg.rpId)" } else { Warn "IAM_WEBAUTHN_RP_ID=$($cfg.rpId): las passkeys no funcionarán en la URL de Tailscale (paso 6)" }
     }
     Write-Host ''
     if ($problems -eq 0) { Write-Host 'Sin problemas bloqueantes.'; exit 0 }
@@ -335,6 +338,9 @@ Puerto de NEXARO detectado: 127.0.0.1:$LocalPortReal ($($port.source)).
 6. En $($envFile):
      ALLOWED_ORIGINS=$url,http://127.0.0.1:$LocalPortReal,http://localhost:$LocalPortReal
      COOKIE_SECURE=true
+     IAM_WEBAUTHN_RP_ID=$(if ($dnsName) { $dnsName } else { '<equipo>.<tailnet>.ts.net' })
+     IAM_WEBAUTHN_ORIGIN=$url
+   (las passkeys registradas con localhost dejan de servir: ten TOTP o códigos de recuperación)
    y recrea el backend:  docker compose -f "$composeFile" up -d --build --no-deps backend
 7. Comprueba:  pwsh -File "$PSCommandPath" check
 8. Desde Android (Tailscale conectado): abre $url en Chrome > menú > Instalar aplicación.
