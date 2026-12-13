@@ -105,12 +105,17 @@ class Settings(BaseSettings):
     aws_region: str | None = Field(default=None, alias="AWS_REGION")
     bedrock_model_id: str | None = Field(default=None, alias="BEDROCK_MODEL_ID")
     bedrock_price_input_per_1k: float | None = Field(
-        default=None, ge=0, alias="BEDROCK_PRICE_INPUT_PER_1K"
+        default=None, gt=0, alias="BEDROCK_PRICE_INPUT_PER_1K"
     )
     bedrock_price_output_per_1k: float | None = Field(
-        default=None, ge=0, alias="BEDROCK_PRICE_OUTPUT_PER_1K"
+        default=None, gt=0, alias="BEDROCK_PRICE_OUTPUT_PER_1K"
     )
     sagemaker_endpoint: str | None = Field(default=None, alias="SAGEMAKER_ENDPOINT")
+    # Techo conservador por invocación SageMaker (USD). Debe cubrir la duración y tamaño máximos
+    # de la petición según el tipo de instancia configurado para el endpoint.
+    sagemaker_max_request_cost_usd: float | None = Field(
+        default=None, gt=0, alias="SAGEMAKER_MAX_REQUEST_COST_USD"
+    )
 
     allowed_origins: Annotated[frozenset[str], NoDecode] = Field(
         default=DEFAULT_ORIGINS, alias="ALLOWED_ORIGINS"
@@ -336,8 +341,13 @@ class Settings(BaseSettings):
             and self.bedrock_price_output_per_1k is not None
         ):
             raise ValueError("Bedrock exige BEDROCK_MODEL_ID y los precios por 1.000 tokens")
-        if "sagemaker" in cloud and not self.sagemaker_endpoint:
-            raise ValueError("SageMaker exige SAGEMAKER_ENDPOINT")
+        if "sagemaker" in cloud and not (
+            self.sagemaker_endpoint and self.sagemaker_max_request_cost_usd is not None
+        ):
+            raise ValueError(
+                "SageMaker exige SAGEMAKER_ENDPOINT y SAGEMAKER_MAX_REQUEST_COST_USD "
+                "como máximo conservador por invocación"
+            )
         return self
 
     @model_validator(mode="after")

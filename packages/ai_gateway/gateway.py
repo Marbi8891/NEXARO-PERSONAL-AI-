@@ -6,6 +6,7 @@ no saben si hablan con un modelo local, con Bedrock o con una cadena de respaldo
 
 import asyncio
 import logging
+import math
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from dataclasses import dataclass
@@ -43,6 +44,10 @@ class Route:
     model: str
 
 
+class BudgetDeniedError(PolicyError):
+    """La petición cloud no se pudo reservar dentro del presupuesto mensual."""
+
+
 class Gateway:
     def __init__(
         self,
@@ -52,6 +57,7 @@ class Gateway:
         *,
         cloud: frozenset[str] = frozenset(),
         prices: Mapping[tuple[str, str], ModelPrice] | None = None,
+        max_request_costs: Mapping[str, float] | None = None,
         usage: UsageStore | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         clock: Callable[[], float] = time.monotonic,
@@ -74,6 +80,7 @@ class Gateway:
         self._policy = policy
         self._cloud = cloud
         self._prices = prices or {}
+        self._max_request_costs = max_request_costs or {}
         self._usage = usage
         self._sleep = sleep
         self._breakers: dict[str, CircuitBreakerProtocol] = {
@@ -326,6 +333,15 @@ class Gateway:
             for attempt in range(self._policy.max_retries + 1):
                 if attempt > 0 and not breaker.allow():
                     break  # el fallo anterior abrió el circuito: no se reintenta
+                reservation_id, reserved_cost, budget_denial = await self._reserve_budget(
+                    route, request, routed
+                )
+                if budget_denial is not None:
+                    breaker.abandon_probe()
+                    if model_breaker is not None:
+                        model_breaker.abandon_probe()
+                    await self._record(request, route, "denied", error_kind=budget_denial)
+                    break  # se prueba la siguiente ruta, por ejemplo una local
                 started = time.perf_counter()
                 emitted = False
                 final: InferenceMetrics | None = None
@@ -358,6 +374,8 @@ class Gateway:
                         latency_ms=latency,
                         error_kind=type(exc).__name__,
                         error=exc,
+                        reservation_id=reservation_id,
+                        reserved_cost_usd=reserved_cost,
                     )
                     if emitted:
                         raise
@@ -381,29 +399,52 @@ class Gateway:
                         latency_ms=(time.perf_counter() - started) * 1000,
                         error_kind=type(exc).__name__,
                         error=exc,
+                        reservation_id=reservation_id,
+                        reserved_cost_usd=reserved_cost,
                     )
                     if request.model_fallbacks is not None and index < len(routes) - 1:
                         break  # router: se prueba el siguiente modelo de la cadena
                     raise
                 except (asyncio.CancelledError, GeneratorExit):
-                    # El cliente se fue o pulsó Detener: liberar la sonda sin contar un fallo.
+                    # La reserva se consume conservadoramente: el proveedor pudo procesar
+                    # la petición.
                     breaker.abandon_probe()
                     if model_breaker is not None:
                         model_breaker.abandon_probe()
                     await asyncio.shield(
-                        self._record_stream(request, route, started, final, "cancelled")
+                        self._record(
+                            request,
+                            route,
+                            "error",
+                            latency_ms=(time.perf_counter() - started) * 1000,
+                            error_kind="cancelled",
+                            reservation_id=reservation_id,
+                            reserved_cost_usd=reserved_cost,
+                        )
                     )
                     raise
-                except Exception:
+                except Exception as exc:
                     breaker.abandon_probe()
                     if model_breaker is not None:
                         model_breaker.abandon_probe()
+                    await self._record(
+                        request,
+                        route,
+                        "error",
+                        latency_ms=(time.perf_counter() - started) * 1000,
+                        error_kind=type(exc).__name__,
+                        error=exc,
+                        reservation_id=reservation_id,
+                        reserved_cost_usd=reserved_cost,
+                    )
                     raise
                 else:
                     breaker.success()
                     if model_breaker is not None:
                         model_breaker.success()
-                    await self._record_stream(request, route, started, final, None)
+                    await self._record_stream(
+                        request, route, started, final, None, reservation_id, reserved_cost
+                    )
                     return
         if last_error is not None:
             raise last_error
@@ -416,6 +457,8 @@ class Gateway:
         started: float,
         metrics: InferenceMetrics | None,
         error_kind: str | None,
+        reservation_id: str | None = None,
+        reserved_cost_usd: float | None = None,
     ) -> None:
         latency = (time.perf_counter() - started) * 1000
         result = CompletionResult(
@@ -427,7 +470,15 @@ class Gateway:
             latency_ms=metrics.total_ms if metrics and metrics.total_ms else latency,
             metrics=metrics,
         )
-        await self._record(request, route, "ok", result=result, error_kind=error_kind)
+        await self._record(
+            request,
+            route,
+            "ok",
+            result=result,
+            error_kind=error_kind,
+            reservation_id=reservation_id,
+            reserved_cost_usd=reserved_cost_usd,
+        )
 
     async def complete(self, request: CompletionRequest) -> CompletionResult:
         chars = sum(len(m.content) for m in request.messages)
@@ -459,6 +510,10 @@ class Gateway:
                 continue
             try:
                 result = await self._attempt(route, request)
+            except BudgetDeniedError:
+                if model_breaker is not None:
+                    model_breaker.abandon_probe()
+                continue
             except ProviderError as exc:
                 if model_breaker is not None:
                     if isinstance(exc, ProviderUnavailableError):
@@ -492,38 +547,111 @@ class Gateway:
         if route.provider in self._cloud:
             if not self._policy.allow_cloud:
                 return "cloud_disabled"
+            # Filtro previo, no autorización: la reserva atómica de `_reserve_budget` es la que
+            # autoriza el gasto. Rechazar aquí un mes ya agotado evita gastar la única sonda de
+            # un circuito semiabierto (abandonarla reinicia el cooldown). Una carrera entre esta
+            # lectura y la reserva solo puede llevar a que la reserva deniegue después.
             budget = self._policy.cloud_monthly_budget_usd
             if budget is not None and self._usage is not None:
                 spent = await asyncio.to_thread(self._usage.month_cost_usd)
                 if spent >= budget:
                     return "budget_exceeded"
-        # Lo último: `allow()` gasta la sonda de un circuito semiabierto, y no debe gastarse
-        # en una petición que la política o el presupuesto ya han rechazado.
+        # Lo último: `allow()` gasta la sonda de un circuito semiabierto.
         if not self._breakers[route.provider].allow():
             return "circuit_open"
         return None
+
+    def _reserved_cost(
+        self, route: Route, request: CompletionRequest, routed: CompletionRequest
+    ) -> float | None:
+        """Cota superior conservadora del coste de una llamada cloud.
+
+        Para Bedrock, los bytes UTF-8 de entrada más un margen por mensaje acotan los tokens de
+        entrada; la salida queda limitada por max_output_tokens. SageMaker usa un techo fijo por
+        invocación porque factura el endpoint/instancia y no necesariamente tokens.
+        """
+        if route.provider not in self._cloud:
+            return 0.0
+        fixed_cap = self._max_request_costs.get(route.provider)
+        if fixed_cap is not None:
+            return fixed_cap if math.isfinite(fixed_cap) and fixed_cap > 0 else None
+        price = self._prices.get((route.provider, route.model))
+        if price is None or price.input_per_1k <= 0 or price.output_per_1k <= 0:
+            return None
+        # No usamos tokens observados ni una estimación media para autorizar gasto. El límite
+        # de entrada se calcula con el máximo de caracteres admitido por política y un factor
+        # conservador por tokenización; así el presupuesto no depende de la longitud del prompt
+        # concreto ni queda infravalorado por scripts/idiomas con tokenización menos eficiente.
+        input_upper_bound = self._policy.max_input_chars * 4 + len(routed.messages) * 32
+        output_upper_bound = routed.max_output_tokens or self._policy.max_output_tokens
+        estimate = estimate_cost(price, input_upper_bound, output_upper_bound)
+        if estimate is None or not math.isfinite(estimate) or estimate <= 0:
+            return None
+        return estimate
+
+    async def _reserve_budget(
+        self, route: Route, request: CompletionRequest, routed: CompletionRequest
+    ) -> tuple[str | None, float | None, str | None]:
+        if route.provider not in self._cloud:
+            return None, 0.0, None
+        budget = self._policy.cloud_monthly_budget_usd
+        if not self._policy.allow_cloud or budget is None or self._usage is None:
+            return None, None, "cloud_budget_unavailable"
+        reserved_cost = self._reserved_cost(route, request, routed)
+        if reserved_cost is None:
+            return None, None, "cloud_cost_unknown"
+        reservation_id = await asyncio.to_thread(
+            self._usage.reserve_month_budget,
+            budget_usd=budget,
+            reserved_usd=reserved_cost,
+        )
+        if reservation_id is None:
+            return None, None, "budget_exceeded"
+        return reservation_id, reserved_cost, None
 
     async def _attempt(self, route: Route, request: CompletionRequest) -> CompletionResult:
         policy = self._policy
         routed = self._routed(route, request)
         provider = self._providers[route.provider]
-        started = time.perf_counter()
+        breaker = self._breakers[route.provider]
         error: ProviderError | None = None
 
-        breaker = self._breakers[route.provider]
         for attempt in range(policy.max_retries + 1):
             if attempt > 0 and not breaker.allow():
                 break  # el fallo anterior abrió el circuito: no se vuelve a llamar al proveedor
+            reservation_id, reserved_cost, denial = await self._reserve_budget(
+                route, request, routed
+            )
+            if denial is not None:
+                breaker.abandon_probe()
+                await self._record(request, route, "denied", error_kind=denial)
+                raise BudgetDeniedError(
+                    "Presupuesto cloud agotado o coste de la invocación no estimable"
+                )
+
+            started = time.perf_counter()
             try:
                 result = await provider.complete(routed)
             except ProviderUnavailableError as exc:
                 error = exc
                 breaker.failure()
+                await self._record(
+                    request,
+                    route,
+                    "error",
+                    latency_ms=(time.perf_counter() - started) * 1000,
+                    error_kind=type(exc).__name__,
+                    error=exc,
+                    reservation_id=reservation_id,
+                    reserved_cost_usd=reserved_cost,
+                )
                 if attempt < policy.max_retries and breaker.state != "open":
                     await self._sleep(policy.retry_backoff_seconds * 2**attempt)
                     continue
+                break
             except ModelNotAvailableError as exc:
-                # El proveedor responde (el modelo no está descargado): no cuenta como fallo.
+                # No se llegó a generar contenido; conservar la reserva es el criterio seguro
+                # cuando el proveedor cloud ya recibió la invocación.
                 breaker.abandon_probe()
                 await self._record(
                     request,
@@ -532,33 +660,64 @@ class Gateway:
                     latency_ms=(time.perf_counter() - started) * 1000,
                     error_kind=type(exc).__name__,
                     error=exc,
+                    reservation_id=reservation_id,
+                    reserved_cost_usd=reserved_cost,
                 )
                 raise
             except ProviderError as exc:
                 error = exc
                 breaker.abandon_probe()
+                await self._record(
+                    request,
+                    route,
+                    "error",
+                    latency_ms=(time.perf_counter() - started) * 1000,
+                    error_kind=type(exc).__name__,
+                    error=exc,
+                    reservation_id=reservation_id,
+                    reserved_cost_usd=reserved_cost,
+                )
+                break
             except asyncio.CancelledError:
                 breaker.abandon_probe()
+                await asyncio.shield(
+                    self._record(
+                        request,
+                        route,
+                        "error",
+                        latency_ms=(time.perf_counter() - started) * 1000,
+                        error_kind="cancelled",
+                        reservation_id=reservation_id,
+                        reserved_cost_usd=reserved_cost,
+                    )
+                )
                 raise
-            except Exception:
+            except Exception as exc:
                 breaker.abandon_probe()
+                await self._record(
+                    request,
+                    route,
+                    "error",
+                    latency_ms=(time.perf_counter() - started) * 1000,
+                    error_kind=type(exc).__name__,
+                    error=exc,
+                    reservation_id=reservation_id,
+                    reserved_cost_usd=reserved_cost,
+                )
                 raise
             else:
-                self._breakers[route.provider].success()
-                await self._record(request, route, "ok", result=result)
+                breaker.success()
+                await self._record(
+                    request,
+                    route,
+                    "ok",
+                    result=result,
+                    reservation_id=reservation_id,
+                    reserved_cost_usd=reserved_cost,
+                )
                 return result
-            break
 
         assert error is not None
-        latency = (time.perf_counter() - started) * 1000
-        await self._record(
-            request,
-            route,
-            "error",
-            latency_ms=latency,
-            error_kind=type(error).__name__,
-            error=error,
-        )
         raise error
 
     @staticmethod
@@ -622,6 +781,8 @@ class Gateway:
         latency_ms: float | None = None,
         error_kind: str | None = None,
         error: Exception | None = None,
+        reservation_id: str | None = None,
+        reserved_cost_usd: float | None = None,
     ) -> None:
         self._log(request, route, status, result, latency_ms, error_kind, error)
         if self._usage is None:
@@ -644,6 +805,8 @@ class Gateway:
                 metrics=result.metrics if result else None,
                 cost_usd=self._cost(route, result) if status == "ok" else None,
                 error_kind=error_kind,
+                reservation_id=reservation_id,
+                reserved_cost_usd=reserved_cost_usd,
             )
         except Exception:  # el registro de uso nunca debe tumbar una respuesta ya obtenida
             logger.exception("No se pudo registrar el uso del modelo")
