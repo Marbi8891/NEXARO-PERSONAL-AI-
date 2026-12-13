@@ -222,11 +222,6 @@
 .project-instructions p { margin-top: var(--space-2); white-space: pre-wrap; color: var(--text); }
 .project-form { max-width: 720px; }
 .project-form textarea { width: 100%; min-height: 140px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border-input); border-radius: var(--radius-sm); background: var(--panel); color: var(--text); font: inherit; font-size: var(--fs-sm); line-height: 1.55; resize: vertical; }
-.form-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
-.form-row .field { margin-top: 0; }
-.form-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
-.page-intro-compact > .button, .page-intro-compact .actions { flex: none; }
-.link-button { background: none; border: 0; padding: 0; font: inherit; cursor: pointer; }
 
 /* ---------- Experiencias (launcher) ---------- */
 .launcher-search-wrap { position: relative; max-width: 560px; color: var(--muted); }
@@ -249,7 +244,14 @@
 .launcher-actions .icon-button.is-on .icon { fill: currentColor; }
 .launcher-toggle { align-self: flex-start; color: var(--accent); font-size: var(--fs-sm); font-weight: 600; }
 
-/* ---------- Writing ---------- */
+/* ---------- Writing (y Fábrica, Empleo y Learning, que reutilizan su estructura) ---------- */
+/* «Nuevo...» en la lista lateral es la acción de la lista, como «Nueva conversación» en la barra:
+   el lima queda para la acción principal del documento abierto. */
+.writing-list .writing-new { justify-content: flex-start; background: var(--panel); border-color: var(--border-strong); color: var(--text); }
+.writing-list .writing-new .icon { color: var(--accent); }
+.writing-list .writing-new:hover:not(:disabled) { background: var(--panel-2); border-color: var(--border-input); }
+.assist-actions .chip { padding-inline: var(--space-3); border: 1px solid var(--border); }
+.assist-actions .chip:hover { border-color: var(--border-strong); }
 .writing { display: grid; grid-template-columns: 240px minmax(0, 1fr); flex: 1; min-height: 0; }
 .writing-list { display: flex; flex-direction: column; gap: var(--space-2); min-height: 0; padding: var(--space-4) var(--space-3); border-right: 1px solid var(--border); overflow-y: auto; }
 .writing-list ul { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 0; list-style: none; }

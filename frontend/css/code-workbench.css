@@ -35,5 +35,5 @@
 .code-provision { padding: 1rem .35rem; }
 .code-provision h3 { margin: 0 0 .4rem; font-size: .9rem; }
 .code-provision p { margin: 0 0 .8rem; color: var(--muted); font-size: .78rem; line-height: 1.5; }
-@media (max-width: 800px) { .code-workspace { grid-template-columns: minmax(0, 1fr); min-height: 72vh; } .code-explorer { max-height: 34vh; border-right: 0; border-bottom: 1px solid var(--border); } .code-intro { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 800px) { .code-workspace { grid-template-columns: minmax(0, 1fr); min-height: 0; } .code-explorer { max-height: 34vh; border-right: 0; border-bottom: 1px solid var(--border); } .code-intro { align-items: flex-start; flex-direction: column; } }
 @media (max-width: 480px) { .code-toolbar { align-items: stretch; flex-direction: column; } .code-project-label { min-width: 0; } .code-toolbar-actions .button { width: 100%; } }

@@ -762,6 +762,36 @@ for (const [tag, scheme, viewport] of [["d-dark", "dark", { width: 1440, height:
   });
 }
 
+await scenario("módulos en móvil: las tablas son fichas sin desplazamiento horizontal", { scheme: "light", viewport: { width: 390, height: 844 } }, async (page) => {
+  await login(page, "admin@x.io");
+  await page.goto("/#/admin");
+  await page.waitForSelector("#admin-panel .data-table tbody tr");
+  const layout = await page.evaluate(() => {
+    const table = document.querySelector("#admin-panel .data-table");
+    const cell = table.querySelector("tbody td");
+    return { display: getComputedStyle(cell).display, label: getComputedStyle(cell, "::before").content, scroll: table.querySelector(".table-wrap").scrollWidth - table.querySelector(".table-wrap").clientWidth };
+  });
+  assert.equal(layout.display, "block", "cada celda es una línea de la ficha");
+  assert.equal(layout.label, '"Correo"', "la celda muestra el nombre de su columna");
+  assert.ok(layout.scroll <= 0, `sin desplazamiento horizontal en la tabla (${layout.scroll}px)`);
+  await page.screenshot({ path: `${OUT}m-light-admin-table.png` });
+});
+
+await scenario("ajustes y finanzas: sin huecos de rejilla ni botones ocultos a la vista", { scheme: "light", viewport: { width: 1440, height: 1400 } }, async (page) => {
+  await login(page, "admin@x.io");
+  await page.goto("/#/settings");
+  await page.waitForSelector(".profile-page > .card");
+  const gap = await page.evaluate(() => {
+    const intro = document.querySelector(".profile-page > .page-intro").getBoundingClientRect();
+    const card = document.querySelector(".profile-page > .card").getBoundingClientRect();
+    return card.top - intro.bottom;
+  });
+  assert.ok(gap < 60, `la primera tarjeta va justo debajo del encabezado (hueco de ${gap}px)`);
+  await page.goto("/#/finance");
+  await page.waitForSelector("#fin-month");
+  assert.equal(await page.getByRole("button", { name: "Cancelar edición" }).isVisible(), false, "[hidden] oculta aunque el botón fije su display");
+});
+
 // Matriz de resoluciones del encargo: sin desbordamiento horizontal y con navegación accesible.
 const VIEWPORTS = [[1920, 1080], [1440, 900], [1366, 768], [768, 1024], [390, 844], [360, 800]];
 await scenario("resoluciones: panel, chat, modelos y administración sin desbordamiento", { scheme: "dark", viewport: { width: 1920, height: 1080 } }, async (page) => {

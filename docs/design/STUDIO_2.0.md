@@ -60,6 +60,33 @@ de ellas.
 - **Sin funciones ficticias:** no se ha añadido ningún módulo, métrica ni dato que el backend no
   proporcione.
 
+## 2b. Segunda iteración: el resto de módulos
+
+Revisión vista por vista (escritorio claro y oscuro, tablet y móvil, con datos reales del E2E) de
+Documentos, Prompts, Finanzas, Desarrollador, Organizaciones, Seguridad, Administración, Ajustes,
+Panel, Modelos, Experiencias, Capacidades, Archivos, Proyectos, Writing, Data Lab, Fábrica, Empleo,
+Learning Hub y Code. Cambios:
+
+| Patrón | Antes | Ahora | Módulos |
+|---|---|---|---|
+| Tabla de datos (`components/table.js`) | Tres cajas sueltas: buscador, tabla y paginador | Un marco: título y recuento, búsqueda y filtros en la cabecera, pie dentro; sin paginador si hay una página; sin buscador si no hay filas | Todos los que listan datos |
+| Tablas en móvil | Desplazamiento horizontal | Cada fila es una ficha (etiqueta de columna + valor, `data-label`) | Ídem |
+| Acciones en filas | Botones lima en cada fila | Secundarias; el lima queda para la acción de la página | Prompts, Agentes, Archivos... |
+| Tabla dentro de tarjeta | Marco y título repetidos | La tarjeta pone el título; la tabla no repite marco | Organizaciones, Agentes |
+| Selector de organización y periodo | Tarjeta a todo el ancho | Una línea compacta bajo el encabezado | Documentos, Prompts, Finanzas, Desarrollador, Seguridad |
+| Campos `label.field > span` | Etiqueta de 18 px sin estilo | Etiqueta como el resto de formularios | Fábrica, Empleo, Learning |
+| «Nuevo...» de las listas laterales | Lima, junto a otro botón lima en el estado vacío | Acción de lista con borde | Writing, Fábrica, Empleo |
+| Acciones del asistente de Writing | Texto sin affordance | Chips con borde | Writing |
+| Ajustes | Filas de rejilla estiradas: huecos de cientos de píxeles con ventanas altas | `align-content: start` | Ajustes |
+| Seguridad | Columna «Fecha (UTC)» con hora local | «Fecha» | Seguridad |
+| Panel y Seguridad | Leyenda del gráfico pegada a las cifras | Separación | Panel, Seguridad |
+| Code en móvil | Dos estados vacíos de 72 vh | Altura según contenido | Code |
+| CSS | `.form-row`, `.form-actions` y `.link-button` repetidos en `studio.css` anulaban la regla móvil | Una sola definición | Proyectos y formularios de dos columnas |
+
+Pruebas añadidas: 1 comprobación E2E (tabla de datos) y 2 escenarios del navegador (tablas como
+fichas en 390 px; Ajustes sin huecos y `[hidden]` en Finanzas). `tests/frontend/shots.mjs` acepta
+`FULL=1` (ventana alta) y `ALL=1` (todas las vistas en cualquier tema o tamaño).
+
 ## 3. Archivos
 
 | Archivo | Cambio |
@@ -98,8 +125,8 @@ documentos, administración, seguridad, tema claro y oscuro y móvil (`m-*.png`,
 |---|---|
 | `tests/unit/test_design_tokens.py` + `tests/security/test_frontend_policy.py` | 89 OK |
 | `pytest tests/unit tests/security tests/integration` | 1.448 OK, 24 omitidas (Docker, Ollama real, Terraform y copia real no disponibles en este entorno) |
-| `tests/frontend/e2e.mjs` (jsdom contra la API real) | 58 OK (55 + 3 nuevas) |
-| `tests/frontend/browser.mjs` (Chromium real) | 38 escenarios OK, sin errores de consola, sin desbordamiento horizontal en 1920, 1440, 1366, 768, 390 y 360 px |
+| `tests/frontend/e2e.mjs` (jsdom contra la API real) | 59 OK (55 + 4 nuevas) |
+| `tests/frontend/browser.mjs` (Chromium real) | 40 escenarios OK, sin errores de consola, sin desbordamiento horizontal en 1920, 1440, 1366, 768, 390 y 360 px |
 | Smoke de Docker | No ejecutado: no hay Docker en el entorno de trabajo |
 
 ## 6. Problemas conocidos

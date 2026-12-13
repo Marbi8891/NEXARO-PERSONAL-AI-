@@ -52,7 +52,8 @@
 
 /* ---------- Formularios ---------- */
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin-top: var(--space-4); }
-.field label, .inline-form label, .toolbar-item label { color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-semibold); }
+.field label, .inline-form label, .toolbar-item label,
+label.field > span:first-child { color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-semibold); }
 .field input, .field select, .field textarea,
 .inline-form input, .inline-form select,
 .toolbar input, .toolbar select {
@@ -162,7 +163,8 @@ table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-va
 caption { padding: var(--space-3) var(--space-4); text-align: left; font-size: var(--fs-sm); font-weight: var(--fw-bold); }
 th, td { padding: var(--space-2) var(--space-4); text-align: left; vertical-align: middle; border-top: 1px solid var(--border); }
 th { background: var(--sunken); color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-semibold); letter-spacing: 0; text-transform: none; white-space: nowrap; }
-td { height: 44px; color: var(--text); }
+td { color: var(--text); }
+.table-wrap td { height: 44px; }
 td.numeric, th.numeric { text-align: right; }
 tbody tr { transition: background-color var(--transition-fast); }
 tbody tr:hover { background: var(--surface-hover); }
@@ -183,6 +185,37 @@ th[aria-sort] .th-button { color: var(--text); }
 .table-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
 .table-status, .pager { color: var(--muted); font-size: var(--fs-sm); }
 .pager { display: flex; align-items: center; gap: var(--space-3); }
+
+/* Tabla de datos (components/table.js): cabecera, tabla y pie en un solo marco. */
+.data-table { min-width: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--panel); }
+.data-table-head {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4);
+  min-height: 52px; padding: var(--space-2) var(--space-4);
+}
+.data-table-title { font-size: var(--fs-sm); font-weight: var(--fw-bold); }
+.data-table-count { color: var(--muted); font-weight: var(--fw-medium); font-variant-numeric: tabular-nums; }
+.data-table .toolbar { flex: 1 1 360px; justify-content: flex-end; align-items: center; gap: var(--space-2) var(--space-3); margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
+.data-table .toolbar-item { flex-direction: row; align-items: center; gap: var(--space-2); }
+.data-table .toolbar-item label { white-space: nowrap; }
+.data-table .toolbar-search { flex: 0 1 260px; }
+.data-table .toolbar input, .data-table .toolbar select { min-height: var(--control-height-sm); padding-block: 0; }
+.data-table .toolbar select { min-width: 0; }
+.data-table .table-wrap { border: 0; border-radius: 0; }
+.data-table .table-footer { min-height: 44px; margin: 0; padding: var(--space-1) var(--space-4); border-top: 1px solid var(--border); }
+.data-table-body > .state { border-top: 1px solid var(--border); }
+/* Dentro de una tarjeta con su propio encabezado, la tabla no repite marco ni título. */
+.card .data-table { overflow: visible; border: 0; border-radius: 0; background: none; }
+.card .data-table-head { padding-inline: 0; min-height: 0; padding-top: 0; }
+.card:has(> .section-heading, > h2) .data-table-title { display: none; }
+.card .data-table .table-wrap { border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.card .data-table .table-footer { padding-inline: 0; border-top: 0; }
+/* En las filas, las acciones son secundarias: el lima se reserva para la acción principal de la página. */
+tbody .button:not(.secondary):not(.danger):not(.ghost) { background: var(--panel); border-color: var(--border-strong); color: var(--text); }
+tbody .button:not(.secondary):not(.danger):not(.ghost):hover:not(:disabled) { background: var(--panel-2); border-color: var(--border-input); }
+/* Selector de organización: una línea compacta bajo el encabezado, no una tarjeta. */
+.org-switcher { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); }
+.org-switcher .field { flex-direction: row; align-items: center; gap: var(--space-2); margin: 0; }
+.org-switcher .field select, .org-switcher .field input { width: auto; min-width: 12rem; }
 
 /* ---------- Pestañas: se desplazan en horizontal si no caben ---------- */
 .tabs { display: flex; gap: var(--space-1); border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: thin; }
@@ -375,14 +408,14 @@ th[aria-sort] .th-button { color: var(--text); }
 .dashboard-main-column, .dashboard-side-column { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .dashboard-grid > * { min-width: 0; }
 .dashboard-page .stats { margin: 0; }
-.dashboard-page .chart-card .chart-figure { margin: var(--space-2) 0 0; }
+.dashboard-page .chart-card .chart-figure, .stats + .chart-figure { margin-top: var(--space-5); }
 .admin-overview { padding: var(--space-5); }
 .admin-page #admin-panel { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
 .security-controls { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); }
 .security-controls .field { flex: 0 1 240px; margin-top: 0; }
 .organization-list { min-width: 0; }
 .organization-list .table-wrap { border: 0; }
-.profile-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.profile-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; align-content: start; }
 .profile-page > .page-intro { grid-column: 1 / -1; }
 .profile-page > .card { width: 100%; }
 .profile-page .choices { padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); }
@@ -441,6 +474,28 @@ th[aria-sort] .th-button { color: var(--text); }
   .inline-form input, .inline-form select,
   .toolbar input, .toolbar select, .palette-input { min-height: var(--touch-target); font-size: 1rem; }
   .tabs button { min-height: var(--touch-target); }
+  .data-table .toolbar { justify-content: stretch; }
+  .data-table .toolbar-search { flex: 1 1 100%; }
+  .data-table .toolbar input, .data-table .toolbar select { min-height: var(--touch-target); }
+  .org-switcher .field { flex: 1 1 100%; }
+  .org-switcher .field select, .org-switcher .field input { flex: 1; min-width: 0; }
+  /* Tablas de datos en móvil: cada fila es una ficha (etiqueta de columna + valor), sin
+     desplazamiento horizontal. Las acciones ocupan su propia línea. */
+  .data-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .data-table table, .data-table tbody, .data-table tr, .data-table td { display: block; width: 100%; }
+  .data-table tbody tr { padding: var(--space-3) var(--space-4); border-top: 1px solid var(--border); }
+  .data-table tbody tr:first-child { border-top: 0; }
+  .data-table td { height: auto; min-height: 0; padding: 3px 0; border: 0; text-align: right; overflow-wrap: anywhere; }
+  .data-table td::after { content: ""; display: table; clear: both; }
+  .data-table td::before { content: attr(data-label); float: left; margin-right: var(--space-4); color: var(--muted); font-size: var(--fs-xs); font-weight: var(--fw-semibold); line-height: 1.9; text-align: left; }
+  .data-table td .badge + .badge { margin-left: var(--space-1); }
+  .data-table td:first-child { font-weight: var(--fw-semibold); }
+  .data-table td.actions { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: var(--space-2); padding-top: var(--space-2); white-space: normal; }
+  .data-table td.actions::before, .data-table td[data-label="Acciones"]::before { content: none; }
+  .data-table td[data-label="Acciones"] { padding-top: var(--space-2); text-align: left; }
+  .data-table td[data-label="Acciones"] .button { margin: 0 var(--space-2) var(--space-1) 0; }
+  .data-table td.actions > .button + .button { margin-left: 0; }
+  .card .data-table tbody tr { padding-inline: var(--space-3); }
 }
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation-duration: 2s; }

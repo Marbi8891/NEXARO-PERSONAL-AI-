@@ -247,6 +247,20 @@ await check("tabla: paginación, búsqueda, orden y filtro", async () => {
   assert.ok(table.element.textContent.includes("Ningún resultado"));
   table.element.remove();
 });
+await check("tabla de datos: un solo marco con recuento, etiquetas por celda y sin paginador de una página", async () => {
+  const { dataTable } = await import(pathToFileURL(`${REPO}/frontend/js/components/table.js`).href);
+  const small = dataTable({ caption: "Pocas", rows: [{ name: "a" }, { name: "b" }], columns: [{ key: "name", label: "Nombre" }] });
+  document.body.append(small.element);
+  assert.equal(small.element.querySelector(".data-table-count").textContent, "2");
+  assert.equal(small.element.querySelector("caption").textContent, "Pocas", "el caption sigue para lectores de pantalla");
+  assert.ok(small.element.querySelector(".pager").hidden, "una página: sin Anterior/Siguiente");
+  assert.equal(small.element.querySelector("tbody td").dataset.label, "Nombre");
+  small.setRows([]);
+  assert.ok(small.element.querySelector(".toolbar").hidden, "sin filas no hay búsqueda ni filtros");
+  small.element.remove();
+  const counted = dataTable({ caption: "Catálogo (3)", rows: [{ n: 1 }, { n: 2 }, { n: 3 }], columns: [{ key: "n", label: "N" }] });
+  assert.equal(counted.element.querySelector(".data-table-count").textContent, "", "si el título ya lleva el recuento no se repite");
+});
 
 // --- Administrador (nueva sesión de navegador) ---
 await session();

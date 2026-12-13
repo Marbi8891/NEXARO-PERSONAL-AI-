@@ -22,7 +22,8 @@ const errors = [];
 for (const [tag, scheme, viewport] of VIEWS) {
   if (FILTER && !FILTER.split(",").some((f) => tag.startsWith(f))) continue;
   const browser = await playwright.launch({ executablePath, args, headless: true });
-  const context = await browser.newContext({ colorScheme: scheme, viewport, baseURL: BASE });
+  // FULL=1: ventana alta para ver la página entera (el desplazamiento está en .page-body, no en el documento).
+  const context = await browser.newContext({ colorScheme: scheme, viewport: process.env.FULL === "1" ? { ...viewport, height: 2200 } : viewport, baseURL: BASE });
   const page = await context.newPage();
   page.on("pageerror", (e) => errors.push(`${tag}: ${e.message}`));
   page.on("console", (m) => { if (m.type() === "error" && !/401|415/.test(m.text())) errors.push(`${tag}: ${m.text()}`); });
@@ -46,7 +47,7 @@ for (const [tag, scheme, viewport] of VIEWS) {
   await page.waitForTimeout(150);
   await page.screenshot({ path: `${OUT}/${tag}-palette.png` });
   await page.keyboard.press("Escape");
-  const routes = tag.startsWith("d-light") ? ROUTES : ["chat", "agents", "models", "admin", "documents", "dashboard"];
+  const routes = tag.startsWith("d-light") || process.env.ALL === "1" ? ROUTES : ["chat", "agents", "models", "admin", "documents", "dashboard"];
   for (const route of routes) {
     await page.goto(`/#/${route}`);
     await page.waitForTimeout(450);

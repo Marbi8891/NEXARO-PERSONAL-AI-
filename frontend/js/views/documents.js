@@ -43,7 +43,7 @@ export async function documentsView({ container, shell }) {
   const picker = field({ id: "doc-org", label: "Organización", options: organizations.map((o) => [o.id, o.name]), value: organizations[0].id });
   const current = () => organizations.find((o) => o.id === picker.input.value);
   picker.input.addEventListener("change", () => show(current()));
-  append(body, [organizations.length > 1 ? h("section", { class: "card" }, picker.element) : null, content]);
+  append(body, [organizations.length > 1 ? h("div", { class: "org-switcher" }, picker.element) : null, content]);
   await show(organizations[0]);
 
   async function show(org) {

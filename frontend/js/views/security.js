@@ -21,12 +21,7 @@ export async function securityView({ container, shell }) {
   container.append(body);
   body.append(pageHeader({ description: "Accesos fallidos, acciones denegadas y bloqueos del registro de auditoría." }));
   append(body, [
-    h("section", { class: "card security-controls" },
-      h("div", { class: "section-heading" },
-        h("div", {}, h("h2", {}, "Periodo de análisis")),
-        period.element,
-      ),
-    ),
+    h("div", { class: "org-switcher" }, period.element),
     content,
   ]);
 
@@ -66,7 +61,7 @@ export async function securityView({ container, shell }) {
           rows: data.recent,
           empty: { title: "Sin incidencias recientes" },
           columns: [
-            { key: "occurred_at", label: "Fecha (UTC)", value: (e) => formatDate(e.occurred_at) },
+            { key: "occurred_at", label: "Fecha", value: (e) => formatDate(e.occurred_at) },
             { key: "action", label: "Acción", className: "mono" },
             { key: "outcome", label: "Resultado", value: (e) => OUTCOME[e.outcome]?.[1] ?? e.outcome, render: (e) => h("span", { class: `badge ${OUTCOME[e.outcome]?.[0] ?? ""}` }, OUTCOME[e.outcome]?.[1] ?? e.outcome) },
             { key: "ip", label: "IP", value: (e) => e.ip ?? "—", className: "mono" },

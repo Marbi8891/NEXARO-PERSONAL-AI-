@@ -108,6 +108,10 @@ Studio 2.0 evolves the same identity; it does not replace it. What changed:
   reopening a conversation, from the stored `agent`).
 - **Agents page:** per-agent icons shared with the chat (`agent-meta.js`), the permission each tool
   needs, and "Usar en el chat", which starts a new conversation with that agent.
+- **Data tables** (`components/table.js`): one frame with title and count, search and filters in
+  the header and the footer inside; no pager for a single page. On phones every row becomes a card
+  (`data-label` per cell). Row actions are secondary; lime stays for the page's primary action.
+- **Organization and period selectors** are a compact line under the page header, not a card.
 - **Sidebar:** "Nueva conversación" as the one bordered action, "Buscar" with its shortcut, a
   lime indicator on the active section; the history field is now a filter ("Filtrar
   conversaciones").

@@ -57,7 +57,7 @@ export async function financeView({ container, shell }) {
   const reload = () => show(current());
   picker.input.addEventListener("change", reload);
   month.input.addEventListener("change", () => month.input.value && reload());
-  append(body, [h("section", { class: "card" }, h("div", { class: "inline-form" }, organizations.length > 1 ? picker.element : null, month.element)), content]);
+  append(body, [h("div", { class: "org-switcher" }, organizations.length > 1 ? picker.element : null, month.element), content]);
   await show(organizations[0]);
 
   async function show(org) {
