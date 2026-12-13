@@ -37,8 +37,10 @@ from nexaro_api.routers import (
     documents,
     expenses,
     factory,
+    feedback,
     files,
     health,
+    knowledge,
     learning,
     mfa,
     obsidian,
@@ -55,6 +57,7 @@ from nexaro_core.config import Settings, get_settings
 from nexaro_core.database import Database
 from nexaro_core.observability import RequestMetrics, configure_logging, request_id_var
 from nexaro_core.security import ConcurrencyGuard, RateLimiter
+from products.personal_ai.knowledge import Knowledge
 from products.personal_ai.service import PersonalAIService
 
 logger = logging.getLogger("nexaro")
@@ -132,6 +135,10 @@ def create_app(
             database,
             provider,
             model,
+            # Embeddings solo si el proveedor sabe hacerlos en local (Gateway → Ollama, ADR-0058).
+            knowledge=Knowledge(
+                database, getattr(provider, "embed", None), settings.embedding_model
+            ),
             output_tokens={
                 "short": settings.output_tokens_short,
                 "default": settings.output_tokens_default,
@@ -279,6 +286,8 @@ def create_app(
         dashboard,
         documents,
         expenses,
+        feedback,
+        knowledge,
         health,
         organizations,
         obsidian,

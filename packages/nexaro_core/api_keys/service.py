@@ -20,6 +20,13 @@ SCOPES = ("chat:write", "conversations:read")
 DEFAULT_SCOPES = ("chat:write",)
 # Integraciones a las que se puede atribuir una clave (ADR-0055). None: clave normal.
 INTEGRATIONS = (None, "pld")
+
+# Los scopes de una API key son grants adicionales, no una elevación del rol del creador.
+# Se recalculan en cada autenticación para que una democión reduzca el acceso inmediatamente.
+SCOPE_PERMISSIONS = {
+    "chat:write": "agents:run",
+    "conversations:read": "agents:read",
+}
 LAST_USED_GRANULARITY_SECONDS = 60  # evita convertir cada lectura en una escritura
 _NOW = "strftime('%Y-%m-%d %H:%M:%S', 'now')"
 
@@ -162,7 +169,7 @@ def authenticate_api_key(db: sqlite3.Connection, secret: str) -> ApiKeyIdentity 
         return None
     row = db.execute(
         f"""
-        SELECT k.id, k.organization_id, k.created_by, k.scopes, k.integration
+        SELECT k.id, k.organization_id, k.created_by, k.scopes, k.integration, m.role_id
         FROM api_keys k
         JOIN organizations o ON o.id = k.organization_id AND o.status = 'active'
         JOIN users u ON u.id = k.created_by AND u.is_active = 1 AND u.approval_status = 'approved'
@@ -183,10 +190,20 @@ def authenticate_api_key(db: sqlite3.Connection, secret: str) -> ApiKeyIdentity 
         """,  # noqa: S608  # nosec B608
         (row["id"], f"-{LAST_USED_GRANULARITY_SECONDS} seconds"),
     )
+    permissions = {
+        item["permission_id"]
+        for item in db.execute(
+            "SELECT permission_id FROM role_permissions WHERE role_id = ?",
+            (row["role_id"],),
+        ).fetchall()
+    }
+    effective_scopes = {
+        scope for scope in row["scopes"].split(",") if SCOPE_PERMISSIONS.get(scope) in permissions
+    }
     return ApiKeyIdentity(
         row["id"],
         row["organization_id"],
         row["created_by"],
-        frozenset(row["scopes"].split(",")),
+        frozenset(effective_scopes),
         row["integration"],
     )

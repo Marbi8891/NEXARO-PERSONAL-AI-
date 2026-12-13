@@ -100,6 +100,15 @@ def _disk(path: Path) -> dict[str, Any]:
     }
 
 
+def _file_size(path: Path) -> int:
+    """Tamaño o 0 si no existe. SQLite crea y borra `-wal`/`-shm` en cada checkpoint: comprobar
+    `exists()` y luego `stat()` es una carrera que daba un 500 en /api/control/overview."""
+    try:
+        return path.stat().st_size
+    except FileNotFoundError:
+        return 0
+
+
 def _database(ctx: AppContext) -> dict[str, Any]:
     path = ctx.settings.database_path
     try:
@@ -109,9 +118,7 @@ def _database(ctx: AppContext) -> dict[str, Any]:
             mode = db.execute("PRAGMA journal_mode").fetchone()[0]
     except sqlite3.Error as exc:
         return {"status": "error", "error": type(exc).__name__}
-    size = sum(
-        p.stat().st_size for p in (path, Path(f"{path}-wal"), Path(f"{path}-shm")) if p.exists()
-    )
+    size = sum(_file_size(p) for p in (path, Path(f"{path}-wal"), Path(f"{path}-shm")))
     return {
         "status": "ok" if quick == "ok" else "degraded",
         "schema_version": version,

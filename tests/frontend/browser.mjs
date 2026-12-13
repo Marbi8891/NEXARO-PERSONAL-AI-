@@ -286,7 +286,7 @@ await scenario("seguridad: resumen y sin desbordamiento (escritorio y móvil)", 
 
 // NEXARO Control Center (ADR-0052): capturas de cada sección en escritorio (claro y oscuro) y en
 // móvil, sin desbordamiento horizontal ni errores de consola.
-const CONTROL_SECTIONS = [["resumen", ".service-tile"], ["rendimiento", ".line-chart"], ["logs", ".log-message"], ["alertas", ".control-panel .card"], ["infraestructura", ".data-table"], ["sistema", ".control-panel .data-table"], ["backups", ".stats"], ["seguridad", ".chart, .stats"]];
+const CONTROL_SECTIONS = [["resumen", ".service-tile"], ["rendimiento", ".line-chart"], ["logs", ".log-message"], ["alertas", ".control-panel .card"], ["infraestructura", ".data-table"], ["sistema", ".control-panel .data-table"], ["backups", ".stats"], ["seguridad", ".chart, .stats"], ["red", ".net-plan"]];
 for (const [tag, scheme, viewport] of [["d-light", "light", { width: 1366, height: 900 }], ["d-dark", "dark", { width: 1366, height: 900 }], ["m-light", "light", { width: 390, height: 844 }]]) {
   await scenario(`control center ${tag}`, { scheme, viewport }, async (page) => {
     await login(page, "admin@x.io");
@@ -298,7 +298,7 @@ for (const [tag, scheme, viewport] of [["d-light", "light", { width: 1366, heigh
       await page.waitForSelector(ready);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       assert.ok(overflow <= 1, `${section}: desbordamiento horizontal ${overflow}px`);
-      if (["resumen", "rendimiento", "logs"].includes(section) || tag === "d-light") await page.screenshot({ path: `${OUT}${tag}-control-${section}.png`, fullPage: tag !== "m-light" });
+      if (["resumen", "rendimiento", "logs", "red"].includes(section) || tag === "d-light") await page.screenshot({ path: `${OUT}${tag}-control-${section}.png`, fullPage: tag !== "m-light" });
     }
     // El texto visible no usa el punto medio (regla de estilo del proyecto).
     assert.ok(!(await page.evaluate(() => document.body.innerText.includes("\u00b7"))), "sin punto medio en la interfaz");
@@ -614,7 +614,7 @@ await scenario("writing: documento con propuesta del asistente, versiones y expo
   await page.waitForSelector(".writing-status:text-is('Guardado')");
   await page.locator(".writing-link", { hasText: "Propuesta para Talleres Ruiz" }).waitFor();
   await page.getByRole("button", { name: "Resumir" }).click();
-  await page.waitForSelector(".proposal-actions");
+  await page.locator(".proposal-actions:visible").first().waitFor();
   assert.equal(await page.locator(".proposal b").count(), 0, "la propuesta es texto");
   await page.getByRole("button", { name: "Comparar" }).click();
   await page.screenshot({ path: `${OUT}d-light-writing.png` });
@@ -687,7 +687,7 @@ await scenario("ecosistema: el proyecto reúne Writing y lo guardado pasa a Cono
   let assist = null;
   page.on("request", (request) => { if (request.url().endsWith("/assist")) assist = request.url(); });
   await page.getByRole("button", { name: "Mejorar redacción" }).click();
-  await page.waitForSelector(".proposal-actions");
+  await page.locator(".proposal-actions:visible").first().waitFor();
   assert.ok(assist, "la asistencia sale desde el documento del proyecto");
 
   await page.getByRole("button", { name: "Guardar en Conocimiento" }).click();

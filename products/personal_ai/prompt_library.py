@@ -64,6 +64,8 @@ def _clean_variables(variables: list[dict[str, Any]], template: str) -> list[dic
     cleaned: list[dict[str, Any]] = []
     names: set[str] = set()
     for raw in variables:
+        if not isinstance(raw, dict):
+            raise PromptError("Cada variable debe ser un objeto")
         name = str(raw.get("name", ""))
         if not VARIABLE_NAME.match(name):
             raise PromptError(f"Nombre de variable no válido: {name[:40]!r}")
@@ -95,15 +97,23 @@ def validate(data: dict[str, Any]) -> dict[str, Any]:
         raise PromptError("El nombre debe tener entre 2 y 120 caracteres")
     if not 1 <= len(category) <= 80:
         raise PromptError("La categoría debe tener entre 1 y 80 caracteres")
+    description = str(data.get("description") or "").strip()
+    system_prompt = str(data.get("system_prompt") or "")
     template = str(data["user_template"])
+    if len(description) > 1000:
+        raise PromptError("La descripción admite como máximo 1.000 caracteres")
+    if len(system_prompt) > 20_000:
+        raise PromptError("Las instrucciones admiten como máximo 20.000 caracteres")
     if not template.strip():
         raise PromptError("La plantilla no puede estar vacía")
+    if len(template) > 20_000:
+        raise PromptError("La plantilla admite como máximo 20.000 caracteres")
     return {
         "name": name,
-        "description": str(data.get("description") or "").strip(),
+        "description": description,
         "category": category,
         "tags": _clean_tags(list(data.get("tags") or [])),
-        "system_prompt": str(data.get("system_prompt") or ""),
+        "system_prompt": system_prompt,
         "user_template": template,
         "variables": _clean_variables(list(data.get("variables") or []), template),
     }

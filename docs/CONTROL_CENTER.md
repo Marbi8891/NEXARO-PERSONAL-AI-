@@ -22,6 +22,7 @@ a Seguridad. En el menú de usuario hay una única entrada, «Control Center».
 | | Agentes | `#/control/agentes` | Ejecución de herramientas, ejecutor, aprobaciones, ejecuciones | Sí |
 | | Backups | `#/control/backups` | Última copia, historial y verificación de integridad, procedimiento de restauración | No |
 | | Sistema | `#/control/sistema` | Arrancar, parar, reiniciar y recuperar servicios; apagar y arrancar NEXARO; diario del controller | Sí |
+| | Red privada | `#/control/red` | Tailscale: estado, Serve, dispositivos, servicios, diagnóstico, seguridad y plan de activación (solo lectura, [REMOTE_ACCESS.md](../REMOTE_ACCESS.md)) | Sí |
 | Gobierno | Seguridad | `#/control/seguridad` | Controles, administradores, sesiones activas y resumen de la auditoría | No |
 | | Usuarios | `#/control/usuarios` | Altas, aprobaciones, activación y registro público | No |
 | | Auditoría | `#/control/auditoria` | Eventos de auditoría con filtro | No |
@@ -216,6 +217,8 @@ Todas bajo `/api/control`, solo administradores. Errores con el formato común
 | GET | `/security?days=14` | Resumen de auditoría, administradores, sesiones activas y controles |
 | GET | `/system` | Estado del controller, servicios gestionados y diario |
 | GET | `/system/stats` | CPU y memoria por contenedor; 503 sin controller |
+| GET | `/network` | Red privada (ADR-0053): estado del agente, resumen, dispositivos, servicios, diagnósticos, operaciones y alertas. Solo lectura |
+| GET | `/network/plan` | Pasos de activación con el puerto real, marcando los hechos. No ejecuta nada |
 | POST | `/system/actions` | `{"action": start\|stop\|restart\|recover\|shutdown\|startup, "service"?, "confirm"?}`. Parar, reiniciar y apagar exigen `confirm: "CONFIRMAR"` (422). 409 si hay otra en curso; 503 sin controller. Se audita antes (`control.system.request`) y después (`control.system.action`) |
 
 ## 10. Variables de entorno
@@ -231,6 +234,10 @@ Todas bajo `/api/control`, solo administradores. Errores con el formato común
 | `CONTROLLER_PORT` | `8003` | Página de recuperación (solo `127.0.0.1`) |
 | `CONTROLLER_SERVICES` | `ollama,nexaro-executor,nexaro-backend` | Lista cerrada, en orden de arranque |
 | `CONTROLLER_SETTLE_SECONDS` | `3` | Tiempo en marcha exigido a un servicio sin healthcheck |
+| `NETWORK_STATUS_PATH` | `/network/status.json` en compose | Instantánea del agente de Tailscale. Vacío: módulo desactivado |
+| `NETWORK_STALE_SECONDS` | `180` | Antigüedad a partir de la cual el panel no da por buenos los datos |
+| `NETWORK_KNOWN_DEVICES` | vacío | Tus equipos (nombre en Tailscale); los demás se marcan y abren una alerta |
+| `NEXARO_NETWORK_ROOT` | `~/NEXARO-Network` | Carpeta del agente en Windows, montada en solo lectura en el backend |
 | `NEXARO_BACKUP_ROOT` | `~/NEXARO-Backups` | Carpeta de copias, montada en solo lectura en el controller |
 
 ## 11. Límites conocidos
