@@ -24,15 +24,24 @@ Es la capa mínima que concentra las reglas sin añadir un servicio. C se recons
 falta decenas de proveedores.
 
 ## Trade-offs y límites
-- El presupuesto se comprueba antes de llamar: peticiones concurrentes pueden pasarse un poco.
-- El coste usa el precio configurado a mano; si el proveedor no devuelve tokens, el coste es
-  desconocido (NULL) y no cuenta. SageMaker no tiene precio por token: su control real será
-  AWS Budgets (fase Terraform).
+- Antes de cada invocación cloud se reserva el coste de forma transaccional en SQLite (`BEGIN
+  IMMEDIATE`). Las reservas concurrentes se serializan y cuentan junto al gasto ya registrado.
+  La reserva se liquida junto al evento de uso; los fallos y cancelaciones consumen el máximo
+  reservado porque el proveedor pudo procesar la petición.
+- Bedrock exige precios positivos por 1.000 tokens y reserva con una cota conservadora basada en
+  el máximo de entrada/salida permitido por política, no en el tamaño medio del prompt. Si no se
+  puede estimar el coste, la ruta cloud se deniega.
+- SageMaker exige `SAGEMAKER_MAX_REQUEST_COST_USD`, un techo conservador por invocación que debe
+  cubrir la tarifa real del endpoint/instancia y la duración máxima. Sin ese dato, la aplicación
+  no arranca con SageMaker. El límite es una defensa de aplicación, no sustituye AWS Budgets ni
+  límites de cuenta de AWS.
+- Las reservas sin liquidar no caducan automáticamente: una caída después de invocar el proveedor
+  puede haber generado coste. Deben reconciliarse manualmente antes de liberar importe.
 - botocore no admite timeout por llamada: se fija al crear el cliente.
 - `health()` de Bedrock/SageMaker solo valida configuración (una llamada real costaría dinero).
 - SageMaker asume una API estilo OpenAI Chat (TGI/vLLM): **VERIFY** contra el endpoint real.
 - La configuración por organización queda para la fase multiorganización.
 
 ## Consecuencias
-Activar la nube exige a la vez `AI_ALLOW_CLOUD`, presupuesto, región y precios; si falta algo la
-aplicación no arranca. El gateway nunca salta a la nube como respaldo si la política la prohíbe.
+Activar la nube exige `AI_ALLOW_CLOUD`, presupuesto, región y precios Bedrock o un máximo por
+invocación SageMaker; si falta algo la aplicación no arranca. El gateway nunca salta a la nube como respaldo si la política la prohíbe.

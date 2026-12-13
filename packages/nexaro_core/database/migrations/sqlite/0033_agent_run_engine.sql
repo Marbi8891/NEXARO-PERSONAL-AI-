@@ -1,5 +1,5 @@
--- Motor de ejecuciones (Enterprise M4, ADR-EAP-002 opción A). Par de postgresql/0027.
--- Número provisional: se renumera al fusionar (docs/enterprise/MIGRATION_TRIAGE.md).
+-- Motor de ejecuciones (Enterprise M4, ADR-EAP-002 opción A). Par de postgresql/0033.
+-- Era la 0027 en la rama; 0033 al fusionar (docs/enterprise/PR_TRIAGE.md §7).
 --
 -- 1. Reconstruye `agent_runs` SIN perder filas: siete estados del contrato `TaskStatus`, agentes
 --    integrados (`builtin_agent`) además de los de organización, idempotencia, plazos y versión del

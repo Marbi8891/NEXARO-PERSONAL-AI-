@@ -106,7 +106,7 @@ This is a proposed catalogue, not evidence that the agents are executable. Agent
 
 ## Initial enabled candidates
 
-General Assistant (chat only), Orchestrator (planning and delegation only), Python Developer (read-only code analysis), Code Reviewer (read-only review), and DAW Tutor (education only).
+General Assistant (chat only), Orchestrator (planning and delegation only), Python Developer (read-only code analysis), Code Reviewer (read-only review), DAW Tutor (education only), and NEXARO Writer (document drafting and review using the existing Writing and Knowledge permissions).
 
 Research Agent remains disabled until a constrained research provider exists. Other entries should begin as disabled templates. Avoid near-identical prompts.
 

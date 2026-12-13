@@ -1,11 +1,13 @@
 """Registro de uso de modelos (tabla `model_usage`). Nunca guarda el contenido de los mensajes."""
 
 import sqlite3
+import uuid
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any, Literal
 
 from ai_gateway.schemas import InferenceMetrics
-from nexaro_core.database import Database
+from nexaro_core.database import Database, begin_write
 
 Status = Literal["ok", "error", "denied"]
 
@@ -50,10 +52,71 @@ def init_usage_schema(db: sqlite3.Connection) -> None:
         "CREATE INDEX IF NOT EXISTS idx_model_usage_user ON model_usage (user_id, created_at)"
     )
 
+    # Reservas activas: no caducan automáticamente. Si el proceso cae tras invocar un proveedor,
+    # la reserva se conserva y bloquea gasto adicional hasta reconciliación operativa manual.
+    db.execute(
+        """
+        CREATE TABLE IF NOT EXISTS model_usage_budget_reservations (
+            id TEXT PRIMARY KEY,
+            month_key TEXT NOT NULL CHECK (length(month_key) = 7),
+            reserved_usd REAL NOT NULL CHECK (reserved_usd > 0),
+            created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+        )
+        """
+    )
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_model_usage_budget_month "
+        "ON model_usage_budget_reservations (month_key)"
+    )
+
 
 class UsageStore:
     def __init__(self, database: Database) -> None:
         self._database = database
+
+    def reserve_month_budget(self, *, budget_usd: float, reserved_usd: float) -> str | None:
+        """Reserva gasto de forma transaccional antes de invocar un proveedor cloud.
+
+        SQLite BEGIN IMMEDIATE serializa las reservas concurrentes. Una reserva no caduca
+        automáticamente: ante una caída tras el envío de la petición, es más seguro bloquear
+        gasto futuro que liberar un importe que quizá se haya facturado.
+        """
+        if budget_usd <= 0 or reserved_usd <= 0:
+            return None
+        now = datetime.now(timezone.utc)
+        month_key = now.strftime("%Y-%m")
+        month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        )
+        reservation_id = uuid.uuid4().hex
+        with self._database.connect() as db:
+            begin_write(db)
+            spent = db.execute(
+                """
+                SELECT COALESCE(SUM(cost_usd), 0.0) AS total
+                FROM model_usage
+                WHERE created_at >= ?
+                """,
+                (month_start,),
+            ).fetchone()["total"]
+            reserved = db.execute(
+                """
+                SELECT COALESCE(SUM(reserved_usd), 0.0) AS total
+                FROM model_usage_budget_reservations
+                WHERE month_key = ?
+                """,
+                (month_key,),
+            ).fetchone()["total"]
+            if float(spent) + float(reserved) + reserved_usd > budget_usd + 1e-9:
+                return None
+            db.execute(
+                """
+                INSERT INTO model_usage_budget_reservations (id, month_key, reserved_usd)
+                VALUES (?, ?, ?)
+                """,
+                (reservation_id, month_key, reserved_usd),
+            )
+        return reservation_id
 
     def record(
         self,
@@ -73,11 +136,21 @@ class UsageStore:
         experience: str | None = None,
         agent: str | None = None,
         project_id: str | None = None,
+        reservation_id: str | None = None,
+        reserved_cost_usd: float | None = None,
     ) -> None:
+        # Si la respuesta no aporta uso medible, el presupuesto contabiliza el máximo reservado.
+        # En errores también se consume la reserva: un timeout no garantiza que el proveedor no
+        # haya procesado ni facturado la solicitud.
+        effective_cost = cost_usd
+        if reservation_id is not None and (
+            status != "ok" or effective_cost is None or reserved_cost_usd is None
+        ):
+            effective_cost = reserved_cost_usd
         columns = {
             "user_id": user_id, "provider": provider, "model": model, "status": status,
             "input_tokens": input_tokens, "output_tokens": output_tokens,
-            "latency_ms": latency_ms, "cost_usd": cost_usd, "error_kind": error_kind,
+            "latency_ms": latency_ms, "cost_usd": effective_cost, "error_kind": error_kind,
         }  # fmt: skip
         # Las columnas de organización y clave las añade la migración 3: solo con valor.
         if organization_id is not None:
@@ -96,10 +169,19 @@ class UsageStore:
             )
         marks = ", ".join("?" for _ in columns)
         with self._database.connect() as db:
+            if reservation_id is not None:
+                begin_write(db)
             db.execute(
                 f"INSERT INTO model_usage ({', '.join(columns)}) VALUES ({marks})",  # noqa: S608  # nosec B608 - huecos fijos, ver tests/security/test_sql_injection.py
                 tuple(columns.values()),
             )
+            if reservation_id is not None:
+                deleted = db.execute(
+                    "DELETE FROM model_usage_budget_reservations WHERE id = ?",
+                    (reservation_id,),
+                )
+                if deleted.rowcount != 1:
+                    raise RuntimeError("La reserva de presupuesto no existe; no se libera gasto")
 
     def month_cost_usd(self) -> float:
         with self._database.connect() as db:

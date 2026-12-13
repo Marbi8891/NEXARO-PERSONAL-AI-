@@ -1,5 +1,5 @@
--- Motor de ejecuciones (Enterprise M4, ADR-EAP-002 opción A). Par de sqlite/0027.
--- Número provisional: se renumera al fusionar (docs/enterprise/MIGRATION_TRIAGE.md).
+-- Motor de ejecuciones (Enterprise M4, ADR-EAP-002 opción A). Par de sqlite/0033.
+-- Era la 0027 en la rama; 0033 al fusionar (docs/enterprise/PR_TRIAGE.md §7).
 -- En PostgreSQL no hace falta reconstruir: se cambia el CHECK y se añaden columnas.
 ALTER TABLE agent_runs DROP CONSTRAINT IF EXISTS agent_runs_status_check;
 UPDATE agent_runs SET status = CASE status WHEN 'queued' THEN 'pending'

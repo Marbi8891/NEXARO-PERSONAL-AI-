@@ -21,15 +21,15 @@
 
 ## Por tabla
 
-### `embeddings` → Conocimiento / RAG
+### `embeddings` → Conocimiento / RAG — **en uso desde ADR-0058**
 
 | Aspecto | Estado |
 |---|---|
 | Estructura | `chunk_id`, `model`, `dimensions`, `vector` (BLOB / `bytea`), único por (fragmento, modelo) |
 | Relaciones | → `document_chunks(id, organization_id)` con borrado en cascada: borrar un documento borra sus vectores |
 | Encaje | Directo: Conocimiento ya fragmenta en `document_chunks`. Un vector por fragmento y modelo permite cambiar de modelo de embeddings sin borrar los anteriores |
-| Integración prevista | Al crear un documento, calcular el vector de cada fragmento con un modelo de embeddings de Ollama **a través del gateway** (no un cliente aparte) y combinar en `docs.search` la puntuación léxica actual con la similitud del vector |
-| Bloqueos | El gateway aún no expone embeddings (`ChatProvider` solo completa); hace falta un modelo de embeddings instalado; búsqueda vectorial en SQLite sería por fuerza bruta (aceptable con ≤ 100 documentos por organización) y en PostgreSQL pgvector es UNKNOWN |
+| Integración | **Hecha (ADR-0058).** `Gateway.embed` → Ollama `/api/embed`; vectores normalizados (float32) al crear cada documento, en segundo plano; fusión RRF con BM25 en `products/personal_ai/knowledge.py`. Sin `EMBEDDING_MODEL`, nada cambia |
+| Bloqueos restantes | PostgreSQL: el BLOB es `bytea` y la búsqueda sigue en numpy; pgvector es UNKNOWN y no hace falta con este volumen |
 | Cambios de esquema necesarios | Ninguno |
 
 ### `agent_runs` → ejecución y auditoría de agentes
