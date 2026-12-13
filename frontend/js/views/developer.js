@@ -66,7 +66,7 @@ export async function developerView({ container, shell }) {
       const name = field({ id: "key-name", label: "Nombre de la clave", required: true, maxlength: "80", hint: "Para reconocerla: «CI», «Producción»..." });
       const expiry = field({ id: "key-expiry", label: "Caduca", options: EXPIRY, value: "" });
       const scopes = field({ id: "key-scopes", label: "Permisos", options: SCOPE_CHOICES, value: SCOPE_CHOICES[0][0], hint: "Qué puede hacer la clave en /api/v1." });
-      const integration = field({ id: "key-integration", label: "Uso", options: INTEGRATION_CHOICES, value: "", hint: "Python Learning Dashboard: solo «Solo chat»; su uso aparece en Administración › Integraciones." });
+      const integration = field({ id: "key-integration", label: "Uso", options: INTEGRATION_CHOICES, value: "", hint: "Python Learning Dashboard: solo «Solo chat»; su uso aparece en Control Center › IA y modelos › Integraciones." });
       const form = h(
         "form",
         {

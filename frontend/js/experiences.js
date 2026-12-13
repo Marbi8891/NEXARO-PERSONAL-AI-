@@ -21,8 +21,7 @@ export const EXPERIENCES = [
   { id: "finance", href: "#/finance", name: "Finanzas", icon: "finance", category: "Negocio", description: "Gastos por organización, resumen mensual y exportación." },
   { id: "developer", href: "#/developer", name: "Desarrollador", icon: "developer", category: "Plataforma", description: "Claves de API con permisos y consumo." },
   { id: "dashboard", href: "#/dashboard", name: "Actividad", icon: "dashboard", category: "Plataforma", description: "Tu actividad y el estado del proveedor de modelos." },
-  { id: "security", href: "#/security", name: "Seguridad", icon: "security", category: "Plataforma", admin: true, description: "Accesos fallidos, acciones denegadas y bloqueos." },
-  { id: "admin", href: "#/admin", name: "Administración", icon: "admin", category: "Plataforma", admin: true, description: "Cuentas, auditoría, uso y operaciones." },
+  { id: "control", href: "#/control", name: "Control Center", icon: "admin", category: "Plataforma", admin: true, description: "Estado, rendimiento, logs, alertas, backups, seguridad, usuarios y control de los servicios." },
 ];
 
 const DEFAULTS = { favorites: ["agents", "prompts"], hidden: [], recent: [] };
