@@ -13,6 +13,7 @@ def build_gateway(settings: Settings, database: Database) -> Gateway:
     providers: dict[str, ChatProvider] = {}
     routes: list[Route] = []
     prices: dict[tuple[str, str], ModelPrice] = {}
+    max_request_costs: dict[str, float] = {}
 
     for name in settings.ai_provider_order:
         if name == "ollama":
@@ -32,8 +33,8 @@ def build_gateway(settings: Settings, database: Database) -> Gateway:
             )
             routes.append(Route(name, settings.bedrock_model_id))
             prices[(name, settings.bedrock_model_id)] = ModelPrice(
-                settings.bedrock_price_input_per_1k or 0.0,
-                settings.bedrock_price_output_per_1k or 0.0,
+                settings.bedrock_price_input_per_1k,
+                settings.bedrock_price_output_per_1k,
             )
         elif name == "sagemaker":
             from ai_gateway.providers.sagemaker import SageMakerProvider
@@ -42,7 +43,11 @@ def build_gateway(settings: Settings, database: Database) -> Gateway:
             providers[name] = SageMakerProvider(
                 settings.aws_region, timeout_seconds=settings.ai_timeout_seconds
             )
-            routes.append(Route(name, settings.sagemaker_endpoint))  # coste por token: desconocido
+            routes.append(Route(name, settings.sagemaker_endpoint))
+            # SageMaker factura el endpoint/instancia, no necesariamente tokens. Se exige un
+            # máximo conservador por invocación validado en Settings.
+            assert settings.sagemaker_max_request_cost_usd is not None
+            max_request_costs[name] = settings.sagemaker_max_request_cost_usd
 
     return Gateway(
         providers,
@@ -59,5 +64,6 @@ def build_gateway(settings: Settings, database: Database) -> Gateway:
         ),
         cloud=CLOUD_PROVIDERS,
         prices=prices,
+        max_request_costs=max_request_costs,
         usage=UsageStore(database),
     )
