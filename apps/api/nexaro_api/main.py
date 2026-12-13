@@ -44,6 +44,7 @@ from nexaro_api.routers import (
     obsidian,
     org_agents,
     organizations,
+    passkeys,
     projects,
     prompts,
     reasoning,
@@ -265,6 +266,7 @@ def create_app(
     for module in (
         auth,
         mfa,
+        passkeys,
         admin,
         api_keys,
         chat,

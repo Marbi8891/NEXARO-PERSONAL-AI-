@@ -7,6 +7,9 @@ import { recoveryCodesBlock } from "../components/recovery-codes.js";
 import { h } from "../dom.js";
 import { navigate } from "../router.js";
 import { getUser, rememberConversation, setMfa, setNotice, setUser } from "../state.js";
+import { createPasskey, getPasskey, passkeyErrorMessage, passkeysSupported } from "../webauthn.js";
+
+const failureText = (failure) => ("status" in failure ? failure.message : passkeyErrorMessage(failure));
 
 async function logout() {
   try {
@@ -88,11 +91,23 @@ export function mfaVerifyView({ container }) {
     }
   }
 
+  async function withPasskey() {
+    error.textContent = "";
+    try {
+      const { challenge_id: challengeId, options } = await api.passkeyAuthOptions();
+      await api.passkeyAuthenticate(challengeId, await getPasskey(options));
+      finish();
+    } catch (failure) {
+      error.textContent = failureText(failure);
+    }
+  }
+  const passkey = passkeysSupported() ? h("button", { class: "button secondary", type: "button", onclick: withPasskey }, "Usar una passkey") : null;
+
   container.append(
     authCard(
       title,
       intro,
-      h("form", { class: "stack-tight", onsubmit: onSubmit }, code.element, error, submit),
+      h("form", { class: "stack-tight", onsubmit: onSubmit }, code.element, error, submit, passkey),
       h("p", { class: "auth-alt" }, toggle),
       h("p", { class: "auth-alt" }, h("button", { class: "link-button", type: "button", onclick: logout }, "Cerrar sesión")),
     ),
@@ -191,6 +206,16 @@ export function totpEnrollment({ onDone, onCancel = null }) {
   return box;
 }
 
+// Registro de una passkey (Windows Hello, Touch ID, llave de seguridad, gestor de passkeys).
+// `onDone(codes)` recibe los códigos de recuperación si se acaban de generar.
+export async function registerPasskey(name) {
+  const { challenge_id: challengeId, options } = await api.passkeyRegisterOptions();
+  const credential = await createPasskey(options);
+  return api.passkeyRegister(challengeId, credential, name);
+}
+
+export { failureText };
+
 export function showRecoveryCodes(container, codes, onContinue) {
   const saved = h("input", { id: "codes-saved", type: "checkbox" });
   const next = h("button", { class: "button", type: "button", disabled: true, onclick: onContinue }, "Continuar");
@@ -215,10 +240,22 @@ export function mfaSetupView({ container }) {
     body,
     h("p", { class: "auth-alt" }, h("button", { class: "link-button", type: "button", onclick: logout }, "Cerrar sesión")),
   );
-  body.append(
-    totpEnrollment({
-      onDone: (codes) => (codes.length ? showRecoveryCodes(body, codes, finish) : finish()),
-    }),
-  );
+  const done = (codes) => (codes.length ? showRecoveryCodes(body, codes, finish) : finish());
+  body.append(totpEnrollment({ onDone: done }));
+  if (passkeysSupported()) {
+    const error = h("p", { class: "form-error", role: "alert" });
+    const usePasskey = h("button", { class: "button secondary", type: "button" }, "Usar una passkey en su lugar");
+    usePasskey.addEventListener("click", async () => {
+      error.textContent = "";
+      try {
+        const result = await registerPasskey("Passkey");
+        done(result.recovery_codes);
+      } catch (failure) {
+        error.textContent = failureText(failure);
+      }
+    });
+    const inner = card.querySelector(".auth-card");
+    inner.insertBefore(h("div", { class: "stack-tight" }, h("p", { class: "hint" }, "¿Tienes Windows Hello, Touch ID o una llave de seguridad?"), usePasskey, error), inner.lastElementChild);
+  }
   container.append(card);
 }

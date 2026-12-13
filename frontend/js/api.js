@@ -212,6 +212,12 @@ export const api = {
   totpDisable: (password, code) => request("/api/auth/mfa/disable", { method: "POST", body: { password, code } }),
   regenerateRecoveryCodes: () => request("/api/auth/mfa/recovery-codes", { method: "POST" }),
   securityEvents: () => request("/api/auth/security/events?limit=30"),
+  passkeys: () => request("/api/auth/passkeys"),
+  passkeyRegisterOptions: () => request("/api/auth/passkeys/register/options", { method: "POST" }),
+  passkeyRegister: (challengeId, credential, name) => request("/api/auth/passkeys/register", { method: "POST", body: { challenge_id: challengeId, credential, name } }),
+  passkeyAuthOptions: () => request("/api/auth/passkeys/authenticate/options", { method: "POST", session: false }),
+  passkeyAuthenticate: (challengeId, credential) => request("/api/auth/passkeys/authenticate", { method: "POST", body: { challenge_id: challengeId, credential }, session: false }),
+  removePasskey: (passkeyId) => request(`/api/auth/passkeys/${encodeURIComponent(passkeyId)}`, { method: "DELETE" }),
   health: () => request("/api/health", { session: false }),
 
   dashboard: (days = 14) => request(`/api/dashboard?days=${days}`),

@@ -1,14 +1,15 @@
 // Ajustes → Seguridad (ADR-0056): estado de la cuenta, segundo factor, códigos de recuperación,
 // sesiones abiertas e historial. Todo se lee del servidor; aquí no se decide nada de seguridad.
 import { api } from "../api.js";
-import { passwordDialog, confirmDialog } from "../components/dialog.js";
+import { confirmDialog, passwordDialog, promptDialog } from "../components/dialog.js";
 import { field } from "../components/form.js";
 import { pageHeader } from "../components/page-header.js";
 import { recoveryCodesBlock } from "../components/recovery-codes.js";
 import { errorState, loadingState } from "../components/states.js";
 import { toast } from "../components/toast.js";
 import { h, shortDate } from "../dom.js";
-import { totpEnrollment } from "./mfa.js";
+import { passkeysSupported } from "../webauthn.js";
+import { failureText, registerPasskey, totpEnrollment } from "./mfa.js";
 
 const EVENT_LABELS = {
   "auth.login": "Inicio de sesión",
@@ -25,6 +26,8 @@ const EVENT_LABELS = {
   "mfa.totp_disabled": "Desactivación de la app autenticadora",
   "mfa.recovery_code_used": "Uso de un código de recuperación",
   "mfa.recovery_codes_regenerated": "Nuevos códigos de recuperación",
+  "passkey.registered": "Registro de una passkey",
+  "passkey.removed": "Eliminación de una passkey",
 };
 const OUTCOME = { success: ["ok", "Correcto"], failure: ["bad", "Fallido"], denied: ["warn", "Denegado"] };
 
@@ -71,9 +74,9 @@ export function accountSecurityView({ container, shell }) {
 
   async function load() {
     body.replaceChildren(loadingState());
-    let mfa, sessions, events;
+    let mfa, sessions, events, passkeys;
     try {
-      [mfa, { sessions }, { events }] = await Promise.all([api.mfaStatus(), api.sessions(), api.securityEvents()]);
+      [mfa, { sessions }, { events }, { passkeys }] = await Promise.all([api.mfaStatus(), api.sessions(), api.securityEvents(), api.passkeys()]);
     } catch (failure) {
       body.replaceChildren(errorState(failure.message, { onRetry: load }));
       return;
@@ -81,6 +84,7 @@ export function accountSecurityView({ container, shell }) {
     body.replaceChildren(
       pageHeader({ description: "Cómo entras en tu cuenta y desde dónde. Solo tú ves esta página." }),
       statusCard(mfa, sessions),
+      passkeysCard(mfa, passkeys),
       totpCard(mfa),
       recoveryCard(mfa),
       sessionsCard(sessions),
@@ -103,6 +107,72 @@ export function accountSecurityView({ container, shell }) {
       ),
       h("p", { class: "hint" }, "Cómo se calcula: «Protegida» = tienes segundo factor y códigos de recuperación disponibles; «Mejorable» = tienes segundo factor pero te quedan pocos códigos; «Básica» = solo contraseña."),
     );
+  }
+
+  function passkeysCard(mfa, passkeys) {
+    const section = h(
+      "section",
+      { class: "card", "aria-labelledby": "sec-passkeys" },
+      h("h2", { id: "sec-passkeys" }, "Passkeys"),
+      h("p", {}, "Entra con Windows Hello, Touch ID, una llave de seguridad o tu gestor de passkeys. No se pueden usar en una web falsa: es el método más seguro."),
+    );
+    const error = h("p", { class: "form-error", role: "alert" });
+    const remove = async (passkey) => {
+      const sure = await confirmDialog({ title: `¿Quitar «${passkey.name}»?`, message: "Ese dispositivo dejará de servir para entrar.", confirmLabel: "Quitar", danger: true });
+      if (!sure) return;
+      try {
+        const result = await withReauth(() => api.removePasskey(passkey.id));
+        if (result) {
+          toast("Passkey eliminada.");
+          load();
+        }
+      } catch (failure) {
+        toast(failure.message, { error: true });
+      }
+    };
+    if (passkeys.length) {
+      section.append(
+        h(
+          "ul",
+          { class: "session-list" },
+          passkeys.map((p) =>
+            h(
+              "li",
+              {},
+              h(
+                "div",
+                { class: "session-meta" },
+                h("strong", {}, p.name),
+                h("small", {}, `Añadida ${shortDate(new Date(p.created_at * 1000).toISOString())}${p.last_used_at ? ` · Último uso ${shortDate(new Date(p.last_used_at * 1000).toISOString())}` : " · Sin usar"}${p.backed_up ? " · Sincronizada" : ""}`),
+              ),
+              h("button", { class: "button secondary small", type: "button", onclick: () => remove(p), "aria-label": `Quitar la passkey ${p.name}` }, "Quitar"),
+            ),
+          ),
+        ),
+      );
+    }
+    if (!passkeysSupported()) {
+      section.append(h("p", { class: "hint" }, "Este navegador no admite passkeys."));
+      return section;
+    }
+    const add = h("button", { class: passkeys.length ? "button secondary" : "button", type: "button" }, "Añadir passkey");
+    add.addEventListener("click", async () => {
+      error.textContent = "";
+      const name = await promptDialog({ title: "Nombre de la passkey", label: "Para reconocerla (p. ej. «Portátil» o «Móvil»)", value: "Passkey", confirmLabel: "Continuar", maxLength: 80 });
+      if (!name) return;
+      try {
+        const result = await withReauth(() => registerPasskey(name));
+        if (!result) return;
+        toast("Passkey añadida.");
+        if (result.recovery_codes.length) {
+          section.replaceChildren(section.firstChild, h("h3", {}, "Guarda tus códigos de recuperación"), recoveryCodesBlock(result.recovery_codes), h("button", { class: "button", type: "button", onclick: load }, "Hecho"));
+        } else load();
+      } catch (failure) {
+        error.textContent = failureText(failure);
+      }
+    });
+    section.append(add, error);
+    return section;
   }
 
   function totpCard(mfa) {

@@ -105,6 +105,17 @@ class MfaDisableRequest(BaseModel):
     code: str = Field(min_length=1, max_length=64)
 
 
+class PasskeyRegisterRequest(BaseModel):
+    challenge_id: str = Field(min_length=1, max_length=64)
+    credential: dict[str, Any]
+    name: str = Field(default="Passkey", max_length=80)
+
+
+class PasskeyAuthenticateRequest(BaseModel):
+    challenge_id: str = Field(min_length=1, max_length=64)
+    credential: dict[str, Any]
+
+
 class AdminCreateUserRequest(RegisterRequest):
     pass
 
