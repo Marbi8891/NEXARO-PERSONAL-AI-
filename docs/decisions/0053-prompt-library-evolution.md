@@ -22,7 +22,7 @@ La siguiente fase debe recuperar esas capacidades sin reintroducir la aplicació
 
 - **A. Recuperar la aplicación autónoma de la antigua PR #2.** Descartada: duplicaría API, autenticación, persistencia y despliegue, y separaría la ejecución de las políticas de la plataforma.
 - **B. Añadir un motor de workflows independiente dentro de Prompt Library.** Descartada: duplicaría la orquestación de agentes y crearía otro sistema de ejecución que habría que proteger y mantener.
-- **C. Evolucionar el módulo actual y reutilizar los servicios existentes.** Elegida: mantiene la biblioteca como módulo de la plataforma y delega la ejecución secuencial en la orquestación de agentes y el pipeline normal de IA.
+- **C. Evolucionar el módulo actual y construir un coordinador secuencial acotado.** Elegida: mantiene la biblioteca como módulo de la plataforma, reutiliza los perfiles, permisos, AI Gateway, controles de contenido y auditoría existentes, y añade únicamente la coordinación de etapas que hoy no existe.
 
 ## Decisión propuesta
 
@@ -48,7 +48,7 @@ Un pack agrupa referencias a prompts y metadatos de distribución:
 
 ### 3. Workflow Builder
 
-Un workflow es una definición versionada de pasos ordenados que reutiliza la orquestación de agentes existente:
+Un workflow es una definición versionada de pasos ordenados. La auditoría M0 confirma que hoy no existe un motor de orquestación LLM: los agentes son perfiles aplicados a una petición de chat. Por ello, M3 deberá implementar un coordinador secuencial propio dentro del módulo de producto, sin crear otro gateway ni otro ejecutor:
 
 - Primera versión estrictamente secuencial. No incluye paralelismo, bucles, ejecución autónoma indefinida ni disparadores externos.
 - Cada paso declara su prompt o perfil de agente, entradas permitidas y salidas que puede exponer al siguiente paso.
