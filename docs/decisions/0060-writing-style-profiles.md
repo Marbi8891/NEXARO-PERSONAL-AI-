@@ -1,4 +1,4 @@
-# ADR-0057: Perfiles de estilo persistentes para Writing
+# ADR-0060: Perfiles de estilo persistentes para Writing
 
 - **Estado:** Aceptada para la implementación de Writer
 - **Fecha:** 2026-12-13
