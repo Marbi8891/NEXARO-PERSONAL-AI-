@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from ai_gateway.providers.base import ChatProvider
 from nexaro_core.config import Settings
@@ -23,3 +23,6 @@ class AppContext:
     provider: ChatProvider
     personal_ai: PersonalAIService
     metrics: RequestMetrics  # peticiones, latencia y errores recientes (panel de operaciones)
+    # Control Center: peticiones por administrador y minuto (las de solo lectura también, para que
+    # una pestaña con refresco automático mal configurado no sature el backend).
+    control_limiter: RateLimiter = field(default_factory=lambda: RateLimiter(120, 60, 1000))
