@@ -1,11 +1,11 @@
 """Importación ZIP al almacenamiento común: límites, jerarquía, anidación y permisos."""
 from __future__ import annotations
 
+from collections.abc import Callable
 import io
 import zipfile
 
 import pytest
-from collections.abc import Callable
 
 from fastapi.testclient import TestClient
 
@@ -93,10 +93,19 @@ def test_zip_import_does_not_raise_global_body_limit_for_other_routes(
     assert response.status_code == 413
 
 
-def test_zip_import_requires_session_and_same_origin(client: TestClient) -> None:
+def test_zip_import_requires_session_and_same_origin(
+    client: TestClient, logged_in: Factory
+) -> None:
     archive = make_zip({"nota.md": b"# Nota"})
     assert client.post(
         "/api/files/import-zip",
         content=archive,
         headers={"Content-Type": "application/zip"},
     ).status_code == 401
+    user = logged_in("origin-zip@example.com")
+    denied = user.post(
+        "/api/files/import-zip",
+        content=archive,
+        headers={"Origin": "https://evil.example", "Content-Type": "application/zip"},
+    )
+    assert denied.status_code == 403
