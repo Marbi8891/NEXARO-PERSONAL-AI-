@@ -49,3 +49,5 @@ Una decisión aceptada no se cambia en silencio: se propone un *DECISION REVIEW*
 | [0049](0049-router-topic-per-turn-with-switch-cost.md) | Router por temática en cada turno, con coste de cambio, inventario declarado/medido y respaldo por modelo | Propuesta |
 | [0050](0050-agent-approvals-server-side.md) | Aprobaciones de operaciones de agentes en el servidor, de un solo uso y ligadas a la operación exacta | Propuesta |
 | [0051](0051-agent-executor-service.md) | Ejecución de agentes en un servicio aislado: sin red, uid propio, Landlock por ejecución y aprobación por operación | Aceptada |
+| [0052](0052-control-center.md) | NEXARO Control Center y servicio `controller` | Aceptada e implementada en rama pendiente de revisión |
+| [0053](0053-prompt-library-evolution.md) | Evolución de Prompt Library: packs, workflows y evaluación | Propuesta |
