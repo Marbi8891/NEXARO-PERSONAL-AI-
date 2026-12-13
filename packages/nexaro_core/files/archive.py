@@ -50,6 +50,18 @@ def _display_name(parts: tuple[str, ...]) -> str:
     return value[-MAX_NAME:]
 
 
+def _read_bounded(archive: zipfile.ZipFile, info: zipfile.ZipInfo, limit: int) -> bytes:
+    output = io.BytesIO()
+    total = 0
+    with archive.open(info) as source:
+        while chunk := source.read(min(64 * 1024, limit + 1 - total)):
+            total += len(chunk)
+            if total > limit:
+                raise InvalidArchiveError("Una entrada ZIP supera el límite permitido")
+            output.write(chunk)
+    return output.getvalue()
+
+
 def inspect_archive(data: bytes, *, max_file_bytes: int) -> ArchiveResult:
     if not data or len(data) > MAX_ARCHIVE_BYTES:
         raise InvalidArchiveError("El ZIP está vacío o supera el límite de 100 MB")
@@ -97,7 +109,7 @@ def inspect_archive(data: bytes, *, max_file_bytes: int) -> ArchiveResult:
                         skipped += 1
                         continue
                     try:
-                        nested = archive.read(info)
+                        nested = _read_bounded(archive, info, MAX_EXPANDED_BYTES - expanded + info.file_size)
                     except (RuntimeError, zipfile.BadZipFile, OSError):
                         raise InvalidArchiveError("No se ha podido leer un ZIP interno") from None
                     visit(nested, full_parts[:-1], depth + 1)
@@ -111,7 +123,7 @@ def inspect_archive(data: bytes, *, max_file_bytes: int) -> ArchiveResult:
                     skipped += 1
                     continue
                 try:
-                    content = archive.read(info)
+                    content = _read_bounded(archive, info, max_file_bytes)
                 except (RuntimeError, zipfile.BadZipFile, OSError):
                     raise InvalidArchiveError("Uno de los archivos del ZIP está dañado") from None
                 if len(content) != info.file_size:
