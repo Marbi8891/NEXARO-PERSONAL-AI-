@@ -406,7 +406,8 @@ class Gateway:
                         break  # router: se prueba el siguiente modelo de la cadena
                     raise
                 except (asyncio.CancelledError, GeneratorExit):
-                    # La reserva se consume conservadoramente: el proveedor pudo procesar la petición.
+                    # La reserva se consume conservadoramente: el proveedor pudo procesar
+                    # la petición.
                     breaker.abandon_probe()
                     if model_breaker is not None:
                         model_breaker.abandon_probe()
@@ -575,7 +576,9 @@ class Gateway:
         input_upper_bound = self._policy.max_input_chars * 4 + len(routed.messages) * 32
         output_upper_bound = routed.max_output_tokens or self._policy.max_output_tokens
         estimate = estimate_cost(price, input_upper_bound, output_upper_bound)
-        return estimate if estimate is not None and math.isfinite(estimate) and estimate > 0 else None
+        if estimate is None or not math.isfinite(estimate) or estimate <= 0:
+            return None
+        return estimate
 
     async def _reserve_budget(
         self, route: Route, request: CompletionRequest, routed: CompletionRequest
