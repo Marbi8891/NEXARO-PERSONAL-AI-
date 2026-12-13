@@ -1,6 +1,6 @@
 # ADR-EAP-001: Persistencia de la plataforma de agentes
 
-- **Estado:** Aceptada por el propietario el 2026-12-13: opción A
+- **Estado:** Aceptada (opción A, decisión del propietario, 2026-12-13)
 - **Fecha:** 2026-12-13
 - **Relacionado:** ADR-0005 (migraciones, multitenencia y PostgreSQL), ADR-0015 (SQLite WAL), `docs/enterprise/TECHNICAL_AUDIT.md` R-1
 
@@ -28,7 +28,7 @@ encima de lo que generará un modelo local en CPU.
 | B | PostgreSQL como motor ya en M2 | Desbloquea multiinstancia y RLS en ejecución | Hay que reescribir el acceso a datos de todos los módulos (marcadores, filas, transacciones) y migrar datos reales; ningún cliente lo exige hoy | Alto |
 | C | Híbrido: solo las tablas nuevas de agentes en PostgreSQL | Aprende PostgreSQL en un módulo acotado | Dos motores en ejecución, transacciones que no pueden cruzarlos (una aprobación y su ejecución deben ir en la misma), dos copias de seguridad | Medio, y complejidad permanente |
 
-## Decisión propuesta
+## Decisión
 
 **A**, con estas reglas para que el paso a PostgreSQL sea mecánico cuando llegue:
 

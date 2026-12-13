@@ -614,7 +614,7 @@ await scenario("writing: documento con propuesta del asistente, versiones y expo
   await page.waitForSelector(".writing-status:text-is('Guardado')");
   await page.locator(".writing-link", { hasText: "Propuesta para Talleres Ruiz" }).waitFor();
   await page.getByRole("button", { name: "Resumir" }).click();
-  await page.waitForSelector(".proposal-actions");
+  await page.locator(".proposal-actions:visible").first().waitFor();
   assert.equal(await page.locator(".proposal b").count(), 0, "la propuesta es texto");
   await page.getByRole("button", { name: "Comparar" }).click();
   await page.screenshot({ path: `${OUT}d-light-writing.png` });
@@ -687,7 +687,7 @@ await scenario("ecosistema: el proyecto reúne Writing y lo guardado pasa a Cono
   let assist = null;
   page.on("request", (request) => { if (request.url().endsWith("/assist")) assist = request.url(); });
   await page.getByRole("button", { name: "Mejorar redacción" }).click();
-  await page.waitForSelector(".proposal-actions");
+  await page.locator(".proposal-actions:visible").first().waitFor();
   assert.ok(assist, "la asistencia sale desde el documento del proyecto");
 
   await page.getByRole("button", { name: "Guardar en Conocimiento" }).click();

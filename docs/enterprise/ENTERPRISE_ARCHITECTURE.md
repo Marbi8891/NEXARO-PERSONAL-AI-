@@ -3,7 +3,7 @@
 - **Estado:** M1, propuesta. Nada de este documento está implementado salvo lo marcado como «existe».
 - **Fecha:** 2026-12-13
 - **Base:** `main` en `3408380` (auditoría: [TECHNICAL_AUDIT.md](TECHNICAL_AUDIT.md))
-- **Decisiones:** [ADR-EAP-001](../decisions/ADR-EAP-001-persistence.md) (persistencia),
+- **Decisiones:** [ADR-EAP-001](../decisions/ADR-EAP-001-persistence.md) (persistencia, aceptada),
   [ADR-EAP-002](../decisions/ADR-EAP-002-agent-execution-model.md) (modelo de ejecución),
   [ADR-EAP-003](../decisions/ADR-EAP-003-migration-and-adr-numbering.md) (numeración)
 
@@ -144,3 +144,4 @@ pool acotado; no antes.
 | [AUTONOMY_MODEL.md](AUTONOMY_MODEL.md) | Niveles L1–L4, políticas, presupuestos, parada de emergencia |
 | [SECURITY_MODEL.md](SECURITY_MODEL.md) | Amenazas, fronteras de confianza, controles |
 | [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) | M1–M11 con criterios de aceptación |
+| [PR_TRIAGE.md](PR_TRIAGE.md) | 81 PR abiertas a 2026-12-13, orden de integración y numeración |

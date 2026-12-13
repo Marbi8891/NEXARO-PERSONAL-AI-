@@ -167,3 +167,25 @@ def test_agent_workspace_root_defaults_next_to_the_database(
     assert Settings().workspace_root == tmp_path / "agent-workspaces"
     monkeypatch.setenv("AGENT_WORKSPACE_ROOT", str(tmp_path / "ws"))
     assert Settings().workspace_root == tmp_path / "ws"
+
+
+def test_sagemaker_requires_a_conservative_maximum_cost_per_request() -> None:
+    config = {
+        "ai_provider_order": ("sagemaker",),
+        "ai_allow_cloud": True,
+        "ai_cloud_monthly_budget_usd": 20.0,
+        "aws_region": "eu-west-1",
+        "sagemaker_endpoint": "endpoint-a",
+    }
+    with pytest.raises(ValidationError, match="SAGEMAKER_MAX_REQUEST_COST_USD"):
+        Settings(**config)
+
+    configured = Settings(**{**config, "sagemaker_max_request_cost_usd": 0.25})
+    assert configured.sagemaker_max_request_cost_usd == pytest.approx(0.25)
+
+
+def test_zero_bedrock_token_prices_are_rejected() -> None:
+    with pytest.raises(ValidationError):
+        Settings(**{**CLOUD, "bedrock_price_input_per_1k": 0.0})
+    with pytest.raises(ValidationError):
+        Settings(**{**CLOUD, "bedrock_price_output_per_1k": 0.0})

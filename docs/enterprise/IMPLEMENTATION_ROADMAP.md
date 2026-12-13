@@ -13,7 +13,7 @@ que reescribir.
 ```mermaid
 flowchart LR
     M0[M0 Auditoría ✔] --> M1[M1 Contratos ✔]
-    M1 --> P0{{"Triage PR ✔<br/>orden de fusión aprobado"}}
+    M1 --> P0{{"Grupo A del triaje ✔<br/>(#177, 0026-0030)"}}
     P0 --> M2[M2 Registry]
     M2 --> M4[M4 Task Engine]
     M4 --> M6[M6 Tools + MCP]
@@ -29,11 +29,14 @@ flowchart LR
     M10 --> M11[M11 RC]
 ```
 
-**Bloqueantes previos a M2:** resueltos el 2026-12-13.
+**Previo a M2:** hecho.
 
-- ADR-EAP-001 aceptada: opción A.
-- ADR-EAP-003 aceptada, con el orden de fusión de
-  [MIGRATION_TRIAGE.md](MIGRATION_TRIAGE.md).
+- ADR-EAP-001 aceptada (SQLite preparado para PostgreSQL).
+- Grupo A de [PR_TRIAGE.md](PR_TRIAGE.md) integrado en `main` con la PR #177.
+- La cadena PLD (#143 → #144) llegó después con la **0031**.
+
+Por eso M2 toma la **0032** y M4 la **0033**, salvo que se fusione antes otra PR con migración
+(ADR-EAP-003).
 
 **Fábrica (F1–F5):** las fases de producto de
 [SOFTWARE_FACTORY.md](SOFTWARE_FACTORY.md) (ADR-EAP-004) se intercalan en la ruta crítica. Cada una
@@ -171,6 +174,8 @@ ejecuciones bloqueadas, restauración incluyendo workspaces).
 
 | Recurso | Reservado para | Notas |
 |---|---|---|
-| Migraciones 0026–0031 | #175, #170, #176, #163 (dos) y #144, en ese orden | Aprobado; ver [MIGRATION_TRIAGE.md](MIGRATION_TRIAGE.md) §C |
-| Siguientes migraciones | M2, M4, M6, F1, M5 en ese orden | Número definitivo al fusionar |
+| Migraciones 0026–0030 | Ocupadas en `main` (#175, #170, #163 ×2, #176) | PR_TRIAGE.md §5 |
+| Migración 0031 | `api_key_integration` (PLD, #144) | Fusionada el 2026-12-13 |
+| Migraciones 0032 y 0033 | Enterprise M2 y M4 | Si no se fusiona antes otra con migración |
+| Siguientes migraciones | M6, F1, M5 en ese orden | Número definitivo al fusionar |
 | ADR | Serie `ADR-EAP-NNN` | No consume la serie numérica general |

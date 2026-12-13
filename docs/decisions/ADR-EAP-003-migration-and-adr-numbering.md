@@ -1,15 +1,16 @@
 # ADR-EAP-003: Numeración de migraciones y ADR entre ramas
 
-- **Estado:** Aceptada el 2026-12-13. Triage y orden de fusión aprobados: [MIGRATION_TRIAGE.md](../enterprise/MIGRATION_TRIAGE.md)
+- **Estado:** Aceptada el 2026-12-13. Triaje y orden de fusión: [PR_TRIAGE.md](../enterprise/PR_TRIAGE.md)
 - **Fecha:** 2026-12-13
 - **Relacionado:** ADR-0005, `docs/enterprise/TECHNICAL_AUDIT.md` §5.1–5.2
 
 ## Contexto
 
-`run_migrations` exige versiones `1..N` sin huecos y verifica el checksum de las aplicadas. En
-diciembre de 2026 cuatro ramas reclaman la migración `0026` (#144/#145/#146, #163, #167, #175), #160
-reclama `0024` y #166 `0025` (ambas ocupadas en `main`). Los ADR sufren lo mismo (0054, 0055, 0057,
-0058 reclamados por varias ramas).
+`run_migrations` exige versiones `1..N` sin huecos y verifica el checksum de las aplicadas. El
+2026-12-13, con `main` en la 0025, **14 PR abiertas** reclaman la `0026` (entre ellas #176, #175, #170,
+#163, la cadena PLD #144–#146 y las del Patch Engine) y **23** reclaman números ya ocupados en `main`
+(0023–0025). Los ADR sufren lo mismo: cinco PR reclaman la 0057, dos la 0052 y una la 0053, y estas dos
+últimas ya existen en `main`.
 
 Riesgo concreto: probar una rama contra la base real deja aplicada su `0026`. Si después se fusiona
 otra `0026`, el backend se niega a arrancar («La migración 26 aplicada fue modificada»).
@@ -30,16 +31,11 @@ otra `0026`, el backend se niega a arrancar («La migración 26 aplicada fue mod
    Usar una copia (`DATABASE_PATH=./data/test-copy.db`).
 2. Los ADR de líneas de trabajo largas usan un prefijo propio (`ADR-EAP-NNN`, como ya hacen
    `ADR-RUST-PYTHON-001` y `ADR-APEX-OS-001`) y no consumen la serie numérica general.
-3. Orden propuesto para las ramas pendientes (**NEEDS_HUMAN**: depende de qué PR siguen abiertas):
-
-| Migración | Rama | Motivo del orden |
-|---|---|---|
-| 0026 | #175 `fix/cloud-budget-atomic-reservations` | Sin conflicto, pequeña, base de los presupuestos de ejecución |
-| 0027 | #167 `feature/prompt-packs-m1-rebased` | Sin conflicto |
-| 0028 | #163 `feature/nexaro-capabilities-3.0` | Con conflicto, más grande |
-| 0029 | cadena PLD #144 → #145 → #146 | Cadena de tres PR con conflicto |
-| — | #160, #166 | Renumerar al rebasar; #166 parece sustituida por #167 (VERIFY) |
-| siguientes | Enterprise M2/M4 | Después de las anteriores |
+3. Orden de integración de las PR abiertas a 2026-12-13: ver
+   [`docs/enterprise/PR_TRIAGE.md`](../enterprise/PR_TRIAGE.md) §5. Lo valida un ensayo local con
+   las siete PR fusionadas y renumeradas (las migraciones de `main` + 0026–0030). El triaje sustituye
+   la tabla provisional de la primera versión de esta ADR, hecha sin conocer qué PR seguían abiertas.
+   Aplicado el 2026-12-13 en la PR #177: `main` queda en la migración 0030.
 
 ## Consecuencias
 

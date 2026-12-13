@@ -23,6 +23,7 @@ from nexaro_api.schemas import (
     MODEL_NAME,
     AdminCreateUserRequest,
     AdminSessionsRevokeRequest,
+    IntegrationSettingRequest,
     MfaPolicyRequest,
     MfaResetRequest,
     ModelPullRequest,
@@ -50,6 +51,7 @@ from nexaro_core.identity.admin_iam import (
     list_sessions_of,
     list_users_security,
 )
+from nexaro_core.integrations import pld_overview, set_pld_enabled
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -206,6 +208,36 @@ def admin_set_registration(
         )
 
     return {"updated": True, "public_registration_enabled": payload.enabled}
+
+
+@router.get("/integrations/pld")
+def admin_pld_integration(
+    admin: AdminUser, ctx: Ctx, days: Annotated[int, Query(ge=1, le=90)] = 7
+) -> dict[str, Any]:
+    """Integración con Python Learning Dashboard (ADR-0055): interruptor, claves, estado de la
+    conexión y métricas agregadas (peticiones, modelos, latencia, tokens, fallos, bloqueos de
+    SENTINEL). Sin texto de conversaciones: no se guarda."""
+    with ctx.database.connect() as db:
+        return pld_overview(db, days)
+
+
+@router.patch("/integrations/pld")
+def admin_set_pld_integration(
+    request: Request, payload: IntegrationSettingRequest, admin: AdminUser, ctx: Ctx
+) -> dict[str, Any]:
+    validate_origin(request, ctx)
+    with ctx.database.connect() as db:
+        begin_write(db)
+        set_pld_enabled(db, payload.enabled)
+        record_event(
+            db,
+            "admin.integration_toggle",
+            "success",
+            actor_user_id=admin["id"],
+            ip=client_ip(request),
+            details={"integration": "pld", "enabled": payload.enabled},
+        )
+    return {"updated": True, "enabled": payload.enabled}
 
 
 # --- IAM (ADR-0056) ----------------------------------------------------------------------------
