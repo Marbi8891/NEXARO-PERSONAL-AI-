@@ -319,7 +319,19 @@ await scenario("barra lateral contraída: solo iconos, se recuerda y se puede ex
 });
 
 await scenario("chat: copiar mensaje al portapapeles y Ajustes desde el menú", { scheme: "light", viewport: { width: 1280, height: 800 } }, async (page) => {
-  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: BASE });
+  // Portapapeles determinista: Chromium CI puede denegar permisos aunque el origen sea localhost.
+  // Se simula la API del navegador, manteniendo el clic y la actualización visual reales.
+  let clipboardText = "";
+  await page.context().addInitScript(() => {
+    let copied = "";
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (value) => { copied = String(value); },
+        readText: async () => copied,
+      },
+    });
+  });
   // admin: user@x.io debe llegar sin conversaciones al E2E de jsdom, que comparte la base de datos.
   await login(page, "admin@x.io");
   await page.goto("/#/chat");
