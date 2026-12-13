@@ -170,6 +170,9 @@ def main() -> None:
         ("admin@x.io", "admin", True),
         ("user@x.io", "user", True),
         ("pend@x.io", "user", False),
+        # Solo para tests/frontend/browser.mjs (escenarios de Studio 2.0): no comparte el
+        # historial ni el límite de mensajes por minuto con las cuentas del E2E.
+        ("studio@x.io", "user", True),
     ]
     with database.connect() as db:
         for email, role, approved in accounts:

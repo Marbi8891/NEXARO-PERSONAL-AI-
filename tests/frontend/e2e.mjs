@@ -518,6 +518,43 @@ await check("chat en streaming: Markdown y bloques de código como nodos seguros
   assert.ok(text().includes("<b>x</b>"));
   assert.equal($(".send-button").textContent, "Enviar");
 });
+await check("respuesta: pie con copiar y datos reales de la ejecución (modelo y tokens del evento done)", async () => {
+  const last = [...document.querySelectorAll(".message.assistant")].pop();
+  const footer = last.querySelector(".message-footer");
+  assert.ok(footer?.querySelector(".message-copy"), "copiar dentro del pie");
+  const meta = footer.querySelector(".message-meta");
+  assert.ok(meta, "datos de la ejecución");
+  assert.ok(meta.textContent.includes("qwen2.5:3b"), `modelo que respondió: ${meta.textContent}`);
+  assert.match(meta.textContent, /\d+ tokens/);
+});
+await check("paleta de comandos: Ctrl+K, busca por nombre, Intro abre el módulo y Escape cierra", async () => {
+  const key = (k, extra = {}) => document.dispatchEvent(new window.KeyboardEvent("keydown", { key: k, bubbles: true, ...extra }));
+  key("k", { ctrlKey: true });
+  const input = await until(() => $(".palette-input"), "paleta abierta");
+  assert.ok($(".palette").open || $(".palette").hasAttribute("open"));
+  input.value = "admin";
+  input.dispatchEvent(new window.Event("input", { bubbles: true }));
+  const first = $(".palette-option[aria-selected='true'] .palette-name").textContent;
+  assert.equal(first, "Administración", "el nombre manda sobre la descripción");
+  assert.equal(input.getAttribute("aria-activedescendant"), $(".palette-option[aria-selected='true']").id);
+  input.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  await until(() => location.hash === "#/admin", "ir a Administración");
+  assert.ok(!($(".palette").open || $(".palette").hasAttribute("open")), "se cierra al elegir");
+  key("k", { metaKey: true });
+  await until(() => $(".palette").open || $(".palette").hasAttribute("open"), "reabrir");
+  const names = [...document.querySelectorAll(".palette-option .palette-name")].map((n) => n.textContent);
+  assert.ok(names.includes("Nueva conversación"), "acciones");
+  assert.ok(names.some((n) => n.includes("dame codigo")), "conversaciones del historial");
+  key("k", { ctrlKey: true }); // el mismo atajo la cierra
+  await until(() => !($(".palette").open || $(".palette").hasAttribute("open")), "cerrada");
+});
+await check("agentes: «Usar en el chat» abre el chat con ese agente elegido", async () => {
+  location.hash = "#/agents";
+  const use = await until(() => [...document.querySelectorAll(".agent-use")].find((b) => b.getAttribute("aria-label") === "Usar Analista de datos en el chat"), "catálogo");
+  use.click();
+  await until(() => location.hash === "#/chat" && radios("chat-agent").length > 1 && picked("chat-agent") === "data", "chat con el agente de datos");
+  pick("chat-agent", "general");
+});
 await check("chat con documentos: opt-in, envía la organización y muestra las fuentes", async () => {
   const { api } = await import(pathToFileURL(`${REPO}/frontend/js/api.js`).href);
   const { organizations } = await api.organizations();

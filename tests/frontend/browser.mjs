@@ -712,6 +712,56 @@ await scenario("data lab: CSV en el navegador, gráfico y pregunta con el resume
   assert.deepEqual(body.summary, shown);
 });
 
+// NEXARO Studio 2.0: búsqueda global, catálogo de agentes y metadatos de ejecución en claro/oscuro.
+await scenario("paleta de comandos: Ctrl+K, teclado y navegación real", { scheme: "light", viewport: { width: 1440, height: 900 } }, async (page) => {
+  await login(page, "admin@x.io");
+  await page.keyboard.press("Control+k");
+  await page.waitForSelector(".palette[open]");
+  assert.equal(await page.evaluate(() => document.activeElement?.classList.contains("palette-input")), true, "el foco va al buscador");
+  await page.keyboard.type("seg");
+  assert.equal(await page.locator(".palette-option[aria-selected='true'] .palette-name").textContent(), "Seguridad");
+  await page.screenshot({ path: `${OUT}d-light-palette.png` });
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#page-title:has-text('Seguridad')");
+  assert.equal(await page.locator(".palette[open]").count(), 0, "se cierra al elegir");
+  await page.getByRole("button", { name: "Buscar módulos, conversaciones y acciones" }).first().click();
+  await page.waitForSelector(".palette[open]");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector(".palette[open]", { state: "detached", timeout: 2000 }).catch(() => {});
+  assert.equal(await page.locator(".palette[open]").count(), 0, "Escape cierra");
+});
+
+// Con studio@x.io: el límite de mensajes al modelo es por usuario y por minuto
+// (CHAT_REQUESTS_PER_MINUTE) y el E2E espera historiales vacíos en sus propias cuentas.
+await scenario("agentes: catálogo con iconos, permisos y uso directo en el chat", { scheme: "light", viewport: { width: 1440, height: 900 } }, async (page) => {
+  await login(page, "studio@x.io");
+  await page.goto("/#/agents");
+  await page.waitForSelector(".agent-card .agent-use");
+  await page.screenshot({ path: `${OUT}d-light-agents.png` });
+  await page.getByRole("button", { name: "Usar Desarrollador de software en el chat" }).click();
+  await page.waitForSelector(".chat-main.is-empty");
+  await page.waitForSelector(".agent-trigger .chip-label:has-text('Desarrollador de software')", { timeout: 3000 });
+  await page.fill("#message", "dame codigo");
+  await page.press("#message", "Enter");
+  await page.waitForSelector(".message.assistant .message-meta");
+  assert.equal(await page.locator(".message.assistant .message-agent").textContent(), "Desarrollador de software");
+  assert.match(await page.locator(".message.assistant .message-meta").textContent(), /qwen2\.5:3b/);
+});
+
+for (const [tag, scheme, viewport] of [["d-dark", "dark", { width: 1440, height: 900 }], ["m-dark", "dark", { width: 390, height: 844 }]]) {
+  await scenario(`conversación con código y metadatos (${tag})`, { scheme, viewport }, async (page) => {
+    await login(page, "studio@x.io");
+    await page.goto("/#/chat");
+    await page.getByRole("button", { name: "Escribir código" }).click();
+    await page.fill("#message", "dame codigo");
+    await page.press("#message", "Enter");
+    await page.waitForSelector(".message.assistant .message-footer");
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.ok(overflow <= 0, `${tag}: desbordamiento horizontal de ${overflow}px`);
+    await page.screenshot({ path: `${OUT}${tag}-chat-code.png` });
+  });
+}
+
 // Matriz de resoluciones del encargo: sin desbordamiento horizontal y con navegación accesible.
 const VIEWPORTS = [[1920, 1080], [1440, 900], [1366, 768], [768, 1024], [390, 844], [360, 800]];
 await scenario("resoluciones: panel, chat, modelos y administración sin desbordamiento", { scheme: "dark", viewport: { width: 1920, height: 1080 } }, async (page) => {

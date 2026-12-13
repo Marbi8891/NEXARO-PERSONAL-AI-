@@ -7,6 +7,7 @@ import { icon } from "../components/icons.js";
 import { popover } from "../components/popover.js";
 import { toast } from "../components/toast.js";
 import { clear, h } from "../dom.js";
+import { agentIcon, toolLabel } from "../agent-meta.js";
 import { renderMarkdown } from "../markdown.js";
 import { navigate } from "../router.js";
 import { rememberAgent, rememberConversation, rememberModel, rememberRouterPrefs, rememberTemperature, rememberedAgent, rememberedConversation, rememberedModel, rememberedRouterPrefs, rememberedTemperature, setCareerPrefillUrl, takeChatDraft, takeChatProject } from "../state.js";
@@ -15,8 +16,6 @@ import { ACCEPT as ATTACH_ACCEPT, formatBytes as fileSize } from "./files.js";
 
 const PLACEHOLDERS = { tutor: "Cuéntame tu ejercicio o pega tu código..." };
 const DEFAULT_PLACEHOLDER = "Escribe un mensaje";
-const AGENT_ICONS = { general: "chat", developer: "developer", security: "security", research: "search", productivity: "dashboard", data: "finance", tutor: "library" };
-const TOOL_LABELS = { documents: "Consulta documentos" };
 // Temáticas de NEXARO Router (ADR-0049). El servidor manda sus nombres en /api/models; estos
 // solo se usan si aún no han llegado.
 let TASK_NAMES = { cybersecurity: "ciberseguridad", coding: "programación", data: "datos", science: "ciencias", research: "investigación", writing: "redacción", reasoning: "razonamiento", general: "general" };
@@ -76,11 +75,11 @@ export async function chatView({ container, params, shell }) {
       const tools = agent.tools ?? [];
       return h("label", { class: "picker-option" },
         h("input", { type: "radio", name: "chat-agent", value: agent.id, checked: agent.id === agentId, onchange: () => { agentId = agent.id; applyAgent(); agentPicker.close(); } }),
-        h("span", { class: "picker-icon", "aria-hidden": "true" }, icon(agent.custom ? "agents" : AGENT_ICONS[agent.id] ?? "agents", { size: 16 })),
+        h("span", { class: "picker-icon", "aria-hidden": "true" }, icon(agentIcon(agent), { size: 16 })),
         h("span", { class: "picker-text" },
           h("span", { class: "picker-name" }, agent.name, agent.scope === "organization" ? h("span", { class: "picker-meta" }, ` (${agent.organization_name})`) : null),
           agent.description ? h("span", { class: "picker-desc" }, agent.description) : null,
-          tools.length ? h("span", { class: "picker-tags" }, tools.map((tool) => h("span", { class: "tag" }, TOOL_LABELS[tool] ?? tool))) : null,
+          tools.length ? h("span", { class: "picker-tags" }, tools.map((tool) => h("span", { class: "tag" }, toolLabel(tool)))) : null,
         ),
       );
     }));
@@ -486,9 +485,14 @@ export async function chatView({ container, params, shell }) {
     navigate("/chat");
   }
 
+  // Saludo sobrio según la hora local (sin eslóganes) y qué ocurre con lo que se escribe.
+  const greeting = () => {
+    const hour = new Date().getHours();
+    return hour >= 6 && hour < 13 ? "Buenos días" : hour >= 13 && hour < 21 ? "Buenas tardes" : "Buenas noches";
+  };
   const welcome = () => h("div", { class: "welcome" },
-    h("h2", {}, "¿En qué puedo ayudarte hoy?"),
-    h("p", {}, "Tus conversaciones se guardan en tu cuenta y solo tú puedes verlas."),
+    h("h2", {}, greeting()),
+    h("p", {}, "Escribe, adjunta un archivo o elige un agente. Tus conversaciones se guardan en tu cuenta y solo tú puedes verlas."),
   );
   // Sugerencias bajo el composer, solo sin conversación. Usan agentes y herramientas reales.
   const suggestions = h("ul", { class: "suggestions", "aria-label": "Sugerencias" }, [
@@ -503,18 +507,52 @@ export async function chatView({ container, params, shell }) {
     setTitle("Nueva conversación");
   }
 
-  function addMessage(role, text, { copy = false, files = [] } = {}) {
+  function addMessage(role, text, { copy = false, files = [], agent = null } = {}) {
     messages.querySelector(".welcome")?.remove();
     chatMain.classList.remove("is-empty");
     const markdown = role === "assistant";
     const node = h("div", { class: `message ${role}${markdown ? " md" : ""}` });
     if (markdown) node.append(...renderMarkdown(text));
     else node.textContent = text;
+    if (markdown) labelAgent(node, agent);
     if (files.length) node.append(messageFiles(files));
-    if (copy && text) addCopy(node, () => text);
+    if (copy && text) (markdown ? addFooter(node, () => text) : addCopy(node, () => text));
     messages.append(node);
     messages.scrollTop = messages.scrollHeight;
     return node;
+  }
+
+  // Qué agente respondió, encima de la respuesta, solo si no es el general: es contexto, no adorno.
+  function labelAgent(node, id) {
+    if (!id || id === "general") return;
+    const agent = agents.find((a) => a.id === id);
+    const tag = h("div", { class: "message-agent" }, icon(agentIcon(agent ?? { id }), { size: 14 }), agent?.name ?? id);
+    node.dataset.agent = id;
+    node.prepend(tag);
+  }
+
+  // Pie de una respuesta: copiar y, si el servidor los midió, modelo, tokens y tiempos reales
+  // (evento `done` → metrics). Lo que el proveedor no informa no se muestra.
+  function addFooter(node, getText, metrics = null) {
+    const footer = h("div", { class: "message-footer" });
+    node.append(footer);
+    addCopy(footer, getText);
+    const meta = executionMeta(metrics);
+    if (meta.length) footer.append(h("ul", { class: "message-meta", "aria-label": "Datos de la ejecución" }, meta));
+  }
+
+  function executionMeta(metrics) {
+    if (!metrics) return [];
+    const items = [];
+    const number = new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 });
+    if (metrics.model) items.push(h("li", { title: "Modelo que respondió" }, h("span", { class: "mono" }, metrics.model)));
+    if (metrics.fallbacks_used) items.push(h("li", {}, `tras ${metrics.fallbacks_used} respaldo${metrics.fallbacks_used === 1 ? "" : "s"}`));
+    if (metrics.tokens) items.push(h("li", { title: "Tokens generados" }, `${number.format(metrics.tokens)} tokens`));
+    const duration = (ms) => (ms < 1000 ? `${Math.round(ms)} ms` : `${number.format(ms / 1000)} s`);
+    if (metrics.total_ms) items.push(h("li", { title: "Tiempo total en el proveedor" }, duration(metrics.total_ms)));
+    if (metrics.tokens && metrics.generation_ms) items.push(h("li", { title: "Velocidad de generación" }, `${number.format(metrics.tokens / (metrics.generation_ms / 1000))} tokens/s`));
+    if (metrics.ttft_ms) items.push(h("li", { title: "Hasta el primer fragmento de la respuesta" }, `primera respuesta en ${duration(metrics.ttft_ms)}`));
+    return items;
   }
 
   // Copia el texto original del mensaje (no el HTML pintado). Solo con la API del portapapeles:
@@ -653,7 +691,7 @@ export async function chatView({ container, params, shell }) {
       setTitle(data.conversation.title || titleFrom(data.messages.find((m) => m.role === "user")?.content));
       project = data.conversation.project ?? null;
       renderContextLabel();
-      for (const message of data.messages) addMessage(message.role === "user" ? "user" : "assistant", message.content, { copy: true, files: message.attachments ?? [] });
+      for (const message of data.messages) addMessage(message.role === "user" ? "user" : "assistant", message.content, { copy: true, files: message.attachments ?? [], agent: message.agent ?? null });
       // Al reabrir una conversación se continúa con su modelo y con el agente de la última respuesta.
       await modelsReady;
       renderModels(data.conversation.model || "auto");
@@ -688,6 +726,7 @@ export async function chatView({ container, params, shell }) {
     autosize();
     const userNode = addMessage("user", text, { copy: true, files: sentFiles });
     const pending = addMessage("assistant", "Pensando...");
+    const sentAgent = agentId;
     pending.classList.add("generating");
     pending.setAttribute("aria-busy", "true");
     const live = liveRenderer(pending);
@@ -763,7 +802,8 @@ export async function chatView({ container, params, shell }) {
     } else if (truncated) addNote(pending, "Respuesta cortada por el límite de longitud. Pídeme que continúe.");
     if (sources && !failure) addSources(pending, sources);
     if (routing && started) addRouting(pending, routing, served);
-    if (live.text) addCopy(pending, () => live.text);
+    if (started) labelAgent(pending, sentAgent);
+    if (live.text) addFooter(pending, () => live.text, aborted ? null : served);
     const link = firstUrl(text);
     if (link && !aborted) addLinkNotice(pending, link);
     setSending(false);
