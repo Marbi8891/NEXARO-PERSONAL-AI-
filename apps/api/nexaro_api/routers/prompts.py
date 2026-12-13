@@ -146,9 +146,7 @@ def install(
 
 
 @router.get("/packs")
-def list_organization_packs(
-    organization_id: str, access: CanRead, ctx: Ctx
-) -> dict[str, Any]:
+def list_organization_packs(organization_id: str, access: CanRead, ctx: Ctx) -> dict[str, Any]:
     with ctx.database.connect() as db:
         return {"items": pack_svc.list_packs(db, organization_id)}
 
@@ -259,12 +257,21 @@ def render(
 
 
 def _audit_pack(
-    db: Any, action: str, access: OrgAccess, request: Request,
-    pack_id: str, organization_id: str, **extra: Any,
+    db: Any,
+    action: str,
+    access: OrgAccess,
+    request: Request,
+    pack_id: str,
+    organization_id: str,
+    **extra: Any,
 ) -> None:
     record_event(
-        db, action, "success", actor_user_id=access.user["id"],
-        target_type="prompt_pack", target_id=pack_id,
+        db,
+        action,
+        "success",
+        actor_user_id=access.user["id"],
+        target_type="prompt_pack",
+        target_id=pack_id,
         ip=client_ip(request),
         details={"organization": organization_id, **extra},
     )
@@ -277,16 +284,24 @@ def list_official_packs(user: CurrentUser) -> dict[str, Any]:
 
 @router.post("/packs", status_code=201)
 def create_organization_pack(
-    organization_id: str, body: PromptPackCreateRequest, request: Request,
-    access: CanWrite, ctx: Ctx,
+    organization_id: str,
+    body: PromptPackCreateRequest,
+    request: Request,
+    access: CanWrite,
+    ctx: Ctx,
 ) -> dict[str, Any]:
     validate_origin(request, ctx)
     with ctx.database.connect() as db:
         begin_write(db)
         try:
             created = pack_svc.create_pack(
-                db, organization_id, access.user["id"], body.name,
-                body.description, body.prompt_ids, body.version,
+                db,
+                organization_id,
+                access.user["id"],
+                body.name,
+                body.description,
+                body.prompt_ids,
+                body.version,
             )
         except pack_svc.PromptPackError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -296,22 +311,28 @@ def create_organization_pack(
 
 @router.post("/packs/import", status_code=201)
 def import_organization_pack(
-    organization_id: str, body: PromptPackImportRequest, request: Request,
-    access: CanWrite, ctx: Ctx,
+    organization_id: str,
+    body: PromptPackImportRequest,
+    request: Request,
+    access: CanWrite,
+    ctx: Ctx,
 ) -> dict[str, Any]:
     validate_origin(request, ctx)
     with ctx.database.connect() as db:
         begin_write(db)
         try:
-            imported = pack_svc.import_pack(
-                db, organization_id, access.user["id"], body.manifest
-            )
+            imported = pack_svc.import_pack(db, organization_id, access.user["id"], body.manifest)
         except pack_svc.PromptPackConflict as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         except pack_svc.PromptPackError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         _audit_pack(
-            db, "prompt_pack.import", access, request, imported["id"], organization_id,
+            db,
+            "prompt_pack.import",
+            access,
+            request,
+            imported["id"],
+            organization_id,
             version=imported["version"],
         )
     return imported
@@ -330,8 +351,12 @@ def export_organization_pack(
 
 @router.post("/packs/official/{pack_id}/install")
 def install_official_pack(
-    organization_id: str, pack_id: str, request: Request,
-    body: PromptPackInstallRequest, access: CanWrite, ctx: Ctx,
+    organization_id: str,
+    pack_id: str,
+    request: Request,
+    body: PromptPackInstallRequest,
+    access: CanWrite,
+    ctx: Ctx,
 ) -> dict[str, Any]:
     validate_origin(request, ctx)
     manifest = pack_svc.official_manifest(pack_id)
@@ -346,8 +371,14 @@ def install_official_pack(
         except pack_svc.PromptPackError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         _audit_pack(
-            db, "prompt_pack.install", access, request, pack_id, organization_id,
-            version=manifest["pack"]["version"], source="official",
+            db,
+            "prompt_pack.install",
+            access,
+            request,
+            pack_id,
+            organization_id,
+            version=manifest["pack"]["version"],
+            source="official",
             installed_now=result["installed_now"],
         )
     return result
@@ -355,9 +386,13 @@ def install_official_pack(
 
 @router.post("/packs/{pack_id}/{version}/install")
 def install_organization_pack(
-    organization_id: str, pack_id: str, version: str,
-    request: Request, body: PromptPackInstallRequest,
-    access: CanWrite, ctx: Ctx,
+    organization_id: str,
+    pack_id: str,
+    version: str,
+    request: Request,
+    body: PromptPackInstallRequest,
+    access: CanWrite,
+    ctx: Ctx,
 ) -> dict[str, Any]:
     validate_origin(request, ctx)
     with ctx.database.connect() as db:
@@ -372,7 +407,13 @@ def install_organization_pack(
         except pack_svc.PromptPackError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         _audit_pack(
-            db, "prompt_pack.install", access, request, pack_id, organization_id,
-            version=version, installed_now=result["installed_now"],
+            db,
+            "prompt_pack.install",
+            access,
+            request,
+            pack_id,
+            organization_id,
+            version=version,
+            installed_now=result["installed_now"],
         )
     return result
