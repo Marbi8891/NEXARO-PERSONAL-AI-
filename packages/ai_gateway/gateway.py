@@ -673,7 +673,9 @@ class Gateway:
                 breaker.abandon_probe()
                 await asyncio.shield(
                     self._record(
-                        request, route, "error",
+                        request,
+                        route,
+                        "error",
                         latency_ms=(time.perf_counter() - started) * 1000,
                         error_kind="cancelled",
                         reservation_id=reservation_id,
