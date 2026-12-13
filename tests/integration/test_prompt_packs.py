@@ -188,6 +188,92 @@ def test_invalid_manifest_is_rejected_without_persisting(logged_in: Factory) -> 
     assert client.get(f"/api/organizations/{org}/prompts/packs").json()["items"] == []
 
 
+def test_null_source_ids_round_trip_and_install(logged_in: Factory) -> None:
+    client, org = org_client(logged_in, "null-source-id")
+    manifest = {
+        "schema_version": "1.0",
+        "pack": {
+            "id": "org.null-source-id",
+            "name": "Pack sin source id",
+            "description": "",
+            "version": "1.0.0",
+            "author": "tests",
+        },
+        "prompts": [{**PROMPT, "source_id": None}],
+    }
+    imported = client.post(
+        f"/api/organizations/{org}/prompts/packs/import",
+        json={"manifest": manifest},
+        headers=HEADERS,
+    )
+    assert imported.status_code == 201, imported.text
+
+    exported = client.get(
+        f"/api/organizations/{org}/prompts/packs/{manifest['pack']['id']}/export"
+    )
+    assert exported.status_code == 200, exported.text
+    assert exported.json()["prompts"][0]["source_id"] is None
+
+    installed = client.post(
+        f"/api/organizations/{org}/prompts/packs/{manifest['pack']['id']}/1.0.0/install",
+        json={"conflict_strategy": "skip"},
+        headers=HEADERS,
+    )
+    assert installed.status_code == 200, installed.text
+    assert len(installed.json()["installed_prompt_ids"]) == 1
+
+
+def test_manifest_with_non_object_variable_returns_validation_error(logged_in: Factory) -> None:
+    client, org = org_client(logged_in, "invalid-variable")
+    manifest = {
+        "schema_version": "1.0",
+        "pack": {
+            "id": "org.invalid-variable",
+            "name": "Pack variable inválida",
+            "description": "",
+            "version": "1.0.0",
+            "author": "tests",
+        },
+        "prompts": [{**PROMPT, "variables": ["not-an-object"]}],
+    }
+    response = client.post(
+        f"/api/organizations/{org}/prompts/packs/import",
+        json={"manifest": manifest},
+        headers=HEADERS,
+    )
+    assert response.status_code == 422, response.text
+
+
+def test_reserved_exact_official_pack_id_is_rejected(logged_in: Factory) -> None:
+    client, org = org_client(logged_in, "reserved-official-id")
+    manifest = {
+        "schema_version": "1.0",
+        "pack": {
+            "id": "official",
+            "name": "Pack reservado",
+            "description": "",
+            "version": "1.0.0",
+            "author": "tests",
+        },
+        "prompts": [PROMPT],
+    }
+    response = client.post(
+        f"/api/organizations/{org}/prompts/packs/import",
+        json={"manifest": manifest},
+        headers=HEADERS,
+    )
+    assert response.status_code == 422, response.text
+
+
+def test_official_pack_can_be_exported_as_portable_manifest(logged_in: Factory) -> None:
+    client = logged_in("official-export@example.com", role="admin")
+    response = client.get("/api/prompt-catalogue/packs/official.desarrollo-de-software/export")
+    assert response.status_code == 200, response.text
+    manifest = response.json()
+    assert manifest["pack"]["id"] == "official.desarrollo-de-software"
+    assert len(manifest["prompts"]) == 20
+
+
 def test_pack_access_is_scoped_to_organization(logged_in: Factory) -> None:
     owner, org_a = org_client(logged_in, "pack-tenant-a")
     prompt = create_prompt(owner, org_a)
