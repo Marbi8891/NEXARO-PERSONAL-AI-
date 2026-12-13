@@ -276,6 +276,29 @@ def test_cloud_route_without_estimable_cost_is_denied_before_provider_call(store
     assert any(row["status"] == "denied" for row in rows(store))
 
 
+def test_bedrock_reservation_uses_policy_maximum_not_prompt_length(store: UsageStore) -> None:
+    cloud = StubProvider("bedrock")
+    price = ModelPrice(0.01, 0.02)
+    gateway = Gateway(
+        {"bedrock": cloud},
+        [Route("bedrock", "model-a")],
+        GatewayPolicy(
+            allow_cloud=True,
+            cloud_monthly_budget_usd=5.0,
+            max_input_chars=1000,
+            max_output_tokens=200,
+        ),
+        cloud=frozenset({"bedrock"}),
+        prices={("bedrock", "model-a"): price},
+        usage=store,
+    )
+
+    reserved = gateway._reserved_cost(
+        Route("bedrock", "model-a"), request("x"), gateway._routed(Route("bedrock", "model-a"), request("x"))
+    )
+    assert reserved == pytest.approx((1000 * 4 + 32) / 1000 * 0.01 + 200 / 1000 * 0.02)
+
+
 def test_sagemaker_uses_fixed_request_cap_when_token_cost_is_unknown(store: UsageStore) -> None:
     cloud = StubProvider("sagemaker")
     gateway = Gateway(
