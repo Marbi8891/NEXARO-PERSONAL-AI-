@@ -1,4 +1,5 @@
 """Lectura segura de ZIP para importar archivos al almacenamiento común (ADR-0030)."""
+
 from __future__ import annotations
 
 import io
@@ -85,9 +86,8 @@ def inspect_archive(data: bytes, *, max_file_bytes: int) -> ArchiveResult:
                     raise InvalidArchiveError(f"El ZIP supera el máximo de {MAX_ENTRIES} entradas")
                 if info.is_dir():
                     continue
-                if (
-                    "__MACOSX/" in info.filename
-                    or PurePosixPath(info.filename).name.startswith("._")
+                if "__MACOSX/" in info.filename or PurePosixPath(info.filename).name.startswith(
+                    "._"
                 ):
                     skipped += 1
                     continue
