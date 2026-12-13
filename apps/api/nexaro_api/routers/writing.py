@@ -17,6 +17,8 @@ from nexaro_api.schemas import (
     WritingAssistRequest,
     WritingCreateRequest,
     WritingUpdateRequest,
+    WritingStyleProfileCreateRequest,
+    WritingStyleProfileUpdateRequest,
 )
 from nexaro_core.audit import record_event
 from nexaro_core.database import begin_write
@@ -25,6 +27,7 @@ from products.personal_ai.projects import ProjectNotFoundError
 from products.writing import assist
 from products.writing import documents as store
 from products.writing import naturalize as nwe
+from products.writing import style_profiles as style_store
 from products.writing.documents import WritingNotFoundError, WritingValidationError
 
 router = APIRouter(prefix="/api/writing", tags=["writing"])
@@ -44,6 +47,92 @@ def _audit(ctx: Ctx, request: Request, user: dict[str, Any], action: str, target
             target_id=target,
             ip=client_ip(request),
         )
+
+
+@router.get("/profiles")
+def list_style_profiles(user: CurrentUser, ctx: Ctx) -> dict[str, Any]:
+    with ctx.database.connect() as db:
+        return {"profiles": style_store.list_profiles(db, user["id"])}
+
+
+@router.post("/profiles", status_code=201)
+def create_style_profile(
+    body: WritingStyleProfileCreateRequest, request: Request, user: CurrentUser, ctx: Ctx
+) -> dict[str, Any]:
+    validate_origin(request, ctx)
+    try:
+        with ctx.database.connect() as db:
+            begin_write(db)
+            profile = style_store.create_profile(db, user["id"], body.model_dump())
+    except style_store.StyleProfileValidationError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    with ctx.database.connect() as db:
+        record_event(
+            db,
+            "writing.style_profile.create",
+            "success",
+            actor_user_id=user["id"],
+            target_type="writing_style_profile",
+            target_id=profile["id"],
+            ip=client_ip(request),
+        )
+    return profile
+
+
+@router.patch("/profiles/{profile_id}")
+def update_style_profile(
+    profile_id: str,
+    body: WritingStyleProfileUpdateRequest,
+    request: Request,
+    user: CurrentUser,
+    ctx: Ctx,
+) -> dict[str, Any]:
+    validate_origin(request, ctx)
+    try:
+        with ctx.database.connect() as db:
+            begin_write(db)
+            profile = style_store.update_profile(
+                db, user["id"], profile_id, body.model_dump(exclude_unset=True)
+            )
+    except style_store.StyleProfileNotFoundError:
+        raise HTTPException(status_code=404, detail="Perfil de estilo no encontrado") from None
+    except style_store.StyleProfileValidationError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    with ctx.database.connect() as db:
+        record_event(
+            db,
+            "writing.style_profile.update",
+            "success",
+            actor_user_id=user["id"],
+            target_type="writing_style_profile",
+            target_id=profile_id,
+            ip=client_ip(request),
+        )
+    return profile
+
+
+@router.delete("/profiles/{profile_id}", status_code=204)
+def delete_style_profile(
+    profile_id: str, request: Request, user: CurrentUser, ctx: Ctx
+) -> Response:
+    validate_origin(request, ctx)
+    try:
+        with ctx.database.connect() as db:
+            begin_write(db)
+            style_store.delete_profile(db, user["id"], profile_id)
+    except style_store.StyleProfileNotFoundError:
+        raise HTTPException(status_code=404, detail="Perfil de estilo no encontrado") from None
+    with ctx.database.connect() as db:
+        record_event(
+            db,
+            "writing.style_profile.delete",
+            "success",
+            actor_user_id=user["id"],
+            target_type="writing_style_profile",
+            target_id=profile_id,
+            ip=client_ip(request),
+        )
+    return Response(status_code=204)
 
 
 @router.get("")
@@ -190,14 +279,27 @@ async def naturalize(
         with ctx.database.connect() as db:
             project = project_context(db, user["id"], body.project_id)
             profile = experience_profile(db, user["id"], project, "productivity")
+            style_profile = (
+                style_store.get_profile(db, user["id"], body.style_profile_id)
+                if body.style_profile_id
+                else None
+            )
         samples = None
         if body.mode == "personal_voice" and body.sample_file_ids:
             samples = await asyncio.to_thread(_voice_samples, ctx, user["id"], body.sample_file_ids)
         before = nwe.analyze(body.text, body.kind)
-        rules = nwe.build_rules(body.mode, body.edit_level, body.tone, body.language)
+        rules = nwe.build_rules(
+            body.mode,
+            body.edit_level,
+            body.tone,
+            body.language,
+            style_profile["instructions"] if style_profile else None,
+        )
         message = nwe.build_message(body.text, body.kind, before["detected_patterns"], samples)
     except ProjectNotFoundError:
         raise HTTPException(status_code=404, detail="Proyecto no encontrado") from None
+    except style_store.StyleProfileNotFoundError:
+        raise HTTPException(status_code=404, detail="Perfil de estilo no encontrado") from None
     except attachments.AttachmentNotFoundError:
         raise HTTPException(status_code=404, detail="Archivo no encontrado") from None
     except nwe.NaturalizeValidationError as error:
@@ -237,5 +339,8 @@ async def naturalize(
         "model_used": result["model"],
         "routing": result["routing"],
         "prompt_version": nwe.PROMPT_VERSION,
+        "style_profile": {"id": style_profile["id"], "name": style_profile["name"]}
+        if style_profile
+        else None,
         "processing_time_ms": elapsed,
     }
