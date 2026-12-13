@@ -150,7 +150,7 @@ export function totpEnrollment({ onDone, onCancel = null }) {
     box.replaceChildren(
       h(
         "ol",
-        { class: "steps" },
+        { class: "totp-steps" },
         h("li", {}, "Abre Google Authenticator, Microsoft Authenticator, Authy u otra app compatible."),
         h("li", {}, "Escanea este código QR o escribe la clave a mano."),
         h("li", {}, "Introduce el código de 6 dígitos que aparece en la app."),

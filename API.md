@@ -217,6 +217,25 @@ Bajo `/organizations/{id}/prompts`. `prompts:read` (todos los roles) y `prompts:
 | GET | `/admin/status` | admin | panel de operaciones (OPERATIONS.md): `backend`, `ollama` (estado, modelo, `model_ready`, rutas, `loaded {status: ok/unreachable/unsupported, models[{name, size_bytes, vram_bytes, expires_at, parameter_size}]}` de Ollama `/api/ps`), `database` (`quick_check`, versión del esquema, tamaño), `agents`, `system` (CPU, memoria del contenedor por cgroups, disco del volumen), `requests` (total por clase, latencia p50/p95, últimos 5xx con `request_id`), `generations {active, limit, per_user_limit}`, `generation_last_24h` y `backups` (`ok`, `stale` > 26 h, `failed`, `never`, `not_configured`) |
 | GET | `/admin/usage` | admin | uso de modelos por proveedor/modelo (`days`, máx. 365), coste del mes, `inference`: medias de primer token, carga, lectura del prompt, total, tokens/s y cargas en frío, y `by_experience` (ADR-0029): peticiones, errores, tokens y latencia media por experiencia (`chat`, `api`, `writing`, `datalab`, `knowledge` o `sin atribuir`) y agente base |
 
+## Control Center (ADR-0052)
+
+Endpoints bajo `/api/control`, solo administradores, con límite por administrador
+(`CONTROL_REQUESTS_PER_MINUTE`). Las escrituras exigen `Origin` y quedan en la auditoría; parar,
+reiniciar y apagar exigen además `confirm: "CONFIRMAR"`. Tabla completa, parámetros y códigos de
+respuesta en [docs/CONTROL_CENTER.md](docs/CONTROL_CENTER.md#9-api).
+
+| Método | Ruta |
+|---|---|
+| GET | `/control/overview`, `/control/services`, `/control/services/{name}/events` |
+| GET | `/control/metrics?range=1h\|6h\|24h\|7d`, `/control/thresholds`, `/control/alerts?status=` |
+| PUT | `/control/thresholds/{key}` |
+| POST | `/control/alerts/{id}/acknowledge` |
+| GET | `/control/logs`, `/control/logs/export` |
+| GET | `/control/ai`, `/control/agents`, `/control/backups`, `/control/security` |
+| POST | `/control/backups/{name}/verify` |
+| GET | `/control/system`, `/control/system/stats` |
+| POST | `/control/system/actions` |
+
 ## Códigos
 
 400 operación no permitida (p. ej. sobre uno mismo o el último admin), 401 sin sesión o clave no válida

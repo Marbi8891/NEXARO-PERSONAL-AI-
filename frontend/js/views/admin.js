@@ -1,41 +1,16 @@
+// Paneles de administración. Desde ADR-0052 no tienen vista propia: el Control Center
+// (views/control.js) los monta como secciones (Usuarios, Auditoría, IA y modelos, Infraestructura).
 import { api, pullModel } from "../api.js";
 import { confirmDialog } from "../components/dialog.js";
 import { field } from "../components/form.js";
-import { errorState, loadingState } from "../components/states.js";
+
 import { dataTable } from "../components/table.js";
 import { toast } from "../components/toast.js";
-import { pageHeader } from "../components/page-header.js";
 import { clear, formatDate, h } from "../dom.js";
 
 const STATUS = { approved: ["ok", "Aprobado"], pending: ["warn", "Pendiente"], rejected: ["bad", "Rechazado"] };
 
-export function adminView({ container, shell }) {
-  shell.setTitle("Administración");
-  const panel = h("div", { id: "admin-panel", role: "tabpanel" });
-  const tabs = [
-    ["users", "Usuarios", usersPanel],
-    ["audit", "Auditoría", auditPanel],
-    ["models", "Modelos", modelsPanel],
-    ["usage", "Uso del modelo", usagePanel],
-    ["ops", "Operaciones", opsPanel],
-  ];
-  const buttons = tabs.map(([key, label, render]) => h("button", { type: "button", role: "tab", "aria-selected": "false", onclick: () => select(key, render) }, label));
-
-  async function select(key, render) {
-    tabs.forEach(([k], index) => buttons[index].setAttribute("aria-selected", String(k === key)));
-    clear(panel).append(loadingState());
-    try {
-      await render(panel);
-    } catch (error) {
-      clear(panel).append(errorState(error.message, { onRetry: () => select(key, render) }));
-    }
-  }
-
-  container.append(h("div", { class: "page-body stack admin-page" }, pageHeader({ description: "Cuentas, auditoría, uso y operaciones de esta instalación." }), h("div", { class: "tabs", role: "tablist" }, buttons), panel));
-  return select("users", usersPanel);
-}
-
-async function usersPanel(panel) {
+export async function usersPanel(panel) {
   const registrationCard = h("section", { class: "card" });
   let registrationOpen = false;
 
@@ -141,7 +116,7 @@ async function usersPanel(panel) {
   await refresh();
 }
 
-async function auditPanel(panel) {
+export async function auditPanel(panel) {
   const action = field({ id: "audit-filter", label: "Filtrar por acción (servidor)", type: "text", placeholder: "p. ej. auth.login", maxlength: "64" });
   const table = dataTable({
     caption: "Eventos recientes",
@@ -171,7 +146,7 @@ async function auditPanel(panel) {
   await load();
 }
 
-async function usagePanel(panel) {
+export async function usagePanel(panel) {
   const { usage, month_cost_usd: cost, inference = [], by_experience: byExperience = [] } = await api.adminUsage();
   const ms = (value) => (value === null || value === undefined ? "—" : `${Math.round(value)} ms`);
   const speed = dataTable({
@@ -319,7 +294,7 @@ function measured(usage) {
 const CAPABILITY = { completion: "Texto", tools: "Herramientas", vision: "Imágenes", embedding: "Embeddings", insert: "Completar código", thinking: "Razonamiento" };
 const REGISTRY_DAYS = 7;
 
-async function modelsPanel(panel) {
+export async function modelsPanel(panel) {
   const [{ routes }, registry] = await Promise.all([api.adminModels(), api.adminModelRegistry(REGISTRY_DAYS)]);
   const protectedModels = new Set(routes.map((r) => (r.model.includes(":") ? r.model : `${r.model}:latest`)));
   const remove = async (m) => {
@@ -359,7 +334,7 @@ async function modelsPanel(panel) {
     search: false,
     columns: [
       { key: "name", label: "Modelo", render: (m) => h("div", {}, h("span", { class: "mono" }, m.name), m.loaded ? h("div", { class: "hint" }, "En memoria") : null, m.installed === false ? h("div", { class: "hint" }, m.configured ? "Configurado, no instalado" : "Ya no está instalado") : null) },
-      { key: "parameter_size", label: "Parámetros", value: (m) => [m.parameter_size, typeof m.size_bytes === "number" ? gb(m.size_bytes) : null].filter(Boolean).join(" · ") || "—" },
+      { key: "parameter_size", label: "Parámetros", value: (m) => [m.parameter_size, typeof m.size_bytes === "number" ? gb(m.size_bytes) : null].filter(Boolean).join(", ") || "—" },
       { key: "context_length", label: "Contexto (tokens)", value: (m) => (typeof m.context_length === "number" ? m.context_length.toLocaleString("es-ES") : "—") },
       { key: "capabilities", label: "Capacidades", value: (m) => (m.capabilities ? m.capabilities.map((c) => CAPABILITY[c] ?? c).join(", ") : "—") },
       { key: "requests", label: "Peticiones", value: (m) => m.measured?.requests ?? 0, render: (m) => h("div", {}, String(m.measured?.requests ?? 0), h("div", { class: "hint" }, m.measured?.lastUsed ? `Último uso: ${formatDate(m.measured.lastUsed)}` : "Sin uso")) },
@@ -380,7 +355,7 @@ const opsBadge = (good, text, warn = false) => h("span", { class: `badge ${good 
 const bytes = (n) => (typeof n === "number" ? (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${(n / 1e6).toFixed(1)} MB`) : "—");
 const BACKUP = { ok: [true, "Al día"], stale: [false, "Antigua", true], failed: [false, "Falló"], never: [false, "Ninguna", true], not_configured: [false, "Sin configurar", true], unreadable: [false, "Ilegible"] };
 
-async function opsPanel(panel) {
+export async function opsPanel(panel) {
   const s = await api.adminStatus();
   const { cpu, memory, disk } = s.system;
   const backup = BACKUP[s.backups.status] ?? [false, s.backups.status];
