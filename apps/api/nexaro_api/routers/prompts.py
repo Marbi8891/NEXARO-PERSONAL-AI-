@@ -282,6 +282,18 @@ def list_official_packs(user: CurrentUser) -> dict[str, Any]:
     return {"items": pack_svc.official_packs()}
 
 
+@catalogue_router.get("/packs/{pack_id}/export")
+def export_official_pack(pack_id: str, user: CurrentUser) -> dict[str, Any]:
+    """Devuelve el snapshot portable de un pack oficial, sin instalarlo en una organización."""
+    try:
+        manifest = pack_svc.official_manifest(pack_id)
+    except pack_svc.PromptPackError as exc:
+        raise HTTPException(status_code=500, detail="Catálogo oficial de packs no válido") from exc
+    if manifest is None:
+        raise HTTPException(status_code=404, detail="Pack oficial no encontrado")
+    return manifest
+
+
 @router.post("/packs", status_code=201)
 def create_organization_pack(
     organization_id: str,
