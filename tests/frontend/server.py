@@ -163,6 +163,9 @@ def main() -> None:
         database_path=Path(tempfile.mkdtemp()) / "e2e.db",
         frontend_path=repo / "frontend",
         allowed_origins=frozenset({ORIGIN}),
+        # En esta PR aún no existe la pantalla de alta del segundo factor (llega en la fase 3,
+        # que vuelve a activar el MFA obligatorio de administradores en estas pruebas).
+        iam_mfa_required_for_admins=False,
     )
     database = Database(settings.database_path)
     migrate(database)
