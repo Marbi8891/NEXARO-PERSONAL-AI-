@@ -48,6 +48,7 @@ def _service(provider: Provider | None = None) -> PersonalAIService:
     service._model = "qwen2.5:3b"
     service._inventory = ModelInventory(service._provider)
     service._last_models = service_module.OrderedDict()
+    service._recent_routing = service_module.deque(maxlen=50)
     return service
 
 

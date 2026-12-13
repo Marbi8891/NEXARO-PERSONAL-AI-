@@ -343,7 +343,10 @@ class AuthCoreTests(unittest.TestCase):
         db.close()
 
     def test_password_verification_rejects_unsafe_scrypt_parameters(self):
-        valid_hash = hash_password("UnaClaveDePrueba-2026!")
+        from nexaro_core.security.passwords import legacy_scrypt_hash
+
+        valid_hash = legacy_scrypt_hash("UnaClaveDePrueba-2026!")
+        self.assertTrue(verify_password("UnaClaveDePrueba-2026!", valid_hash))
         parts = valid_hash.split("$")
 
         unsafe_hashes = []
@@ -358,7 +361,9 @@ class AuthCoreTests(unittest.TestCase):
                 self.assertFalse(verify_password("UnaClaveDePrueba-2026!", encoded))
 
     def test_password_verification_rejects_invalid_salt_and_hash_lengths(self):
-        valid_hash = hash_password("UnaClaveDePrueba-2026!")
+        from nexaro_core.security.passwords import legacy_scrypt_hash
+
+        valid_hash = legacy_scrypt_hash("UnaClaveDePrueba-2026!")
         parts = valid_hash.split("$")
 
         invalid_salt = parts.copy()
