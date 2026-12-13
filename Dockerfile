@@ -13,6 +13,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # CVE-2026-85091, mientras el digest de arriba no los incluya).
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
+    && if dpkg-query -W -f='${Status}' python3-setuptools 2>/dev/null | grep -q 'install ok installed'; then \
+        dpkg-query -W python3-setuptools \
+        && apt-get purge -y python3-setuptools; \
+    fi \
     && rm -rf /var/lib/apt/lists/*
 
 # 10002: servicio ejecutor de agentes (compose, perfil `agents`). Comparte el grupo 10001 con el
