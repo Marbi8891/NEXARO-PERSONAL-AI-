@@ -47,10 +47,7 @@ def test_official_pack_catalogue_and_install_are_idempotent(logged_in: Factory) 
         "official.ciberseguridad",
     }
 
-    path = (
-        f"/api/organizations/{org}/prompts/packs/official/"
-        "official.desarrollo-de-software/install"
-    )
+    path = f"/api/organizations/{org}/prompts/packs/official/official.desarrollo-de-software/install"
     first = client.post(path, json={"conflict_strategy": "skip"}, headers=HEADERS)
     second = client.post(path, json={"conflict_strategy": "skip"}, headers=HEADERS)
     assert first.status_code == second.status_code == 200
@@ -123,10 +120,7 @@ def test_pack_conflict_policy_is_explicit(logged_in: Factory) -> None:
     )
     create_prompt(target, target_org, "Pack demo")
 
-    path = (
-        f"/api/organizations/{target_org}/prompts/packs/"
-        f"{pack['id']}/{pack['version']}/install"
-    )
+    path = f"/api/organizations/{target_org}/prompts/packs/{pack['id']}/{pack['version']}/install"
     skipped = target.post(path, json={"conflict_strategy": "skip"}, headers=HEADERS)
     assert skipped.status_code == 200
     assert skipped.json()["installed_prompt_ids"] == []
@@ -147,10 +141,7 @@ def test_pack_conflict_policy_is_explicit(logged_in: Factory) -> None:
     )
     assert duplicated.status_code == 200
     assert len(duplicated.json()["installed_prompt_ids"]) == 1
-    names = [
-        p["name"]
-        for p in target.get(f"/api/organizations/{target_org}/prompts").json()["items"]
-    ]
+    names = [p["name"] for p in target.get(f"/api/organizations/{target_org}/prompts").json()["items"]]
     assert "Pack demo (copia)" in names
 
 
