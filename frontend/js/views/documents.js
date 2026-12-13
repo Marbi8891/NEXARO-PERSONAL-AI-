@@ -62,7 +62,7 @@ export async function documentsView({ container, shell }) {
           { key: "source", label: "Archivo", value: (d) => d.source ?? "—" },
           { key: "size_bytes", label: "Tamaño", value: (d) => kb(d.size_bytes) },
           { key: "chunk_count", label: "Fragmentos" },
-          { key: "created_at", label: "Subido", value: (d) => formatDate(d.created_at) },
+          { key: "created_at", label: "Subido", className: "nowrap", value: (d) => formatDate(d.created_at) },
           { key: "created_by_email", label: "Por", value: (d) => d.created_by_email ?? "—" },
           {
             key: "actions",

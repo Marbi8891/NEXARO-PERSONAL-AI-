@@ -68,8 +68,8 @@ export function dataTable({ caption, columns, rows = [], pageSize = 10, filters 
 
   function draw() {
     clear(region);
-    // Recuento junto al título, salvo que el título ya lo diga («Catálogo (100)»).
-    count.textContent = data.length && !/\(\d+\)/.test(caption) ? String(data.length) : "";
+    // Recuento junto al título, salvo que el título ya lleve una cifra («Catálogo (100)», «200 registros»).
+    count.textContent = data.length && !/\d/.test(caption) ? String(data.length) : "";
     // Sin filas no hay nada que buscar ni paginar: solo el estado vacío.
     toolbar.hidden = !withToolbar || !data.length; // toolbar: false → tablas cortas de estado
     if (!data.length) {

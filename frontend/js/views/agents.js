@@ -97,7 +97,7 @@ export async function agentsView({ container, shell }) {
           { key: "category", label: "Categoría" },
           { key: "base_agent", label: "Basado en", value: (agent) => builtins.find((base) => base.id === agent.base_agent)?.name ?? agent.base_agent },
           { key: "status", label: "Estado", value: (agent) => (agent.status === "active" ? "Activo" : "Desactivado"), render: (agent) => h("span", { class: `badge ${agent.status === "active" ? "ok" : ""}` }, agent.status === "active" ? "Activo" : "Desactivado") },
-          { key: "updated_at", label: "Actualizado", value: (agent) => formatDate(agent.updated_at) },
+          { key: "updated_at", label: "Actualizado", className: "nowrap", value: (agent) => formatDate(agent.updated_at) },
           {
             key: "actions",
             label: "Acciones",

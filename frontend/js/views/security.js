@@ -60,7 +60,7 @@ export async function securityPanel(panel, { extra = null } = {}) {
           rows: data.recent,
           empty: { title: "Sin incidencias recientes" },
           columns: [
-            { key: "occurred_at", label: "Fecha", value: (e) => formatDate(e.occurred_at) },
+            { key: "occurred_at", label: "Fecha", className: "nowrap", value: (e) => formatDate(e.occurred_at) },
             { key: "action", label: "Acción", className: "mono" },
             { key: "outcome", label: "Resultado", value: (e) => OUTCOME[e.outcome]?.[1] ?? e.outcome, render: (e) => h("span", { class: `badge ${OUTCOME[e.outcome]?.[0] ?? ""}` }, OUTCOME[e.outcome]?.[1] ?? e.outcome) },
             { key: "ip", label: "IP", value: (e) => e.ip ?? "—", className: "mono" },

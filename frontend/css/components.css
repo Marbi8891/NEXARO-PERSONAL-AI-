@@ -197,6 +197,7 @@ th[aria-sort] .th-button { color: var(--text); }
 .data-table .toolbar { flex: 1 1 360px; justify-content: flex-end; align-items: center; gap: var(--space-2) var(--space-3); margin: 0; padding: 0; border: 0; border-radius: 0; background: none; }
 .data-table .toolbar-item { flex-direction: row; align-items: center; gap: var(--space-2); }
 .data-table .toolbar-item label { white-space: nowrap; }
+.data-table td.nowrap { white-space: nowrap; }
 .data-table .toolbar-search { flex: 0 1 260px; }
 .data-table .toolbar input, .data-table .toolbar select { min-height: var(--control-height-sm); padding-block: 0; }
 .data-table .toolbar select { min-width: 0; }
@@ -509,7 +510,13 @@ tbody .button:not(.secondary):not(.danger):not(.ghost):hover:not(:disabled) { ba
 .totp-secret { display: inline-block; padding: var(--space-1) var(--space-2); background: var(--panel-2); border-radius: var(--radius-sm); font-size: var(--fs-sm); letter-spacing: .06em; overflow-wrap: anywhere; user-select: all; }
 .recovery-codes { display: grid; gap: var(--space-3); }
 .recovery-codes-list { margin: 0; padding: var(--space-3) var(--space-3) var(--space-3) var(--space-6); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-5); background: var(--panel-2); border-radius: var(--radius-sm); font-variant-numeric: tabular-nums; }
-.recovery-codes-list code { font-size: var(--fs-sm); letter-spacing: .04em; user-select: all; }
+.recovery-codes-list code { font-size: var(--fs-sm); letter-spacing: .04em; white-space: nowrap; user-select: all; }
+/* Códigos de recuperación en la tarjeta de acceso: algo más ancha para que cada código quepa en una línea. */
+.auth-card:has(.recovery-codes-list) { max-width: 480px; }
+.auth-card .stack-tight > h2 { margin-top: var(--space-2); font-size: var(--fs-lg); letter-spacing: var(--tracking-tight); }
+.auth-card .recovery-codes p { color: var(--muted); font-size: var(--fs-sm); }
+.auth-card .recovery-codes .row-actions .button { width: auto; min-height: var(--control-height-sm); margin-top: 0; }
+.auth-alternative { margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--border); }
 @media (max-width: 420px) { .recovery-codes-list { grid-template-columns: 1fr; } }
 .security-checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
 .security-checklist li { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); align-items: start; }
@@ -521,27 +528,37 @@ tbody .button:not(.secondary):not(.danger):not(.ghost):hover:not(:disabled) { ba
 .session-list small { color: var(--muted); font-size: var(--fs-xs); }
 
 /* ---- NEXARO Control Center (ADR-0052): consola de operaciones ---- */
-.control { display: grid; grid-template-columns: 12.5rem minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.control { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); gap: var(--space-6); align-items: start; }
 .control-nav { position: sticky; top: var(--space-4); display: flex; flex-direction: column; gap: var(--space-4); }
 .control-nav-group { display: flex; flex-direction: column; gap: 2px; }
 .control-nav-title { margin: 0 0 var(--space-1); padding: 0 var(--space-3); color: var(--muted); font-size: var(--fs-xs); font-weight: 650; }
-.control-nav-link { display: block; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); color: var(--text); text-decoration: none; font-size: var(--fs-sm); border-left: 2px solid transparent; }
+.control-nav-link { position: relative; display: flex; align-items: center; min-height: 32px; padding: var(--space-1) var(--space-3); border-radius: var(--radius-sm); color: var(--text); text-decoration: none; font-size: var(--fs-sm); }
 .control-nav-link:hover { background: var(--panel-2); }
-.control-nav-link[aria-current="page"] { background: var(--accent-soft); border-left-color: var(--accent); color: var(--accent); font-weight: 650; }
-.control-bar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
-.control-title { margin: 0; font-size: var(--fs-lg); }
-.control-bar-actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
-.control-bar-actions .field { margin: 0; }
-.control-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius); border: 1px solid var(--border); border-left-width: 4px; background: var(--panel); }
-.control-status.ok { border-left-color: var(--ok); }
-.control-status.warn { border-left-color: var(--warn); background: var(--warn-bg); }
-.control-status.bad { border-left-color: var(--danger); background: var(--danger-bg); }
+/* Activo: el mismo indicador que la barra lateral (fondo suave + barra lima), sin texto de color. */
+.control-nav-link[aria-current="page"] { background: var(--panel-2); font-weight: var(--fw-semibold); }
+.control-nav-link[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--nav-indicator); }
+.control-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.control-title { margin: 0; font-size: var(--fs-lg); letter-spacing: var(--tracking-tight); }
+.control-bar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+/* Actualización automática: una línea compacta (etiqueta + selector), como el selector de organización. */
+.control-bar-actions .field { flex-direction: row; align-items: center; gap: var(--space-2); margin: 0; }
+.control-bar-actions .field select { width: auto; min-height: var(--control-height-sm); padding-block: 0; }
+.control-bar-actions .hint { font-size: var(--fs-xs); }
+/* Estado global: punto de color + texto; el fondo solo se tiñe cuando hay que actuar. */
+.control-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2) var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius); border: 1px solid var(--border); background: var(--panel); }
+.control-status strong { display: inline-flex; align-items: center; gap: var(--space-2); }
+.control-status strong::before { content: ""; width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--muted); }
+.control-status.ok strong::before { background: var(--ok); }
+.control-status.warn { border-color: var(--warn); background: var(--warn-bg); }
+.control-status.warn strong::before { background: var(--warn); }
+.control-status.bad { border-color: var(--danger); background: var(--danger-bg); }
+.control-status.bad strong::before { background: var(--danger); }
 .control-status span { color: var(--muted); font-size: var(--fs-sm); }
 .service-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: var(--space-3); }
-.service-tile { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--border); border-left-width: 3px; border-radius: var(--radius-sm); background: var(--panel); }
-.service-tile.ok { border-left-color: var(--ok); }
-.service-tile.warn { border-left-color: var(--warn); }
-.service-tile.bad { border-left-color: var(--danger); }
+/* El estado de cada servicio lo dice su insignia; el borde solo se marca si hay que actuar. */
+.service-tile { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel); }
+.service-tile.warn { border-color: var(--warn); }
+.service-tile.bad { border-color: var(--danger); }
 .service-tile p { margin: 0; overflow-wrap: anywhere; }
 .service-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
 .chart-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: var(--space-4); }
@@ -566,8 +583,10 @@ tbody .button:not(.secondary):not(.danger):not(.ghost):hover:not(:disabled) { ba
   .control-nav { position: static; flex-direction: row; gap: var(--space-2); overflow-x: auto; padding-bottom: var(--space-2); scrollbar-width: thin; }
   .control-nav-group { flex-direction: row; gap: 2px; flex: none; }
   .control-nav-title { display: none; }
-  .control-nav-link { white-space: nowrap; border-left: 0; border-bottom: 2px solid transparent; }
-  .control-nav-link[aria-current="page"] { border-bottom-color: var(--accent); }
+  .control-nav-link { white-space: nowrap; min-height: 36px; }
+  .control-nav-link[aria-current="page"]::before { top: auto; left: var(--space-3); right: var(--space-3); bottom: 0; width: auto; height: 2px; border-radius: 2px 2px 0 0; }
+  .control-bar-actions { width: 100%; justify-content: space-between; }
+  .control-bar-actions .field label { font-size: var(--fs-xs); }
 }
 .control-panel .section-heading .field { flex: none; margin: 0; }
 .control-panel .section-heading .field select { min-width: 9rem; }

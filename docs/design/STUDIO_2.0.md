@@ -87,6 +87,27 @@ Pruebas añadidas: 1 comprobación E2E (tabla de datos) y 2 escenarios del naveg
 fichas en 390 px; Ajustes sin huecos y `[hidden]` en Finanzas). `tests/frontend/shots.mjs` acepta
 `FULL=1` (ventana alta) y `ALL=1` (todas las vistas en cualquier tema o tamaño).
 
+## 2c. Tercera iteración: Control Center y NEXARO IAM
+
+Mientras se revisaba la PR se fusionaron en `main` el Control Center (ADR-0052) y NEXARO IAM
+(ADR-0056). La rama incorpora `main` (merge, sin reescribir historia) y lleva Studio 2.0 a esas
+pantallas:
+
+| Pantalla | Cambio |
+|---|---|
+| Control Center: navegación interna | Mismo indicador de sección activa que la barra lateral (fondo suave + barra lima), sin texto de color; en móvil, pestañas con subrayado |
+| Control Center: barra de cada sección | «Actualización automática» en una línea compacta junto a «Actualizar» |
+| Estado global y servicios | Sin franjas laterales de color: punto + texto; el borde solo se marca en aviso o fallo (la insignia ya dice el estado) |
+| Tablas con fechas | Columnas de fecha y hora sin partir en tres líneas (`className: "nowrap"`) en Control Center, Administración, Seguridad, Documentos, Agentes y Desarrollador |
+| Recuento de tablas | No se repite si el título ya lleva una cifra («200 registros») |
+| Alta del segundo factor | Tras activar, el encabezado pasa a «Verificación en dos pasos activada» y desaparece la alternativa de passkey; códigos en una línea cada uno (tarjeta de 480 px), Copiar y Descargar uno junto a otro |
+| Paleta de comandos | Llega a cada sección del Control Center (solo administradores) y a «Seguridad de la cuenta». Las secciones viven en `js/control-sections.js`, fuente única para la navegación del Control Center y la paleta |
+
+Notas: la ADR de Studio pasa a ser la **0057** (la 0056 es NEXARO IAM). `studio@x.io` es ahora el
+administrador con MFA de la batería del navegador; los escenarios de Studio usan `ui@x.io`.
+`tests/frontend/shots.mjs` da de alta el TOTP del administrador y captura también el alta, los
+códigos, la verificación y la recuperación de contraseña.
+
 ## 3. Archivos
 
 | Archivo | Cambio |
@@ -124,9 +145,9 @@ documentos, administración, seguridad, tema claro y oscuro y móvil (`m-*.png`,
 | Suite | Resultado |
 |---|---|
 | `tests/unit/test_design_tokens.py` + `tests/security/test_frontend_policy.py` | 89 OK |
-| `pytest tests/unit tests/security tests/integration` | 1.448 OK, 24 omitidas (Docker, Ollama real, Terraform y copia real no disponibles en este entorno) |
-| `tests/frontend/e2e.mjs` (jsdom contra la API real) | 59 OK (55 + 4 nuevas) |
-| `tests/frontend/browser.mjs` (Chromium real) | 40 escenarios OK, sin errores de consola, sin desbordamiento horizontal en 1920, 1440, 1366, 768, 390 y 360 px |
+| `pytest tests/unit tests/security tests/integration` (con `main` incorporado) | 1.644 OK, 24 omitidas (Docker, Ollama real, Terraform y copia real no disponibles en este entorno) |
+| `tests/frontend/e2e.mjs` (jsdom contra la API real) | 72 OK (incluye las de IAM y Control Center de `main`) |
+| `tests/frontend/browser.mjs` (Chromium real) | 43 escenarios OK, sin errores de consola, sin desbordamiento horizontal en 1920, 1440, 1366, 768, 390 y 360 px |
 | Smoke de Docker | No ejecutado: no hay Docker en el entorno de trabajo |
 
 ## 6. Problemas conocidos

@@ -93,9 +93,9 @@ export async function developerView({ container, shell }) {
           { key: "prefix", label: "Clave", className: "mono", render: (k) => h("code", {}, `${k.prefix}…`) },
           { key: "scopes", label: "Permisos", value: (k) => k.scopes.map((s) => SCOPE_LABEL[s] ?? s).join(", ") },
           { key: "status", label: "Estado", value: (k) => STATUS[k.status][1], render: (k) => h("span", { class: `badge ${STATUS[k.status][0]}` }, STATUS[k.status][1]) },
-          { key: "created_at", label: "Creada", value: (k) => formatDate(k.created_at) },
+          { key: "created_at", label: "Creada", className: "nowrap", value: (k) => formatDate(k.created_at) },
           { key: "last_used_at", label: "Último uso", value: (k) => (k.last_used_at ? formatDate(k.last_used_at) : "Nunca") },
-          { key: "expires_at", label: "Caduca", value: (k) => (k.expires_at ? formatDate(k.expires_at) : "No caduca") },
+          { key: "expires_at", label: "Caduca", className: "nowrap", value: (k) => (k.expires_at ? formatDate(k.expires_at) : "No caduca") },
           {
             key: "actions",
             label: "Acciones",
