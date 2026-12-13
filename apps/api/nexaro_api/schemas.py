@@ -612,4 +612,5 @@ class PromptPackImportRequest(BaseModel):
 
 
 class PromptPackInstallRequest(BaseModel):
-    conflict_strategy: Literal["skip", "duplicate"] = "skip"
+    # La política debe decidirse explícitamente antes de registrar la instalación idempotente.
+    conflict_strategy: Literal["skip", "duplicate"]
