@@ -1,9 +1,9 @@
 """Importación ZIP al almacenamiento común: límites, jerarquía, anidación y permisos."""
 from __future__ import annotations
 
-from collections.abc import Callable
 import io
 import zipfile
+from collections.abc import Callable
 
 import pytest
 
