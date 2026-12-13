@@ -13,11 +13,13 @@ body {
   font-size: var(--fs-md);
   line-height: 1.5;
   font-feature-settings: "cv11", "ss03";
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-h1, h2, h3 { line-height: 1.25; margin: 0; font-weight: 650; letter-spacing: -0.01em; }
+h1, h2, h3 { line-height: var(--lh-tight); margin: 0; font-weight: var(--fw-bold); letter-spacing: -0.01em; }
 p { margin: 0; }
-a { color: var(--accent); }
+a { color: var(--accent); text-underline-offset: 2px; }
 
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -33,9 +35,12 @@ button:disabled { opacity: .55; cursor: not-allowed; }
   background: var(--primary);
   color: var(--primary-text);
   border-radius: var(--radius-sm);
-  z-index: 10;
+  z-index: var(--z-toast);
 }
 .skip-link:focus { top: var(--space-2); }
+
+/* `hidden` siempre oculta, aunque un componente fije su propio display (botones, chips...). */
+[hidden] { display: none !important; }
 
 .noscript { padding: var(--space-5); text-align: center; }
 

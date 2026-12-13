@@ -72,13 +72,45 @@ The workspace should read as a working tool, not as a generated landing page. Ru
   Reading width `--reading-max` (760px), 16px body, 1.7 line height.
 - Composer: rounded (`--radius-xl`), very subtle elevation (`--shadow-composer`), auto-growing input,
   attach/tools, agent and a round send button in NEXARO green.
+- Empty state: a time-of-day greeting and one line on what happens to the conversation; no
+  promotional question.
 - Light: warm white `#fbfaf8`, sidebar `#f4f3ef`. Dark: warm charcoal `#1c1d1b`, sidebar `#171816`.
 
 ## Typography and layout
 
 Inter remains the main typeface. System monospace is used for code, IDs and technical values.
-The layout uses compact spacing, a radius hierarchy of 4/6/10px (badges, controls, areas), 1px
-borders and no shadows. Avoid oversized promotional headings inside the operational application.
+The layout uses compact spacing, a radius hierarchy of 4/6/10/14/24px (badges, controls, areas,
+dialogs, composer), 1px borders and shadows only on floating layers (composer, menus, dialogs).
+Avoid oversized promotional headings inside the operational application.
+
+## NEXARO Studio 2.0 (ADR-0056)
+
+Studio 2.0 evolves the same identity; it does not replace it. What changed:
+
+- **One definition per rule.** The three historical refresh layers ("Enterprise UI refinement",
+  "workspace refresh", Studio) were merged. Each stylesheet now has one job:
+  `tokens.css` (values), `base.css` (reset, accessibility, `[hidden]` always hides),
+  `layout.css` (sign-in, sidebar, top bar, page body), `components.css` (buttons, forms, tables,
+  tabs, menus, pickers, dialogs, toasts, command palette, module page composition) and
+  `studio.css` (conversation workspace and work modules). `code-workbench.css` keeps NEXARO CODE.
+- **Token additions:** `--sunken`, `--border-strong`, `--surface-hover`, `--focus-ring`,
+  `--fs-base`, font weights, line heights, `--space-7`, `--control-height-sm`, a z-index scale
+  (`--z-sticky` to `--z-toast`), `--duration-fast`/`--duration` and `--content-wide`.
+  `--content-max` is now the reading width of module pages (1200px), not the old 1440px.
+- **Global search (Ctrl/Cmd + K).** `components/command-palette.js`: native `<dialog>`,
+  combobox + listbox with `aria-activedescendant`. It lists actions, the conversations the
+  sidebar already loaded and every module the user can open (`availableExperiences()`), ranked by
+  name before description. No new API calls.
+- **Execution metadata under each answer.** Model that answered, tokens, total time, generation
+  speed and time to first token, only when the server reports them in the `done` event
+  (`InferenceMetrics`). The router decision stays in its expandable detail.
+- **Answering agent above the answer** when it is not the general assistant (live and when
+  reopening a conversation, from the stored `agent`).
+- **Agents page:** per-agent icons shared with the chat (`agent-meta.js`), the permission each tool
+  needs, and "Usar en el chat", which starts a new conversation with that agent.
+- **Sidebar:** "Nueva conversación" as the one bordered action, "Buscar" with its shortcut, a
+  lime indicator on the active section; the history field is now a filter ("Filtrar
+  conversaciones").
 
 ## Interface principles
 
@@ -96,6 +128,7 @@ NEXARO is the master brand. Product names retain the same wordmark and symbol, w
 ## Implementation
 
 - Tokens: `frontend/css/tokens.css` (single source of colour, type, spacing, radius, shadow, motion and layout values)
+- Shell: `frontend/css/layout.css`; components: `frontend/css/components.css`
 - Workspace layer: `frontend/css/studio.css`, loaded last; uses semantic tokens only
 - Icons: `frontend/js/components/icons.js` (inline SVG built with `createElementNS`, no `innerHTML`, CSP-safe)
 - Symbol: `frontend/icons/symbol.svg`
