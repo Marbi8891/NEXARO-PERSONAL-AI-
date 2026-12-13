@@ -46,6 +46,7 @@ from nexaro_api.routers import (
 )
 from nexaro_core.config import Settings, get_settings
 from nexaro_core.database import Database
+from nexaro_core.files.archive import MAX_ARCHIVE_BYTES
 from nexaro_core.observability import RequestMetrics, configure_logging, request_id_var
 from nexaro_core.security import ConcurrencyGuard, RateLimiter
 from products.personal_ai.service import PersonalAIService
