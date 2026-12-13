@@ -111,7 +111,7 @@ function adminSection(admin, days) {
   return h("section", { class: "card admin-overview" },
     h("div", { class: "section-heading" },
       h("div", {}, h("h2", {}, "Instalación"), h("p", { class: "hint" }, "Datos de todas las cuentas, solo administradores.")),
-      h("a", { class: "text-link", href: "#/admin" }, "Abrir administración"),
+      h("a", { class: "text-link", href: "#/control" }, "Abrir el Control Center"),
     ),
     h("dl", { class: "stats admin-stats" },
       stat("Cuentas", users.total, `Pendientes: ${users.pending}, inactivas: ${users.inactive}`),
