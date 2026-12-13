@@ -105,10 +105,10 @@ def validate_manifest(raw: Any) -> dict[str, Any]:
     name = " ".join(str(pack.get("name", "")).split())
     description = str(pack.get("description", "")).strip()
     author = " ".join(str(pack.get("author", "")).split())
-    if not PACK_ID.fullmatch(pack_id):
-        raise PromptPackError("Identificador de pack no válido")
-    if not SEMVER.fullmatch(version):
-        raise PromptPackError("La versión del pack debe seguir SemVer")
+    if not PACK_ID.fullmatch(pack_id) or pack_id == "official":
+        raise PromptPackError("Identificador de pack no válido o reservado")
+    if not SEMVER.fullmatch(version) or len(version) > 40:
+        raise PromptPackError("La versión del pack debe seguir SemVer y no superar 40 caracteres")
     if not 2 <= len(name) <= 120 or len(description) > 1000 or len(author) > 120:
         raise PromptPackError("Nombre, descripción o autor fuera de límites")
     raw_prompts = raw["prompts"]
@@ -119,7 +119,10 @@ def validate_manifest(raw: Any) -> dict[str, Any]:
     for item in raw_prompts:
         if not isinstance(item, dict):
             raise PromptPackError("Cada prompt del pack debe ser un objeto")
-        source_id = str(item.get("source_id", ""))
+        raw_source_id = item.get("source_id")
+        if raw_source_id is not None and not isinstance(raw_source_id, str):
+            raise PromptPackError("source_id debe ser texto o null")
+        source_id = raw_source_id or ""
         if source_id and (len(source_id) > 80 or source_id in source_ids):
             raise PromptPackError("source_id repetido o no válido")
         if source_id:
@@ -180,6 +183,9 @@ def _store_pack(
     db: Any, organization_id: str, user_id: str, manifest: dict[str, Any]
 ) -> dict[str, Any]:
     pack = manifest["pack"]
+    serialized = json.dumps(manifest, ensure_ascii=False)
+    if len(serialized.encode("utf-8")) > MAX_MANIFEST_BYTES:
+        raise PromptPackError("El manifiesto supera 1 MB al almacenarse")
     db.execute(
         """INSERT INTO prompt_packs
            (id, organization_id, pack_id, version, name, description, manifest, created_by)
@@ -191,7 +197,7 @@ def _store_pack(
             pack["version"],
             pack["name"],
             pack["description"],
-            json.dumps(manifest, ensure_ascii=False),
+            serialized,
             user_id,
         ),
     )
@@ -208,8 +214,8 @@ def _store_pack(
 def import_pack(db: Any, organization_id: str, user_id: str, raw: Any) -> dict[str, Any]:
     manifest = validate_manifest(raw)
     pack = manifest["pack"]
-    if pack["id"].startswith("official."):
-        raise PromptPackError("El espacio de identificadores official.* está reservado")
+    if pack["id"] == "official" or pack["id"].startswith("official."):
+        raise PromptPackError("El espacio de identificadores official está reservado")
     exists = db.execute(
         "SELECT 1 FROM prompt_packs WHERE organization_id = ? AND pack_id = ? AND version = ?",
         (organization_id, pack["id"], pack["version"]),
@@ -307,7 +313,8 @@ def install_pack(
                 candidate = data["name"][: 120 - len(suffix)] + suffix
                 index += 1
             data["name"] = candidate
-            catalogue_id = None
+            if not pack["id"].startswith("official."):
+                catalogue_id = None
         created = prompts.create_prompt(
             db,
             organization_id,
