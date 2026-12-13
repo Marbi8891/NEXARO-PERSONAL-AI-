@@ -703,6 +703,12 @@ tbody tr:hover { background: var(--accent-soft); }
 .nw select[multiple] { min-height: auto; padding: var(--space-1); }
 .nw-field { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--fs-xs); color: var(--muted); }
 .nw-field[hidden] { display: none; }
+.nw-profile-manager { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.nw-profile-manager > summary { cursor: pointer; font-size: var(--fs-xs); font-weight: 600; }
+.nw-profile-manager label { display: flex; flex-direction: column; gap: var(--space-1); color: var(--muted); font-size: var(--fs-xs); }
+.nw-profile-manager input, .nw-profile-manager textarea { width: 100%; padding: var(--space-2); border: 1px solid var(--border-input); border-radius: var(--radius-sm); background: var(--panel); color: var(--text); font: inherit; font-size: var(--fs-sm); }
+.nw-profile-manager textarea { resize: vertical; line-height: 1.5; }
+.nw-profile-manager .proposal-actions { margin-top: var(--space-1); }
 .nw-check { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-xs); color: var(--muted); }
 .nw > .button { align-self: flex-start; }
 .nw-tabs { display: flex; gap: var(--space-1); }
