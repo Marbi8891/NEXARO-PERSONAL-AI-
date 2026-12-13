@@ -14,7 +14,10 @@ from products.personal_ai import prompt_library as prompts
 
 OFFICIAL_PACKS_PATH = Path(__file__).parent / "catalogue" / "packs.json"
 PACK_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{2,79}$")
-SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$")
+SEMVER = re.compile(
+    r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
+    r"(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$"
+)
 MAX_PACKS_PROMPTS = 100
 MAX_MANIFEST_BYTES = 1_000_000
 
@@ -57,7 +60,9 @@ def official_manifest(pack_id: str) -> dict[str, Any] | None:
     for catalogue_id in definition["catalogue_ids"]:
         entry = prompts.catalogue_entry(catalogue_id)
         if entry is None:
-            raise PromptPackError(f"El pack oficial referencia un prompt inexistente: {catalogue_id}")
+            raise PromptPackError(
+                f"El pack oficial referencia un prompt inexistente: {catalogue_id}"
+            )
         clean = prompts.validate(entry)
         entries.append({"source_id": catalogue_id, **clean})
     return {
@@ -146,7 +151,9 @@ def create_pack(
     return _store_pack(db, organization_id, user_id, manifest)
 
 
-def _store_pack(db: Any, organization_id: str, user_id: str, manifest: dict[str, Any]) -> dict[str, Any]:
+def _store_pack(
+    db: Any, organization_id: str, user_id: str, manifest: dict[str, Any]
+) -> dict[str, Any]:
     pack = manifest["pack"]
     db.execute(
         """INSERT INTO prompt_packs
