@@ -1,20 +1,7 @@
+import { pathToFileURL } from "node:url";
+import { totp } from "./totp.mjs";
 import { JSDOM } from "jsdom";
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
-import { pathToFileURL } from "node:url";
-
-// TOTP RFC 6238 (HMAC-SHA1, 6 dígitos, 30 s), como la app autenticadora del usuario.
-function totp(secret, offset = 0) {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
-  let bits = "";
-  for (const ch of secret.toUpperCase()) bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
-  const key = Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)));
-  const counter = Buffer.alloc(8);
-  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 1000 / 30) + offset));
-  const digest = createHmac("sha1", key).update(counter).digest();
-  const at = digest[digest.length - 1] & 0x0f;
-  return String((digest.readUInt32BE(at) & 0x7fffffff) % 1_000_000).padStart(6, "0");
-}
 
 const nativeFetch = globalThis.fetch;
 const BASE = `http://127.0.0.1:${process.env.NEXARO_E2E_PORT ?? "8765"}`;
