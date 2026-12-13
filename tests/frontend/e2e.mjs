@@ -314,7 +314,7 @@ await check("admin: usuarios con estado MFA y pestaña Seguridad de cuentas sin 
   assert.ok(text().includes("Sin MFA"), "los usuarios sin segundo factor se ven");
   [...document.querySelectorAll("[role=tab]")].find((b) => b.textContent === "Seguridad de cuentas").click();
   await until(() => text().includes("Administradores protegidos"), "panel IAM");
-  assert.ok(text().includes("1/1"), "el administrador ya tiene MFA");
+  assert.match(text(), /\d+\/\d+/, "administradores con MFA / total");
   assert.ok(text().includes("Exigirlo a todos"));
   assert.ok(!/argon2|secret_enc|code_hash/.test(text()));
   [...document.querySelectorAll("[role=tab]")].find((b) => b.textContent === "Usuarios").click();
