@@ -50,3 +50,13 @@ Una decisión aceptada no se cambia en silencio: se propone un *DECISION REVIEW*
 | [0050](0050-agent-approvals-server-side.md) | Aprobaciones de operaciones de agentes en el servidor, de un solo uso y ligadas a la operación exacta | Propuesta |
 | [0051](0051-agent-executor-service.md) | Ejecución de agentes en un servicio aislado: sin red, uid propio, Landlock por ejecución y aprobación por operación | Aceptada |
 | [0056](0056-nexaro-iam.md) | NEXARO IAM: Argon2id, sesiones con nivel de autenticación, MFA (TOTP, passkeys, códigos), recuperación; Google aplazado | Aceptada |
+
+## Serie Enterprise Agent Platform (`ADR-EAP-NNN`)
+
+No consume la numeración general (ver ADR-EAP-003). Arquitectura en [`docs/enterprise/`](../enterprise/ENTERPRISE_ARCHITECTURE.md).
+
+| ADR | Título | Estado |
+|---|---|---|
+| [EAP-001](ADR-EAP-001-persistence.md) | Persistencia: SQLite en ejecución, código nuevo preparado para PostgreSQL | Propuesta (NEEDS_HUMAN) |
+| [EAP-002](ADR-EAP-002-agent-execution-model.md) | Modelo de ejecución: `agent_runs` ampliada, pasos y mensajes; contratos v1 en Python | Propuesta |
+| [EAP-003](ADR-EAP-003-migration-and-adr-numbering.md) | Numeración de migraciones y ADR entre ramas | Propuesta |

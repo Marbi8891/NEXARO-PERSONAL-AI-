@@ -1,0 +1,166 @@
+# Roadmap de implementación
+
+- **Estado:** M0 y M1 entregados en la rama `feat/enterprise-m1-architecture-contracts`. Cada fase
+  siguiente empieza solo con autorización del propietario.
+- **Fecha:** 2026-12-13
+
+## Orden de ejecución
+
+Los números de fase se conservan del encargo original, pero el **orden** sigue las dependencias reales:
+orquestar sin ejecuciones persistentes ni herramientas con contrato produce un prototipo que luego hay
+que reescribir.
+
+```mermaid
+flowchart LR
+    M0[M0 Auditoría ✔] --> M1[M1 Contratos ✔]
+    M1 --> P0{{"Triage PR +<br/>migraciones 0026-0029"}}
+    P0 --> M2[M2 Registry]
+    M2 --> M4[M4 Task Engine]
+    M4 --> M6[M6 Tools + MCP]
+    M6 --> M3[M3 Orchestrator]
+    M3 --> M5[M5 Autonomy]
+    M5 --> M7[M7 Supervisor]
+    M7 --> M8[M8 Command Center]
+    M8 --> M9[M9 Hardening]
+    M9 --> M10[M10 Rendimiento]
+    M10 --> M11[M11 RC]
+```
+
+**Bloqueante previo a M2:** decidir ADR-EAP-001 (persistencia) y aplicar ADR-EAP-003 (fusionar o
+renumerar las migraciones pendientes), porque M2 añadirá la siguiente migración.
+
+## Validación común a todas las fases
+
+`ruff check .`, `ruff format --check .`, `mypy packages products apps`, `pytest` (incluido el test de
+paridad PostgreSQL en CI con 3.12), `tests/frontend/run.sh`, `cargo test` y `clippy` si se toca Rust,
+`bandit`, `pip-audit`. Cada fase termina con la lista de lo que **no** se ha podido verificar.
+
+---
+
+## M1 — Architecture and Contracts ✔
+
+1. **Objetivo:** fijar arquitectura, decisiones y contratos sin tocar el runtime.
+2. **Estado:** hecho en esta rama.
+3. **Reutiliza:** ADR-0005, 0024, 0050, 0051, APEX OS (PR #120), MEMORY (PR #157).
+4. **Modifica:** `docs/decisions/README.md` (índice).
+5. **Nuevos:** `products/agent_runtime/contracts.py`, `tests/unit/test_agent_contracts.py`,
+   `docs/enterprise/*`, ADR-EAP-001/002/003.
+6. **Migraciones:** ninguna.
+7. **Riesgos:** decisiones propuestas no aceptadas → los contratos son puros y se pueden ajustar sin
+   coste.
+8. **Pruebas:** 41 tests de contrato (estados, límites, herramientas, mensajes, autonomía, reintentos).
+9. **Aceptación:** suite completa verde; ningún módulo existente importa todavía `contracts`.
+10. **Evidencias:** resultados de Ruff, Mypy, pytest y E2E en la descripción de la PR.
+
+## M2 — Agent Registry
+
+1. **Objetivo:** versiones inmutables de agentes con rol, capacidades, perfil de modelo, herramientas,
+   nivel de autonomía y límites.
+2. **Estado:** perfiles en `agents`, `user_agents` y `AGENTS` integrados; sin versiones.
+3. **Reutiliza:** `org_agents.py`, `custom_agents.validate_agent_data`, permisos `agents:manage/run`.
+4. **Modifica:** `org_agents.py`, `routers/org_agents.py`, `schemas.py`, `frontend/js/views/agents.js`.
+5. **Nuevos:** `products/agent_runtime/registry.py`, tests de registro y aislamiento.
+6. **Migraciones:** aditiva — `agent_versions` (FK compuesta), columnas `current_version`, `role`,
+   `updated_at` en `agents`. Dos dialectos + paridad.
+7. **Riesgos:** romper agentes existentes → la migración crea la versión 1 de cada agente con sus
+   datos actuales; las rutas actuales siguen respondiendo igual.
+8. **Pruebas:** CRUD, versionado inmutable, ⊆ herramientas del base, aislamiento entre organizaciones,
+   desactivar en vez de borrar con ejecuciones.
+9. **Aceptación:** todos los tests previos de agentes sin cambios; E2E de agentes verde.
+10. **Evidencias:** test de actualización desde una base con agentes reales (copia anonimizada).
+
+## M4 — Task Engine
+
+1. **Objetivo:** ejecuciones persistentes con los siete estados, idempotencia, arrendamientos,
+   plazos, recuperación e historial.
+2. **Estado:** `agent_runs` y `tasks` reservadas, sin código que las use.
+3. **Reutiliza:** `agent_runs`, `begin_write`, auditoría, `contracts.TaskStatus/transition/may_retry`.
+4. **Modifica:** `apps/api/nexaro_api/main.py` (arranque del bucle tras bandera), `settings.py`,
+   `tests/unit/test_reserved_tables.py` (a propósito, ADR-EAP-002).
+5. **Nuevos:** `products/agent_runtime/engine.py`, `routers/agent_runs.py`.
+6. **Migraciones:** reconstrucción no destructiva de `agent_runs` (copia y mapeo de estados) +
+   `agent_run_steps` + `agent_messages` (solo anexado).
+7. **Riesgos:** la reconstrucción en SQLite; reintentos con efectos; el bucle bloqueando el event loop
+   (las llamadas a SQLite van a un hilo, como hoy).
+8. **Pruebas:** máquina de estados con la base real, idempotencia, dos reclamadores simultáneos,
+   reinicio a mitad de paso con y sin efecto, plazo vencido, cancelación en cascada, aislamiento.
+9. **Aceptación:** un reinicio nunca repite un paso con efecto; bandera desactivada = comportamiento
+   actual idéntico.
+10. **Evidencias:** test de actualización con filas en todos los estados antiguos.
+
+## M6 — Tool Registry y adaptador MCP
+
+1. **Objetivo:** registro único de herramientas con contrato, riesgo, timeout, validación y auditoría.
+2. **Estado:** una herramienta (`documents`) y dos operaciones (`python.run`, `python.unittest`).
+3. **Reutiliza:** `TOOL_PERMISSIONS`, `permission_for_tool`, `operations.build_argv`, ejecutor.
+4. **Modifica:** `personal_ai/agents.py` (lee del registro), `operations.py`.
+5. **Nuevos:** `products/agent_runtime/tools/` (registro, validación, adaptador MCP stdio).
+6. **Migraciones:** aditiva — herramientas activadas por organización.
+7. **Riesgos:** segunda vía de permisos con MCP → el adaptador no tiene permisos propios.
+8. **Pruebas:** entrada y salida inválidas, timeout, herramienta MCP desactivada por defecto, SSRF.
+9. **Aceptación:** el chat actual con documentos funciona igual; ninguna herramienta sin contrato.
+10. **Evidencias:** inventario generado del registro en la PR.
+
+## M3 — Multi-Agent Orchestrator
+
+1. **Objetivo:** plan → subtareas → delegación → agregación con mensajes v1.
+2. **Estado:** solo el planificador determinista (`reasoning/planner.py`).
+3. **Reutiliza:** planner (plan base), gateway, motor M4, registro M2; `council.py` si PR #160 sigue.
+4. **Modifica:** nada fuera de `agent_runtime` salvo la ruta de creación de ejecuciones.
+5. **Nuevos:** `products/agent_runtime/orchestrator.py`.
+6. **Migraciones:** ninguna (usa las de M4).
+7. **Riesgos:** planes inválidos del modelo; coste en CPU → límites por defecto bajos, delegación 0.
+8. **Pruebas:** modelo falso determinista; plan inválido; dependencias; cancelación en cascada.
+9. **Aceptación:** flujo de dos agentes de extremo a extremo en tests sin Ollama.
+10. **Evidencias:** traza de ejecución (sin contenido) en la PR.
+
+## M5 — Advanced Autonomy Engine
+
+1. **Objetivo:** políticas por organización, presupuestos, clasificación de datos, cuatro ojos y
+   parada de emergencia.
+2. **Estado:** techo de autonomía como función pura (M1); presupuesto de nube en el gateway.
+3. **Reutiliza:** `approvals`, `ai_gateway/policy.py`, reservas de PR #175.
+4. **Modifica:** `approvals.py` (aprobador por rol; aditivo), `routers/agent_approvals.py`.
+5. **Nuevos:** `products/agent_runtime/policy.py`.
+6. **Migraciones:** aditivas — `agent_policies`; `organization_id`, `run_step_id` en `agent_approvals`.
+7. **Riesgos:** romper la semántica de ADR-0050 → sus tests no se tocan.
+8. **Pruebas:** nivel efectivo = mínimo; quien lanza no aprueba riesgo alto; parada < 1 s.
+9. **Aceptación:** ninguna ruta permite elevar permisos desde un agente.
+10. **Evidencias:** matriz de pruebas de política en la PR.
+
+## M7 — Supervisor Agent
+
+Revisión determinista + del modelo; decisiones `accept | redo | escalate`; `escalate` crea una tarea
+para una persona en `tasks`. Sin migraciones. Aceptación: el supervisor no tiene herramientas de
+escritura (validado al registrar).
+
+## M8 — Enterprise Command Center
+
+Vistas ES Modules para ejecuciones, aprobaciones, políticas, presupuestos y métricas, partiendo de
+PR #139. Modern Web Guidance y Baseline antes de implementar; axe en E2E. Sin framework.
+
+## M9 — Security Hardening
+
+`organization_id` en `audit_events`; tests de aislamiento en todas las tablas nuevas; batería
+adversarial (prompt injection indirecta, escalada de permisos) — piloto Promptfoo solo contra Ollama
+local si se acepta ADR-0046 (rama pendiente).
+
+## M10 — Performance and Scalability
+
+Benchmarks del motor con el modelo real. Pool de ejecutores, PostgreSQL en ejecución y rate limit
+distribuido **solo** si las mediciones o la reapertura de ADR-EAP-001 lo justifican.
+
+## M11 — Enterprise Release Candidate
+
+Checklist de release existente ampliado, SBOM, runbooks (parada de emergencia, recuperación de
+ejecuciones bloqueadas, restauración incluyendo workspaces).
+
+---
+
+## Registro de números
+
+| Recurso | Reservado para | Notas |
+|---|---|---|
+| Migraciones 0026–0029 | PR pendientes (ADR-EAP-003) | NEEDS_HUMAN: confirmar cuáles siguen abiertas |
+| Siguientes migraciones | M2, M4, M5, M6 en ese orden | Número definitivo al fusionar |
+| ADR | Serie `ADR-EAP-NNN` | No consume la serie numérica general |
