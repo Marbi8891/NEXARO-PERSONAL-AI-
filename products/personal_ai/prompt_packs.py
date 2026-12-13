@@ -273,10 +273,13 @@ def install_pack(
     for item in manifest["prompts"]:
         data = {k: item[k] for k in prompts.EDITABLE}
         source_id = item.get("source_id") if pack["id"].startswith("official.") else None
-        if source_id and db.execute(
-            "SELECT 1 FROM prompts WHERE organization_id = ? AND catalogue_id = ?",
-            (organization_id, source_id),
-        ).fetchone():
+        if (
+            source_id
+            and db.execute(
+                "SELECT 1 FROM prompts WHERE organization_id = ? AND catalogue_id = ?",
+                (organization_id, source_id),
+            ).fetchone()
+        ):
             skipped.append(data["name"])
             continue
         conflict = db.execute(
