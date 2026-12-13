@@ -503,7 +503,7 @@ export async function chatView({ container, params, shell }) {
     setTitle("Nueva conversación");
   }
 
-  function addMessage(role, text, { copy = false, files = [] } = {}) {
+  function addMessage(role, text, { copy = false, files = [], messageId = null, rating = null } = {}) {
     messages.querySelector(".welcome")?.remove();
     chatMain.classList.remove("is-empty");
     const markdown = role === "assistant";
@@ -512,6 +512,7 @@ export async function chatView({ container, params, shell }) {
     else node.textContent = text;
     if (files.length) node.append(messageFiles(files));
     if (copy && text) addCopy(node, () => text);
+    if (role === "assistant" && messageId) addFeedback(node, messageId, rating);
     messages.append(node);
     messages.scrollTop = messages.scrollHeight;
     return node;
@@ -542,6 +543,65 @@ export async function chatView({ container, params, shell }) {
       }, 1600);
     });
     node.append(h("div", { class: "message-actions" }, button));
+  }
+
+  // Valoración de una respuesta (ADR-0057): útil / no útil y, si no lo fue, un motivo de una lista
+  // cerrada (sin texto libre). Pulsar otra vez la misma valoración la quita. Los botones usan
+  // aria-pressed para que el estado se anuncie; los motivos son botones normales, sin menús.
+  // Clase propia `message-rate`, no `message-copy`: los selectores del botón de copiar no deben
+  // encontrarlos (fallo detectado en el test de Chromium, PR #168).
+  const REASONS = [
+    ["incorrect", "Incorrecta"],
+    ["incomplete", "Incompleta"],
+    ["ignored_instructions", "No siguió las instrucciones"],
+    ["unsafe", "Insegura"],
+    ["too_slow", "Demasiado lenta"],
+    ["other", "Otro motivo"],
+  ];
+  function addFeedback(node, messageId, initial) {
+    let current = initial; // { rating, reason } | null
+    const make = (rating, name, label) => h("button", { class: "message-rate", type: "button", "aria-label": label, title: label, "aria-pressed": "false", "data-rating": rating }, icon(name, { size: 15 }));
+    const up = make("up", "thumbUp", "Respuesta útil");
+    const down = make("down", "thumbDown", "Respuesta no útil");
+    const reasons = h("div", { class: "message-reasons", role: "group", "aria-label": "¿Qué falló?", hidden: true },
+      REASONS.map(([value, text]) => h("button", { class: "message-reason", type: "button", "aria-pressed": "false", "data-reason": value, onclick: () => save("down", value) }, text)));
+    function render() {
+      up.setAttribute("aria-pressed", String(current?.rating === "up"));
+      down.setAttribute("aria-pressed", String(current?.rating === "down"));
+      reasons.hidden = current?.rating !== "down";
+      for (const b of reasons.children) b.setAttribute("aria-pressed", String(current?.reason === b.dataset.reason));
+    }
+    // Los envíos van en cola: dos peticiones simultáneas podrían llegar al servidor en otro orden
+    // y la última pulsación se perdería. `saved` es lo que el servidor ha confirmado.
+    let saved = initial;
+    let queue = Promise.resolve();
+    function save(rating, reason = null) {
+      const clearing = reason === null && current?.rating === rating;
+      const next = clearing ? null : { rating, reason };
+      current = next;
+      render();
+      queue = queue.then(async () => {
+        try {
+          if (next) await api.rateMessage(messageId, next.rating, next.reason);
+          else await api.clearMessageRating(messageId);
+          saved = next;
+        } catch (error) {
+          current = saved;
+          render();
+          toast(error.message || "No se pudo guardar la valoración.", { error: true });
+        }
+      });
+    }
+    up.addEventListener("click", () => save("up"));
+    down.addEventListener("click", () => save("down"));
+    let bar = node.querySelector(":scope > .message-actions");
+    if (!bar) {
+      bar = h("div", { class: "message-actions" });
+      node.append(bar);
+    }
+    bar.append(up, down);
+    node.append(reasons);
+    render();
   }
 
   // Adjuntos de un mensaje: nombre (descargable si el archivo sigue existiendo), tamaño y, si no
@@ -653,7 +713,7 @@ export async function chatView({ container, params, shell }) {
       setTitle(data.conversation.title || titleFrom(data.messages.find((m) => m.role === "user")?.content));
       project = data.conversation.project ?? null;
       renderContextLabel();
-      for (const message of data.messages) addMessage(message.role === "user" ? "user" : "assistant", message.content, { copy: true, files: message.attachments ?? [] });
+      for (const message of data.messages) addMessage(message.role === "user" ? "user" : "assistant", message.content, { copy: true, files: message.attachments ?? [], messageId: message.id, rating: message.feedback ?? null });
       // Al reabrir una conversación se continúa con su modelo y con el agente de la última respuesta.
       await modelsReady;
       renderModels(data.conversation.model || "auto");
@@ -698,6 +758,7 @@ export async function chatView({ container, params, shell }) {
     let sources = null;
     let routing = null; // NEXARO Router: qué modelo eligió (se muestra al terminar)
     let served = null; // modelo que respondió y respaldos usados (fragmento final)
+    let answerId = null; // id de la respuesta guardada: permite valorarla (ADR-0057)
     const documentOrganizationId = !documentsBar.hidden && !useDocuments.disabled && useDocuments.checked ? documentsOrg.value : null;
     controller = new AbortController();
     try {
@@ -739,6 +800,7 @@ export async function chatView({ container, params, shell }) {
           } else if (item.event === "done") {
             truncated = Boolean(item.truncated);
             served = item.metrics ?? null;
+            answerId = item.message_id ?? null;
           }
           else if (item.event === "error") failure = aiErrorText(item);
         },
@@ -764,6 +826,7 @@ export async function chatView({ container, params, shell }) {
     if (sources && !failure) addSources(pending, sources);
     if (routing && started) addRouting(pending, routing, served);
     if (live.text) addCopy(pending, () => live.text);
+    if (answerId && !failure) addFeedback(pending, answerId, null);
     const link = firstUrl(text);
     if (link && !aborted) addLinkNotice(pending, link);
     setSending(false);

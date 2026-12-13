@@ -78,6 +78,13 @@ AGENTS: dict[str, Agent] = {
             long_code_answers=False,
         ),
         Agent(
+            "writer",
+            "NEXARO Writer",
+            "Creación, edición y revisión de documentos con estilo natural y control de fidelidad.",
+            DOCUMENTS,
+            long_code_answers=False,
+        ),
+        Agent(
             "productivity",
             "Gestor de productividad",
             "Planificar, priorizar y dividir el trabajo en pasos.",

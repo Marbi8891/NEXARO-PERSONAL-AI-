@@ -42,6 +42,8 @@ const ICONS = {
   factory: [p("M3.5 20h17"), p("M5 20V10l5 3V10l5 3V5h4v15")],
   learning: [p("M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z"), p("M12 6.5v13")],
   trash: [p("M4 7h16"), p("M9 7V4.5h6V7"), p("M6.5 7l1 13h9l1-13")],
+  thumbUp: [p("M7 10.5v9.5H4.5v-9.5z"), p("M7 10.5l3.5-7a2 2 0 0 1 2.5 2.2l-.7 3.8h5.4a2 2 0 0 1 2 2.4l-1.3 6.5a2 2 0 0 1-2 1.6H7")],
+  thumbDown: [p("M17 13.5V4h2.5v9.5z"), p("M17 13.5l-3.5 7a2 2 0 0 1-2.5-2.2l.7-3.8H6.3a2 2 0 0 1-2-2.4l1.3-6.5A2 2 0 0 1 7.6 4H17")],
 };
 
 /** Icono decorativo (aria-hidden). El nombre accesible lo pone siempre el control que lo contiene. */

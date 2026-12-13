@@ -91,6 +91,19 @@ class ConversationRenameRequest(BaseModel):
     title: str = Field(min_length=1, max_length=200)
 
 
+class MessageFeedbackRequest(BaseModel):
+    """Valoración de una respuesta (ADR-0057). El motivo solo con «down»; lo comprueba el
+    servicio y la base de datos."""
+
+    model_config = {"extra": "forbid"}
+
+    rating: Literal["up", "down"]
+    reason: (
+        Literal["incorrect", "incomplete", "ignored_instructions", "unsafe", "too_slow", "other"]
+        | None
+    ) = None
+
+
 class LoginRequest(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=1, max_length=1024)
@@ -190,6 +203,8 @@ class DocumentCreateRequest(BaseModel):
     content: str = Field(min_length=1, max_length=400_000)  # el servicio aplica el límite real
     source: str | None = Field(default=None, max_length=255)
     mime_type: str | None = Field(default=None, max_length=100)
+    # ADR-0059: proyecto propio cuya organización de documentos es esta (si no, 404).
+    project_id: str | None = Field(default=None, max_length=64)
 
 
 class DocumentAskRequest(BaseModel):
@@ -378,6 +393,18 @@ class ModelPullRequest(BaseModel):
     model: str = Field(min_length=1, max_length=200, pattern=MODEL_NAME)
 
 
+class WritingStyleProfileCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=300)
+    instructions: str = Field(min_length=1, max_length=2000)
+
+
+class WritingStyleProfileUpdateRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=80)
+    description: str | None = Field(default=None, max_length=300)
+    instructions: str | None = Field(default=None, min_length=1, max_length=2000)
+
+
 class NaturalizeRequest(BaseModel):
     """NEXARO Natural Writing Engine (ADR-0034). El texto no se guarda."""
 
@@ -398,6 +425,7 @@ class NaturalizeRequest(BaseModel):
         default_factory=list, max_length=3
     )
     project_id: str | None = Field(default=None, max_length=64)
+    style_profile_id: str | None = Field(default=None, max_length=64)
     model: str | None = MODEL_FIELD
     temperature: float | None = Field(default=None, ge=0.0, le=2.0)
 
@@ -612,3 +640,19 @@ class CareerMatchRequest(BaseModel):
     model: str | None = Field(default=None, max_length=200)
     # `offer.requirements_revision` de los requisitos revisados (los veredictos son de esos).
     requirements_revision: str = Field(min_length=1, max_length=64)
+
+
+class PromptPackCreateRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    description: str = Field(default="", max_length=1000)
+    prompt_ids: list[str] = Field(min_length=1, max_length=100)
+    version: str = Field(default="1.0.0", min_length=5, max_length=40)
+
+
+class PromptPackImportRequest(BaseModel):
+    manifest: dict[str, Any]
+
+
+class PromptPackInstallRequest(BaseModel):
+    # La política debe decidirse explícitamente antes de registrar la instalación idempotente.
+    conflict_strategy: Literal["skip", "duplicate"]

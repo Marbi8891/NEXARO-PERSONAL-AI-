@@ -392,6 +392,72 @@ export async function writingView({ container, params, shell }) {
     const nwLevel = select("nw-level", "Nivel de edición", NW_LEVELS, "balanced");
     const nwTone = select("nw-tone", "Tono", NW_TONES, "auto");
     const nwLanguage = select("nw-language", "Idioma", NW_LANGUAGES, "auto");
+    const nwProfile = select("nw-style-profile", "Perfil de estilo", [["", "Sin perfil"]], "");
+    const nwProfileName = h("input", { type: "text", maxlength: "80", placeholder: "Nombre del perfil", "aria-label": "Nombre del perfil" });
+    const nwProfileDescription = h("input", { type: "text", maxlength: "300", placeholder: "Descripción (opcional)", "aria-label": "Descripción del perfil" });
+    const nwProfileInstructions = h("textarea", { maxlength: "2000", rows: "3", placeholder: "Describe tus preferencias: tono, longitud de frases, vocabulario, estructura...", "aria-label": "Preferencias de estilo" });
+    let styleProfiles = [];
+    async function loadStyleProfiles(selectedId = "") {
+      try {
+        const result = await api.writingStyleProfiles();
+        styleProfiles = result.profiles ?? [];
+        nwProfile.replaceChildren(
+          h("option", { value: "" }, "Sin perfil"),
+          ...styleProfiles.map((profile) => h("option", { value: profile.id, selected: profile.id === selectedId }, profile.name)),
+        );
+        fillStyleProfile(nwProfile.value);
+      } catch (error) {
+        toast(error.message, { error: true });
+      }
+    }
+    function fillStyleProfile(profileId) {
+      const profile = styleProfiles.find((item) => item.id === profileId);
+      nwProfileName.value = profile?.name ?? "";
+      nwProfileDescription.value = profile?.description ?? "";
+      nwProfileInstructions.value = profile?.instructions ?? "";
+    }
+    nwProfile.addEventListener("change", () => fillStyleProfile(nwProfile.value));
+    const nwProfileCreate = h("button", { class: "button secondary small", type: "button", onclick: async () => {
+      try {
+        const created = await api.createWritingStyleProfile({
+          name: nwProfileName.value,
+          description: nwProfileDescription.value,
+          instructions: nwProfileInstructions.value,
+        });
+        await loadStyleProfiles(created.id);
+        toast("Perfil de estilo creado.");
+      } catch (error) { toast(error.message, { error: true }); }
+    } }, "Crear perfil");
+    const nwProfileSave = h("button", { class: "button secondary small", type: "button", onclick: async () => {
+      if (!nwProfile.value) return toast("Selecciona un perfil para guardar los cambios.", { error: true });
+      try {
+        const updated = await api.updateWritingStyleProfile(nwProfile.value, {
+          name: nwProfileName.value,
+          description: nwProfileDescription.value,
+          instructions: nwProfileInstructions.value,
+        });
+        await loadStyleProfiles(updated.id);
+        toast("Perfil de estilo actualizado.");
+      } catch (error) { toast(error.message, { error: true }); }
+    } }, "Guardar cambios");
+    const nwProfileDelete = h("button", { class: "button danger small", type: "button", onclick: async () => {
+      if (!nwProfile.value) return toast("Selecciona un perfil para eliminar.", { error: true });
+      if (!await confirmDialog({ title: "Eliminar perfil", message: "Se eliminarán sus preferencias de estilo. Los documentos no cambiarán.", confirmLabel: "Eliminar" })) return;
+      try {
+        await api.deleteWritingStyleProfile(nwProfile.value);
+        await loadStyleProfiles();
+        toast("Perfil eliminado.");
+      } catch (error) { toast(error.message, { error: true }); }
+    } }, "Eliminar");
+    const nwProfileManager = h("details", { class: "nw-profile-manager" },
+      h("summary", {}, "Gestionar perfiles de estilo"),
+      h("label", {}, "Nombre", nwProfileName),
+      h("label", {}, "Descripción", nwProfileDescription),
+      h("label", {}, "Preferencias", nwProfileInstructions),
+      h("div", { class: "proposal-actions" }, nwProfileCreate, nwProfileSave, nwProfileDelete),
+      h("p", { class: "hint" }, "Guarda instrucciones de estilo escritas por ti. NEXARO no almacena textos de muestra en estos perfiles."),
+    );
+    loadStyleProfiles();
     const nwModel = h("select", { id: "nw-model", "aria-label": "Modelo" }, h("option", { value: "" }, "Modelo del proyecto o automático"), h("option", { value: "router" }, "Según la tarea"));
     const nwSamples = h("select", { id: "nw-samples", multiple: true, size: "3", "aria-label": "Muestras de tu estilo (hasta 3 archivos)" });
     const nwSamplesField = h("label", { class: "nw-field", hidden: true }, h("span", {}, "Muestras de tu estilo, de Archivos (hasta 3)"), nwSamples);
@@ -440,6 +506,7 @@ export async function writingView({ container, params, shell }) {
           analysis: nwAnalysis.checked,
           sample_file_ids: nwMode.value === "personal_voice" ? samples : [],
           project_id: project.value || null,
+          style_profile_id: nwProfile.value || null,
           model: nwModel.value || null,
           temperature: rememberedTemperature(),
         });
@@ -536,6 +603,8 @@ export async function writingView({ container, params, shell }) {
       h("summary", {}, "Redacción natural"),
       h("p", { class: "hint" }, "Quita relleno, exageraciones y frases de plantilla sin tocar tus datos. Comprueba cifras, fechas, enlaces, citas y nombres."),
       h("div", { class: "nw-grid" }, nwMode, nwLevel, nwTone, nwLanguage),
+      nwProfile,
+      nwProfileManager,
       nwModel,
       nwSamplesField,
       h("label", { class: "nw-check" }, nwAnalysis, h("span", {}, "Incluir análisis")),
