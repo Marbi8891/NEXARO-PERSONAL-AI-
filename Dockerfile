@@ -1,7 +1,7 @@
 # Imagen fijada por digest (misma que se construyó y probó). Política de actualización: cada mes, o
 # ante un aviso de seguridad, tomar la nueva con `docker pull python:3.12-slim`, copiar su digest
 # aquí, pasar los tests y reconstruir con scripts/rebuild_backend.sh.
-FROM python:3.12-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 
 WORKDIR /app
 
@@ -13,6 +13,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 # CVE-2026-85091, mientras el digest de arriba no los incluya).
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
+    && if dpkg-query -W -f='${Status}' python3-setuptools 2>/dev/null | grep -q 'install ok installed'; then \
+        dpkg-query -W python3-setuptools \
+        && apt-get purge -y python3-setuptools; \
+    fi \
     && rm -rf /var/lib/apt/lists/*
 
 # 10002: servicio ejecutor de agentes (compose, perfil `agents`). Comparte el grupo 10001 con el
@@ -24,8 +28,11 @@ RUN groupadd --gid 10001 nexaro \
 # boto3 (~70 MB) solo si se van a usar Bedrock/SageMaker: docker build --build-arg INSTALL_AWS=1
 ARG INSTALL_AWS=0
 COPY requirements/ requirements/
-RUN pip install --no-cache-dir -r requirements/base.txt \
-    && if [ "$INSTALL_AWS" = "1" ]; then pip install --no-cache-dir -r requirements/aws.txt; fi
+# pip 26.3.1 incorpora msgpack 1.2.4; evita CVE-2026-114613 en la copia
+# vendorizada de pip que incluye la imagen base (pip 26.2.2 llevaba msgpack 1.1.2).
+RUN python -m pip install --no-cache-dir --upgrade "pip==26.3.1" "setuptools==84.2.1" \
+    && python -m pip install --no-cache-dir -r requirements/base.txt \
+    && if [ "$INSTALL_AWS" = "1" ]; then python -m pip install --no-cache-dir -r requirements/aws.txt; fi
 
 COPY packages ./packages
 COPY products ./products
