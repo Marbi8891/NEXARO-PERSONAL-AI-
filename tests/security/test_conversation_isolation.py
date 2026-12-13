@@ -485,6 +485,10 @@ def test_12e_no_route_exposes_agents_tasks_or_embeddings_without_a_scoped_test(a
         # IAM (ADR-0056): aislamiento en tests/security/test_iam_isolation.py.
         ("DELETE", "/api/auth/sessions/{session_id}"),
         ("DELETE", "/api/auth/passkeys/{passkey_id}"),
+        # Administración de IAM (solo admins de plataforma): tests/security/test_iam_admin.py.
+        ("GET", "/api/admin/users/{user_id}/sessions"),
+        ("POST", "/api/admin/users/{user_id}/sessions/revoke"),
+        ("POST", "/api/admin/users/{user_id}/mfa/reset"),
     }
     routes = list(_flatten_routes(app.routes))
     found = {

@@ -8,7 +8,7 @@ Las rutas que deben funcionar ANTES de completar el MFA (alta, verificación, re
 from typing import Any
 
 import segno
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from nexaro_api.deps import (
@@ -19,7 +19,7 @@ from nexaro_api.deps import (
     require_recent_reauth,
     validate_origin,
 )
-from nexaro_api.iam import mfa_state_of, set_session_cookie
+from nexaro_api.iam import mfa_state_of, notify, set_session_cookie
 from nexaro_api.schemas import MfaCodeRequest, MfaDisableRequest
 from nexaro_core.audit import record_event
 from nexaro_core.identity import (
@@ -170,7 +170,11 @@ def verify(
 
 @router.post("/recovery")
 def recovery(
-    request: Request, payload: MfaCodeRequest, session: CurrentSession, ctx: Ctx
+    request: Request,
+    payload: MfaCodeRequest,
+    session: CurrentSession,
+    ctx: Ctx,
+    background: BackgroundTasks,
 ) -> JSONResponse:
     """Segundo paso con un código de recuperación (un solo uso). Avisa de cuántos quedan."""
     validate_origin(request, ctx)
@@ -190,12 +194,23 @@ def recovery(
         _failed_attempt(ctx, session, request)
         raise HTTPException(status_code=401, detail="El código no es válido o ya se ha usado")
     ctx.limiter.clear(_limit_key(session))
+    notify(
+        ctx.mail,
+        background,
+        session.email,
+        "Se ha usado un código de recuperación",
+        [f"Se ha entrado en tu cuenta con un código de recuperación. Te quedan {remaining}."],
+    )
     return _elevated(ctx, session, {"verified": True, "recovery_codes_remaining": remaining})
 
 
 @router.post("/disable")
 def disable(
-    request: Request, payload: MfaDisableRequest, session: FullSession, ctx: Ctx
+    request: Request,
+    payload: MfaDisableRequest,
+    session: FullSession,
+    ctx: Ctx,
+    background: BackgroundTasks,
 ) -> dict[str, Any]:
     """Desactiva la app autenticadora con verificación reforzada: contraseña + código actual
     (TOTP o de recuperación). No se permite quitar el último factor si la cuenta debe tenerlo."""
@@ -244,6 +259,13 @@ def disable(
             _failed_attempt(ctx, session, request)
         raise error
     ctx.limiter.clear(_limit_key(session))
+    notify(
+        ctx.mail,
+        background,
+        session.email,
+        "Verificación en dos pasos desactivada",
+        ["Se ha desactivado la aplicación autenticadora de tu cuenta."],
+    )
     return {"disabled": True}
 
 

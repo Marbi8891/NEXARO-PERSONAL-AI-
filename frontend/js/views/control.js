@@ -11,7 +11,7 @@ import { dataTable } from "../components/table.js";
 import { toast } from "../components/toast.js";
 import { navigate } from "../router.js";
 import { clear, formatDate, h } from "../dom.js";
-import { auditPanel, modelsPanel, opsPanel, usagePanel, usersPanel } from "./admin.js";
+import { auditPanel, iamPanel, modelsPanel, opsPanel, usagePanel, usersPanel } from "./admin.js";
 import { securityPanel } from "./security.js";
 
 // [id, etiqueta, render, ¿se refresca solo?]. Las secciones con formularios no se refrescan solas
@@ -33,6 +33,8 @@ const GROUPS = [
   ["Gobierno", [
     ["seguridad", "Seguridad", securitySection, false],
     ["usuarios", "Usuarios", usersPanel, false],
+    // NEXARO IAM (ADR-0056): MFA, sesiones y política de cuentas.
+    ["cuentas", "Seguridad de cuentas", iamPanel, false],
     ["auditoria", "Auditoría", auditPanel, false],
   ]],
 ];

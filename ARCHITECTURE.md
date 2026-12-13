@@ -16,9 +16,10 @@ apps/api  ──►  products/*  ──►  packages/{nexaro_core, ai_gateway}
 | Módulo | Responsabilidad |
 |---|---|
 | `nexaro_core.config` | `Settings` desde entorno; en producción exige cookie `Secure` y orígenes https |
-| `nexaro_core.security` | scrypt, tokens de sesión (solo se guarda el SHA-256), `RateLimiter` |
+| `nexaro_core.security` | Argon2id (verifica scrypt heredado), política de contraseñas, tokens de sesión (solo se guarda el SHA-256), `RateLimiter` |
 | `nexaro_core.database` | `Database.connect()` (commit/rollback, claves foráneas, WAL, espera de bloqueos), `begin_write` |
-| `nexaro_core.identity` | usuarios, sesiones, aprobación, rol, último admin protegido |
+| `nexaro_core.identity` | usuarios, sesiones (nivel `aal`, inactividad, rotación, dispositivo), aprobación, rol, último admin protegido; MFA (`totp`, `mfa`), passkeys (`passkeys`), recuperación de contraseña (`recovery`) y consultas de administración (`admin_iam`) — ADR-0056, [docs/iam](docs/iam/README.md) |
+| `nexaro_core.mail` | envío de correo intercambiable: desactivado, a disco (desarrollo) o SMTP (solo biblioteca estándar) |
 | `nexaro_core.audit` | eventos append-only (triggers), redacción de claves sensibles, conteo de eventos por ventana |
 | `nexaro_core.organizations` | organizaciones, membresías, roles y permisos |
 | `nexaro_core.api_keys` | claves de API: creación, hash, revocación, autenticación (ADR-0009) |

@@ -2,7 +2,7 @@ import sqlite3
 from datetime import timedelta
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from nexaro_api.deps import (
@@ -13,12 +13,14 @@ from nexaro_api.deps import (
     client_ip,
     validate_origin,
 )
-from nexaro_api.iam import mfa_state_of, set_session_cookie
+from nexaro_api.iam import ensure_not_breached, mfa_state_of, notify, set_session_cookie
 from nexaro_api.schemas import (
+    ForgotPasswordRequest,
     LoginRequest,
     PasswordChangeRequest,
     ReauthRequest,
     RegisterRequest,
+    ResetPasswordRequest,
 )
 from nexaro_core.audit import account_events, pseudonymize, record_event
 from nexaro_core.identity import (
@@ -37,6 +39,11 @@ from nexaro_core.identity import (
     revoke_sessions_except,
     verify_user_password,
 )
+from nexaro_core.identity.recovery import (
+    ResetTokenError,
+    create_reset_token,
+    reset_password_with_token,
+)
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -44,6 +51,7 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 @router.post("/register", status_code=201)
 def register(request: Request, credentials: RegisterRequest, ctx: Ctx) -> dict[str, Any]:
     validate_origin(request, ctx)
+    ensure_not_breached(ctx.settings, credentials.password)
     ip = client_ip(request)
     error: HTTPException | None = None
     user_id = ""
@@ -194,6 +202,7 @@ def change_own_password(
     user: CurrentUser,
     session: FullSession,
     ctx: Ctx,
+    background: BackgroundTasks,
 ) -> dict[str, Any]:
     """Cambio de contraseña del propio usuario. Exige la actual, cierra las demás sesiones y se
     limita como el login (5 intentos fallidos por cuenta y ventana) para que una sesión robada no
@@ -202,6 +211,7 @@ def change_own_password(
     key = f"password:{user['id']}"
     if ctx.limiter.is_limited(key):
         raise HTTPException(status_code=429, detail="Demasiados intentos. Inténtalo más tarde.")
+    ensure_not_breached(ctx.settings, payload.new_password)
     error: HTTPException | None = None
     revoked = 0
     with ctx.database.connect() as db:
@@ -228,6 +238,13 @@ def change_own_password(
             ctx.limiter.record(key)
         raise error
     ctx.limiter.clear(key)
+    notify(
+        ctx.mail,
+        background,
+        user["email"],
+        "Tu contraseña ha cambiado",
+        ["Se ha cambiado tu contraseña de NEXARO y se han cerrado tus otras sesiones."],
+    )
     return {"changed": True, "other_sessions_revoked": revoked}
 
 
@@ -320,3 +337,108 @@ def my_security_events(session: FullSession, ctx: Ctx, limit: int = 50) -> dict[
     with ctx.database.connect() as db:
         events = account_events(db, user_id=session.user_id, email=session.email, limit=limit)
     return {"events": events}
+
+
+FORGOT_MESSAGE = (
+    "Si existe una cuenta con ese correo, recibirás un enlace para restablecer la contraseña. "
+    "Caduca en 15 minutos."
+)
+
+
+@router.post("/password/forgot", status_code=202)
+def forgot_password(
+    request: Request, payload: ForgotPasswordRequest, ctx: Ctx, background: BackgroundTasks
+) -> dict[str, Any]:
+    """Siempre la misma respuesta y el envío en segundo plano: ni el texto ni el tiempo revelan si
+    la cuenta existe. Limitado por IP y por correo."""
+    validate_origin(request, ctx)
+    ip = client_ip(request)
+    ip_key, email_key = f"forgot-ip:{ip}", f"forgot:{payload.email.strip().lower()}"
+    if ctx.ip_limiter.is_limited(ip_key):
+        raise HTTPException(status_code=429, detail="Demasiadas solicitudes. Inténtalo más tarde.")
+    ctx.ip_limiter.record(ip_key)
+    if ctx.limiter.is_limited(email_key):
+        return {"message": FORGOT_MESSAGE}  # igual que siempre: no se revela el límite por cuenta
+    ctx.limiter.record(email_key)
+    created = None
+    with ctx.database.connect() as db:
+        if ctx.mail.enabled:
+            created = create_reset_token(
+                db, payload.email, ttl_seconds=ctx.settings.iam_recovery_token_ttl
+            )
+        record_event(
+            db,
+            "auth.password_reset_request",
+            "success" if created else "failure",
+            actor_user_id=created[0] if created else None,
+            target_id=pseudonymize(payload.email),
+            ip=ip,
+            details=None if ctx.mail.enabled else {"reason": "mail_disabled"},
+        )
+    if created is not None:
+        _, email, token = created
+        base = (ctx.settings.iam_public_base_url or "").rstrip("/")
+        minutes = ctx.settings.iam_recovery_token_ttl // 60
+        notify(
+            ctx.mail,
+            background,
+            email,
+            "Restablecer tu contraseña",
+            [
+                "Alguien (esperamos que tú) ha pedido restablecer la contraseña de NEXARO.",
+                "",
+                f"Abre este enlace en los próximos {minutes} minutos (solo sirve una vez):",
+                f"{base}/#/reset/{token}",
+                "",
+                "Restablecer la contraseña no desactiva la verificación en dos pasos.",
+                "Si no lo has pedido tú, ignora este correo: tu contraseña no cambia.",
+            ],
+        )
+    return {"message": FORGOT_MESSAGE}
+
+
+@router.post("/password/reset")
+def reset_password(
+    request: Request, payload: ResetPasswordRequest, ctx: Ctx, background: BackgroundTasks
+) -> dict[str, Any]:
+    """Fija la contraseña con el token del correo, lo invalida y cierra todas las sesiones."""
+    validate_origin(request, ctx)
+    ip = client_ip(request)
+    ip_key = f"reset-ip:{ip}"
+    if ctx.ip_limiter.is_limited(ip_key):
+        raise HTTPException(status_code=429, detail="Demasiados intentos. Inténtalo más tarde.")
+    ensure_not_breached(ctx.settings, payload.new_password)
+    error: HTTPException | None = None
+    user_id = ""
+    try:
+        with ctx.database.connect() as db:
+            user_id = reset_password_with_token(db, payload.token, payload.new_password)
+    except ResetTokenError as exc:
+        error = HTTPException(status_code=400, detail=str(exc))
+    except ValueError as exc:  # política de contraseñas: el token sigue valiendo
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    with ctx.database.connect() as db:
+        record_event(
+            db,
+            "auth.password_reset",
+            "success" if error is None else "failure",
+            actor_user_id=user_id or None,
+            ip=ip,
+        )
+        email = (
+            db.execute("SELECT email FROM users WHERE id = ?", (user_id,)).fetchone()
+            if user_id
+            else None
+        )
+    if error is not None:
+        ctx.ip_limiter.record(ip_key)
+        raise error
+    if email is not None:
+        notify(
+            ctx.mail,
+            background,
+            email["email"],
+            "Tu contraseña se ha restablecido",
+            ["Se ha restablecido tu contraseña y se han cerrado todas tus sesiones."],
+        )
+    return {"reset": True}

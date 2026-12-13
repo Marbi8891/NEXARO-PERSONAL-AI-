@@ -66,6 +66,7 @@ export function loginView({ container }) {
         error,
         submit,
         passkeyButton,
+        h("p", { class: "auth-alt" }, h("a", { href: "#/forgot" }, "¿Has olvidado tu contraseña?")),
         h("p", { class: "auth-alt" }, "¿Sin cuenta? ", h("a", { href: "#/register" }, "Solicitar acceso")),
       ),
     ),

@@ -3,6 +3,7 @@ import { defineRoutes, dropShell, navigate, startRouter } from "./router.js";
 import { rememberConversation, setMfa, setNotice, setUser } from "./state.js";
 import { accountSecurityView } from "./views/account-security.js";
 import { mfaSetupView, mfaVerifyView } from "./views/mfa.js";
+import { forgotView, resetView } from "./views/recovery.js";
 import { agentsView } from "./views/agents.js";
 import { chatView } from "./views/chat.js";
 import { controlView } from "./views/control.js";
@@ -31,6 +32,8 @@ export async function boot(root) {
   defineRoutes([
     { pattern: /^\/login$/, guest: true, view: loginView },
     { pattern: /^\/register$/, guest: true, view: registerView },
+    { pattern: /^\/forgot$/, guest: true, view: forgotView },
+    { pattern: /^\/reset(?:\/([A-Za-z0-9_-]+))?$/, guest: true, view: resetView },
     // Segundo factor pendiente (ADR-0056): pantallas de acceso sin menú.
     { pattern: /^\/mfa$/, mfa: true, view: mfaVerifyView },
     { pattern: /^\/mfa\/setup$/, mfa: true, view: mfaSetupView },
