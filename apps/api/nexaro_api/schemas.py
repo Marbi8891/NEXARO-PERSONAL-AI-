@@ -598,3 +598,18 @@ class CareerMatchRequest(BaseModel):
     model: str | None = Field(default=None, max_length=200)
     # `offer.requirements_revision` de los requisitos revisados (los veredictos son de esos).
     requirements_revision: str = Field(min_length=1, max_length=64)
+
+
+class PromptPackCreateRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    description: str = Field(default="", max_length=1000)
+    prompt_ids: list[str] = Field(min_length=1, max_length=100)
+    version: str = Field(default="1.0.0", min_length=5, max_length=40)
+
+
+class PromptPackImportRequest(BaseModel):
+    manifest: dict[str, Any]
+
+
+class PromptPackInstallRequest(BaseModel):
+    conflict_strategy: Literal["skip", "duplicate"] = "skip"
