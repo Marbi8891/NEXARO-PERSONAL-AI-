@@ -86,6 +86,7 @@ if [ "$1" = "port" ] && [ -f "$f" ]; then
   if [ -n "$3" ]; then sed -n 's/.*-> //p' "$f"; else cat "$f"; fi
   exit 0
 fi
+if [ "$1" = "inspect" ] && [ -f "$DOCKER_DIR/$4.env" ]; then cat "$DOCKER_DIR/$4.env"; exit 0; fi
 exit 1
 """
 
@@ -345,6 +346,20 @@ def test_enable_publishes_the_real_port_and_records_the_operation(
     last = agent.operations()[-1]
     assert last["action"] == "enable" and last["result"] == "ok"
     assert (agent.out / "status.json").exists()  # el panel se actualiza al momento
+    assert "Falta en el backend" in proc.stdout  # el backend aún no admite la URL privada
+
+
+@needs_pwsh
+def test_enable_does_not_nag_when_the_backend_already_accepts_the_url(
+    agent: Agent, health_server: int
+) -> None:
+    agent.publish("nexaro-backend", f"127.0.0.1:{health_server}")
+    env = [f"ALLOWED_ORIGINS=https://{DNS},http://localhost:8002", "COOKIE_SECURE=true"]
+    (agent.docker_dir / "nexaro-backend.env").write_text(json.dumps(env), encoding="utf-8")
+    agent.install_tailscale(running_status(), {})
+    proc = agent.run("enable", "-Apply")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert "Falta en el backend" not in proc.stdout
 
 
 @needs_pwsh

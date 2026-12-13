@@ -150,6 +150,19 @@ function ConvertTo-Device($node, [bool]$isSelf) {
     }
 }
 
+function Get-BackendEnv {
+    # ALLOWED_ORIGINS y COOKIE_SECURE con los que corre el backend (no los del .env sin aplicar).
+    $docker = Get-Docker
+    if (-not $docker) { return $null }
+    $envJson = Invoke-Native $docker @('inspect', '-f', '{{json .Config.Env}}', $Backend)
+    if (-not $envJson) { return $null }
+    $envVars = $envJson | ConvertFrom-Json
+    return @{
+        origins = [string](($envVars | Where-Object { $_ -like 'ALLOWED_ORIGINS=*' }) -split '=', 2)[1]
+        secure  = [string](($envVars | Where-Object { $_ -like 'COOKIE_SECURE=*' }) -split '=', 2)[1]
+    }
+}
+
 function Test-Http([string]$url, [int]$timeout) {
     $watch = [Diagnostics.Stopwatch]::StartNew()
     try {
@@ -289,11 +302,10 @@ if ($Action -eq 'check') {
     }
 
     Write-Host '==> Configuración del backend'
-    $envJson = Invoke-Native $docker @('inspect', '-f', '{{json .Config.Env}}', $Backend)
-    if ($envJson) {
-        $envVars = $envJson | ConvertFrom-Json
-        $origins = (($envVars | Where-Object { $_ -like 'ALLOWED_ORIGINS=*' }) -split '=', 2)[1]
-        $secure = (($envVars | Where-Object { $_ -like 'COOKIE_SECURE=*' }) -split '=', 2)[1]
+    $cfg = Get-BackendEnv
+    if ($cfg) {
+        $origins = $cfg.origins
+        $secure = $cfg.secure
         if ($origins -match 'https://[^,]+\.ts\.net') { Ok 'ALLOWED_ORIGINS incluye la URL de Tailscale' } else { Warn 'ALLOWED_ORIGINS no incluye https://<equipo>.<tailnet>.ts.net: el login remoto dará 403' }
         if ($secure -eq 'true') { Ok 'COOKIE_SECURE=true' } else { Warn 'COOKIE_SECURE no es true (recomendado al usar HTTPS de Tailscale)' }
     }
@@ -378,7 +390,11 @@ if ($Action -eq 'enable') {
     } catch { Write-Operation 'enable' 'error' ([string]$_.Exception.Message); throw }
     Save-Snapshot (New-Snapshot) | Out-Null
     Write-Host "Publicado solo en tu tailnet: $url"
-    Write-Host 'Recuerda añadir esa URL a ALLOWED_ORIGINS y COOKIE_SECURE=true (plan, paso 6).'
+    $cfg = Get-BackendEnv
+    $listed = $cfg -and ($cfg.origins.Split(',') | ForEach-Object { $_.Trim().TrimEnd('/') }) -contains $url
+    if (-not $listed -or $cfg.secure -ne 'true') {
+        Write-Host 'Falta en el backend: la URL en ALLOWED_ORIGINS y COOKIE_SECURE=true (plan, paso 6).'
+    }
 } elseif ($Action -eq 'disable') {
     try {
         & $ts serve --https=443 off
