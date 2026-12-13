@@ -342,7 +342,9 @@ def test_concurrent_cloud_calls_cannot_reserve_the_same_budget(store: UsageStore
     gateway = Gateway(
         {"cloud": provider},
         [Route("cloud", "model-a")],
-        GatewayPolicy(allow_cloud=True, cloud_monthly_budget_usd=0.03),
+        # La reserva usa la cota máxima de entrada de la política (max_input_chars por 4 tokens):
+        # con 100 caracteres cabe una reserva (~0,025 USD) y no dos.
+        GatewayPolicy(allow_cloud=True, cloud_monthly_budget_usd=0.03, max_input_chars=100),
         cloud=frozenset({"cloud"}),
         prices={("cloud", "model-a"): ModelPrice(0.01, 0.01)},
         usage=store,
