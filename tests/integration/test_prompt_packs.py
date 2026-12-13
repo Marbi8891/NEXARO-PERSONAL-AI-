@@ -47,7 +47,8 @@ def test_official_pack_catalogue_and_install_are_idempotent(logged_in: Factory) 
         "official.ciberseguridad",
     }
 
-    path = f"/api/organizations/{org}/prompts/packs/official/official.desarrollo-de-software/install"
+    official_pack_id = "official.desarrollo-de-software"
+    path = f"/api/organizations/{org}/prompts/packs/official/{official_pack_id}/install"
     first = client.post(path, json={"conflict_strategy": "skip"}, headers=HEADERS)
     second = client.post(path, json={"conflict_strategy": "skip"}, headers=HEADERS)
     assert first.status_code == second.status_code == 200
@@ -141,7 +142,8 @@ def test_pack_conflict_policy_is_explicit(logged_in: Factory) -> None:
     )
     assert duplicated.status_code == 200
     assert len(duplicated.json()["installed_prompt_ids"]) == 1
-    names = [p["name"] for p in target.get(f"/api/organizations/{target_org}/prompts").json()["items"]]
+    prompt_list = target.get(f"/api/organizations/{target_org}/prompts").json()["items"]
+    names = [p["name"] for p in prompt_list]
     assert "Pack demo (copia)" in names
 
 
