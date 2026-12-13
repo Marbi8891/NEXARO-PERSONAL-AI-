@@ -261,7 +261,9 @@ def test_reservation_survives_abandoned_process_and_blocks_more_spend(store: Usa
     assert store.reserve_month_budget(budget_usd=0.05, reserved_usd=0.02) is None
 
 
-def test_cloud_route_without_estimable_cost_is_denied_before_provider_call(store: UsageStore) -> None:
+def test_cloud_route_without_estimable_cost_is_denied_before_provider_call(
+    store: UsageStore,
+) -> None:
     cloud = StubProvider("cloud")
     gateway = Gateway(
         {"cloud": cloud},
@@ -293,10 +295,11 @@ def test_bedrock_reservation_uses_policy_maximum_not_prompt_length(store: UsageS
         usage=store,
     )
 
-    reserved = gateway._reserved_cost(
-        Route("bedrock", "model-a"), request("x"), gateway._routed(Route("bedrock", "model-a"), request("x"))
-    )
-    assert reserved == pytest.approx((1000 * 4 + 32) / 1000 * 0.01 + 200 / 1000 * 0.02)
+    route = Route("bedrock", "model-a")
+    req = request("x")
+    reserved = gateway._reserved_cost(route, req, gateway._routed(route, req))
+    expected = (1000 * 4 + 32) / 1000 * 0.01 + 200 / 1000 * 0.02
+    assert reserved == pytest.approx(expected)
 
 
 def test_sagemaker_uses_fixed_request_cap_when_token_cost_is_unknown(store: UsageStore) -> None:
