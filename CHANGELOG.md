@@ -1,5 +1,35 @@
 # Changelog
 
+## [Sin publicar] — rama `feature/nexaro-capabilities-3.0` (NEXARO AI 3.0, fases 1, 2, 2.1 y 3)
+
+### Añadido
+- **Valoración de respuestas** (ADR-0057): útil / no útil y motivo cerrado bajo cada respuesta.
+  - Solo el dueño de la conversación; 404 indistinguible para lo ajeno; sin texto libre.
+  - Informe «Calidad percibida» por modelo y agente para administradores, con umbral de muestra.
+  - No cambia el NEXARO Router automáticamente: la señal sirve para decidir.
+- **Migración 26:** `messages.model` (modelo que respondió) y tabla `message_feedback`.
+- **Auditoría y roadmap de capacidades 3.0** en `docs/capabilities-3.0/README.md`.
+- **Búsqueda híbrida en documentos** (ADR-0058, NEXARO Knowledge, fase 2).
+  - BM25 + similitud semántica con embeddings locales de Ollama, fusionadas por RRF.
+  - Se activa con `EMBEDDING_MODEL` (recomendado `bge-m3`); vacío = solo BM25, como antes.
+  - Indexado en segundo plano al subir y «Indexar lo pendiente» en Control Center → IA y modelos → Conocimiento.
+  - `scripts/eval_retrieval.py`: recall@k y MRR de BM25 frente a híbrida con preguntas propias.
+  - Dependencia nueva: `numpy` (similitud vectorial en milisegundos).
+- **BM25 rápido** (P2.1, addendum de ADR-0058): índice invertido en memoria con los mismos
+  resultados exactos que antes. p95 con 24 000 fragmentos: 1878 → 17 ms.
+- **Documentos de proyecto** (ADR-0059, NEXARO Workspaces, fase 3). Migración 27: `documents.project_id`.
+  - El chat de un proyecto con documentos busca solo en ellos (BM25 y semántica).
+  - «Añadir al conocimiento» desde los archivos del proyecto; tarjeta «Conocimiento del proyecto».
+  - Son documentos de la organización del proyecto: mismos permisos y aislamiento.
+
+### Corregido
+- La caché de vectores de la fase 2 podía quedar obsoleta al borrar el último documento y subir
+  otro del mismo tamaño (SQLite reutiliza los rowid). La versión pasa a ser (creados, borrados).
+
+### Cambiado
+- `POST /api/chat/stream`: la respuesta se guarda antes del evento `done`, que ahora lleva `message_id`.
+- `GET /documents/search` devuelve `mode` (`hybrid` | `lexical`); en modo híbrido `score` es RRF.
+
 ## [Sin publicar] — rama `feature/tailscale-private-network` (ADR-0053)
 
 ### Añadido

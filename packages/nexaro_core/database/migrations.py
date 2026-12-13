@@ -118,6 +118,16 @@ def platform_migrations() -> list[Migration]:
             "prompt_packs",
             MIGRATIONS_DIR / "sqlite" / "0027_prompt_packs.sql",
         ),
+        sql_migration(
+            28,
+            "message_feedback",
+            MIGRATIONS_DIR / "sqlite" / "0028_message_feedback.sql",
+        ),
+        sql_migration(
+            29,
+            "project_documents",
+            MIGRATIONS_DIR / "sqlite" / "0029_project_documents.sql",
+        ),
     ]
 
 

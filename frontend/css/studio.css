@@ -254,14 +254,15 @@ body { background: var(--bg); color: var(--text); }
 .message-sources { margin-top: var(--space-2); color: var(--muted); font-size: var(--fs-xs); }
 .message-actions { display: flex; gap: var(--space-1); margin-top: var(--space-1); white-space: normal; }
 .message.user .message-actions { position: absolute; top: 50%; right: 100%; margin: 0 var(--space-1) 0 0; transform: translateY(-50%); }
-.message-copy {
+.message-copy, .message-rate {
   display: inline-flex; align-items: center; gap: var(--space-1);
   min-height: 28px; min-width: 28px; justify-content: center; padding: 0; border: 0; border-radius: 6px;
   background: transparent; color: var(--muted); opacity: 0; transition: opacity var(--transition-fast);
 }
-.message:hover .message-copy, .message-copy:focus-visible { opacity: 1; }
-.message-copy:hover { background: var(--panel-2); color: var(--text); }
-@media (hover: none) { .message-copy { opacity: 1; } }
+.message:hover .message-copy, .message-copy:focus-visible,
+.message:hover .message-rate, .message-rate:focus-visible { opacity: 1; }
+.message-copy:hover, .message-rate:hover { background: var(--panel-2); color: var(--text); }
+@media (hover: none) { .message-copy, .message-rate { opacity: 1; } }
 
 /* Bienvenida: saludo y composer centrados; las sugerencias, debajo. */
 .welcome { max-width: var(--reading-max); margin: 0 auto; padding: 0; text-align: center; }
@@ -645,7 +646,7 @@ tbody tr:hover { background: var(--accent-soft); }
   .auth-card { padding: var(--space-5); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .app, .new-chat, .nav a, .button, .message-copy { transition: none; }
+  .app, .new-chat, .nav a, .button, .message-copy, .message-rate { transition: none; }
 }
 
 /* Temperatura en el panel del modelo (ADR-0032) */
@@ -776,3 +777,14 @@ tbody tr:hover { background: var(--accent-soft); }
 }
 .career-verdict-table select[multiple] { min-width: 13rem; }
 .career-new [hidden] { display: none; }
+
+/* Valoración de respuestas (ADR-0057). El estado pulsado se ve siempre, no solo al pasar el ratón. */
+.message-rate[aria-pressed="true"] { opacity: 1; color: var(--text); background: var(--panel-2); }
+.message-reasons { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-1); }
+.message-reasons[hidden] { display: none; }
+.message-reason {
+  min-height: 28px; padding: 0 var(--space-2); border: 1px solid var(--border); border-radius: 999px;
+  background: transparent; color: var(--muted); font-size: var(--fs-xs);
+}
+.message-reason:hover { color: var(--text); }
+.message-reason[aria-pressed="true"] { color: var(--text); border-color: var(--text); }

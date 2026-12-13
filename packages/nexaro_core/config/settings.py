@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     ollama_keep_alive: str = Field(default="30m", alias="OLLAMA_KEEP_ALIVE")
     ollama_num_ctx: int | None = Field(default=4096, gt=0, alias="OLLAMA_NUM_CTX")
     ollama_num_thread: int | None = Field(default=None, gt=0, alias="OLLAMA_NUM_THREAD")
+    # NEXARO Knowledge (ADR-0058): modelo de embeddings local de Ollama para la búsqueda híbrida.
+    # Vacío = solo BM25. Debe estar instalado (`ollama pull <modelo>`); cambiarlo obliga a
+    # reindexar (los vectores de otro modelo se ignoran).
+    embedding_model: str = Field(default="", max_length=200, alias="EMBEDDING_MODEL")
     # Tope de tokens de salida según el tipo de consulta (heurística sin medir; ver ADR-0014).
     output_tokens_short: int = Field(default=512, gt=0, alias="OUTPUT_TOKENS_SHORT")
     output_tokens_default: int = Field(default=1024, gt=0, alias="OUTPUT_TOKENS_DEFAULT")

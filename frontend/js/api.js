@@ -236,6 +236,13 @@ export const api = {
   conversation: (conversationId) => request(`/api/conversations/${id(conversationId)}`),
   renameConversation: (conversationId, title) => request(`/api/conversations/${id(conversationId)}`, { method: "PATCH", body: { title } }),
   deleteConversation: (conversationId) => request(`/api/conversations/${id(conversationId)}`, { method: "DELETE" }),
+  // NEXARO Intelligence (ADR-0057): valoración de una respuesta propia.
+  rateMessage: (messageId, rating, reason = null) => request(`/api/messages/${id(String(messageId))}/feedback`, { method: "PUT", body: { rating, reason } }),
+  clearMessageRating: (messageId) => request(`/api/messages/${id(String(messageId))}/feedback`, { method: "DELETE" }),
+  feedbackReport: (days = 30) => request(`/api/admin/intelligence/feedback?days=${encodeURIComponent(days)}`),
+  // NEXARO Knowledge (ADR-0058): índice semántico de documentos (solo administradores).
+  knowledgeStatus: () => request("/api/admin/knowledge/status"),
+  knowledgeReindex: () => request("/api/admin/knowledge/reindex", { method: "POST" }),
   chatStream,
   pullModel,
 
@@ -303,7 +310,8 @@ export const api = {
   learningLesson: (courseId, lessonId) => request(`/api/learning/courses/${id(courseId)}/lessons/${id(lessonId)}`),
   learningProgress: (courseId, lessonId, body) => request(`/api/learning/courses/${id(courseId)}/lessons/${id(lessonId)}/progress`, { method: "PUT", body }),
   learningContinue: () => request("/api/learning/continue"),
-  fileToKnowledge: (orgId, fileId) => request(`/api/organizations/${id(orgId)}/documents/from-file/${id(fileId)}`, { method: "POST" }),
+  // `projectId` (ADR-0059): el documento queda en el conocimiento de ese proyecto.
+  fileToKnowledge: (orgId, fileId, projectId = null) => request(`/api/organizations/${id(orgId)}/documents/from-file/${id(fileId)}${projectId ? `?project_id=${id(projectId)}` : ""}`, { method: "POST" }),
   chat: (message, conversationId) => request("/api/chat", { method: "POST", body: { message, conversation_id: conversationId } }),
 
   adminUsers: () => request("/api/admin/users"),

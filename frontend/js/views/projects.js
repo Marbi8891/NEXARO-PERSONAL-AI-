@@ -194,6 +194,38 @@ export async function projectView({ container, params, shell }) {
     await load();
   }
 
+  // Conocimiento del proyecto (ADR-0059): un archivo del proyecto pasa a ser documento de la
+  // organización marcado con el proyecto; el chat del proyecto busca solo en esos documentos.
+  async function addToKnowledge(project, file, button) {
+    button.disabled = true;
+    try {
+      await api.fileToKnowledge(project.document_organization_id, file.id, project.id);
+      toast(`«${file.name}» añadido al conocimiento del proyecto.`);
+      await load();
+    } catch (error) {
+      button.disabled = false;
+      toast(error.message, { error: true });
+    }
+  }
+
+  function knowledgeCard(project, organization) {
+    let content;
+    if (!project.document_organization_id) {
+      content = h("p", { class: "hint" }, "Elige una organización de documentos en Contexto para que el proyecto tenga su propio conocimiento.");
+    } else if (project.documents === null) {
+      content = h("p", { class: "hint" }, "Ya no tienes acceso a los documentos de la organización de este proyecto.");
+    } else {
+      content = h("div", { class: "stack" },
+        project.documents.length
+          ? h("ul", { class: "recent-list project-knowledge" }, project.documents.map((d) =>
+            h("li", {}, h("span", { class: "recent-copy" }, h("strong", {}, d.title), h("small", {}, `${d.chunk_count} ${d.chunk_count === 1 ? "fragmento" : "fragmentos"}`)))))
+          : h("p", { class: "hint" }, "Sin documentos propios: con documentos activados, el chat busca en toda la organización. Añade archivos desde «Archivos»."),
+        h("p", { class: "hint" }, `Con documentos, el chat de este proyecto solo busca en ellos. Son documentos de ${organization?.name ?? "la organización"}: los ven sus miembros con permiso de lectura.`),
+      );
+    }
+    return h("section", { class: "card" }, h("h2", {}, "Conocimiento del proyecto"), content);
+  }
+
   function render(project, options, documents, files) {
     shell.setTitle(project.name);
     const organization = options.organizations.find((o) => o.id === project.document_organization_id);
@@ -234,7 +266,10 @@ export async function projectView({ container, params, shell }) {
           h("a", { href: api.fileUrl(f.id), download: f.name },
             h("span", { class: "recent-copy" }, h("strong", {}, f.name), h("small", {}, formatBytes(f.size_bytes))),
             h("time", { datetime: f.updated_at }, shortDate(f.updated_at))),
-          f.kind === "data" ? h("button", { class: "text-link link-button", type: "button", onclick: () => openInDatalab(f.id) }, "Data Lab") : null)))
+          f.kind === "data" ? h("button", { class: "text-link link-button", type: "button", onclick: () => openInDatalab(f.id) }, "Data Lab") : null,
+          project.document_organization_id && project.documents !== null
+            ? h("button", { class: "text-link link-button", type: "button", onclick: (e) => addToKnowledge(project, f, e.currentTarget) }, "Añadir al conocimiento")
+            : null)))
       : h("p", { class: "hint" }, "Los archivos que subas aquí o guardes desde Data Lab y Writing en este proyecto aparecerán aquí.");
 
     clear(body).append(
@@ -245,6 +280,7 @@ export async function projectView({ container, params, shell }) {
       h("div", { class: "project-grid" },
         h("div", { class: "stack" },
           h("section", { class: "card" }, h("h2", {}, "Conversaciones"), conversations),
+          knowledgeCard(project, organization),
           h("section", { class: "card" },
             h("div", { class: "section-heading" }, h("h2", {}, "Documentos de Writing"), h("button", { class: "text-link link-button", type: "button", onclick: () => newDocument(project) }, "Nuevo documento")),
             writing),

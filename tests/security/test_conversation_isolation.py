@@ -498,6 +498,9 @@ def test_12e_no_route_exposes_agents_tasks_or_embeddings_without_a_scoped_test(a
         ("GET", "/api/admin/users/{user_id}/sessions"),
         ("POST", "/api/admin/users/{user_id}/sessions/revoke"),
         ("POST", "/api/admin/users/{user_id}/mfa/reset"),
+        # Valoración de respuestas (ADR-0057): tests/security/test_feedback_isolation.py.
+        ("PUT", "/api/messages/{message_id}/feedback"),
+        ("DELETE", "/api/messages/{message_id}/feedback"),
     }
     routes = list(_flatten_routes(app.routes))
     found = {
@@ -750,6 +753,8 @@ def test_migration_numbering_keeps_message_agent_as_7_and_ownership_as_13() -> N
     assert names[25] == "iam"
     assert names[26] == "cloud_budget_reservations"
     assert names[27] == "prompt_packs"
+    assert names[28] == "message_feedback"
+    assert names[29] == "project_documents"
     assert [m.version for m in migrations] == list(range(1, len(migrations) + 1))
     for engine in ("sqlite", "postgresql"):
         folder = ROOT / "packages/nexaro_core/database/migrations" / engine

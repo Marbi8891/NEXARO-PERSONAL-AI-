@@ -77,6 +77,19 @@ class ConversationRenameRequest(BaseModel):
     title: str = Field(min_length=1, max_length=200)
 
 
+class MessageFeedbackRequest(BaseModel):
+    """Valoración de una respuesta (ADR-0057). El motivo solo con «down»; lo comprueba el
+    servicio y la base de datos."""
+
+    model_config = {"extra": "forbid"}
+
+    rating: Literal["up", "down"]
+    reason: (
+        Literal["incorrect", "incomplete", "ignored_instructions", "unsafe", "too_slow", "other"]
+        | None
+    ) = None
+
+
 class LoginRequest(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=1, max_length=1024)
@@ -176,6 +189,8 @@ class DocumentCreateRequest(BaseModel):
     content: str = Field(min_length=1, max_length=400_000)  # el servicio aplica el límite real
     source: str | None = Field(default=None, max_length=255)
     mime_type: str | None = Field(default=None, max_length=100)
+    # ADR-0059: proyecto propio cuya organización de documentos es esta (si no, 404).
+    project_id: str | None = Field(default=None, max_length=64)
 
 
 class DocumentAskRequest(BaseModel):
