@@ -2,6 +2,7 @@
 
 Los packs guardan snapshots validados de prompts. No ejecutan modelos ni workflows.
 """
+
 from __future__ import annotations
 
 import json
@@ -40,15 +41,17 @@ def _official_definitions() -> list[dict[str, Any]]:
 def official_packs() -> list[dict[str, Any]]:
     result = []
     for item in _official_definitions():
-        result.append({
-            "id": item["id"],
-            "name": item["name"],
-            "description": item["description"],
-            "version": item["version"],
-            "category": item["category"],
-            "prompt_count": len(item["catalogue_ids"]),
-            "source": "official",
-        })
+        result.append(
+            {
+                "id": item["id"],
+                "name": item["name"],
+                "description": item["description"],
+                "version": item["version"],
+                "category": item["category"],
+                "prompt_count": len(item["catalogue_ids"]),
+                "source": "official",
+            }
+        )
     return result
 
 
@@ -123,15 +126,25 @@ def validate_manifest(raw: Any) -> dict[str, Any]:
         clean_prompts.append({"source_id": source_id or None, **clean})
     return {
         "schema_version": "1.0",
-        "pack": {"id": pack_id, "name": name, "description": description,
-                 "version": version, "author": author},
+        "pack": {
+            "id": pack_id,
+            "name": name,
+            "description": description,
+            "version": version,
+            "author": author,
+        },
         "prompts": clean_prompts,
     }
 
 
 def create_pack(
-    db: Any, organization_id: str, user_id: str, name: str, description: str,
-    prompt_ids: list[str], version: str = "1.0.0",
+    db: Any,
+    organization_id: str,
+    user_id: str,
+    name: str,
+    description: str,
+    prompt_ids: list[str],
+    version: str = "1.0.0",
 ) -> dict[str, Any]:
     if not 1 <= len(prompt_ids) <= MAX_PACKS_PROMPTS or len(set(prompt_ids)) != len(prompt_ids):
         raise PromptPackError(f"Selecciona entre 1 y {MAX_PACKS_PROMPTS} prompts distintos")
@@ -142,12 +155,19 @@ def create_pack(
         if prompt is None:
             raise PromptPackError("Uno o varios prompts no pertenecen a esta organización")
         entries.append({"source_id": prompt_id, **{k: prompt[k] for k in prompts.EDITABLE}})
-    manifest = validate_manifest({
-        "schema_version": "1.0",
-        "pack": {"id": pack_id, "name": name, "description": description,
-                 "version": version, "author": "Organización"},
-        "prompts": entries,
-    })
+    manifest = validate_manifest(
+        {
+            "schema_version": "1.0",
+            "pack": {
+                "id": pack_id,
+                "name": name,
+                "description": description,
+                "version": version,
+                "author": "Organización",
+            },
+            "prompts": entries,
+        }
+    )
     return _store_pack(db, organization_id, user_id, manifest)
 
 
@@ -159,12 +179,25 @@ def _store_pack(
         """INSERT INTO prompt_packs
            (id, organization_id, pack_id, version, name, description, manifest, created_by)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-        (str(uuid.uuid4()), organization_id, pack["id"], pack["version"], pack["name"],
-         pack["description"], json.dumps(manifest, ensure_ascii=False), user_id),
+        (
+            str(uuid.uuid4()),
+            organization_id,
+            pack["id"],
+            pack["version"],
+            pack["name"],
+            pack["description"],
+            json.dumps(manifest, ensure_ascii=False),
+            user_id,
+        ),
     )
-    return {"id": pack["id"], "name": pack["name"], "description": pack["description"],
-            "version": pack["version"], "prompt_count": len(manifest["prompts"]),
-            "source": "organization"}
+    return {
+        "id": pack["id"],
+        "name": pack["name"],
+        "description": pack["description"],
+        "version": pack["version"],
+        "prompt_count": len(manifest["prompts"]),
+        "source": "organization",
+    }
 
 
 def import_pack(db: Any, organization_id: str, user_id: str, raw: Any) -> dict[str, Any]:
@@ -185,11 +218,18 @@ def list_packs(db: Any, organization_id: str) -> list[dict[str, Any]]:
         "FROM prompt_packs WHERE organization_id = ? ORDER BY name, version DESC",
         (organization_id,),
     ).fetchall()
-    return [{
-        "id": r["pack_id"], "name": r["name"], "description": r["description"],
-        "version": r["version"], "prompt_count": len(json.loads(r["manifest"])["prompts"]),
-        "created_at": r["created_at"], "source": "organization",
-    } for r in rows]
+    return [
+        {
+            "id": r["pack_id"],
+            "name": r["name"],
+            "description": r["description"],
+            "version": r["version"],
+            "prompt_count": len(json.loads(r["manifest"])["prompts"]),
+            "created_at": r["created_at"],
+            "source": "organization",
+        }
+        for r in rows
+    ]
 
 
 def get_pack(
@@ -204,7 +244,11 @@ def get_pack(
 
 
 def install_pack(
-    db: Any, organization_id: str, user_id: str, raw: Any, conflict_strategy: str = "skip",
+    db: Any,
+    organization_id: str,
+    user_id: str,
+    raw: Any,
+    conflict_strategy: str = "skip",
 ) -> dict[str, Any]:
     manifest = validate_manifest(raw)
     if conflict_strategy not in {"skip", "duplicate"}:
@@ -242,11 +286,14 @@ def install_pack(
                 (organization_id, candidate),
             ).fetchone():
                 suffix = f" (copia {index})"
-                candidate = data["name"][:120-len(suffix)] + suffix
+                candidate = data["name"][: 120 - len(suffix)] + suffix
                 index += 1
             data["name"] = candidate
         created = prompts.create_prompt(
-            db, organization_id, user_id, data,
+            db,
+            organization_id,
+            user_id,
+            data,
             changelog=f"Instalado desde pack {pack['id']}@{pack['version']}",
         )
         installed.append(created["id"])
@@ -255,8 +302,18 @@ def install_pack(
            (id, organization_id, pack_id, version, installed_prompt_ids,
             skipped_prompt_names, installed_by)
            VALUES (?, ?, ?, ?, ?, ?, ?)""",
-        (str(uuid.uuid4()), organization_id, pack["id"], pack["version"],
-         json.dumps(installed), json.dumps(skipped, ensure_ascii=False), user_id),
+        (
+            str(uuid.uuid4()),
+            organization_id,
+            pack["id"],
+            pack["version"],
+            json.dumps(installed),
+            json.dumps(skipped, ensure_ascii=False),
+            user_id,
+        ),
     )
-    return {"installed_now": True, "installed_prompt_ids": installed,
-            "skipped_prompt_names": skipped}
+    return {
+        "installed_now": True,
+        "installed_prompt_ids": installed,
+        "skipped_prompt_names": skipped,
+    }
