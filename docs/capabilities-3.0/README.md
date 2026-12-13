@@ -1,0 +1,262 @@
+# NEXARO AI 3.0 — Ampliación de capacidades
+
+- **Rama:** `feature/nexaro-capabilities-3.0` (desde `main` @ `4c25ce8`, 2026-12-10)
+- **Fecha:** 2026-12-13
+- **Estado:** auditoría y roadmap entregados; **fase 1 (Intelligence: valoración de respuestas)
+  implementada y verificada**; fases 2-7 propuestas, sin implementar.
+- **Regla:** nada se describe como disponible si no está implementado, probado y documentado. Las
+  marcas `UNKNOWN`, `ASSUMPTION`, `VERIFY` y `NEEDS_HUMAN` se usan tal cual.
+
+Índice: [1 Auditoría](#1-auditoría) · [2 Matriz](#2-matriz-actual-frente-a-propuesta) ·
+[3 Viabilidad](#3-viabilidad-técnica) · [4 Roadmap](#4-roadmap-priorizado) ·
+[5 Arquitectura](#5-cambios-de-arquitectura) · [6 BD y API](#6-cambios-de-base-de-datos-y-api) ·
+[7 Implementación](#7-informe-de-implementación-fase-1) · [8 Pruebas](#8-resultados-de-pruebas) ·
+[9 Seguridad](#9-evaluación-de-seguridad) · [10 Ramas](#10-estrategia-de-ramas-y-dependencias) ·
+[11 Decisiones pendientes](#11-decisiones-pendientes-needs_human)
+
+---
+
+## 1. Auditoría
+
+**Método.** Lectura del código de `main` (`apps/api`, `packages`, `products`, `frontend`,
+migraciones 1-23, `tests`, ADR 0001-0051, `docs/architecture/reserved-tables.md`,
+`docs/APEX/*`, `IMPLEMENTATION_STATUS.md`) y ejecución de la batería completa.
+
+**Línea base medida (antes de tocar nada):** `pytest` → **1430 passed, 24 skipped** (los skips
+son Docker, PowerShell, Ollama real, PostgreSQL y extensión Rust: no disponibles en este entorno).
+
+**Arquitectura confirmada.** Monolito modular Python/FastAPI; SQLite con migraciones SQL versionadas
+y checksum (PostgreSQL con DDL paralelo validado en tests, no en ejecución); AI Gateway único
+(`packages/ai_gateway`) con NEXARO Router, breaker, fallbacks y registro de uso; frontend en
+HTML/CSS/JS ES Modules sin framework; Docker Compose con servicio ejecutor separado para agentes.
+Nada en la petición justifica cambiar esta forma: **no se proponen servicios nuevos**.
+
+Hallazgos que condicionan el roadmap:
+
+| # | Hallazgo | Evidencia | Consecuencia |
+|---|---|---|---|
+| H1 | No existe ninguna señal de calidad de respuestas | sin `feedback` en el código | No se puede evaluar ninguna mejora posterior → **fase 1** |
+| H2 | `messages` no guarda el modelo que respondió | `0007`, `service._save_answer` | Con el router por turno (ADR-0049) es imposible atribuir calidad → resuelto en fase 1 |
+| H3 | `embeddings`, `tasks`, `agent_runs`, `model_providers` existen y **nadie las usa** | `reserved-tables.md`, grep | Base de Knowledge/Automations sin migraciones nuevas para las tablas; no duplicarlas |
+| H4 | `agent_runs` exige agente **de organización** | `0002_platform.sql` | No sirve para agentes integrados/personales sin reconstruir la tabla → NEEDS_HUMAN |
+| H5 | El gateway no expone embeddings | `ChatProvider` solo completa | Requisito previo de la fase 2 |
+| H6 | Las ramas de memoria (`feature/nexaro-memory-*`) y consejo multi-IA (`feat/nexaro-multi-ai-council-1.0`) **no están en `main`** | `git ls-remote` | No se cuentan como implementadas; VERIFY su estado antes de la fase 2 para no duplicar |
+| H7 | No hay retención de datos ni cuotas de uso por usuario/organización | grep `retention`, `quota` | Fase 4 |
+
+## 2. Matriz actual frente a propuesta
+
+Clasificación: **1** implementado y probado · **2** parcial · **3** diseñado, no implementado ·
+**4** completamente nuevo.
+
+### A. Workspaces
+
+| Capacidad | Clase | Evidencia / nota |
+|---|---|---|
+| Crear proyecto, instrucciones, conversaciones asociadas | 1 | ADR-0027, `projects.py`, `test_project_isolation.py` |
+| Agente y modelo preferidos por proyecto | 1 | columnas `agent`, `model` |
+| Documentos del proyecto | 2 | apunta a los documentos de **una organización**, no a documentos propios del proyecto |
+| Workspace de archivos del agente por proyecto | 1 | `agent_runtime/workspaces.py`, ADR-0051 |
+| Compartir contexto / permisos de proyecto | 4 | hoy solo el propietario (decisión de ADR-0027) → NEEDS_HUMAN D3 |
+| Historial de actividad del proyecto | 2 | eventos en `audit_events` (`project.*`), sin vista por proyecto |
+
+### B. Agent Orchestrator
+
+| Capacidad | Clase | Evidencia / nota |
+|---|---|---|
+| Aprobación humana en servidor, uso único, digest | 1 | ADR-0050, `agent_approvals` (v23) |
+| Ejecución aislada (sin red, uid propio) | 1 | ADR-0051, `executor.py` |
+| Permisos de herramientas por agente (⊆ agente base) | 1 | `custom_agents.py`, test 403 |
+| Descomposición de tareas | 2 | `reasoning/planner.py` determinista, sin ejecución |
+| Multi-agente, delegación, dependencias, agregación | 4 | — |
+| Estado, reintentos, historial de ejecución | 3 | `agent_runs` reservada, sin uso (H3, H4) |
+
+### C. Knowledge
+
+| Capacidad | Clase | Evidencia / nota |
+|---|---|---|
+| Búsqueda léxica BM25 con citas `[n]` | 1 | ADR-0012, `documents.py`, `test_chat_documents.py` |
+| Inyección indirecta neutralizada (Sentinel) | 1 | `build_context`, `NEXARO_SENTINEL.md` |
+| Borrado de documentos | 1 | borrado lógico + fragmentos físicos |
+| Embeddings / vectorial / híbrida | 3 | tabla `embeddings` reservada; gateway sin embeddings (H5) |
+| Conocimiento de conversaciones (memoria) | 3 | ramas sin fusionar (H6) |
+| Conocimiento de proyecto | 2 | vía organización (ver A) |
+| Evaluación de recuperación | 4 | — |
+
+### D. Automations
+
+| Capacidad | Clase | Evidencia / nota |
+|---|---|---|
+| Tareas | 3 | tabla `tasks` y permisos `tasks:*` sembrados, sin API (MVP pasos 15-16) |
+| Programación, disparadores, flujos, condiciones, cancelación | 4 | — |
+| Aprobación humana | 1 (reutilizable) | `agent_approvals` |
+
+### E. Intelligence
+
+| Capacidad | Clase | Evidencia / nota |
+|---|---|---|
+| Latencia, TTFT, tokens, coste por petición | 1 | `model_usage`, ADR-0014/0029 |
+| Clasificación de tarea y enrutado por turno | 1 | NEXARO Router, ADR-0049, `router_rules.json` |
+| Registro y comparación técnica de modelos | 1 | APEX A3, `/api/admin/models/registry` |
+| Evaluación offline de calidad de código | 1 | `scripts/eval`, `AI_EVALUATION.md` (Docker) |
+| **Valoración de respuestas y calidad por modelo** | **1 (nuevo, fase 1)** | ADR-0052 |
+| Aprender de valoraciones verificadas | 3 | decidido como proceso humano con umbral (ADR-0052); automático: no |
+
+### F. Connect
+
+| Capacidad | Clase | Evidencia / nota |
+|---|---|---|
+| Obsidian (solo lectura) | 1 | `obsidian/vault.py`, rate limit propio |
+| Archivos locales / almacenamiento común | 1 | ADR-0030 |
+| API propia con claves y scopes | 1 | `api_keys`, scopes `chat:write`, `conversations:read` |
+| GitHub | 4 | (la fábrica genera proyectos, no se conecta a GitHub) |
+| Webhooks entrantes/salientes | 4 | — |
+| Permisos por integración | 2 | patrón existente (`can_read_vault`), no genérico |
+
+### G. Governance
+
+| Capacidad | Clase | Evidencia / nota |
+|---|---|---|
+| RBAC por organización y aislamiento | 1 | ADR-0005, `test_tenant_isolation.py` |
+| Auditoría y eventos de seguridad | 1 | `audit_events`, vista de admin |
+| Límites de frecuencia y concurrencia | 1 | `RateLimiter`, `ConcurrencyGuard` |
+| Aprobación de herramientas | 1 | ADR-0050 |
+| Cuotas de uso (tokens/día) por usuario u organización | 4 | (H7) |
+| Retención de datos configurable | 4 | (H7) |
+| Políticas por organización configurables | 2 | permisos fijos por rol; sin políticas editables |
+
+## 3. Viabilidad técnica
+
+Valor, coste y riesgo de cada bloque (1 bajo – 5 alto). **Reutilización** indica cuánto se apoya
+en código existente.
+
+| Bloque | Valor | Coste | Riesgo | Reutilización | Nota |
+|---|---|---|---|---|---|
+| E1 Valoración de respuestas | 4 | 1 | 1 | alta | Precondición para medir todo lo demás |
+| C1 Búsqueda híbrida local | 5 | 3 | 2 | alta (tabla, troceado, BM25) | Fuerza bruta en SQLite viable con ≤ 100 docs/org; requiere modelo de embeddings |
+| A1 Documentos de proyecto + actividad | 4 | 2 | 2 | alta | Columna nula `project_id` en `documents` |
+| G1 Retención + cuotas | 3 | 2 | 3 | media | Borrado programado → necesita el planificador de D1 o un comando manual |
+| D1 Tareas + planificador controlado | 4 | 4 | 4 | media (`tasks`) | Un único proceso planificador con *lease* en BD; nada sin aprobación |
+| B1 Orquestador multi-paso | 4 | 5 | 5 | media (approvals, executor, planner) | Depende de D1 y de la decisión sobre `agent_runs` |
+| F1 GitHub solo lectura + webhooks firmados | 3 | 3 | 4 | baja | Secretos en servidor; lista blanca de destinos |
+
+**Lo que no se hace** (y por qué): base de datos vectorial externa (sin justificación con este
+volumen), segundo router (el Router actual ya clasifica y mide), microservicios (el ejecutor ya está
+separado por seguridad, no por moda), ajuste automático del router con valoraciones (ADR-0052).
+
+## 4. Roadmap priorizado
+
+Cada fase es una PR independiente, con su ADR, migración (si aplica), tests de fallo y
+documentación. Ninguna se fusiona ni despliega sin autorización del propietario.
+
+```
+P1 Intelligence: valoración ──► P2 Knowledge híbrido ──► P3 Workspaces: conocimiento de proyecto
+        │                                                         │
+        └──────────────► P4 Governance: retención y cuotas ◄──────┘
+                                   │
+                          P5 Tareas + Automations (planificador)
+                                   │
+                    ┌──────────────┴──────────────┐
+             P6 Orchestrator                P7 Connect (GitHub RO, webhooks)
+```
+
+| Fase | Alcance | Depende de | Criterios de aceptación |
+|---|---|---|---|
+| **P1 ✅** | Valoración de respuestas, `messages.model`, informe admin | — | Implementado: ver §7-§8 |
+| **P2** | `Gateway.embed()` (Ollama `/api/embed`), vectores por fragmento al crear documento (en segundo plano, reintento), fusión BM25 + coseno con RRF, **degradación a BM25** si no hay modelo, conjunto de evaluación propio con recall@5 | P1 (señal), D1 modelo | recall@5 híbrido ≥ BM25 en el conjunto de evaluación; latencia de búsqueda p95 ≤ 150 ms con 100 docs; sin modelo de embeddings el chat funciona igual que hoy; vectores borrados con el documento (cascada probada); ningún vector sale de la máquina |
+| **P3** | `documents.project_id` nullable; subir documentos a un proyecto; el chat del proyecto consulta los suyos; vista de actividad del proyecto desde `audit_events` | P2 | Un documento de proyecto no aparece en otro proyecto ni en la organización; 404 indistinguible; borrar el proyecto conserva o borra documentos según D3 |
+| **P4** | Retención (borrado de conversaciones > N días, opt-in por usuario; retención de auditoría configurable por admin) y cuota diaria de tokens por usuario desde `model_usage` | P1 | Cuota superada → 429 con mensaje claro y evento auditado; la purga es idempotente, se audita y respeta copias de seguridad; nada se borra con la opción desactivada |
+| **P5** | API de `tasks` (+ `project_id`), planificador en proceso con *lease* en BD, disparadores por hora y por evento interno, cancelación, registro de ejecuciones, reintentos con backoff y límite | P4 | Dos réplicas no ejecutan la misma tarea (test de *lease*); una tarea cancelada no vuelve a correr; ninguna acción con herramientas sin aprobación consumida (ADR-0050); límites de ejecuciones por usuario |
+| **P6** | Plan → pasos con dependencias → agente por paso → aprobación por herramienta → agregación; historial por ejecución | P5, D2 | Un agente nunca obtiene un permiso que su perfil no tenga aunque otro agente lo pida (test explícito); un paso fallido no ejecuta dependientes; todo el ciclo queda en el historial |
+| **P7** | GitHub solo lectura (token en servidor, scopes mínimos), webhooks salientes firmados HMAC con lista blanca y entrantes autenticados que disparan automatizaciones | P5 | Sin configuración explícita no sale ninguna petición; secretos nunca en frontend ni en logs; firma inválida → 401 auditado |
+
+## 5. Cambios de arquitectura
+
+Ninguno estructural. La fase 1 añade un módulo de producto (`products/personal_ai/feedback.py`) y
+un router HTTP (`apps/api/nexaro_api/routers/feedback.py`) siguiendo el patrón existente
+(servicio sin HTTP + router fino + auditoría). Sin dependencias nuevas.
+
+## 6. Cambios de base de datos y API
+
+**Migración 24 `message_feedback`** (SQLite y PostgreSQL): ver ADR-0052. Solo añade una columna
+nula y una tabla; no reescribe datos. `tests/integration/test_upgrade_paths.py` actualiza desde
+todas las versiones anteriores sin pérdida.
+
+| Método | Ruta | Acceso | Respuesta |
+|---|---|---|---|
+| PUT | `/api/messages/{id}/feedback` | sesión + Origin | 200 `{feedback}` · 404 ajena/no respuesta · 422 inválida |
+| DELETE | `/api/messages/{id}/feedback` | sesión + Origin | 204 (idempotente) · 404 |
+| GET | `/api/admin/intelligence/feedback?days=` | admin | 200 agregado · 403 · 422 ventana |
+| — | `GET /api/conversations/{id}` | sin cambios de acceso | cada mensaje añade `model` y `feedback` |
+| — | `POST /api/chat/stream` (SSE `done`) | sin cambios de acceso | añade `message_id` |
+
+## 7. Informe de implementación (fase 1)
+
+| Archivo | Cambio |
+|---|---|
+| `packages/nexaro_core/database/migrations/{sqlite,postgresql}/0024_message_feedback.sql` | columna + tabla + triggers |
+| `packages/nexaro_core/database/migrations.py` | registra la 24 |
+| `products/personal_ai/feedback.py` | valorar, quitar, informe (2 consultas, sin N+1) |
+| `products/personal_ai/service.py` | guarda el modelo servido; guarda antes de `done` y devuelve `message_id`; conversación con `model` y `feedback` en una consulta |
+| `apps/api/nexaro_api/routers/feedback.py`, `schemas.py`, `main.py` | API |
+| `frontend/js/views/chat.js`, `api.js`, `components/icons.js`, `css/studio.css` | botones de valoración y motivos |
+| `frontend/js/views/models.js` | tarjeta «Calidad percibida» (admin) |
+| `tests/…` | ver §8 |
+| `docs/decisions/0052-response-feedback.md`, `API.md`, `CHANGELOG.md`, este documento | documentación |
+
+## 8. Resultados de pruebas
+
+| Comprobación | Resultado |
+|---|---|
+| `pytest` completo | **1458 passed, 24 skipped** (línea base 1430 → +28, 0 fallos) |
+| `ruff check` / `ruff format --check` | OK |
+| `mypy packages apps products` | OK (140 archivos) |
+| E2E frontend (jsdom, API real, modelo falso) | **57 comprobaciones OK** (2 nuevas) |
+| Unitarias nuevas | `tests/unit/test_message_feedback_store.py` (11) |
+| Integración / API nuevas | `tests/integration/test_message_feedback.py` (14) |
+| Seguridad / autorización nuevas | `tests/security/test_feedback_isolation.py` (2) + inventario de rutas |
+| Migración | `test_upgrade_paths.py` (todas las versiones → 24), `test_conversation_isolation.py` (v7 → 24) |
+| Escenarios de fallo probados | ajena, mensaje de usuario, inexistente, sin sesión, sin Origin, Origin ajeno, valor inválido, motivo con «up», texto libre, campos extra, ventana fuera de rango, INSERT directo saltándose el servicio, cambio de autor, cascada |
+| **No verificado** | `test_postgres_schema.py` (sin `pgserver` en Python 3.13) · `make up && make smoke` (sin Docker) · navegador real (`BROWSER=1`) · Ollama real. **VERIFY** en el equipo del propietario |
+
+Docker: la fase 1 no cambia `Dockerfile`, `compose.yaml` ni dependencias; las migraciones viajan con
+`COPY packages`. Compatible por construcción; **no ejecutado** aquí (VERIFY con `make up`).
+
+## 9. Evaluación de seguridad
+
+| Riesgo | Control | Prueba |
+|---|---|---|
+| Valorar mensajes ajenos (IDOR) | propiedad en servicio **y** trigger; 404 indistinguible | `test_feedback_isolation.py`, unitaria con INSERT directo |
+| CSRF | `validate_origin` en PUT/DELETE | `test_feedback_requires_session_and_same_origin` |
+| Fuga de contenido por el informe | agregado sin contenido ni usuarios | test busca textos y emails en la respuesta |
+| Datos personales en auditoría | solo acción + id | `test_audit_records_the_action_but_not_the_opinion` |
+| Almacenar texto del usuario | motivo cerrado; `extra="forbid"` | tests 422 |
+| Envenenar el router con valoraciones | no hay aprendizaje automático; umbral `MIN_SAMPLE` | ADR-0052 |
+| Duplicar respuestas al cancelar | guardado sin punto de cancelación + bandera | test de recuento |
+| Retención | cascada al borrar mensaje/conversación | tests de cascada |
+
+Sin transmisión externa, sin secretos nuevos, sin AWS. Riesgo residual: un usuario puede inflar las
+valoraciones de sus propias conversaciones; el informe es orientativo y se presenta como tal.
+
+## 10. Estrategia de ramas y dependencias
+
+- Rama `feature/nexaro-capabilities-3.0` desde `main` @ `4c25ce8`. No toca `main` ni otras ramas.
+- **NEXARO STUDIO 2.0:** **UNKNOWN** qué rama es. En el remoto existen `feat/nexaro-studio-frontend`
+  y `feat/frontend-redesign`, pero su último commit es del 28-29 nov y su trabajo ya está en `main`
+  (cadena #31). Si el rediseño 2.0 está en una rama local o sin subir, **no se ha visto**.
+- Para minimizar conflictos con un rediseño, el cambio de frontend de esta rama es aditivo y
+  localizado: una función nueva en `chat.js` (`addFeedback`), dos líneas en `addMessage` y en el
+  manejo de `done`, dos iconos, una tarjeta en `models.js` y estilos al final de `studio.css`.
+- **Contrato para Studio 2.0:** si reescribe el chat, basta con (a) leer `message_id` del evento
+  `done` y `feedback` de cada mensaje en `GET /api/conversations/{id}`, y (b) llamar a
+  `PUT/DELETE /api/messages/{id}/feedback`. El backend no depende del frontend.
+- Orden de fusión recomendado: cualquiera; si ambas tocan `chat.js`, fusionar primero Studio 2.0 y
+  reaplicar `addFeedback` encima (≈ 60 líneas).
+
+## 11. Decisiones pendientes (NEEDS_HUMAN)
+
+| Id | Decisión | Opciones | Recomendación |
+|---|---|---|---|
+| D1 | Modelo de embeddings local para P2 | A `nomic-embed-text` (pequeño, inglés fuerte) · B `bge-m3` (multilingüe, mejor en español, más pesado) · C `mxbai-embed-large` | **B** si el ThinkPad lo mueve con latencia aceptable (VERIFY con benchmark); si no, A |
+| D2 | `agent_runs` para P6 | A reconstruir la tabla para admitir agentes integrados/personales · B tabla nueva `orchestration_runs` y dejar `agent_runs` para agentes de organización | **A** (evita duplicar), con migración probada desde todas las versiones |
+| D3 | Proyectos compartidos | A siguen siendo personales · B proyectos de organización con permisos | **A** hasta que haya un segundo usuario real (complexity must be earned) |
+| D4 | Siguiente fase | P2 Knowledge · P4 Governance · P5 Tareas | **P2**: más valor de producto y ya hay señal para medirla |

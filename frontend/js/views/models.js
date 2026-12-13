@@ -146,6 +146,31 @@ function routerCard(status) {
   );
 }
 
+// NEXARO Intelligence (ADR-0052): valoraciones de las personas por modelo y agente. Sin un mínimo
+// de valoraciones el porcentaje se muestra, pero marcado como no concluyente.
+const REASON_LABELS = { incorrect: "incorrecta", incomplete: "incompleta", ignored_instructions: "no siguió instrucciones", unsafe: "insegura", too_slow: "lenta", other: "otro" };
+function qualityCard(report) {
+  const rows = report.groups.map((g) => h("tr", {},
+    h("td", {}, h("span", { class: "mono" }, g.model ?? "Sin modelo registrado")),
+    h("td", {}, g.agent ?? "—"),
+    h("td", { class: "numeric" }, String(g.up)),
+    h("td", { class: "numeric" }, String(g.down)),
+    h("td", { class: "numeric" }, g.approval_rate === null ? "—" : `${Math.round(g.approval_rate * 100)} %`),
+    h("td", {}, g.enough_data ? badge("Suficiente", "ok") : badge(`Menos de ${report.min_sample}`, "warn")),
+    h("td", {}, Object.entries(g.reasons).map(([k, n]) => `${REASON_LABELS[k] ?? k} ${n}`).join(", ") || "—"),
+  ));
+  return h("section", { class: "card" },
+    h("div", { class: "section-heading" },
+      h("div", {},
+        h("h2", {}, "Calidad percibida"),
+        h("p", { class: "hint" }, `Valoraciones de respuestas en los últimos ${report.days} días. No cambian el router por sí solas: sirven para decidir.`),
+      ),
+    ),
+    rows.length ? table("Valoraciones por modelo y agente", ["Modelo", "Agente", "Útiles", "No útiles", "Aprobación", "Muestra", "Motivos"], rows)
+      : emptyState({ title: "Sin valoraciones", text: "Aparecerán cuando alguien valore respuestas en el chat." }),
+  );
+}
+
 export async function modelsView({ container, shell }) {
   shell.setTitle("Modelos");
   const header = pageHeader({ description: "Lo que hay instalado en el proveedor ahora mismo." });
@@ -161,6 +186,10 @@ export async function modelsView({ container, shell }) {
       clear(body).append(header, h("div", { class: "models-grid" }, summaryCard(info), installedCard(info)));
       if (info.router?.available) body.append(routerCard(router));
       if (isAdmin) body.append(admin ? routesCard(admin.routes ?? []) : errorState("No se pudo cargar el estado de las rutas.", { onRetry: load }));
+      if (isAdmin) {
+        const quality = await api.feedbackReport(30).catch(() => null);
+        body.append(quality ? qualityCard(quality) : errorState("No se pudieron cargar las valoraciones.", { onRetry: load }));
+      }
     } catch {
       clear(body).append(header, errorState("No se pudo consultar los modelos.", { onRetry: load }));
     }

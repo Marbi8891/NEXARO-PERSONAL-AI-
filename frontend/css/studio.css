@@ -776,3 +776,14 @@ tbody tr:hover { background: var(--accent-soft); }
 }
 .career-verdict-table select[multiple] { min-width: 13rem; }
 .career-new [hidden] { display: none; }
+
+/* Valoración de respuestas (ADR-0052). El estado pulsado se ve siempre, no solo al pasar el ratón. */
+.message-rate[aria-pressed="true"] { opacity: 1; color: var(--text); background: var(--panel-2); }
+.message-reasons { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-1); }
+.message-reasons[hidden] { display: none; }
+.message-reason {
+  min-height: 28px; padding: 0 var(--space-2); border: 1px solid var(--border); border-radius: 999px;
+  background: transparent; color: var(--muted); font-size: var(--fs-xs);
+}
+.message-reason:hover { color: var(--text); }
+.message-reason[aria-pressed="true"] { color: var(--text); border-color: var(--text); }

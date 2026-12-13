@@ -1,5 +1,18 @@
 # Changelog
 
+## [Sin publicar] — rama `feature/nexaro-capabilities-3.0` (NEXARO AI 3.0, fase 1)
+
+### Añadido
+- **Valoración de respuestas** (ADR-0052): útil / no útil y motivo cerrado bajo cada respuesta.
+  - Solo el dueño de la conversación; 404 indistinguible para lo ajeno; sin texto libre.
+  - Informe «Calidad percibida» por modelo y agente para administradores, con umbral de muestra.
+  - No cambia el NEXARO Router automáticamente: la señal sirve para decidir.
+- **Migración 24:** `messages.model` (modelo que respondió) y tabla `message_feedback`.
+- **Auditoría y roadmap de capacidades 3.0** en `docs/capabilities-3.0/README.md`.
+
+### Cambiado
+- `POST /api/chat/stream`: la respuesta se guarda antes del evento `done`, que ahora lleva `message_id`.
+
 ## [Sin publicar] — rama `feat/backup-agent-workspaces`
 
 ### Añadido

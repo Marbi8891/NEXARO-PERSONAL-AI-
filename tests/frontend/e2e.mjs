@@ -115,6 +115,33 @@ await check("renombrar conversación desde el historial: título propio y Cancel
   await until(() => $(".history-title")?.textContent === "Mi primera charla", "título nuevo en el historial");
   // El historial se vuelve a pedir a la API tras renombrar: el título viene del servidor.
 });
+await check("valorar respuesta: no útil con motivo, se guarda en el servidor y se puede quitar", async () => {
+  const answer = () => [...document.querySelectorAll(".message.assistant")].pop();
+  await until(() => answer()?.querySelector('[data-rating="down"]'), "botones de valoración");
+  const down = answer().querySelector('[data-rating="down"]');
+  assert.equal(answer().querySelector(".message-reasons").hidden, true, "sin motivos hasta pulsar «no útil»");
+  down.click();
+  await until(() => down.getAttribute("aria-pressed") === "true" && !answer().querySelector(".message-reasons").hidden, "no útil pulsado");
+  answer().querySelector('[data-reason="incomplete"]').click();
+  await until(() => answer().querySelector('[data-reason="incomplete"]').getAttribute("aria-pressed") === "true", "motivo pulsado");
+  // Lo que se ve sale del servidor al reabrir la conversación.
+  const id = decodeURIComponent(location.hash.split("/").pop());
+  // La interfaz es optimista: se espera a que el PUT llegue al servidor antes de comprobarlo.
+  let saved = null;
+  for (let i = 0; i < 40 && saved?.reason !== "incomplete"; i++) {
+    const data = await (await fetch(`/api/conversations/${encodeURIComponent(id)}`)).json();
+    saved = data.messages.filter((m) => m.role === "assistant").pop().feedback;
+    if (saved?.reason !== "incomplete") await sleep(50);
+  }
+  assert.deepEqual(saved, { rating: "down", reason: "incomplete" });
+  [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Nueva")).click();
+  await until(() => $(".welcome"), "fuera de la conversación");
+  location.hash = `#/chat/${encodeURIComponent(id)}`;
+  await until(() => answer()?.querySelector('[data-rating="down"]')?.getAttribute("aria-pressed") === "true", "estado restaurado");
+  answer().querySelector('[data-rating="down"]').click(); // misma valoración otra vez: la quita
+  await until(() => answer().querySelector('[data-rating="down"]').getAttribute("aria-pressed") === "false", "valoración quitada");
+  await until(() => answer().querySelector(".message-reasons").hidden, "motivos ocultos");
+});
 await check("modelo: la lista viene del proveedor, el elegido se usa y la conversación lo recuerda", async () => {
   [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Nueva")).click();
   await until(() => $(".welcome") && $("#chat-model") && !$("#chat-model").closest(".popover-anchor").hidden && radios("chat-model").length === 4, "selector de modelo");
@@ -261,6 +288,12 @@ await check("admin ve Administración y la usa", async () => {
   assert.ok(text().includes("Administración"));
   location.hash = "#/admin";
   await until(() => text().includes("pend@x.io"), "users");
+});
+await check("modelos (admin): tarjeta «Calidad percibida» con las valoraciones del servidor", async () => {
+  location.hash = "#/models";
+  await until(() => text().includes("Calidad percibida"), "tarjeta de calidad");
+  // La valoración del usuario se quitó en su paso: no hay filas, sino el estado vacío.
+  assert.ok(text().includes("Sin valoraciones"));
 });
 await check("panel de admin: sección de plataforma con cifras reales", async () => {
   location.hash = "#/dashboard";

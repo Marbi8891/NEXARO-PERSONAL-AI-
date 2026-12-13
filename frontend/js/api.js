@@ -210,6 +210,10 @@ export const api = {
   conversation: (conversationId) => request(`/api/conversations/${id(conversationId)}`),
   renameConversation: (conversationId, title) => request(`/api/conversations/${id(conversationId)}`, { method: "PATCH", body: { title } }),
   deleteConversation: (conversationId) => request(`/api/conversations/${id(conversationId)}`, { method: "DELETE" }),
+  // NEXARO Intelligence (ADR-0052): valoración de una respuesta propia.
+  rateMessage: (messageId, rating, reason = null) => request(`/api/messages/${id(String(messageId))}/feedback`, { method: "PUT", body: { rating, reason } }),
+  clearMessageRating: (messageId) => request(`/api/messages/${id(String(messageId))}/feedback`, { method: "DELETE" }),
+  feedbackReport: (days = 30) => request(`/api/admin/intelligence/feedback?days=${encodeURIComponent(days)}`),
   chatStream,
   pullModel,
 

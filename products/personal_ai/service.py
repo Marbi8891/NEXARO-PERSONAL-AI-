@@ -40,7 +40,7 @@ from nexaro_core.security.prompt_injection import (
 from nexaro_core.timeseries import fill_days, last_days
 from products.personal_ai import attachments as att
 from products.personal_ai import documents as docs
-from products.personal_ai import projects
+from products.personal_ai import feedback, projects
 from products.personal_ai.agents import get_agent
 from products.personal_ai.custom_agents import AgentProfile
 from products.personal_ai.guard import REFUSAL, restricted_topic
@@ -72,6 +72,14 @@ def classify_query(message: str) -> str:
     if _CODE_HINTS.search(message):
         return "code"
     return "short" if len(message.strip()) <= SHORT_QUERY_CHARS else "default"
+
+
+def _message_out(row: sqlite3.Row, attachments: list[dict[str, Any]]) -> dict[str, Any]:
+    """Mensaje para la API: columnas de `messages`, adjuntos y la valoración propia (ADR-0052)."""
+    data = {k: row[k] for k in ("id", "role", "content", "agent", "model", "created_at")}
+    data["attachments"] = attachments
+    data["feedback"] = feedback.as_api(row["feedback_rating"], row["feedback_reason"])
+    return data
 
 
 def _source(hit: docs.Hit) -> dict[str, Any]:
@@ -298,14 +306,14 @@ class PersonalAIService:
             self._discard_turn(conv_id, turn)
             raise
 
+        served = (result.metrics.model if result.metrics else None) or result.model
         if routing is not None:
-            served = (result.metrics.model if result.metrics else None) or result.model
             self._remember_model(conv_id, served)
             routing = {**routing, "served_model": served}
         answer = result.content
         if inspect_output(answer).decision == "block":
             answer = OUTPUT_BLOCK_MESSAGE
-        await asyncio.to_thread(self._save_answer, conv_id, answer, record, model)
+        await asyncio.to_thread(self._save_answer, conv_id, answer, record, model, served)
         sources = None if hits is None else [_source(h) for h in hits]
         return ChatOutcome(conv_id, answer, sources, summary, routing)
 
@@ -611,21 +619,30 @@ class PersonalAIService:
         return conversation_id
 
     def _save_answer(
-        self, conversation_id: str, content: str, agent: str, model: str | None = None
-    ) -> None:
-        """Guarda la respuesta. Una elección explícita de modelo solo se recuerda en la
-        conversación cuando ha producido respuesta: un modelo que falla no queda fijado."""
+        self,
+        conversation_id: str,
+        content: str,
+        agent: str,
+        model: str | None = None,
+        served_model: str | None = None,
+    ) -> int:
+        """Guarda la respuesta y devuelve su id. `served_model` es el modelo que respondió de
+        verdad (ADR-0052: base de la valoración por modelo). Una elección explícita de modelo
+        (`model`) solo se recuerda en la conversación cuando ha producido respuesta: un modelo que
+        falla no queda fijado."""
         with self._database.connect() as db:
-            db.execute(
-                "INSERT INTO messages (conversation_id, role, content, agent)"
-                " VALUES (?, 'assistant', ?, ?)",
-                (conversation_id, content, agent),
+            cursor = db.execute(
+                "INSERT INTO messages (conversation_id, role, content, agent, model)"
+                " VALUES (?, 'assistant', ?, ?, ?)",
+                (conversation_id, content, agent, served_model),
             )
+            message_id = int(cursor.lastrowid or 0)
             if model is not None:
                 db.execute(
                     "UPDATE conversations SET model = ? WHERE id = ?",
                     (None if model == AUTO_MODEL else model, conversation_id),
                 )
+        return message_id
 
     def _discard_turn(self, conversation_id: str, turn: _Turn) -> None:
         """Deshace un turno que no produjo respuesta: quita su mensaje de usuario y, si la
@@ -658,6 +675,8 @@ class PersonalAIService:
         cancelled = False
         blocked = False
         metrics = None
+        saved_id: int | None = None
+        served: str | None = request.model_override or self._model
         try:
             if routing is not None:
                 yield {"event": "routing", "routing": routing}
@@ -685,8 +704,8 @@ class PersonalAIService:
                 if chunk.done:
                     completed = True
                     metrics = chunk.metrics
+            served = (metrics.model if metrics else None) or request.model_override or self._model
             if completed and routing is not None:
-                served = (metrics.model if metrics else None) or request.model_override
                 self._remember_model(conversation_id, served)
             if completed:
                 if blocked or inspect_output(pending).decision == "block":
@@ -699,10 +718,18 @@ class PersonalAIService:
                     for piece in pending_chunks:
                         safe_parts.append(piece)
                         yield {"event": "token", "content": piece}
+                # Se guarda ANTES de `done` para poder devolver el id (valoración, ADR-0052).
+                # Escritura breve y síncrona, como la del `finally`: no hay punto de cancelación
+                # entre el INSERT y marcarla como hecha, así nunca se guarda dos veces.
+                if safe_parts:
+                    saved_id = self._save_answer(
+                        conversation_id, "".join(safe_parts), agent, model, served
+                    )
                 yield {
                     "event": "done",
                     "truncated": bool(metrics and metrics.done_reason == "length"),
                     "metrics": metrics.model_dump() if metrics else None,
+                    "message_id": saved_id,
                 }
                 if metrics:
                     logger.info(
@@ -733,10 +760,12 @@ class PersonalAIService:
             yield {"event": "error", "code": info.code, "message": info.message}
         finally:
             # Solo se persiste texto que ya pasó el control de salida y pudo enviarse al cliente.
-            if safe_parts and (completed or cancelled):
-                self._save_answer(conversation_id, "".join(safe_parts), agent, model)
-            else:
-                self._discard_turn(conversation_id, turn)
+            # Si ya se guardó antes de `done`, no se toca nada.
+            if saved_id is None:
+                if safe_parts and (completed or cancelled):
+                    self._save_answer(conversation_id, "".join(safe_parts), agent, model, served)
+                else:
+                    self._discard_turn(conversation_id, turn)
 
     @staticmethod
     def _claim_conversation(
@@ -888,12 +917,16 @@ class PersonalAIService:
                 db, conversation_id, user_id, organization_id=organization_id
             )
             # Mensajes solo después de comprobar la propiedad de la conversación.
+            # Con la valoración propia de cada respuesta (ADR-0052) en la misma consulta.
             rows = db.execute(
                 """
-                SELECT id, role, content, agent, created_at FROM messages
-                WHERE conversation_id = ? ORDER BY id ASC
+                SELECT m.id, m.role, m.content, m.agent, m.model, m.created_at,
+                       f.rating AS feedback_rating, f.reason AS feedback_reason
+                FROM messages m
+                LEFT JOIN message_feedback f ON f.message_id = m.id AND f.user_id = ?
+                WHERE m.conversation_id = ? ORDER BY m.id ASC
                 """,
-                (conversation_id,),
+                (user_id, conversation_id),
             ).fetchall()
 
             # Proyecto de la conversación (ADR-0027): id, nombre y si tiene instrucciones.
@@ -928,7 +961,7 @@ class PersonalAIService:
             )
         return {
             "conversation": {**dict(conversation), "project": project},
-            "messages": [{**dict(r), "attachments": by_message.get(r["id"], [])} for r in rows],
+            "messages": [_message_out(r, by_message.get(r["id"], [])) for r in rows],
         }
 
     def rename_conversation(self, user_id: str, conversation_id: str, title: str) -> str:
