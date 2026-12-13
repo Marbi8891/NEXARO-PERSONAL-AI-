@@ -50,3 +50,4 @@ Una decisión aceptada no se cambia en silencio: se propone un *DECISION REVIEW*
 | [0050](0050-agent-approvals-server-side.md) | Aprobaciones de operaciones de agentes en el servidor, de un solo uso y ligadas a la operación exacta | Propuesta |
 | [0051](0051-agent-executor-service.md) | Ejecución de agentes en un servicio aislado: sin red, uid propio, Landlock por ejecución y aprobación por operación | Aceptada |
 | [0054](0054-pld-service-integration.md) | Integración con Python Learning Dashboard por `/api/v1/chat`: agente Milo, `store=false`, SENTINEL y respuesta uniforme | Propuesta |
+| [0056](0056-nexaro-iam.md) | NEXARO IAM: Argon2id, sesiones con nivel de autenticación, MFA (TOTP, passkeys, códigos), recuperación; Google aplazado | Aceptada |

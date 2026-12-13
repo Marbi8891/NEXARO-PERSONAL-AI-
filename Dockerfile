@@ -37,13 +37,16 @@ COPY frontend ./frontend
 # /data pertenece a nexaro: Docker copia ese propietario al crear un volumen nuevo (sin esto, en
 # una instalación desde cero el volumen sería de root y la base no se podría crear). Un volumen
 # con datos no cambia.
-# /workspaces (0710: el grupo atraviesa, no lista) y el directorio del socket del ejecutor siguen
-# la misma regla: Docker copia propietario y permisos al crear el volumen.
+# /workspaces (0710: el grupo atraviesa, no lista) y los directorios de los sockets del ejecutor y
+# del controller siguen la misma regla: Docker copia propietario y permisos al crear el volumen.
+# /state es el estado privado del controller (diario y token): solo root.
 RUN chmod -R a+rX /app \
     && mkdir -p /data && chown 10001:10001 /data \
     && mkdir -p /workspaces && chown 10001:10001 /workspaces && chmod 0710 /workspaces \
     && mkdir -p /run/nexaro-executor && chown 10002:10001 /run/nexaro-executor \
-    && chmod 0750 /run/nexaro-executor
+    && chmod 0750 /run/nexaro-executor \
+    && mkdir -p /run/nexaro-controller /state && chown 0:10001 /run/nexaro-controller /state \
+    && chmod 0750 /run/nexaro-controller && chmod 0700 /state
 
 USER 10001:10001
 
