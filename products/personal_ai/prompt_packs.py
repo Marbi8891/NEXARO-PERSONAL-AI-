@@ -272,6 +272,13 @@ def install_pack(
     skipped: list[str] = []
     for item in manifest["prompts"]:
         data = {k: item[k] for k in prompts.EDITABLE}
+        source_id = item.get("source_id") if pack["id"].startswith("official.") else None
+        if source_id and db.execute(
+            "SELECT 1 FROM prompts WHERE organization_id = ? AND catalogue_id = ?",
+            (organization_id, source_id),
+        ).fetchone():
+            skipped.append(data["name"])
+            continue
         conflict = db.execute(
             "SELECT id FROM prompts WHERE organization_id = ? AND lower(name) = lower(?) LIMIT 1",
             (organization_id, data["name"]),
@@ -279,6 +286,7 @@ def install_pack(
         if conflict and conflict_strategy == "skip":
             skipped.append(data["name"])
             continue
+        catalogue_id = source_id
         if conflict:
             base = data["name"][:110] + " (copia)"
             candidate = base
@@ -291,12 +299,14 @@ def install_pack(
                 candidate = data["name"][: 120 - len(suffix)] + suffix
                 index += 1
             data["name"] = candidate
+            catalogue_id = None
         created = prompts.create_prompt(
             db,
             organization_id,
             user_id,
             data,
             changelog=f"Instalado desde pack {pack['id']}@{pack['version']}",
+            catalogue_id=catalogue_id,
         )
         installed.append(created["id"])
     db.execute(
