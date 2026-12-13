@@ -25,7 +25,7 @@ IAM no es un servicio aparte: hay una sola tabla `users` y una sola tabla `sessi
 | Recuperación de contraseña por correo | IMPLEMENTADO PENDIENTE DE CONFIGURACIÓN (SMTP) |
 | Recuperación desde la consola del servidor | IMPLEMENTADO Y PROBADO |
 | Comprobación de contraseñas filtradas (HIBP) | IMPLEMENTADO PENDIENTE DE CONFIGURACIÓN (desactivada por defecto) |
-| Alertas en el Control Center | PENDIENTE (ADR-0052 sin fusionar); los eventos ya están en la auditoría |
+| Alertas IAM en el Control Center | PENDIENTE: el Control Center ya está fusionado (#141); conectar los eventos IAM a su tabla `alerts` es el siguiente paso. Los eventos ya están en la auditoría |
 | Google Sign-In | PENDIENTE (aplazado por decisión) |
 | Verificación de correo en el registro | PENDIENTE (el registro público está cerrado y lo aprueba un administrador) |
 | Bloqueo progresivo | PARCIALMENTE IMPLEMENTADO (bloqueo temporal por ventana, sin escalado) |
@@ -91,7 +91,7 @@ Se decide en el servidor (`identity.mfa.session_mfa_state`) en cada petición:
 | Condición | Sesión aal1 |
 |---|---|
 | Administrador y `IAM_MFA_REQUIRED_FOR_ADMINS=true` | Bloqueada hasta tener y usar un factor |
-| `mfa_required_all = 1` (Administración → Seguridad de cuentas) | Igual, para todos |
+| `mfa_required_all = 1` (Control Center → Seguridad de cuentas) | Igual, para todos |
 | El usuario ha activado TOTP o una passkey | Debe usarlo en cada inicio de sesión |
 | Ninguna de las anteriores | Acceso normal |
 
@@ -117,7 +117,7 @@ Por orden de preferencia:
 
 1. **Código de recuperación** en el segundo paso del login (cada uno vale una vez).
 2. **Otra passkey** registrada en otro dispositivo.
-3. **Otro administrador** desde Administración → Usuarios → «Restablecer MFA»: reautenticación, motivo (≥10 caracteres) en la auditoría, nunca sobre la propia cuenta, cierra sus sesiones y se le avisa por correo.
+3. **Otro administrador** desde Control Center → Usuarios → «Restablecer MFA»: reautenticación, motivo (≥10 caracteres) en la auditoría, nunca sobre la propia cuenta, cierra sus sesiones y se le avisa por correo.
 4. **Consola del servidor** (último recurso, p. ej. el único administrador lo ha perdido todo; tener el equipo cuenta como verificación reforzada):
 
    ```bash
@@ -129,7 +129,7 @@ Por orden de preferencia:
 
 **El enlace de cambio de contraseña nunca quita el MFA.**
 
-## Modelo de datos (migración `0024_iam`, aditiva)
+## Modelo de datos (migración `0025_iam`, aditiva)
 
 | Tabla | Contenido | Secretos |
 |---|---|---|
@@ -142,7 +142,7 @@ Por orden de preferencia:
 | `password_reset_tokens` | Un solo uso, ≤15 min | `token_hash` SHA-256 |
 | `app_settings['mfa_required_all']` | Política de plataforma | — |
 
-Todas con `ON DELETE CASCADE` hacia `users` e índice por `user_id`. Par PostgreSQL en `migrations/postgresql/0024_iam.sql`.
+Todas con `ON DELETE CASCADE` hacia `users` e índice por `user_id`. Par PostgreSQL en `migrations/postgresql/0025_iam.sql`.
 
 ## Eventos (auditoría)
 
@@ -160,8 +160,8 @@ SENTINEL sigue siendo la defensa contra prompt injection. Ningún dato de IAM ll
 
 ## Guía de administración
 
-- **Administración → Seguridad de cuentas:** cuentas, administradores protegidos, factores, eventos de 14 días, política efectiva y «Exigirlo a todos» (pide la contraseña).
-- **Administración → Usuarios:** columna «Segundo factor», último acceso, sesiones y las acciones «Cerrar sesiones» y «Restablecer MFA».
+- **Control Center → Seguridad de cuentas:** cuentas, administradores protegidos, factores, eventos de 14 días, política efectiva y «Exigirlo a todos» (pide la contraseña).
+- **Control Center → Usuarios:** columna «Segundo factor», último acceso, sesiones y las acciones «Cerrar sesiones» y «Restablecer MFA».
 - **Auditoría:** filtra por `auth.`, `mfa.`, `passkey.` o `admin.`.
 - Ningún panel muestra contraseñas, secretos TOTP, códigos de recuperación ni tokens.
 

@@ -7,7 +7,6 @@ import { emptyState, errorState, loadingState } from "../components/states.js";
 import { clear, h } from "../dom.js";
 import { getUser } from "../state.js";
 
-const CIRCUIT = { closed: ["Cerrado", "ok"], open: ["Abierto", "bad"], half_open: ["Semiabierto", "warn"] };
 
 export function formatBytes(bytes) {
   if (typeof bytes !== "number" || !Number.isFinite(bytes) || bytes <= 0) return "—";
@@ -77,28 +76,6 @@ function installedCard(info) {
   );
 }
 
-function routesCard(routes) {
-  const rows = routes.map((route) => {
-    const [circuitText, circuitKind] = CIRCUIT[route.circuit] ?? [route.circuit ?? "—", ""];
-    const installed = route.model_installed === null || route.model_installed === undefined ? badge("Sin datos") : route.model_installed ? badge("Sí", "ok") : badge("No", "bad");
-    return h("tr", {},
-      h("td", {}, route.provider),
-      h("td", { class: "mono" }, route.model),
-      h("td", {}, route.cloud ? "Nube" : "Local"),
-      h("td", {}, route.healthy ? badge("Responde", "ok") : badge("Sin respuesta", "bad")),
-      h("td", {}, installed),
-      h("td", {}, badge(circuitText, circuitKind)),
-      h("td", { class: "numeric" }, String(route.consecutive_failures ?? 0)),
-    );
-  });
-  return h("section", { class: "card" },
-    h("div", { class: "section-heading" },
-      h("div", {}, h("h2", {}, "Rutas del gateway"), h("p", { class: "hint" }, "Se prueban en este orden: la primera es la principal.")),
-    ),
-    rows.length ? table("Rutas del gateway", ["Proveedor", "Modelo", "Ubicación", "Salud", "Instalado", "Cortacircuitos", "Fallos seguidos"], rows) : emptyState({ title: "Sin rutas", text: "El gateway no tiene rutas configuradas." }),
-  );
-}
-
 // NEXARO Router (ADR-0049): qué sabe el router de cada modelo. «Declarado» viene de la ficha del
 // fabricante; «medido», del proveedor y del uso real. Lo que no se sabe se muestra como «—».
 const TASKS = { cybersecurity: "ciberseguridad", coding: "programación", data: "datos", science: "ciencias", research: "investigación", writing: "redacción", reasoning: "razonamiento" };
@@ -156,11 +133,11 @@ export async function modelsView({ container, shell }) {
   async function load() {
     clear(body).append(header, loadingState("Consultando el proveedor..."));
     try {
-      // La parte de administración es independiente: si falla, la vista de usuario sigue.
-      const [info, admin, router] = await Promise.all([api.models(), isAdmin ? api.adminModels().catch(() => null) : null, api.routerModels().catch(() => null)]);
+      const [info, router] = await Promise.all([api.models(), api.routerModels().catch(() => null)]);
       clear(body).append(header, h("div", { class: "models-grid" }, summaryCard(info), installedCard(info)));
       if (info.router?.available) body.append(routerCard(router));
-      if (isAdmin) body.append(admin ? routesCard(admin.routes ?? []) : errorState("No se pudo cargar el estado de las rutas.", { onRetry: load }));
+      // El estado de las rutas del gateway vive en el Control Center (ADR-0052): aquí era un duplicado.
+      if (isAdmin) body.append(h("p", { class: "hint" }, "Rutas del gateway, instalación de modelos y uso: ", h("a", { class: "text-link", href: "#/control/ia" }, "Control Center, IA y modelos"), "."));
     } catch {
       clear(body).append(header, errorState("No se pudo consultar los modelos.", { onRetry: load }));
     }

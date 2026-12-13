@@ -239,6 +239,12 @@ export const api = {
   chatStream,
   pullModel,
 
+  // NEXARO CODE: lectura de workspaces aislados por proyecto. Sin escritura directa.
+  projectWorkspace: (projectId) => request(`/api/projects/${id(projectId)}/workspace`),
+  provisionProjectWorkspace: (projectId) => request(`/api/projects/${id(projectId)}/workspace`, { method: "POST" }),
+  projectWorkspaceFiles: (projectId, path = "") => request(`/api/projects/${id(projectId)}/workspace/files?${new URLSearchParams({ path })}`),
+  projectWorkspaceFile: (projectId, path) => request(`/api/projects/${id(projectId)}/workspace/file?${new URLSearchParams({ path })}`),
+
   projects: () => request("/api/projects"),
   project: (projectId) => request(`/api/projects/${id(projectId)}`),
   createProject: (body) => request("/api/projects", { method: "POST", body }),
@@ -320,6 +326,24 @@ export const api = {
   adminModelRegistry: (days = 7) => request(`/api/admin/models/registry?days=${encodeURIComponent(days)}`),
   adminDeleteModel: (name) => request(`/api/admin/models?name=${id(name)}`, { method: "DELETE" }),
   adminStatus: () => request("/api/admin/status"),
+  // NEXARO Control Center (ADR-0052): solo administradores; el servidor lo comprueba siempre.
+  controlOverview: () => request("/api/control/overview"),
+  controlServices: () => request("/api/control/services"),
+  controlServiceEvents: (name) => request(`/api/control/services/${id(name)}/events?limit=50`),
+  controlMetrics: (range = "1h") => request(`/api/control/metrics?range=${id(range)}`),
+  controlSetThreshold: (key, warning, critical) => request(`/api/control/thresholds/${id(key)}`, { method: "PUT", body: { warning, critical } }),
+  controlAlerts: (status = "active") => request(`/api/control/alerts?status=${id(status)}`),
+  controlAcknowledge: (alertId) => request(`/api/control/alerts/${id(alertId)}/acknowledge`, { method: "POST" }),
+  controlLogs: (query) => request(`/api/control/logs${fileQuery(query)}`),
+  controlLogsExportUrl: (query) => `/api/control/logs/export${fileQuery(query)}`,
+  controlAi: () => request("/api/control/ai"),
+  controlAgents: () => request("/api/control/agents"),
+  controlBackups: () => request("/api/control/backups"),
+  controlVerifyBackup: (name) => request(`/api/control/backups/${id(name)}/verify`, { method: "POST" }),
+  controlSecurity: (days = 14) => request(`/api/control/security?days=${id(days)}`),
+  controlSystem: () => request("/api/control/system"),
+  controlSystemStats: () => request("/api/control/system/stats"),
+  controlSystemAction: (body) => request("/api/control/system/actions", { method: "POST", body }),
   changePassword: (current_password, new_password) => request("/api/auth/password", { method: "POST", body: { current_password, new_password } }),
 
   apiKeys: (orgId) => request(`/api/organizations/${id(orgId)}/api-keys`),
