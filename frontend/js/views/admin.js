@@ -1,12 +1,14 @@
 import { api, pullModel } from "../api.js";
-import { confirmDialog } from "../components/dialog.js";
+import { confirmDialog, passwordDialog, promptDialog } from "../components/dialog.js";
 import { field } from "../components/form.js";
 import { errorState, loadingState } from "../components/states.js";
 import { dataTable } from "../components/table.js";
 import { toast } from "../components/toast.js";
 import { pageHeader } from "../components/page-header.js";
-import { clear, formatDate, h } from "../dom.js";
+import { getUser } from "../state.js";
+import { clear, formatDate, h, shortDate } from "../dom.js";
 
+const getUserId = () => getUser()?.id;
 const STATUS = { approved: ["ok", "Aprobado"], pending: ["warn", "Pendiente"], rejected: ["bad", "Rechazado"] };
 
 export function adminView({ container, shell }) {
@@ -14,6 +16,7 @@ export function adminView({ container, shell }) {
   const panel = h("div", { id: "admin-panel", role: "tabpanel" });
   const tabs = [
     ["users", "Usuarios", usersPanel],
+    ["iam", "Seguridad de cuentas", iamPanel],
     ["audit", "Auditoría", auditPanel],
     ["models", "Modelos", modelsPanel],
     ["usage", "Uso del modelo", usagePanel],
@@ -102,6 +105,17 @@ async function usersPanel(panel) {
           return [h("span", { class: `badge ${tone}` }, label), " ", h("span", { class: `badge ${u.is_active ? "ok" : "bad"}` }, u.is_active ? "Activo" : "Inactivo")];
         },
       },
+      {
+        key: "mfa",
+        label: "Segundo factor",
+        value: (u) => (u.mfa ? `Sí ${u.totp ? "TOTP" : ""} ${u.passkeys ? "passkey" : ""}` : "No"),
+        render: (u) =>
+          u.mfa
+            ? h("span", { class: "badge ok" }, [u.totp ? "App" : null, u.passkeys ? `${u.passkeys} passkey${u.passkeys > 1 ? "s" : ""}` : null].filter(Boolean).join(" + "))
+            : h("span", { class: `badge ${u.role === "admin" ? "bad" : "warn"}` }, "Sin MFA"),
+      },
+      { key: "last_login_at", label: "Último acceso", value: (u) => u.last_login_at ?? "", render: (u) => (u.last_login_at ? shortDate(u.last_login_at) : "Nunca") },
+      { key: "active_sessions", label: "Sesiones" },
       { key: "created_at", label: "Alta", value: (u) => formatDate(u.created_at) },
       {
         key: "actions",
@@ -124,11 +138,45 @@ async function usersPanel(panel) {
                 : act("Activar", () => api.adminSetActive(u.id, true), "Usuario activado."),
             );
           }
+          if (u.active_sessions > 0 && u.id !== getUserId()) {
+            buttons.push(
+              h("button", { class: "button secondary small", type: "button", onclick: () => revokeSessions(u) }, "Cerrar sesiones"),
+            );
+          }
+          if (u.mfa && u.id !== getUserId()) {
+            buttons.push(h("button", { class: "button danger small", type: "button", onclick: () => resetMfa(u) }, "Restablecer MFA"));
+          }
           return buttons;
         },
       },
     ],
   });
+
+  async function revokeSessions(u) {
+    const reason = await promptDialog({ title: `Cerrar las sesiones de ${u.email}`, label: "Motivo (queda en la auditoría)", value: "", confirmLabel: "Cerrar sesiones", maxLength: 500 });
+    if (reason === null) return;
+    guarded(() => api.adminRevokeUserSessions(u.id, reason), "Sesiones cerradas.");
+  }
+
+  // Recuperación asistida: el usuario perdió sus factores. Motivo obligatorio y reautenticación.
+  async function resetMfa(u) {
+    const reason = await promptDialog({ title: `Restablecer el MFA de ${u.email}`, label: "Motivo y cómo has comprobado su identidad (mín. 10 caracteres)", value: "", confirmLabel: "Continuar", maxLength: 500 });
+    if (reason === null) return;
+    if (reason.length < 10) return toast("Explica el motivo (al menos 10 caracteres).", { error: true });
+    const sure = await confirmDialog({ title: "¿Restablecer el MFA?", message: `Se quitarán la app autenticadora, las passkeys y los códigos de ${u.email}, y se cerrarán sus sesiones. Tendrá que activarlo de nuevo.`, confirmLabel: "Restablecer", danger: true });
+    if (!sure) return;
+    guarded(async () => {
+      try {
+        await api.adminResetMfa(u.id, reason);
+      } catch (error) {
+        if (error.detail?.code !== "reauth_required") throw error;
+        const password = await passwordDialog();
+        if (password === null) throw new Error("Operación cancelada.");
+        await api.reauth(password);
+        await api.adminResetMfa(u.id, reason);
+      }
+    }, "MFA restablecido.");
+  }
 
   async function refresh() {
     const data = await api.adminUsers();
@@ -139,6 +187,94 @@ async function usersPanel(panel) {
 
   clear(panel).append(registrationCard, h("section", { class: "card" }, h("h2", {}, "Crear usuario"), create), table.element);
   await refresh();
+}
+
+// Seguridad de cuentas (ADR-0056): cifras de IAM y política MFA. Solo recuentos, nunca secretos.
+async function iamPanel(panel) {
+  const data = await api.adminIam(14);
+  const stat = (label, value, hint) => h("div", { class: "stat" }, h("dt", {}, label), h("dd", {}, String(value)), hint ? h("small", {}, hint) : null);
+  const u = data.users;
+  const e = data.events;
+  const toggle = h("button", { class: "button secondary", type: "button" }, data.mfa_required_all ? "Dejar de exigirlo a todos" : "Exigirlo a todos");
+  toggle.addEventListener("click", async () => {
+    const next = !data.mfa_required_all;
+    const sure = await confirmDialog({
+      title: next ? "¿Exigir MFA a todos?" : "¿Dejar de exigir MFA a todos?",
+      message: next ? "Quien no lo tenga deberá activarlo en su próximo acceso." : "Los usuarios podrán entrar solo con contraseña si no lo han activado. Los administradores siguen necesitándolo.",
+      confirmLabel: next ? "Exigir" : "Dejar de exigir",
+      danger: !next,
+    });
+    if (!sure) return;
+    try {
+      try {
+        await api.adminSetMfaPolicy(next);
+      } catch (error) {
+        if (error.detail?.code !== "reauth_required") throw error;
+        const password = await passwordDialog();
+        if (password === null) return;
+        await api.reauth(password);
+        await api.adminSetMfaPolicy(next);
+      }
+      toast(next ? "MFA obligatorio para todos." : "MFA ya no es obligatorio para usuarios.");
+      await iamPanel(panel);
+    } catch (error) {
+      toast(error.message, { error: true });
+    }
+  });
+  const policy = data.policy;
+  clear(panel).append(
+    h(
+      "section",
+      { class: "card" },
+      h("h2", {}, "Cuentas y segundo factor"),
+      h(
+        "dl",
+        { class: "stats" },
+        stat("Usuarios", u.total, `${u.active} activos · ${u.blocked} bloqueados · ${u.pending} pendientes`),
+        stat("Con MFA", u.with_mfa, `${data.without_mfa} sin MFA`),
+        stat("Administradores protegidos", `${u.admins_with_mfa}/${u.admins}`, u.admins_with_mfa < u.admins ? "Hay administradores sin MFA" : "Todos con MFA"),
+        stat("App autenticadora", data.totp_users),
+        stat("Passkeys", data.passkeys),
+        stat("Sesiones activas", data.active_sessions),
+      ),
+    ),
+    h(
+      "section",
+      { class: "card" },
+      h("h2", {}, `Eventos de seguridad (${data.days} días)`),
+      h(
+        "dl",
+        { class: "stats" },
+        stat("Accesos fallidos", e.failed_logins),
+        stat("Bloqueos temporales", e.lockouts),
+        stat("Segundo factor fallido", e.failed_mfa),
+        stat("Dispositivos nuevos", e.new_devices),
+        stat("Solicitudes de recuperación", e.recovery_requests),
+        stat("Contraseñas restablecidas", e.password_resets),
+        stat("Cambios de contraseña", e.password_changes),
+        stat("Códigos de recuperación usados", e.recovery_codes_used),
+        stat("Cambios de MFA", e.mfa_changes),
+      ),
+      h("p", { class: "hint" }, "El detalle de cada evento está en la pestaña Auditoría (filtra por auth., mfa., passkey. o admin.)."),
+    ),
+    h(
+      "section",
+      { class: "card" },
+      h("h2", {}, "Política"),
+      h(
+        "dl",
+        { class: "details" },
+        h("dt", {}, "MFA para administradores"), h("dd", {}, policy.mfa_required_for_admins ? "Obligatorio" : "Desactivado (IAM_MFA_REQUIRED_FOR_ADMINS)"),
+        h("dt", {}, "MFA para todos"), h("dd", {}, data.mfa_required_all ? "Obligatorio" : "Opcional"),
+        h("dt", {}, "Cierre por inactividad"), h("dd", {}, `${Math.round(policy.session_idle_timeout_seconds / 3600)} h`),
+        h("dt", {}, "Clave de los secretos TOTP"), h("dd", {}, policy.totp_key_source === "env" ? "Variable de entorno" : "Archivo junto a la base (inclúyelo en las copias)"),
+        h("dt", {}, "Correo"), h("dd", {}, { disabled: "Desactivado: sin recuperación por correo", file: "A disco (desarrollo)", smtp: "SMTP" }[policy.mail_backend]),
+        h("dt", {}, "Contraseñas filtradas (HIBP)"), h("dd", {}, policy.password_breach_check ? "Se comprueban" : "No se comprueban"),
+        h("dt", {}, "Dominio de las passkeys"), h("dd", {}, policy.webauthn_rp_id),
+      ),
+      toggle,
+    ),
+  );
 }
 
 async function auditPanel(panel) {

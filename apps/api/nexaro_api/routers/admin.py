@@ -4,16 +4,27 @@ import sqlite3
 from collections.abc import AsyncIterator
 from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 
 from ai_gateway.errors import ModelNotAvailableError, PolicyError, ProviderError
 from ai_gateway.usage import UsageStore
 from nexaro_api import model_registry, system_status
-from nexaro_api.deps import AdminUser, Ctx, client_ip, validate_origin
+from nexaro_api.deps import (
+    AdminUser,
+    Ctx,
+    FullSession,
+    client_ip,
+    require_recent_reauth,
+    validate_origin,
+)
+from nexaro_api.iam import ensure_not_breached, notify
 from nexaro_api.schemas import (
     MODEL_NAME,
     AdminCreateUserRequest,
+    AdminSessionsRevokeRequest,
+    MfaPolicyRequest,
+    MfaResetRequest,
     ModelPullRequest,
     RegistrationSettingRequest,
     UserActiveRequest,
@@ -26,11 +37,18 @@ from nexaro_core.identity import (
     create_user,
     ensure_not_last_admin,
     get_registration_enabled,
-    list_users,
+    platform_mfa_required,
     reject_user,
     revoke_user_sessions,
+    set_platform_mfa_required,
     set_registration_enabled,
     set_user_active,
+)
+from nexaro_core.identity.admin_iam import (
+    admin_reset_mfa,
+    iam_summary,
+    list_sessions_of,
+    list_users_security,
 )
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
@@ -43,8 +61,10 @@ _PULL_LOCK = asyncio.Lock()
 def admin_list_users(admin: AdminUser, ctx: Ctx) -> dict[str, Any]:
     with ctx.database.connect() as db:
         return {
-            "users": list_users(db),
+            # Con estado MFA, último acceso y sesiones activas (ADR-0056). Nunca secretos.
+            "users": list_users_security(db),
             "public_registration_enabled": get_registration_enabled(db),
+            "mfa_required_all": platform_mfa_required(db),
         }
 
 
@@ -53,6 +73,7 @@ def admin_create_user(
     request: Request, credentials: AdminCreateUserRequest, admin: AdminUser, ctx: Ctx
 ) -> dict[str, Any]:
     validate_origin(request, ctx)
+    ensure_not_breached(ctx.settings, credentials.password)
 
     with ctx.database.connect() as db:
         try:
@@ -185,6 +206,131 @@ def admin_set_registration(
         )
 
     return {"updated": True, "public_registration_enabled": payload.enabled}
+
+
+# --- IAM (ADR-0056) ----------------------------------------------------------------------------
+
+
+@router.get("/iam")
+def admin_iam_summary(admin: AdminUser, ctx: Ctx, days: int = 14) -> dict[str, Any]:
+    """Cuentas, MFA, sesiones y eventos de seguridad. Solo recuentos: ningún secreto."""
+    with ctx.database.connect() as db:
+        summary = iam_summary(db, days=days)
+        summary["mfa_required_all"] = platform_mfa_required(db)
+    summary["policy"] = {
+        "mfa_required_for_admins": ctx.settings.iam_mfa_required_for_admins,
+        "session_idle_timeout_seconds": ctx.settings.iam_session_idle_timeout,
+        "totp_key_source": ctx.totp_keys.source,
+        "mail_backend": ctx.settings.iam_mail_backend,
+        "password_breach_check": ctx.settings.iam_password_breach_check,
+        "webauthn_rp_id": ctx.settings.iam_webauthn_rp_id,
+    }
+    return summary
+
+
+@router.patch("/settings/mfa")
+def admin_set_mfa_policy(
+    request: Request, payload: MfaPolicyRequest, admin: AdminUser, session: FullSession, ctx: Ctx
+) -> dict[str, Any]:
+    """Exigir MFA a toda la plataforma. Cambio sensible: reautenticación reciente."""
+    validate_origin(request, ctx)
+    require_recent_reauth(ctx, session)
+    with ctx.database.connect() as db:
+        set_platform_mfa_required(db, payload.required_all)
+        record_event(
+            db,
+            "admin.mfa_policy",
+            "success",
+            actor_user_id=admin["id"],
+            ip=client_ip(request),
+            details={"required_all": payload.required_all},
+        )
+    return {"mfa_required_all": payload.required_all}
+
+
+@router.get("/users/{user_id}/sessions")
+def admin_user_sessions(user_id: str, admin: AdminUser, ctx: Ctx) -> dict[str, Any]:
+    with ctx.database.connect() as db:
+        if db.execute("SELECT 1 FROM users WHERE id = ?", (user_id,)).fetchone() is None:
+            raise HTTPException(status_code=404, detail="Usuario no encontrado")
+        return {"sessions": list_sessions_of(db, user_id)}
+
+
+@router.post("/users/{user_id}/sessions/revoke")
+def admin_revoke_user_sessions(
+    user_id: str,
+    request: Request,
+    payload: AdminSessionsRevokeRequest,
+    admin: AdminUser,
+    ctx: Ctx,
+) -> dict[str, Any]:
+    validate_origin(request, ctx)
+    if user_id == admin["id"]:
+        raise HTTPException(status_code=400, detail="Para tus sesiones usa Ajustes → Seguridad")
+    with ctx.database.connect() as db:
+        if db.execute("SELECT 1 FROM users WHERE id = ?", (user_id,)).fetchone() is None:
+            raise HTTPException(status_code=404, detail="Usuario no encontrado")
+        revoked = revoke_user_sessions(db, user_id)
+        record_event(
+            db,
+            "admin.sessions_revoke",
+            "success",
+            actor_user_id=admin["id"],
+            target_type="user",
+            target_id=user_id,
+            ip=client_ip(request),
+            details={"revoked": revoked, "reason": payload.reason.strip() or None},
+        )
+    return {"revoked": revoked}
+
+
+@router.post("/users/{user_id}/mfa/reset")
+def admin_reset_user_mfa(
+    user_id: str,
+    request: Request,
+    payload: MfaResetRequest,
+    admin: AdminUser,
+    session: FullSession,
+    ctx: Ctx,
+    background: BackgroundTasks,
+) -> dict[str, Any]:
+    """Recuperación asistida: quita los segundos factores de OTRO usuario que los ha perdido.
+
+    Exige reautenticación reciente y un motivo; nunca sobre la propia cuenta (un administrador
+    no puede quitarse sus protecciones). Cierra las sesiones del usuario y se le avisa."""
+    validate_origin(request, ctx)
+    if user_id == admin["id"]:
+        raise HTTPException(
+            status_code=403,
+            detail="No puedes restablecer tu propio MFA: pídeselo a otro administrador",
+        )
+    require_recent_reauth(ctx, session)
+    with ctx.database.connect() as db:
+        target = db.execute("SELECT email FROM users WHERE id = ?", (user_id,)).fetchone()
+        if target is None:
+            raise HTTPException(status_code=404, detail="Usuario no encontrado")
+        result = admin_reset_mfa(db, user_id)
+        record_event(
+            db,
+            "admin.mfa_reset",
+            "success",
+            actor_user_id=admin["id"],
+            target_type="user",
+            target_id=user_id,
+            ip=client_ip(request),
+            details={**result, "reason": payload.reason.strip()},
+        )
+    notify(
+        ctx.mail,
+        background,
+        target["email"],
+        "Tu verificación en dos pasos se ha restablecido",
+        [
+            "Un administrador ha quitado los segundos factores de tu cuenta a petición tuya.",
+            "Vuelve a activar la verificación en dos pasos en tu próximo inicio de sesión.",
+        ],
+    )
+    return {"reset": True, **result}
 
 
 @router.get("/audit")

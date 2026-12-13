@@ -13,7 +13,7 @@ from ai_gateway.router import ROUTER_TASKS, Weights
 from nexaro_api.bootstrap import migrate
 from nexaro_api.context import AppContext
 from nexaro_api.gateway import build_gateway
-from nexaro_api.iam import TotpKeys
+from nexaro_api.iam import TotpKeys, build_mail_sender
 from nexaro_api.limits import BodyLimitMiddleware
 from nexaro_api.request_context import RequestContextMiddleware
 from nexaro_api.routers import (
@@ -149,6 +149,7 @@ def create_app(
         ),
         metrics=RequestMetrics(),
         totp_keys=TotpKeys(settings),
+        mail=build_mail_sender(settings),
     )
 
     @asynccontextmanager

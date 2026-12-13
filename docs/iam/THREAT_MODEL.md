@@ -30,7 +30,7 @@ opcionalmente detrás de Tailscale Serve (HTTPS, solo dispositivos de la tailnet
 | T8 | T | Restablecer el MFA solo con el correo | El reset de contraseña no toca el MFA; el MFA se recupera con código, passkey u otro admin | `test_iam_recovery` |
 | T9 | R | Un administrador niega haber cambiado una cuenta | Auditoría append-only con actor, objetivo, resultado y motivo obligatorio | `test_iam_admin` |
 | T10 | I | Filtración de secretos por logs o auditoría | Redacción de claves sensibles; los eventos nunca llevan códigos, tokens ni secretos | `test_iam_mfa`, `test_iam_recovery` |
-| T11 | I | Filtración de la base de datos | Hashes (Argon2id, SHA-256) y TOTP cifrado; la clave no está en la base (producción) | `test_iam_crypto` |
+| T11 | I | Filtración de la base de datos | Hashes (Argon2id, SHA-256) y TOTP cifrado; la clave no está en la base (producción) | `test_iam_totp`, `test_iam_mfa` |
 | T12 | I | Un administrador lee secretos de otro | Ninguna API devuelve hashes, secretos TOTP ni códigos; el panel solo muestra estados | `test_iam_admin` |
 | T13 | D | Bloquear a la víctima fallando su login a propósito | Bloqueo temporal (ventana), no permanente; el limitador por IP es independiente | `test_auth_flow` |
 | T14 | E | Un administrador desactiva su propio MFA o el de otro sin control | Sin quitar el último factor mientras la política lo exija; reset ajeno con reauth y motivo; nunca el propio | `test_iam_admin` |

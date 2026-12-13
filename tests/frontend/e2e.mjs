@@ -79,6 +79,22 @@ await boot(document.getElementById("app"));
 await check("sin sesión redirige a login", async () => {
   await until(() => $("form.auth-card") && location.hash === "#/login", "login");
 });
+await check("¿Has olvidado tu contraseña?: respuesta genérica, sin revelar la cuenta", async () => {
+  [...document.querySelectorAll("a")].find((a) => a.textContent.includes("olvidado")).click();
+  location.hash = "#/forgot";
+  await until(() => $("#forgot-email"), "formulario de recuperación");
+  fill("#forgot-email", "nadie@x.io");
+  submit($("#forgot-email").form);
+  await until(() => text().includes("Si existe una cuenta"), "mensaje genérico");
+  location.hash = "#/reset/token-falso-de-prueba-123456";
+  await until(() => $("#reset-password"), "pantalla de nueva contraseña");
+  assert.equal(location.hash, "#/reset", "el token no se queda en la barra de direcciones");
+  fill("#reset-password", "una frase nueva y segura"); fill("#reset-repeat", "una frase nueva y segura");
+  submit($("#reset-password").form);
+  await until(() => text().includes("no es válido o ha caducado"), "token rechazado por el servidor");
+  location.hash = "#/login";
+  await until(() => $("form.auth-card #email"), "vuelta al login");
+});
 await check("login con clave incorrecta muestra error y no entra", async () => {
   fill("#email", "user@x.io"); fill("#password", "mala-clave-123456");
   submit($("form.auth-card"));
@@ -305,6 +321,17 @@ await check("admin ve Administración y la usa", async () => {
   assert.ok(text().includes("Administración"));
   location.hash = "#/admin";
   await until(() => text().includes("pend@x.io"), "users");
+});
+await check("admin: usuarios con estado MFA y pestaña Seguridad de cuentas sin secretos", async () => {
+  assert.ok(text().includes("Segundo factor"));
+  assert.ok(text().includes("Sin MFA"), "los usuarios sin segundo factor se ven");
+  [...document.querySelectorAll("[role=tab]")].find((b) => b.textContent === "Seguridad de cuentas").click();
+  await until(() => text().includes("Administradores protegidos"), "panel IAM");
+  assert.ok(text().includes("1/1"), "el administrador ya tiene MFA");
+  assert.ok(text().includes("Exigirlo a todos"));
+  assert.ok(!/argon2|secret_enc|code_hash/.test(text()));
+  [...document.querySelectorAll("[role=tab]")].find((b) => b.textContent === "Usuarios").click();
+  await until(() => text().includes("pend@x.io"), "vuelta a usuarios");
 });
 await check("panel de admin: sección de plataforma con cifras reales", async () => {
   location.hash = "#/dashboard";

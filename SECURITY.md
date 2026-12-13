@@ -3,6 +3,8 @@
 ## Controles implementados
 
 - Contraseñas con Argon2id (m=19 MiB, t=2, p=1); los hashes scrypt heredados se reescriben al iniciar sesión (ADR-0056). Política: ≥12 caracteres, frases largas, sin composición ni caducidad. Sin contraseñas ni secretos en código ni logs.
+- MFA (ADR-0056): TOTP RFC 6238 con antirreplay y secreto cifrado (AES-256-GCM), passkeys WebAuthn (segundo factor y acceso sin contraseña, resistentes al phishing) y 10 códigos de recuperación de un solo uso. Obligatorio para administradores; el servidor lo aplica en todas las rutas.
+- Recuperación de contraseña con enlace de un solo uso (≤15 min, solo el hash en base), respuesta genérica y envío en segundo plano; no toca el MFA. Recuperación de MFA por código, otra passkey, otro administrador (con motivo y reautenticación) o la consola del servidor.
 - Sesiones con nivel de autenticación, caducidad por inactividad, rotación al subir de nivel, reautenticación para operaciones sensibles y gestión de sesiones por el usuario (`docs/iam/`).
 - Sesiones: token opaco de 256 bits, solo se almacena su SHA-256; cookie HttpOnly,
   `SameSite=Strict`, `Secure` configurable (obligatoria en producción).

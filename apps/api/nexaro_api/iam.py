@@ -1,14 +1,24 @@
 """Piezas de IAM compartidas por las rutas (ADR-0056): clave TOTP, cookie de sesión y estado MFA."""
 
+import hashlib
 import logging
 import threading
 from typing import Any
 
+import httpx
+from fastapi import BackgroundTasks, HTTPException
 from fastapi.responses import JSONResponse
 
 from nexaro_core.config import Settings
 from nexaro_core.identity import SessionInfo, session_mfa_state
 from nexaro_core.identity.totp import SecretCipher, decode_key, load_or_create_key_file
+from nexaro_core.mail import (
+    DisabledMailSender,
+    FileMailSender,
+    MailSender,
+    SmtpMailSender,
+    send_quietly,
+)
 
 logger = logging.getLogger("nexaro.iam")
 
@@ -78,3 +88,64 @@ MFA_MESSAGES: dict[str, str] = {
 
 def mfa_detail(state: str) -> dict[str, Any]:
     return {"code": state, "message": MFA_MESSAGES[state]}
+
+
+def build_mail_sender(settings: Settings) -> MailSender:
+    if settings.iam_mail_backend == "file":
+        if settings.environment == "production":
+            logger.warning("IAM_MAIL_BACKEND=file en producción: los correos se quedan en disco")
+        return FileMailSender(settings.mail_outbox)
+    if settings.iam_mail_backend == "smtp":
+        return SmtpMailSender(
+            host=settings.smtp_host or "",
+            port=settings.smtp_port,
+            sender=settings.smtp_from or "",
+            username=settings.smtp_username,
+            password=settings.smtp_password.get_secret_value() if settings.smtp_password else None,
+            starttls=settings.smtp_starttls,
+        )
+    return DisabledMailSender()
+
+
+def notify(
+    mail: MailSender, background: BackgroundTasks, to: str, subject: str, lines: list[str]
+) -> None:
+    """Aviso de seguridad por correo, en segundo plano. Sin datos sensibles en el texto."""
+    if not mail.enabled:
+        return
+    body = "\n".join(
+        [
+            *lines,
+            "",
+            "Si no has sido tú, cambia tu contraseña y revisa Ajustes → Seguridad en NEXARO.",
+            "Este mensaje es automático.",
+        ]
+    )
+    background.add_task(send_quietly, mail, to, f"NEXARO · {subject}", body)
+
+
+HIBP_RANGE_URL = "https://api.pwnedpasswords.com/range/"
+
+
+def ensure_not_breached(settings: Settings, password: str) -> None:
+    """Have I Been Pwned por k-anonimato: solo salen los 5 primeros caracteres del SHA-1.
+
+    Opcional (IAM_PASSWORD_BREACH_CHECK). Si el servicio no responde se deja pasar (el resto de la
+    política ya se ha aplicado) y queda constancia en el log: NEXARO no depende de Internet."""
+    if not settings.iam_password_breach_check:
+        return
+    digest = hashlib.sha1(password.encode("utf-8"), usedforsecurity=False).hexdigest().upper()
+    prefix, suffix = digest[:5], digest[5:]
+    try:
+        response = httpx.get(HIBP_RANGE_URL + prefix, headers={"Add-Padding": "true"}, timeout=3.0)
+        response.raise_for_status()
+    except httpx.HTTPError:
+        logger.warning("No se ha podido consultar Have I Been Pwned; se omite la comprobación")
+        return
+    for line in response.text.splitlines():
+        candidate, _, count = line.partition(":")
+        if candidate.strip() == suffix and count.strip() not in ("", "0"):
+            raise HTTPException(
+                status_code=400,
+                detail="Esa contraseña aparece en filtraciones públicas. Elige otra.",
+            )

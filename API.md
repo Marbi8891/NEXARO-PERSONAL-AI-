@@ -21,6 +21,33 @@ En producción `/docs` está desactivado. En desarrollo, la referencia generada 
 | POST | `/auth/logout` | sesión | revoca la sesión en servidor |
 | POST | `/auth/password` | sesión + `Origin` | `{current_password, new_password}` (mín. 12, distinta de la actual) → `{changed, other_sessions_revoked}`. 403 si la actual no es correcta; 5 fallos → 429. Mantiene esta sesión y cierra las demás. Auditoría `auth.password_change` |
 
+### IAM (ADR-0056, [docs/iam/](docs/iam/README.md))
+
+Las rutas IAM están en `/api/auth`, **no** en `/api/v1`: ese prefijo es el de las claves de API y está exento del control CSRF. «Sesión parcial» = la contraseña es correcta pero falta el segundo factor. Con ella, el resto de la API responde `403 {"detail": {"code": "mfa_required" | "enrollment_required"}}`. `reauth_required` (403) pide `POST /auth/reauth` antes de repetir.
+
+| Método | Ruta | Acceso | Notas |
+|---|---|---|---|
+| POST | `/auth/login` | público | Respuesta con `mfa`: `ok`, `mfa_required` o `enrollment_required` |
+| GET | `/auth/me` | sesión parcial | `{user, mfa, aal}` |
+| POST | `/auth/reauth` | sesión parcial + `Origin` | `{password}`. Abre una ventana de 10 min para operaciones sensibles. Limitado |
+| GET | `/auth/sessions` | sesión | Sesiones propias: navegador, sistema, IP, última actividad, `aal` y `current` |
+| DELETE | `/auth/sessions/{id}` | sesión + `Origin` | Una sesión propia. Ajena o inexistente → 404 |
+| POST | `/auth/sessions/revoke-all` | sesión + `Origin` | Cierra todas las demás → `{revoked}` |
+| GET | `/auth/security/events` | sesión | Historial de la propia cuenta, sin `details` |
+| POST | `/auth/password/forgot` | público + `Origin` | `{email}` → 202 con un mensaje siempre igual. Envío en segundo plano. Limitado por IP y por correo |
+| POST | `/auth/password/reset` | público + `Origin` | `{token, new_password}`. Un solo uso, ≤15 min. Cierra todas las sesiones y **no** toca el MFA |
+| GET | `/auth/mfa` | sesión parcial | `{state, aal, totp, passkeys, recovery_codes_remaining, required_reason}` |
+| POST | `/auth/mfa/totp/setup` | sesión parcial (sin factor pendiente) + reauth | `{secret, otpauth_uri, qr}` (QR SVG en data URI). Se muestra una sola vez |
+| POST | `/auth/mfa/totp/confirm` | sesión parcial | `{code}` → `{enabled, recovery_codes}` (10, una sola vez). Sube la sesión a `aal2` y rota la cookie |
+| POST | `/auth/mfa/verify` | sesión parcial | `{code}` TOTP. Sube a `aal2` y rota la cookie. Limitado y con antirreplay |
+| POST | `/auth/mfa/recovery` | sesión parcial | `{code}` de recuperación, de un solo uso → `{recovery_codes_remaining}` |
+| POST | `/auth/mfa/disable` | sesión + `Origin` | `{password, code}`. 409 si es tu último factor y tu cuenta lo exige |
+| POST | `/auth/mfa/recovery-codes` | sesión + reauth | Genera códigos nuevos e invalida los anteriores |
+| GET | `/auth/passkeys` | sesión | `{passkeys[{id, name, created_at, last_used_at, backed_up, aaguid}]}` |
+| POST | `/auth/passkeys/register/options` · `/register` | sesión parcial (sin factor pendiente) + reauth | WebAuthn con credencial residente y UV obligatoria. Si era el alta obligatoria, sube a `aal2` |
+| POST | `/auth/passkeys/authenticate/options` · `/authenticate` | público o sesión parcial + `Origin` | Con sesión `aal1`: segundo factor. Sin sesión: acceso sin contraseña (`aal2`). Limitado por IP |
+| DELETE | `/auth/passkeys/{id}` | sesión + reauth | 409 si es tu último factor y tu cuenta lo exige |
+
 ## Obsidian Vault (solo lectura)
 
 | Método | Ruta | Acceso | Notas |
@@ -203,7 +230,12 @@ Bajo `/organizations/{id}/prompts`. `prompts:read` (todos los roles) y `prompts:
 
 | Método | Ruta | Acceso | Notas |
 |---|---|---|---|
-| GET | `/admin/users` | admin | |
+| GET | `/admin/users` | admin | Incluye `mfa`, `totp`, `passkeys`, `last_login_at` y `active_sessions` (ADR-0056). Nunca hashes ni secretos |
+| GET | `/admin/iam?days=14` | admin | Cuentas (activas, bloqueadas, pendientes, con y sin MFA, administradores protegidos), factores, sesiones activas, eventos de seguridad del periodo y política efectiva |
+| PATCH | `/admin/settings/mfa` | admin + reauth | `{required_all}`: exige MFA a toda la plataforma. Auditado (`admin.mfa_policy`) |
+| GET | `/admin/users/{id}/sessions` | admin | Sesiones activas del usuario (sin tokens) |
+| POST | `/admin/users/{id}/sessions/revoke` | admin | `{reason}`. Nunca sobre uno mismo. Auditado (`admin.sessions_revoke`) |
+| POST | `/admin/users/{id}/mfa/reset` | admin + reauth | `{reason}` (≥10 caracteres). Quita TOTP, passkeys y códigos de **otro** usuario y cierra sus sesiones. Sobre uno mismo → 403. Auditado (`admin.mfa_reset`) y avisado por correo |
 | POST | `/admin/users` | admin | crea siempre rol `user`; clave mínima obligatoria |
 | POST | `/admin/users/{id}/approve` · `/reject` | admin | |
 | PATCH | `/admin/users/{id}/active` | admin | no sobre uno mismo; protege al último admin |
