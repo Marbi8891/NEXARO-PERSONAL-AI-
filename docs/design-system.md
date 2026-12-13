@@ -83,7 +83,7 @@ The layout uses compact spacing, a radius hierarchy of 4/6/10/14/24px (badges, c
 dialogs, composer), 1px borders and shadows only on floating layers (composer, menus, dialogs).
 Avoid oversized promotional headings inside the operational application.
 
-## NEXARO Studio 2.0 (ADR-0057)
+## NEXARO Studio 2.0 (ADR-0058)
 
 Studio 2.0 evolves the same identity; it does not replace it. What changed:
 

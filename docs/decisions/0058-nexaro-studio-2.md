@@ -1,8 +1,8 @@
-# ADR-0057: NEXARO Studio 2.0, una sola capa visual y búsqueda global
+# ADR-0058: NEXARO Studio 2.0, una sola capa visual y búsqueda global
 
 - **Estado:** Propuesta (PR `feature/nexaro-studio-2.0`, pendiente de revisión del usuario).
 - **Fecha:** 2026-12-13
-- **Número:** 0057. Se propuso como 0056, pero ese número lo tomó NEXARO IAM al fusionarse en `main`.
+- **Número:** 0058, comprobado libre el 13-12-2026 en `main` y en las PR abiertas (0056 es NEXARO IAM; 0057 lo usan tres PR abiertas: #153, #163 y #169).
 - **Relacionado:** ADR-0026 (conversación primero), `docs/design-system.md`,
   `docs/design/STUDIO_2.0.md` (auditoría, capturas y pruebas).
 
