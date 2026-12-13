@@ -14,7 +14,6 @@ from nexaro_api.bootstrap import migrate
 from nexaro_api.context import AppContext
 from nexaro_api.gateway import build_gateway
 from nexaro_api.limits import BodyLimitMiddleware
-from nexaro_core.files.archive import MAX_ARCHIVE_BYTES
 from nexaro_api.request_context import RequestContextMiddleware
 from nexaro_api.routers import (
     admin,
