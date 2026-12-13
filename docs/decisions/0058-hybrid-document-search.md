@@ -75,9 +75,47 @@ explícita.
 | Peor caso: 100 documentos × 200 000 caracteres | 24 247 | 2003 ms | 2046 ms | 13,4 ms | 1962 ms |
 
 **Lectura:** la parte semántica cuesta poco (0,1-13 ms). El coste lo pone el BM25 existente, que
-tokeniza todos los fragmentos de la organización en cada consulta. Es un problema anterior a este
-ADR y se propone como P2.1 (índice invertido en memoria o FTS5 de SQLite). En el caso realista se
-cumple el criterio (p95 ≤ 150 ms); en el peor caso no, por BM25.
+tokeniza todos los fragmentos de la organización en cada consulta. **Resuelto en P2.1** (addendum).
+
+## Addendum P2.1 (2026-12-13): BM25 con índice invertido en memoria
+
+**Contexto.** Las mediciones de arriba mostraron que el cuello de botella era el BM25 existente:
+tokenizaba todos los fragmentos de la organización en cada consulta.
+
+| | Opción | Ventaja | Problema |
+|---|---|---|---|
+| A | FTS5 de SQLite | Índice en disco, nativo | Otra tokenización (raíz de 6 letras, palabras vacías): cambiaría los resultados; migración y sin equivalente en la ruta PostgreSQL |
+| **B** | **Índice invertido en memoria por organización (`products/personal_ai/lexical.py`)** | Mismos resultados exactos; sin migración; numpy ya es dependencia | Memoria por organización; reconstrucción completa tras cada cambio |
+
+**Decisión: B.**
+
+- Tokeniza una vez por versión de la organización. La consulta recorre solo las listas de los
+  términos que contiene, vectorizadas con numpy.
+- **Paridad exacta con `documents.search`**, que se conserva como referencia: misma fórmula en el
+  mismo orden de operaciones, mismo redondeo y mismo desempate.
+- Tras subir o borrar un documento, el índice se reconstruye en segundo plano
+  (`Knowledge.refresh`) para que no lo pague la primera consulta.
+- **Corrección de la caché de vectores de la fase 2.** La clave `(COUNT, MAX(rowid))` fallaba en un
+  caso: si se borra el último documento y se sube otro del mismo tamaño, SQLite reutiliza los
+  rowid y la caché queda obsoleta. La versión pasa a ser (documentos creados, documentos
+  borrados) de la organización. Los dos números solo crecen, porque el borrado es lógico. Las dos
+  cachés usan esta versión, más el número de vectores en la de vectores.
+
+**Mediciones** (mismo entorno y benchmark; 40 consultas comparadas además con la referencia):
+
+| Escenario | Fragmentos | BM25 antes p95 | BM25 índice p95 | Híbrida p95 | Construir índice (una vez por cambio) |
+|---|---|---|---|---|---|
+| Realista | 400 | 30 ms | 0,7 ms | 0,8 ms | 35 ms |
+| Peor caso | 24 247 | 1878 ms | 17,3 ms | 34,8 ms | 1772 ms |
+
+Memoria del índice en el peor caso: 5,8 MB retenidos y 31 MB de pico al construirlo (vocabulario
+sintético de 5000 palabras). **ASSUMPTION:** con texto real hay más términos distintos; se estima
+que se queda por debajo de 20 MB retenidos. VERIFY con documentos reales.
+
+**Criterio de aceptación de P2.1 cumplido:** peor caso p95 ≤ 150 ms (17 ms BM25, 35 ms híbrida) y
+mismos resultados que el BM25 actual. `tests/unit/test_lexical_index.py` lo comprueba con 6
+corpus aleatorios, 45 consultas y tres límites cada uno. La prueba de mutación (k1 × 1,0001) hace
+fallar las 6.
 
 ## Trade-offs y consecuencias
 

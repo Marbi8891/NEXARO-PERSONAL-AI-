@@ -30,6 +30,7 @@ import numpy as np
 
 from nexaro_core.database import Database
 from products.personal_ai import documents as docs
+from products.personal_ai.lexical import LexicalIndex, organization_version
 
 log = logging.getLogger("nexaro.knowledge")
 
@@ -71,9 +72,13 @@ class Knowledge:
         self._database = database
         self._embedder = embedder
         self.model = model.strip()
-        self._cache: OrderedDict[str, tuple[tuple[int, int], list[str], np.ndarray]] = OrderedDict()
+        self._cache: OrderedDict[str, tuple[tuple[int, int, int], list[str], np.ndarray]] = (
+            OrderedDict()
+        )
         self._index_lock = asyncio.Lock()
         self._cache_lock = threading.Lock()  # la búsqueda corre en hilos (asyncio.to_thread)
+        # BM25 con índice invertido en memoria (P2.1): mismos resultados que `docs.search`.
+        self.lexical = LexicalIndex()
 
     @property
     def database(self) -> Database:
@@ -99,14 +104,15 @@ class Knowledge:
     def _matrix(
         self, db: sqlite3.Connection, organization_id: str
     ) -> tuple[list[str], np.ndarray] | None:
-        version_row = db.execute(
-            "SELECT COUNT(*) AS n, COALESCE(MAX(rowid), 0) AS last FROM embeddings"
-            " WHERE organization_id = ? AND model = ?",
+        # Versión = documentos (creados, borrados) + vectores del modelo. No vale MAX(rowid): SQLite
+        # reutiliza los rowid más altos tras un borrado (ver `organization_version`).
+        count = db.execute(
+            "SELECT COUNT(*) AS n FROM embeddings WHERE organization_id = ? AND model = ?",
             (organization_id, self.model),
-        ).fetchone()
-        version = (int(version_row["n"]), int(version_row["last"]))
+        ).fetchone()["n"]
+        version = (*organization_version(db, organization_id), int(count))
         with self._cache_lock:
-            if version[0] == 0:
+            if count == 0:
                 self._cache.pop(organization_id, None)
                 return None
             cached = self._cache.get(organization_id)
@@ -155,7 +161,7 @@ class Knowledge:
         query_vector: np.ndarray | None,
         reason: str | None = None,
     ) -> Retrieval:
-        lexical = docs.search(db, organization_id, query, CANDIDATES)
+        lexical = self.lexical.search(db, organization_id, query, CANDIDATES)
         if query_vector is None:
             return Retrieval(lexical[:limit], "lexical", reason)
         semantic = self._semantic(db, organization_id, query_vector)
@@ -203,6 +209,18 @@ class Knowledge:
         return await asyncio.to_thread(run)
 
     # --- indexado ------------------------------------------------------------------------------
+
+    async def refresh(self, organization_id: str) -> None:
+        """Tras un cambio de documentos: reconstruye ya el índice BM25 (para que no lo pague la
+        primera consulta) y, si la búsqueda semántica está activa, calcula los vectores nuevos."""
+
+        def warm() -> None:
+            with self._database.connect() as db:
+                self.lexical.warm(db, organization_id)
+
+        await asyncio.to_thread(warm)
+        if self.enabled:
+            await self.index(organization_id)
 
     async def index(self, organization_id: str | None = None) -> dict[str, Any]:
         """Calcula los vectores que faltan (de una organización o de todas). Un indexado a la vez:

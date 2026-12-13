@@ -2,9 +2,9 @@
 
 - **Rama:** `feature/nexaro-capabilities-3.0` (desde `main` @ `4c25ce8`; integra `main` @ `1997e9b`)
 - **Fecha:** 2026-12-13
-- **Estado:** auditoría y roadmap entregados. **Fase 1 (Intelligence: valoración de respuestas)**
-  y **fase 2 (Knowledge: búsqueda híbrida local)** implementadas y verificadas, salvo lo marcado
-  VERIFY. Fases 3-7 propuestas, sin implementar.
+- **Estado:** auditoría y roadmap entregados. **Fase 1 (Intelligence: valoración de respuestas)**,
+  **fase 2 (Knowledge: búsqueda híbrida local)** y **P2.1 (BM25 rápido)** implementadas y
+  verificadas, salvo lo marcado VERIFY. Fases 3-7 propuestas, sin implementar.
 - **Regla:** nada se describe como disponible si no está implementado, probado y documentado. Las
   marcas `UNKNOWN`, `ASSUMPTION`, `VERIFY` y `NEEDS_HUMAN` se usan tal cual.
 
@@ -164,7 +164,7 @@ P1 Intelligence: valoración ──► P2 Knowledge híbrido ──► P3 Worksp
 |---|---|---|---|
 | **P1 ✅** | Valoración de respuestas, `messages.model`, informe admin | — | Implementado: ver §7-§8 |
 | **P2 ✅** | `Gateway.embed()` (Ollama `/api/embed`), vectores por fragmento al crear documento (en segundo plano, reintento), fusión BM25 + coseno con RRF, **degradación a BM25** si no hay modelo, conjunto de evaluación propio con recall@5 | P1 (señal), D1 modelo | recall@5 híbrido ≥ BM25 en el conjunto de evaluación; latencia de búsqueda p95 ≤ 150 ms con 100 docs; sin modelo de embeddings el chat funciona igual que hoy; vectores borrados con el documento (cascada probada); ningún vector sale de la máquina |
-| **P2.1** | BM25 sin re-tokenizar en cada consulta: índice invertido en memoria por organización (misma invalidación que la matriz de vectores) o FTS5 de SQLite | P2 | Peor caso (24 000 fragmentos) p95 ≤ 150 ms; mismos resultados que el BM25 actual en `test_documents.py` |
+| **P2.1 ✅** | BM25 sin re-tokenizar en cada consulta: índice invertido en memoria por organización (misma invalidación que la matriz de vectores) o FTS5 de SQLite | P2 | Peor caso (24 000 fragmentos) p95 ≤ 150 ms; mismos resultados que el BM25 actual en `test_documents.py` |
 | **P3** | `documents.project_id` nullable; subir documentos a un proyecto; el chat del proyecto consulta los suyos; vista de actividad del proyecto desde `audit_events` | P2 | Un documento de proyecto no aparece en otro proyecto ni en la organización; 404 indistinguible; borrar el proyecto conserva o borra documentos según D3 |
 | **P4** | Retención (borrado de conversaciones > N días, opt-in por usuario; retención de auditoría configurable por admin) y cuota diaria de tokens por usuario desde `model_usage` | P1 | Cuota superada → 429 con mensaje claro y evento auditado; la purga es idempotente, se audita y respeta copias de seguridad; nada se borra con la opción desactivada |
 | **P5** | API de `tasks` (+ `project_id`), planificador en proceso con *lease* en BD, disparadores por hora y por evento interno, cancelación, registro de ejecuciones, reintentos con backoff y límite | P4 | Dos réplicas no ejecutan la misma tarea (test de *lease*); una tarea cancelada no vuelve a correr; ninguna acción con herramientas sin aprobación consumida (ADR-0050); límites de ejecuciones por usuario |
@@ -218,6 +218,7 @@ Configuración nueva: `EMBEDDING_MODEL` (vacía por defecto).
 | `apps/api/nexaro_api/routers/feedback.py`, `schemas.py`, `main.py` | API |
 | `frontend/js/views/chat.js`, `api.js`, `components/icons.js`, `css/studio.css` | botones de valoración y motivos |
 | `frontend/js/views/control.js` | pestaña «Calidad» en Control Center → IA y modelos (admin) |
+| `products/personal_ai/lexical.py` | **P2.1**: índice invertido BM25 en memoria y versión por organización |
 | `products/personal_ai/knowledge.py` | **fase 2**: índice, fusión RRF, indexado en segundo plano, estado, evaluación |
 | `packages/ai_gateway/gateway.py`, `providers/ollama/provider.py` | **fase 2**: `embed` (solo local) |
 | `apps/api/nexaro_api/routers/knowledge.py`, `documents.py`, `main.py`; `settings.py`; `.env.example` | **fase 2**: API, indexado al subir, `EMBEDDING_MODEL` |
@@ -233,12 +234,13 @@ Tras integrar `main` @ `1997e9b` (Control Center + NEXARO IAM) y con las fases 1
 
 | Comprobación | Resultado |
 |---|---|
-| `pytest` completo | **1677 passed, 24 skipped, 0 fallos** (fase 2: +23) |
-| `ruff check` / `ruff format --check` / `mypy` | OK (165 archivos) |
+| `pytest` completo | **1688 passed, 24 skipped, 0 fallos** (fase 2: +23; P2.1: +11) |
+| `ruff check` / `ruff format --check` / `mypy` | OK (166 archivos) |
 | E2E frontend (jsdom, API real, modelo falso) | **70 OK** (comprobaciones de Calidad y Conocimiento incluidas) |
 | Fase 2: unitarias / integración | `test_knowledge.py` (15) · `test_knowledge_api.py` (8) |
 | Fase 2: script de evaluación | probado de punta a punta por HTTP contra un Ollama falso: BM25 recall@3 = 0,333, híbrida = 1,0 en el conjunto sintético |
-| Fase 2: rendimiento | caso realista p95 = 33 ms; peor caso de 24 000 fragmentos p95 ≈ 2 s **por el BM25 existente** (vectores: 13 ms). Ver ADR-0058 y P2.1 |
+| Rendimiento (tras P2.1) | BM25 p95: 30 → 0,7 ms (realista) y 1878 → 17 ms (peor caso, 24 000 fragmentos); híbrida p95 = 35 ms en el peor caso. Índice: 5,8 MB y 1,8 s para construirlo una vez por cambio, en segundo plano |
+| P2.1: paridad | `test_lexical_index.py`: resultados idénticos a la referencia en 6 corpus aleatorios × 45 consultas × 3 límites; prueba de mutación detectada |
 | Fase 2: Docker | ruedas de numpy 2.5.5 para cp312 x86_64 y aarch64 verificadas (`pip download`) |
 | Navegador real (Chromium, `BROWSER=1`) | **todo OK**, incluido «copiar mensaje» con el selector original |
 | Pruebas nuevas | unitarias (11), integración/API (14), aislamiento (2) + inventario de rutas |
@@ -282,6 +284,7 @@ aquí (VERIFY con `make up`).
 | **F2** Saturar la CPU reindexando | un indexado a la vez; solo admin con Origin; auditado | `test_knowledge_admin_requires_admin_and_origin` |
 | **F2** Inyección indirecta desde fragmentos semánticos | mismos delimitadores y Sentinel que BM25 (`build_context`) | sin cambios en `build_context` |
 | **F2** Fallo de Ollama deja sin búsqueda | degradación a BM25 en consulta e indexado | tests de caída |
+| **P2.1** Resultados obsoletos o de documentos borrados | versión monotónica (creados, borrados); el índice se reconstruye tras cada cambio | `test_version_changes_even_when_sqlite_reuses_rowids`, `test_vector_cache_is_not_fooled…` |
 
 Sin transmisión externa, sin secretos nuevos, sin AWS. Riesgo residual: un usuario puede inflar las
 valoraciones de sus propias conversaciones; el informe es orientativo y se presenta como tal.
@@ -311,4 +314,4 @@ valoraciones de sus propias conversaciones; el informe es orientativo y se prese
 | D1 | Modelo de embeddings local para P2 | A `nomic-embed-text` · B `bge-m3` · C `mxbai-embed-large` | **Resuelta como configuración** (ADR-0058): `EMBEDDING_MODEL` vacío por defecto y `bge-m3` recomendado. Falta VERIFY en el ThinkPad con `scripts/eval_retrieval.py` |
 | D2 | `agent_runs` para P6 | A reconstruir la tabla para admitir agentes integrados/personales · B tabla nueva `orchestration_runs` y dejar `agent_runs` para agentes de organización | **A** (evita duplicar), con migración probada desde todas las versiones |
 | D3 | Proyectos compartidos | A siguen siendo personales · B proyectos de organización con permisos | **A** hasta que haya un segundo usuario real (complexity must be earned) |
-| D4 | Siguiente fase | P2.1 BM25 rápido · P3 Workspaces · P4 Governance | **P2.1** si tienes documentos grandes (es el cuello de botella medido); si no, **P3** |
+| D4 | Siguiente fase | P3 Workspaces · P4 Governance · P5 Tareas | **P3** (documentos propios de cada proyecto): reutiliza el índice de P2/P2.1 y completa Workspaces |

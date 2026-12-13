@@ -1,6 +1,6 @@
 # Changelog
 
-## [Sin publicar] — rama `feature/nexaro-capabilities-3.0` (NEXARO AI 3.0, fases 1 y 2)
+## [Sin publicar] — rama `feature/nexaro-capabilities-3.0` (NEXARO AI 3.0, fases 1, 2 y 2.1)
 
 ### Añadido
 - **Valoración de respuestas** (ADR-0057): útil / no útil y motivo cerrado bajo cada respuesta.
@@ -15,6 +15,12 @@
   - Indexado en segundo plano al subir y «Indexar lo pendiente» en Control Center → IA y modelos → Conocimiento.
   - `scripts/eval_retrieval.py`: recall@k y MRR de BM25 frente a híbrida con preguntas propias.
   - Dependencia nueva: `numpy` (similitud vectorial en milisegundos).
+- **BM25 rápido** (P2.1, addendum de ADR-0058): índice invertido en memoria con los mismos
+  resultados exactos que antes. p95 con 24 000 fragmentos: 1878 → 17 ms.
+
+### Corregido
+- La caché de vectores de la fase 2 podía quedar obsoleta al borrar el último documento y subir
+  otro del mismo tamaño (SQLite reutiliza los rowid). La versión pasa a ser (creados, borrados).
 
 ### Cambiado
 - `POST /api/chat/stream`: la respuesta se guarda antes del evento `done`, que ahora lleva `message_id`.

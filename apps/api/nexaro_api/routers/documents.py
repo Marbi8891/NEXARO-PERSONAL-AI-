@@ -108,11 +108,10 @@ def _store(
 
 
 def _index_later(background: BackgroundTasks, ctx: Ctx, organization_id: str) -> None:
-    """Indexado semántico tras responder (ADR-0058): la subida no espera al modelo. Las tareas
-    en segundo plano solo corren si la respuesta sale bien; si la creación falla no hay nada
-    pendiente y el indexado no hace nada. Lo que falle queda pendiente para «Reindexar»."""
-    if ctx.personal_ai.knowledge.enabled:
-        background.add_task(ctx.personal_ai.knowledge.index, organization_id)
+    """Índices tras responder (ADR-0058): BM25 en memoria y, si está activa, la semántica. La
+    subida no espera. Las tareas en segundo plano solo corren si la respuesta sale bien; lo que
+    falle del indexado semántico queda pendiente para «Indexar lo pendiente»."""
+    background.add_task(ctx.personal_ai.knowledge.refresh, organization_id)
 
 
 @router.post("", status_code=201)
@@ -213,9 +212,15 @@ async def create_from_file(
 
 @router.delete("/{document_id}", status_code=204)
 def delete(
-    organization_id: str, document_id: str, request: Request, access: CanWrite, ctx: Ctx
+    organization_id: str,
+    document_id: str,
+    request: Request,
+    access: CanWrite,
+    ctx: Ctx,
+    background: BackgroundTasks,
 ) -> None:
     validate_origin(request, ctx)
+    _index_later(background, ctx, organization_id)  # reconstruye el BM25 sin el documento
     with ctx.database.connect() as db:
         begin_write(db)
         if not docs.delete_document(db, organization_id, document_id):
