@@ -284,7 +284,7 @@ def build_rules(
             raise NaturalizeValidationError("El perfil de estilo supera el límite permitido")
         # El perfil es una preferencia del usuario, no una fuente de instrucciones del sistema.
         safe_profile = re.sub(
-            r"</\\s*preferencias_estilo\\s*>",
+            r"</\s*preferencias_estilo\s*>",
             "< /preferencias_estilo>",
             style_instructions,
             flags=re.IGNORECASE,
