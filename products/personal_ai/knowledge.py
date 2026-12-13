@@ -189,7 +189,7 @@ class Knowledge:
         chunk_keys: dict[str, tuple[str, int]] = {}
         placeholders = ",".join("?" * len(semantic))
         for row in db.execute(
-            f"SELECT c.id, c.document_id, c.ordinal FROM document_chunks c"  # noqa: S608 (solo «?»)
+            f"SELECT c.id, c.document_id, c.ordinal FROM document_chunks c"  # noqa: S608  # nosec B608 - solo «?»
             f" JOIN documents d ON d.id = c.document_id"
             f" WHERE c.organization_id = ? AND d.deleted_at IS NULL AND c.id IN ({placeholders})",
             (organization_id, *semantic),
@@ -333,7 +333,7 @@ def _hits_for(
     for document_id, ordinal in keys:
         params += [document_id, ordinal]
     rows = db.execute(
-        f"SELECT c.document_id, d.title, c.ordinal, c.content FROM document_chunks c"  # noqa: S608
+        f"SELECT c.document_id, d.title, c.ordinal, c.content FROM document_chunks c"  # noqa: S608  # nosec B608 - solo «?»
         f" JOIN documents d ON d.id = c.document_id"
         f" WHERE c.organization_id = ? AND d.deleted_at IS NULL AND ({where})",
         params,

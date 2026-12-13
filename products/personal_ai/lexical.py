@@ -180,7 +180,7 @@ class LexicalIndex:
         content = {
             r["id"]: (r["document_id"], r["content"])
             for r in db.execute(
-                f"SELECT id, document_id, content FROM document_chunks"  # noqa: S608 (solo «?»)
+                f"SELECT id, document_id, content FROM document_chunks"  # noqa: S608  # nosec B608 - solo «?»
                 f" WHERE organization_id = ? AND id IN ({placeholders})",
                 (organization_id, *ids),
             ).fetchall()
