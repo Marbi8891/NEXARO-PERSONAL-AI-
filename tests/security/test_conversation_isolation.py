@@ -433,6 +433,15 @@ def test_12e_no_route_exposes_agents_tasks_or_embeddings_without_a_scoped_test(a
         ("GET", "/api/organizations/{organization_id}/prompts"),
         ("POST", "/api/organizations/{organization_id}/prompts"),
         ("POST", "/api/organizations/{organization_id}/prompts/install"),
+        # Prompt Packs M1: las rutas por organización se cubren en test_prompt_packs;
+        # exportar catálogo oficial es autenticado, no depende de una organización.
+        ("GET", "/api/organizations/{organization_id}/prompts/packs"),
+        ("POST", "/api/organizations/{organization_id}/prompts/packs"),
+        ("POST", "/api/organizations/{organization_id}/prompts/packs/import"),
+        ("GET", "/api/organizations/{organization_id}/prompts/packs/{pack_id}/export"),
+        ("POST", "/api/organizations/{organization_id}/prompts/packs/official/{pack_id}/install"),
+        ("POST", "/api/organizations/{organization_id}/prompts/packs/{pack_id}/{version}/install"),
+        ("GET", "/api/prompt-catalogue/packs/{pack_id}/export"),
         ("GET", "/api/organizations/{organization_id}/prompts/{prompt_id}"),
         ("PATCH", "/api/organizations/{organization_id}/prompts/{prompt_id}"),
         ("DELETE", "/api/organizations/{organization_id}/prompts/{prompt_id}"),
@@ -739,6 +748,8 @@ def test_migration_numbering_keeps_message_agent_as_7_and_ownership_as_13() -> N
     assert names[23] == "agent_approvals"
     assert names[24] == "control_center"
     assert names[25] == "iam"
+    assert names[26] == "cloud_budget_reservations"
+    assert names[27] == "prompt_packs"
     assert [m.version for m in migrations] == list(range(1, len(migrations) + 1))
     for engine in ("sqlite", "postgresql"):
         folder = ROOT / "packages/nexaro_core/database/migrations" / engine

@@ -113,6 +113,11 @@ def platform_migrations() -> list[Migration]:
             "cloud_budget_reservations",
             MIGRATIONS_DIR / "sqlite" / "0026_cloud_budget_reservations.sql",
         ),
+        sql_migration(
+            27,
+            "prompt_packs",
+            MIGRATIONS_DIR / "sqlite" / "0027_prompt_packs.sql",
+        ),
     ]
 
 
