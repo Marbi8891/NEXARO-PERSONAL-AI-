@@ -397,6 +397,7 @@ class NaturalizeRequest(BaseModel):
         default_factory=list, max_length=3
     )
     project_id: str | None = Field(default=None, max_length=64)
+    style_profile_id: str | None = Field(default=None, max_length=64)
     model: str | None = MODEL_FIELD
     temperature: float | None = Field(default=None, ge=0.0, le=2.0)
 
