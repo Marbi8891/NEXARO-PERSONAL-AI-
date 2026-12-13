@@ -71,6 +71,25 @@ export async function filesView({ container, shell }) {
 
   const input = h("input", { id: "files-input", type: "file", accept: ACCEPT, multiple: true, class: "visually-hidden", onchange: () => uploadAll([...input.files]) });
   const uploadButton = h("label", { class: "button primary", for: "files-input" }, "Subir archivos");
+  const zipInput = h("input", { id: "files-zip-input", type: "file", accept: ".zip,application/zip", class: "visually-hidden", onchange: async () => {
+    const file = zipInput.files?.[0];
+    if (!file) return;
+    if (file.size > 100 * 1024 * 1024) {
+      toast("El ZIP supera el límite de 100 MB.", { error: true });
+      zipInput.value = "";
+      return;
+    }
+    try {
+      const result = await api.importZip(file, { projectId: filter.projectId || null });
+      toast(`Importados ${result.imported} archivos; omitidos ${result.skipped}.`);
+      await load();
+    } catch (error) {
+      toast(error.message, { error: true });
+    } finally {
+      zipInput.value = "";
+    }
+  } });
+  const zipButton = h("label", { class: "button secondary", for: "files-zip-input", title: "ZIP de hasta 100 MB" }, "Importar ZIP");
   const list = h("div", { class: "files-list" });
   const usageLine = h("p", { class: "hint", role: "status" });
 
@@ -159,7 +178,7 @@ export async function filesView({ container, shell }) {
   }
   projectFilter.append(h("option", { value: "" }, "Todos los proyectos"), ...projects.map((p) => h("option", { value: p.id }, p.name)));
   body.append(
-    pageHeader({ description: "Archivos de todo NEXARO: los usan Data Lab, los proyectos y Conocimiento.", actions: [input, uploadButton] }),
+    pageHeader({ description: "Archivos de todo NEXARO: los usan Data Lab, los proyectos y Conocimiento.", actions: [input, uploadButton, zipInput, zipButton] }),
     h("div", { class: "datalab-filter" }, projectFilter, kindFilter, usageLine),
     list,
   );
