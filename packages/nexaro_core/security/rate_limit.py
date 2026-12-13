@@ -73,7 +73,10 @@ class RateLimiter:
             self._prune_all(now)
             attempts = self._attempts.get(key, [])
             pending = self._pending.get(key, {})
-            if not attempts and not pending and self._overflow_until is not None:
+            if not attempts and not pending and (
+                self._overflow_until is not None or self._tracked_count() >= self._max_keys
+            ):
+                self._deny_new_key(now)
                 return True
             return len(attempts) + len(pending) >= self._max_attempts
 
