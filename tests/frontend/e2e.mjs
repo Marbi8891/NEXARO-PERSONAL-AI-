@@ -365,6 +365,11 @@ await check("Control Center (admin): IA y modelos → Calidad muestra las valora
   [...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent === "Calidad").click();
   // La valoración del usuario se quitó en su paso: no hay filas, sino el estado vacío.
   await until(() => text().includes("Sin valoraciones"), "tabla de calidad vacía");
+  // Conocimiento (ADR-0058): sin EMBEDDING_MODEL la búsqueda es BM25 y el botón no se puede usar.
+  [...document.querySelectorAll('[role="tab"]')].find((b) => b.textContent === "Conocimiento").click();
+  await until(() => text().includes("Solo BM25"), "estado del índice");
+  const indexButton = [...document.querySelectorAll("button")].find((b) => b.textContent === "Indexar lo pendiente");
+  assert.equal(indexButton.disabled, true, "sin modelo de embeddings no se puede indexar");
 });
 await check("panel de admin: sección de plataforma con cifras reales", async () => {
   location.hash = "#/dashboard";

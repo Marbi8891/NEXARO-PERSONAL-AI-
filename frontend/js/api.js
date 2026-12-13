@@ -240,6 +240,9 @@ export const api = {
   rateMessage: (messageId, rating, reason = null) => request(`/api/messages/${id(String(messageId))}/feedback`, { method: "PUT", body: { rating, reason } }),
   clearMessageRating: (messageId) => request(`/api/messages/${id(String(messageId))}/feedback`, { method: "DELETE" }),
   feedbackReport: (days = 30) => request(`/api/admin/intelligence/feedback?days=${encodeURIComponent(days)}`),
+  // NEXARO Knowledge (ADR-0058): índice semántico de documentos (solo administradores).
+  knowledgeStatus: () => request("/api/admin/knowledge/status"),
+  knowledgeReindex: () => request("/api/admin/knowledge/reindex", { method: "POST" }),
   chatStream,
   pullModel,
 

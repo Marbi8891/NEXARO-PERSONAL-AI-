@@ -2,8 +2,9 @@
 
 - **Rama:** `feature/nexaro-capabilities-3.0` (desde `main` @ `4c25ce8`; integra `main` @ `1997e9b`)
 - **Fecha:** 2026-12-13
-- **Estado:** auditoría y roadmap entregados; **fase 1 (Intelligence: valoración de respuestas)
-  implementada y verificada**; fases 2-7 propuestas, sin implementar.
+- **Estado:** auditoría y roadmap entregados. **Fase 1 (Intelligence: valoración de respuestas)**
+  y **fase 2 (Knowledge: búsqueda híbrida local)** implementadas y verificadas, salvo lo marcado
+  VERIFY. Fases 3-7 propuestas, sin implementar.
 - **Regla:** nada se describe como disponible si no está implementado, probado y documentado. Las
   marcas `UNKNOWN`, `ASSUMPTION`, `VERIFY` y `NEEDS_HUMAN` se usan tal cual.
 
@@ -77,10 +78,10 @@ Clasificación: **1** implementado y probado · **2** parcial · **3** diseñado
 | Búsqueda léxica BM25 con citas `[n]` | 1 | ADR-0012, `documents.py`, `test_chat_documents.py` |
 | Inyección indirecta neutralizada (Sentinel) | 1 | `build_context`, `NEXARO_SENTINEL.md` |
 | Borrado de documentos | 1 | borrado lógico + fragmentos físicos |
-| Embeddings / vectorial / híbrida | 3 | tabla `embeddings` reservada; gateway sin embeddings (H5) |
+| Embeddings / vectorial / híbrida | **1 (nuevo, fase 2)** | ADR-0058; activable con `EMBEDDING_MODEL` |
 | Conocimiento de conversaciones (memoria) | 3 | ramas sin fusionar (H6) |
 | Conocimiento de proyecto | 2 | vía organización (ver A) |
-| Evaluación de recuperación | 4 | — |
+| Evaluación de recuperación | **1 (nuevo, fase 2)** | `scripts/eval_retrieval.py` (recall@k, MRR) |
 
 ### D. Automations
 
@@ -162,7 +163,8 @@ P1 Intelligence: valoración ──► P2 Knowledge híbrido ──► P3 Worksp
 | Fase | Alcance | Depende de | Criterios de aceptación |
 |---|---|---|---|
 | **P1 ✅** | Valoración de respuestas, `messages.model`, informe admin | — | Implementado: ver §7-§8 |
-| **P2** | `Gateway.embed()` (Ollama `/api/embed`), vectores por fragmento al crear documento (en segundo plano, reintento), fusión BM25 + coseno con RRF, **degradación a BM25** si no hay modelo, conjunto de evaluación propio con recall@5 | P1 (señal), D1 modelo | recall@5 híbrido ≥ BM25 en el conjunto de evaluación; latencia de búsqueda p95 ≤ 150 ms con 100 docs; sin modelo de embeddings el chat funciona igual que hoy; vectores borrados con el documento (cascada probada); ningún vector sale de la máquina |
+| **P2 ✅** | `Gateway.embed()` (Ollama `/api/embed`), vectores por fragmento al crear documento (en segundo plano, reintento), fusión BM25 + coseno con RRF, **degradación a BM25** si no hay modelo, conjunto de evaluación propio con recall@5 | P1 (señal), D1 modelo | recall@5 híbrido ≥ BM25 en el conjunto de evaluación; latencia de búsqueda p95 ≤ 150 ms con 100 docs; sin modelo de embeddings el chat funciona igual que hoy; vectores borrados con el documento (cascada probada); ningún vector sale de la máquina |
+| **P2.1** | BM25 sin re-tokenizar en cada consulta: índice invertido en memoria por organización (misma invalidación que la matriz de vectores) o FTS5 de SQLite | P2 | Peor caso (24 000 fragmentos) p95 ≤ 150 ms; mismos resultados que el BM25 actual en `test_documents.py` |
 | **P3** | `documents.project_id` nullable; subir documentos a un proyecto; el chat del proyecto consulta los suyos; vista de actividad del proyecto desde `audit_events` | P2 | Un documento de proyecto no aparece en otro proyecto ni en la organización; 404 indistinguible; borrar el proyecto conserva o borra documentos según D3 |
 | **P4** | Retención (borrado de conversaciones > N días, opt-in por usuario; retención de auditoría configurable por admin) y cuota diaria de tokens por usuario desde `model_usage` | P1 | Cuota superada → 429 con mensaje claro y evento auditado; la purga es idempotente, se audita y respeta copias de seguridad; nada se borra con la opción desactivada |
 | **P5** | API de `tasks` (+ `project_id`), planificador en proceso con *lease* en BD, disparadores por hora y por evento interno, cancelación, registro de ejecuciones, reintentos con backoff y límite | P4 | Dos réplicas no ejecutan la misma tarea (test de *lease*); una tarea cancelada no vuelve a correr; ninguna acción con herramientas sin aprobación consumida (ADR-0050); límites de ejecuciones por usuario |
@@ -174,6 +176,12 @@ P1 Intelligence: valoración ──► P2 Knowledge híbrido ──► P3 Worksp
 Ninguno estructural. La fase 1 añade un módulo de producto (`products/personal_ai/feedback.py`) y
 un router HTTP (`apps/api/nexaro_api/routers/feedback.py`) siguiendo el patrón existente
 (servicio sin HTTP + router fino + auditoría). Sin dependencias nuevas.
+
+La fase 2 añade `products/personal_ai/knowledge.py` (índice semántico, fusión, evaluación),
+`Gateway.embed` y `OllamaProvider.embed` (sin cliente HTTP nuevo), el router
+`apps/api/nexaro_api/routers/knowledge.py` y la pestaña «Conocimiento» del Control Center.
+**Dependencia nueva: numpy 2.5.5** (justificación y alternativas en ADR-0058). Sin servicios
+nuevos y sin migraciones: usa la tabla `embeddings` reservada.
 
 ## 6. Cambios de base de datos y API
 
@@ -189,7 +197,17 @@ todas las versiones anteriores sin pérdida.
 | — | `GET /api/conversations/{id}` | sin cambios de acceso | cada mensaje añade `model` y `feedback` |
 | — | `POST /api/chat/stream` (SSE `done`) | sin cambios de acceso | añade `message_id` |
 
-## 7. Informe de implementación (fase 1)
+**Fase 2 (ADR-0058):** sin migración (usa `embeddings`). API:
+
+| Método | Ruta | Acceso | Respuesta |
+|---|---|---|---|
+| GET | `/api/organizations/{org}/documents/search` | sin cambios | añade `mode` (`hybrid`/`lexical`) |
+| GET | `/api/admin/knowledge/status` | admin | recuentos del índice |
+| POST | `/api/admin/knowledge/reindex` | admin + Origin | 202 · 409 sin `EMBEDDING_MODEL` |
+
+Configuración nueva: `EMBEDDING_MODEL` (vacía por defecto).
+
+## 7. Informe de implementación (fases 1 y 2)
 
 | Archivo | Cambio |
 |---|---|
@@ -200,23 +218,33 @@ todas las versiones anteriores sin pérdida.
 | `apps/api/nexaro_api/routers/feedback.py`, `schemas.py`, `main.py` | API |
 | `frontend/js/views/chat.js`, `api.js`, `components/icons.js`, `css/studio.css` | botones de valoración y motivos |
 | `frontend/js/views/control.js` | pestaña «Calidad» en Control Center → IA y modelos (admin) |
+| `products/personal_ai/knowledge.py` | **fase 2**: índice, fusión RRF, indexado en segundo plano, estado, evaluación |
+| `packages/ai_gateway/gateway.py`, `providers/ollama/provider.py` | **fase 2**: `embed` (solo local) |
+| `apps/api/nexaro_api/routers/knowledge.py`, `documents.py`, `main.py`; `settings.py`; `.env.example` | **fase 2**: API, indexado al subir, `EMBEDDING_MODEL` |
+| `frontend/js/views/control.js`, `api.js` | **fase 2**: pestaña «Conocimiento» |
+| `scripts/eval_retrieval.py` | **fase 2**: recall@k y MRR, BM25 frente a híbrida |
+| `requirements/base.txt` | **fase 2**: `numpy==2.5.5` |
 | `tests/…` | ver §8 |
-| `docs/decisions/0052-response-feedback.md`, `API.md`, `CHANGELOG.md`, este documento | documentación |
+| `docs/decisions/0057-response-feedback.md`, `API.md`, `CHANGELOG.md`, este documento | documentación |
 
 ## 8. Resultados de pruebas
 
-Tras integrar `main` @ `1997e9b` (Control Center + NEXARO IAM), 2026-12-13:
+Tras integrar `main` @ `1997e9b` (Control Center + NEXARO IAM) y con las fases 1 y 2, 2026-12-13:
 
 | Comprobación | Resultado |
 |---|---|
-| `pytest` completo | **1654 passed, 24 skipped, 0 fallos** |
-| `ruff check` / `ruff format --check` / `mypy` | OK (163 archivos) |
-| E2E frontend (jsdom, API real, modelo falso) | **70 OK** (2 nuevas) |
+| `pytest` completo | **1677 passed, 24 skipped, 0 fallos** (fase 2: +23) |
+| `ruff check` / `ruff format --check` / `mypy` | OK (165 archivos) |
+| E2E frontend (jsdom, API real, modelo falso) | **70 OK** (comprobaciones de Calidad y Conocimiento incluidas) |
+| Fase 2: unitarias / integración | `test_knowledge.py` (15) · `test_knowledge_api.py` (8) |
+| Fase 2: script de evaluación | probado de punta a punta por HTTP contra un Ollama falso: BM25 recall@3 = 0,333, híbrida = 1,0 en el conjunto sintético |
+| Fase 2: rendimiento | caso realista p95 = 33 ms; peor caso de 24 000 fragmentos p95 ≈ 2 s **por el BM25 existente** (vectores: 13 ms). Ver ADR-0058 y P2.1 |
+| Fase 2: Docker | ruedas de numpy 2.5.5 para cp312 x86_64 y aarch64 verificadas (`pip download`) |
 | Navegador real (Chromium, `BROWSER=1`) | **todo OK**, incluido «copiar mensaje» con el selector original |
 | Pruebas nuevas | unitarias (11), integración/API (14), aislamiento (2) + inventario de rutas |
 | Migración | `test_upgrade_paths.py` (todas las versiones → 26), `test_conversation_isolation.py` (v7 → 26) |
 | Escenarios de fallo probados | ajena, mensaje de usuario, inexistente, sin sesión, sin Origin, Origin ajeno, valor inválido, motivo con «up», texto libre, campos extra, ventana fuera de rango, INSERT directo saltándose el servicio, cambio de autor, cascada, dos pulsaciones seguidas (orden de envío) |
-| **No verificado** | `test_postgres_schema.py` (sin `pgserver` en Python 3.13) · `make up && make smoke` (sin Docker) · Ollama real. **VERIFY** en el equipo del propietario |
+| **No verificado** | `test_postgres_schema.py` (sin `pgserver` en Python 3.13) · `make up && make smoke` (sin Docker) · Ollama real y `bge-m3` · recall con tus documentos. **VERIFY** en el equipo del propietario |
 
 Dos defectos encontrados y corregidos al integrar:
 
@@ -232,8 +260,9 @@ cambios falla de forma intermitente en «¿Has olvidado tu contraseña?» (timeo
 helper `until`). Con esta rama ocurre lo mismo y en el mismo paso; cuando ese paso pasa, las
 70 comprobaciones pasan.
 
-Docker: la fase 1 no cambia `Dockerfile`, `compose.yaml` ni dependencias; las migraciones viajan con
-`COPY packages`. Compatible por construcción; **no ejecutado** aquí (VERIFY con `make up`).
+Docker: ninguna fase cambia `Dockerfile` ni `compose.yaml`. La fase 2 añade numpy a
+`requirements/base.txt`, que la imagen ya instala. Compatible por construcción; **no ejecutado**
+aquí (VERIFY con `make up`).
 
 ## 9. Evaluación de seguridad
 
@@ -247,6 +276,12 @@ Docker: la fase 1 no cambia `Dockerfile`, `compose.yaml` ni dependencias; las mi
 | Envenenar el router con valoraciones | no hay aprendizaje automático; umbral `MIN_SAMPLE` | ADR-0057 |
 | Duplicar respuestas al cancelar | guardado sin punto de cancelación + bandera | test de recuento |
 | Retención | cascada al borrar mensaje/conversación | tests de cascada |
+| **F2** Documentos enviados fuera | embeddings solo con proveedores locales; nube → BM25 | `Gateway.embed` sin `embed` en Bedrock; ADR-0058 |
+| **F2** Fuga entre organizaciones por vectores | matriz por organización, FK compuesta (fragmento, organización) | `test_vectors_never_cross_organizations`, `test_hybrid_search_does_not_leak…`, restricción de tabla |
+| **F2** Vectores huérfanos tras borrar | cascada + invalidación de caché por versión | `test_deleting_a_document_removes_vectors…` |
+| **F2** Saturar la CPU reindexando | un indexado a la vez; solo admin con Origin; auditado | `test_knowledge_admin_requires_admin_and_origin` |
+| **F2** Inyección indirecta desde fragmentos semánticos | mismos delimitadores y Sentinel que BM25 (`build_context`) | sin cambios en `build_context` |
+| **F2** Fallo de Ollama deja sin búsqueda | degradación a BM25 en consulta e indexado | tests de caída |
 
 Sin transmisión externa, sin secretos nuevos, sin AWS. Riesgo residual: un usuario puede inflar las
 valoraciones de sus propias conversaciones; el informe es orientativo y se presenta como tal.
@@ -273,7 +308,7 @@ valoraciones de sus propias conversaciones; el informe es orientativo y se prese
 
 | Id | Decisión | Opciones | Recomendación |
 |---|---|---|---|
-| D1 | Modelo de embeddings local para P2 | A `nomic-embed-text` (pequeño, inglés fuerte) · B `bge-m3` (multilingüe, mejor en español, más pesado) · C `mxbai-embed-large` | **B** si el ThinkPad lo mueve con latencia aceptable (VERIFY con benchmark); si no, A |
+| D1 | Modelo de embeddings local para P2 | A `nomic-embed-text` · B `bge-m3` · C `mxbai-embed-large` | **Resuelta como configuración** (ADR-0058): `EMBEDDING_MODEL` vacío por defecto y `bge-m3` recomendado. Falta VERIFY en el ThinkPad con `scripts/eval_retrieval.py` |
 | D2 | `agent_runs` para P6 | A reconstruir la tabla para admitir agentes integrados/personales · B tabla nueva `orchestration_runs` y dejar `agent_runs` para agentes de organización | **A** (evita duplicar), con migración probada desde todas las versiones |
 | D3 | Proyectos compartidos | A siguen siendo personales · B proyectos de organización con permisos | **A** hasta que haya un segundo usuario real (complexity must be earned) |
-| D4 | Siguiente fase | P2 Knowledge · P4 Governance · P5 Tareas | **P2**: más valor de producto y ya hay señal para medirla |
+| D4 | Siguiente fase | P2.1 BM25 rápido · P3 Workspaces · P4 Governance | **P2.1** si tienes documentos grandes (es el cuello de botella medido); si no, **P3** |

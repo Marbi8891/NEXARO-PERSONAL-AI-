@@ -45,6 +45,7 @@ from products.personal_ai.agents import get_agent
 from products.personal_ai.custom_agents import AgentProfile
 from products.personal_ai.guard import REFUSAL, restricted_topic
 from products.personal_ai.history import stable_window_start
+from products.personal_ai.knowledge import Knowledge
 from products.personal_ai.prompts import build_system_prompt
 
 logger = logging.getLogger("nexaro.chat")
@@ -208,8 +209,11 @@ class PersonalAIService:
         router_threshold: float | None = None,
         router_max_params_b: float | None = None,
         router_quality: Mapping[str, Mapping[str, float]] | None = None,
+        knowledge: Knowledge | None = None,
     ) -> None:
         self._database = database
+        # Sin índice semántico configurado, la recuperación es BM25 (comportamiento anterior).
+        self.knowledge = knowledge or Knowledge(database, None, "")
         self._provider = provider
         self._model = model
         self._output_tokens = output_tokens or {}
@@ -264,7 +268,7 @@ class PersonalAIService:
                 self._record_refusal, user_id, message, conversation_id, organization_id, record
             )
             return ChatOutcome(refused_id, REFUSAL)
-        hits = await asyncio.to_thread(self._retrieve, document_organization_id, message)
+        hits = await self._retrieve(document_organization_id, message)
         conv_id, turn = await asyncio.to_thread(
             self._begin_turn, user_id, message, conversation_id, organization_id, project_id
         )
@@ -349,7 +353,7 @@ class PersonalAIService:
                 self._record_refusal, user_id, message, conversation_id, organization_id, record
             )
             return refused_id, _refusal_events()
-        hits = await asyncio.to_thread(self._retrieve, document_organization_id, message)
+        hits = await self._retrieve(document_organization_id, message)
         conv_id, turn = await asyncio.to_thread(
             self._begin_turn, user_id, message, conversation_id, organization_id, project_id
         )
@@ -570,13 +574,15 @@ class PersonalAIService:
                 ],
             )
 
-    def _retrieve(self, organization_id: str | None, message: str) -> list[docs.Hit] | None:
+    async def _retrieve(self, organization_id: str | None, message: str) -> list[docs.Hit] | None:
         """Lectura previa al turno: si falla no queda nada que deshacer. El permiso sobre la
-        organización lo comprueba el router; aquí solo se busca."""
+        organización lo comprueba el router; aquí solo se busca. Híbrida si hay índice semántico
+        (ADR-0058); si no, BM25 como siempre."""
         if organization_id is None:
             return None
-        with self._database.connect() as db:
-            return docs.search(db, organization_id, message, DOCUMENT_FRAGMENTS)
+        found = await self.knowledge.retrieve(organization_id, message, DOCUMENT_FRAGMENTS)
+        hits: list[docs.Hit] = found.hits
+        return hits
 
     def _begin_turn(
         self,

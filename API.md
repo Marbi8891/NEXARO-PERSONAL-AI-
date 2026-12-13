@@ -198,8 +198,15 @@ Bajo `/organizations/{id}/documents`. Lectura: `documents:read` (todos los roles
 | POST | `/documents/pdf?title=&source=` | cuerpo binario `Content-Type: application/pdf` (límite `MAX_BODY_BYTES`, 2 MiB por defecto). 415 otro tipo, 413 más de 300 páginas o 200 000 caracteres, 422 PDF no válido, cifrado o sin texto (escaneado; no hay OCR), 409 duplicado. Ver [ADR-0018](docs/decisions/0018-pdf-documents.md) |
 | POST | `/documents/from-file/{file_id}` | copia a Conocimiento el texto de un archivo **propio** del almacenamiento común (TXT, Markdown, CSV, JSON o PDF); `documents:write`. 404 si el archivo no es tuyo. El documento guarda `file_id` y sobrevive al borrado del archivo ([ADR-0030](docs/decisions/0030-common-file-storage.md)) |
 | DELETE | `/documents/{doc_id}` | 204; borrado lógico, elimina sus fragmentos; 404 si no es de esa organización |
-| GET | `/documents/search?q=&limit=5` | fragmentos por relevancia (BM25): `document_id, title, ordinal, snippet, score` |
-| POST | `/documents/ask` | `{question}` → `{answer, sources}`. Sin fragmentos relevantes no consulta al modelo |
+| GET | `/documents/search?q=&limit=5` | fragmentos por relevancia: `{results[{document_id, title, ordinal, snippet, score}], mode}`. `mode` es `hybrid` (BM25 + semántica fusionadas por RRF; `score` es la puntuación RRF) o `lexical` (BM25; `score` es BM25). Híbrida solo con `EMBEDDING_MODEL` y fragmentos indexados (ADR-0058) |
+| POST | `/documents/ask` | `{question}` → `{answer, sources}`. Misma recuperación que `/search`. Sin fragmentos relevantes no consulta al modelo |
+
+Al crear un documento (texto, PDF o desde archivo) se indexan sus fragmentos en segundo plano si la búsqueda semántica está activa; la respuesta no espera al modelo.
+
+| Método | Ruta | Acceso | Notas |
+|---|---|---|---|
+| GET | `/api/admin/knowledge/status` | admin | `{enabled, model, chunks, indexed, pending, other_model_vectors}`. Solo recuentos (ADR-0058) |
+| POST | `/api/admin/knowledge/reindex` | admin + `Origin` | 202 `{status: "scheduled", model}`: calcula en segundo plano los vectores que falten. 409 si `EMBEDDING_MODEL` está vacío. Auditoría `knowledge.reindex` |
 
 ## Finanzas: gastos
 

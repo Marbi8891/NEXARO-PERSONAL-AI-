@@ -3,7 +3,7 @@
 import asyncio
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 
 from ai_gateway.errors import PolicyError, ProviderError
 from ai_gateway.schemas import ChatMessage, CompletionRequest
@@ -107,6 +107,14 @@ def _store(
     return created
 
 
+def _index_later(background: BackgroundTasks, ctx: Ctx, organization_id: str) -> None:
+    """Indexado semántico tras responder (ADR-0058): la subida no espera al modelo. Las tareas
+    en segundo plano solo corren si la respuesta sale bien; si la creación falla no hay nada
+    pendiente y el indexado no hace nada. Lo que falle queda pendiente para «Reindexar»."""
+    if ctx.personal_ai.knowledge.enabled:
+        background.add_task(ctx.personal_ai.knowledge.index, organization_id)
+
+
 @router.post("", status_code=201)
 def create(
     organization_id: str,
@@ -114,8 +122,10 @@ def create(
     request: Request,
     access: CanWrite,
     ctx: Ctx,
+    background: BackgroundTasks,
 ) -> dict[str, Any]:
     validate_origin(request, ctx)
+    _index_later(background, ctx, organization_id)
     return _store(
         ctx,
         request,
@@ -134,6 +144,7 @@ async def create_from_pdf(
     request: Request,
     access: CanWrite,
     ctx: Ctx,
+    background: BackgroundTasks,
     title: Annotated[str, Query(min_length=1, max_length=200)],
     source: Annotated[str | None, Query(max_length=255)] = None,
 ) -> dict[str, Any]:
@@ -149,6 +160,7 @@ async def create_from_pdf(
         text = await asyncio.to_thread(pdf.extract_text, data)
     except docs.DocumentError as exc:
         raise HTTPException(status_code=_ERRORS[type(exc)], detail=str(exc)) from exc
+    _index_later(background, ctx, organization_id)
     return await asyncio.to_thread(
         _store,
         ctx,
@@ -169,6 +181,7 @@ async def create_from_file(
     request: Request,
     access: CanWrite,
     ctx: Ctx,
+    background: BackgroundTasks,
 ) -> dict[str, Any]:
     """Copia a Conocimiento el texto de un archivo propio del almacenamiento común (ADR-0030).
     Exige `documents:write` en la organización y ser el dueño del archivo (si no, 404)."""
@@ -183,6 +196,7 @@ async def create_from_file(
     except docs.DocumentError as exc:
         raise HTTPException(status_code=_ERRORS[type(exc)], detail=str(exc)) from exc
     title = meta["name"].rsplit(".", 1)[0] or meta["name"]
+    _index_later(background, ctx, organization_id)
     return await asyncio.to_thread(
         _store,
         ctx,
@@ -219,14 +233,14 @@ def delete(
 
 
 @router.get("/search")
-def search(
+async def search(
     organization_id: str, access: CanRead, ctx: Ctx, q: str, limit: int = 5
 ) -> dict[str, Any]:
     if not q.strip() or len(q) > 500:
         raise HTTPException(status_code=422, detail="Consulta no válida")
-    with ctx.database.connect() as db:
-        hits = docs.search(db, organization_id, q, min(max(limit, 1), 20))
-    return {"results": [_hit(h) for h in hits]}
+    found = await ctx.personal_ai.knowledge.retrieve(organization_id, q, min(max(limit, 1), 20))
+    # `mode`: «hybrid» o «lexical» (ADR-0058); dice cómo se buscó, nunca qué hay en el índice.
+    return {"results": [_hit(h) for h in found.hits], "mode": found.mode}
 
 
 @router.post("/ask")
@@ -242,8 +256,9 @@ async def ask(
     validate_origin(request, ctx)
     if restricted_topic(body.question) is not None:
         return {"answer": REFUSAL, "sources": []}
-    with ctx.database.connect() as db:
-        hits = docs.search(db, organization_id, body.question, TOP_FRAGMENTS)
+    hits = (
+        await ctx.personal_ai.knowledge.retrieve(organization_id, body.question, TOP_FRAGMENTS)
+    ).hits
     if not hits:
         return {"answer": NO_ANSWER, "sources": []}
 

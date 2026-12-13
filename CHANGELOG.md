@@ -1,6 +1,6 @@
 # Changelog
 
-## [Sin publicar] — rama `feature/nexaro-capabilities-3.0` (NEXARO AI 3.0, fase 1)
+## [Sin publicar] — rama `feature/nexaro-capabilities-3.0` (NEXARO AI 3.0, fases 1 y 2)
 
 ### Añadido
 - **Valoración de respuestas** (ADR-0057): útil / no útil y motivo cerrado bajo cada respuesta.
@@ -9,9 +9,17 @@
   - No cambia el NEXARO Router automáticamente: la señal sirve para decidir.
 - **Migración 26:** `messages.model` (modelo que respondió) y tabla `message_feedback`.
 - **Auditoría y roadmap de capacidades 3.0** en `docs/capabilities-3.0/README.md`.
+- **Búsqueda híbrida en documentos** (ADR-0058, NEXARO Knowledge, fase 2).
+  - BM25 + similitud semántica con embeddings locales de Ollama, fusionadas por RRF.
+  - Se activa con `EMBEDDING_MODEL` (recomendado `bge-m3`); vacío = solo BM25, como antes.
+  - Indexado en segundo plano al subir y «Indexar lo pendiente» en Control Center → IA y modelos → Conocimiento.
+  - `scripts/eval_retrieval.py`: recall@k y MRR de BM25 frente a híbrida con preguntas propias.
+  - Dependencia nueva: `numpy` (similitud vectorial en milisegundos).
 
 ### Cambiado
 - `POST /api/chat/stream`: la respuesta se guarda antes del evento `done`, que ahora lleva `message_id`.
+- `GET /documents/search` devuelve `mode` (`hybrid` | `lexical`); en modo híbrido `score` es RRF.
+
 ## [Sin publicar] — rama `feat/control-center` (ADR-0052)
 
 ### Añadido

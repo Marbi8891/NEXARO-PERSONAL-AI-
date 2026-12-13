@@ -232,6 +232,13 @@ class Gateway:
         deleted: bool = await self._manager("delete_model")(model)
         return deleted
 
+    async def embed(self, model: str, texts: list[str], *, timeout: float) -> list[list[float]]:
+        """Embeddings en el proveedor principal (ADR-0058). Solo proveedores locales los
+        implementan (hoy Ollama): con uno de nube no hay `embed` y se lanza ModelNotAvailableError,
+        así el texto de los documentos nunca sale de la máquina por esta vía."""
+        vectors: list[list[float]] = await self._manager("embed")(model, texts, timeout)
+        return vectors
+
     async def aclose(self) -> None:
         """Cierra los clientes HTTP de los proveedores que los mantienen abiertos."""
         for provider in self._providers.values():

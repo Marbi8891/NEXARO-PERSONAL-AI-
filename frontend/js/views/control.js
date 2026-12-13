@@ -443,7 +443,7 @@ async function logsSection(panel, { reload }) {
 // --- IA y modelos ----------------------------------------------------------------------------
 
 async function aiSection(panel) {
-  const tabs = [["estado", "Estado", aiStatusPanel], ["modelos", "Modelos", modelsPanel], ["calidad", "Calidad", qualityPanel], ["uso", "Uso y coste", usagePanel]];
+  const tabs = [["estado", "Estado", aiStatusPanel], ["modelos", "Modelos", modelsPanel], ["calidad", "Calidad", qualityPanel], ["conocimiento", "Conocimiento", knowledgePanel], ["uso", "Uso y coste", usagePanel]];
   const body = h("div", { class: "stack" });
   const buttons = tabs.map(([key, text, render]) => h("button", { type: "button", role: "tab", "aria-selected": String(key === ui.aiTab), onclick: () => select(key, render) }, text));
   async function select(key, render) {
@@ -569,6 +569,38 @@ async function qualityPanel(panel) {
         { key: "reasons", label: "Motivos", sortable: false, value: (g) => Object.entries(g.reasons).map(([k, n]) => `${REASON_LABELS[k] ?? k} ${n}`).join(", ") || "—" },
       ],
     }).element,
+  );
+}
+
+// Índice semántico de documentos (ADR-0058). Solo recuentos: nunca contenido. Sin modelo de
+// embeddings configurado la búsqueda es BM25 y aquí se explica cómo activarla.
+async function knowledgePanel(panel) {
+  const s = await api.knowledgeStatus();
+  const share = s.chunks ? Math.round((s.indexed / s.chunks) * 100) : 0;
+  const reindex = h("button", { class: "button", type: "button", disabled: !s.enabled || s.pending === 0 }, "Indexar lo pendiente");
+  reindex.addEventListener("click", async () => {
+    reindex.disabled = true;
+    try {
+      await api.knowledgeReindex();
+      toast("Indexado en marcha. Con CPU puede tardar unos minutos; vuelve a abrir esta pestaña para ver el avance.");
+    } catch (error) {
+      reindex.disabled = false;
+      toast(error.message || "No se pudo iniciar el indexado.", { error: true });
+    }
+  });
+  clear(panel).append(
+    card("Búsqueda en documentos",
+      h("dl", { class: "stats" },
+        stat("Modo", s.enabled ? "Híbrida (BM25 + semántica)" : "Solo BM25", s.enabled ? null : "EMBEDDING_MODEL vacío"),
+        stat("Modelo de embeddings", s.model ? h("span", { class: "mono" }, s.model) : "—"),
+        stat("Fragmentos indexados", `${s.indexed} de ${s.chunks}`, s.chunks ? `${share} %` : null),
+        stat("Pendientes", String(s.pending), s.other_model_vectors ? `${s.other_model_vectors} vectores de otro modelo (se ignoran)` : null),
+      ),
+      s.enabled
+        ? h("p", { class: "hint" }, "Los documentos nuevos se indexan solos al subirlos. Si Ollama no estaba disponible, quedan pendientes: indéxalos aquí. Mientras tanto, la búsqueda usa BM25.")
+        : h("p", { class: "hint" }, "Para activarla: instala un modelo de embeddings en Ollama (p. ej. bge-m3), pon EMBEDDING_MODEL en el .env y reinicia el backend. Todo se calcula en local."),
+      h("div", { class: "actions" }, reindex),
+    ),
   );
 }
 
