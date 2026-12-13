@@ -9,7 +9,7 @@ import json
 import re
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from products.personal_ai import prompt_library as prompts
 
@@ -33,9 +33,14 @@ class PromptPackConflict(PromptPackError):
 
 def _official_definitions() -> list[dict[str, Any]]:
     raw = json.loads(OFFICIAL_PACKS_PATH.read_text(encoding="utf-8"))
-    if raw.get("schema_version") != "1.0" or not isinstance(raw.get("packs"), list):
+    packs = raw.get("packs")
+    if (
+        raw.get("schema_version") != "1.0"
+        or not isinstance(packs, list)
+        or any(not isinstance(pack, dict) for pack in packs)
+    ):
         raise PromptPackError("Catálogo oficial de packs no válido")
-    return raw["packs"]
+    return cast(list[dict[str, Any]], packs)
 
 
 def official_packs() -> list[dict[str, Any]]:
