@@ -1,4 +1,5 @@
 """Importación ZIP al almacenamiento común: límites, jerarquía, anidación y permisos."""
+
 from __future__ import annotations
 
 import io
@@ -45,14 +46,16 @@ def import_zip(client: TestClient, data: bytes):
 def test_imports_supported_files_and_preserves_folder_context(logged_in: Factory) -> None:
     user = logged_in("zip@example.com")
     nested = make_zip({"subcarpeta/resumen.md": b"# Resumen\nMaterial de estudio."})
-    archive = make_zip({
-        "OPOSICIONES/BLOQUE I/Tema 1.pdf": b"%PDF-1.7\n",
-        "OPOSICIONES/BLOQUE II/Notas.md": b"# Notas\nLey 39/2015.",
-        "OPOSICIONES/Interno.zip": nested,
-        "__MACOSX/._Notas.md": b"recurso",
-        "../fuera.txt": b"no debe guardarse",
-        "ignorar.exe": b"MZ",
-    })
+    archive = make_zip(
+        {
+            "OPOSICIONES/BLOQUE I/Tema 1.pdf": b"%PDF-1.7\n",
+            "OPOSICIONES/BLOQUE II/Notas.md": b"# Notas\nLey 39/2015.",
+            "OPOSICIONES/Interno.zip": nested,
+            "__MACOSX/._Notas.md": b"recurso",
+            "../fuera.txt": b"no debe guardarse",
+            "ignorar.exe": b"MZ",
+        }
+    )
 
     response = import_zip(user, archive)
 
@@ -96,11 +99,14 @@ def test_zip_import_requires_session_and_same_origin(
     client: TestClient, logged_in: Factory
 ) -> None:
     archive = make_zip({"nota.md": b"# Nota"})
-    assert client.post(
-        "/api/files/import-zip",
-        content=archive,
-        headers={**HEADERS, "Content-Type": "application/zip"},
-    ).status_code == 401
+    assert (
+        client.post(
+            "/api/files/import-zip",
+            content=archive,
+            headers={**HEADERS, "Content-Type": "application/zip"},
+        ).status_code
+        == 401
+    )
     user = logged_in("origin-zip@example.com")
     denied = user.post(
         "/api/files/import-zip",
