@@ -131,9 +131,7 @@ def measure(
             "operations_per_second": round(total_operations / elapsed, 2),
             "cpu_seconds": round(cpu_elapsed, 6),
             "rss_delta_bytes": (
-                rss_after - rss_before
-                if rss_before is not None and rss_after is not None
-                else None
+                rss_after - rss_before if rss_before is not None and rss_after is not None else None
             ),
         }
 
