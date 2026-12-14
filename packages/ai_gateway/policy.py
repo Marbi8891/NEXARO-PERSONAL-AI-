@@ -17,6 +17,7 @@ class GatewayPolicy:
     allow_cloud: bool = False
     breaker_threshold: int = 3  # fallos de disponibilidad seguidos que abren el cortacircuitos
     breaker_cooldown_seconds: float = 30.0
+    cloud_monthly_budget_usd: float | None = None
 
     def __post_init__(self) -> None:
         threshold = self.breaker_threshold
@@ -26,4 +27,3 @@ class GatewayPolicy:
             or not 1 <= threshold <= 4_294_967_295
         ):
             raise ValueError("breaker_threshold debe estar entre 1 y 4294967295")
-    cloud_monthly_budget_usd: float | None = None
