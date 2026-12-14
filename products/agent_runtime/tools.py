@@ -41,7 +41,12 @@ _KEYWORDS = {
     "minimum",
     "maximum",
     "maxItems",
+    # Anotaciones: no restringen nada, se ignoran al validar.
     "description",
+    "title",
+    "default",
+    "examples",
+    "$schema",
 }
 _TYPES: dict[str, tuple[type, ...]] = {
     "object": (dict,),
@@ -237,8 +242,34 @@ if {c.name for c in BUILTIN if c.category is ToolCategory.EXECUTE} != set(OPERAT
 # --- activación por organización y pasos -----------------------------------------------------
 
 
+MCP_PREFIX = "mcp."
+
+
+def get_contract(db: sqlite3.Connection, name: str) -> ToolContract:
+    """Contrato integrado o de una herramienta MCP clasificada (M6b). Sin contrato, no existe."""
+    if not name.startswith(MCP_PREFIX):
+        return REGISTRY.get(name)
+    row = db.execute(
+        "SELECT contract_json FROM mcp_tools WHERE name = ? AND status = 'classified'", (name,)
+    ).fetchone()
+    if row is None:
+        raise ToolNotFoundError(name)
+    return ToolContract.model_validate_json(row["contract_json"])
+
+
+def all_contracts(db: sqlite3.Connection) -> list[ToolContract]:
+    mcp = [
+        ToolContract.model_validate_json(r["contract_json"])
+        for r in db.execute(
+            "SELECT contract_json FROM mcp_tools WHERE status = 'classified' ORDER BY name"
+        )
+    ]
+    return [*REGISTRY.all(), *mcp]
+
+
 def default_enabled(contract: ToolContract) -> bool:
-    return not contract.side_effects
+    """Sin efectos, activa. Con efectos o de un servidor MCP (código ajeno), desactivada."""
+    return not contract.side_effects and not contract.name.startswith(MCP_PREFIX)
 
 
 def is_enabled(db: sqlite3.Connection, organization_id: str, contract: ToolContract) -> bool:
@@ -252,7 +283,7 @@ def is_enabled(db: sqlite3.Connection, organization_id: str, contract: ToolContr
 def set_enabled(
     db: sqlite3.Connection, organization_id: str, name: str, enabled: bool, user_id: str
 ) -> None:
-    REGISTRY.get(name)  # solo herramientas registradas
+    get_contract(db, name)  # solo herramientas con contrato
     db.execute(
         "INSERT INTO organization_tools (organization_id, tool_name, enabled, updated_by,"
         " updated_at) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)"
@@ -277,14 +308,15 @@ def inventory(db: sqlite3.Connection, organization_id: str) -> list[dict[str, An
             "enabled": states.get(contract.name, default_enabled(contract)),
             "default_enabled": default_enabled(contract),
         }
-        for contract in REGISTRY.all()
+        for contract in all_contracts(db)
     ]
 
 
-def step_spec(name: str, args: dict[str, Any]) -> StepSpec:
+def step_spec(name: str, args: dict[str, Any], db: sqlite3.Connection | None = None) -> StepSpec:
     """Paso del motor para llamar a una herramienta. Valida la entrada ya aquí; los flags vienen
-    del contrato. Solo se reintenta lo que no tiene efectos o es idempotente."""
-    contract = REGISTRY.get(name)
+    del contrato. Solo se reintenta lo que no tiene efectos o es idempotente. Las herramientas
+    MCP necesitan `db` para leer su contrato."""
+    contract = get_contract(db, name) if db is not None else REGISTRY.get(name)
     validate(contract.input_schema, args)
     safe = not contract.side_effects or contract.idempotent
     return StepSpec(

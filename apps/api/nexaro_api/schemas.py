@@ -94,6 +94,7 @@ class _AgentEnterpriseFields(BaseModel):
     capabilities: list[str] | None = Field(default=None, max_length=20)
     autonomy_level: int | None = Field(default=None, ge=1, le=4)
     execution_limits: dict[str, int | float] | None = Field(default=None, max_length=10)
+    registry_tools: list[str] | None = Field(default=None, max_length=20)
 
 
 class OrgAgentCreateRequest(UserAgentCreateRequest, _AgentEnterpriseFields):

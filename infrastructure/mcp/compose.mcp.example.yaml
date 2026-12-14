@@ -1,0 +1,46 @@
+# Ejemplo: un servidor MCP en su propio contenedor (ADR-EAP-005, opción C).
+# Uso: copia este fichero como compose.mcp.yaml, adapta el servicio y arranca con
+#   docker compose -f compose.yaml -f compose.mcp.yaml up -d
+# y en el backend: MCP_SERVERS=files=/run/mcp/files/server.sock
+#
+# Reglas:
+# - Un volumen por servidor, compartido SOLO entre ese servidor y el backend.
+# - El servidor declara su propia red y sus propios volúmenes de datos. Si no necesita red,
+#   `network_mode: none`.
+# - El backend no recibe nada más de este contenedor: ni red, ni socket de Docker.
+# - La imagen del servidor necesita Python 3.10+ para el puente (solo biblioteca estándar). Para
+#   imágenes sin Python, el mismo contrato se cumple con
+#   `socat UNIX-LISTEN:/run/mcp/server.sock,fork,mode=666 EXEC:"<comando del servidor>"`.
+# - VERIFY: un volumen con nombre nace propiedad de root. Con `user: 10010` el puente necesita que
+#   /run/mcp sea escribible por ese uid: créalo con ese dueño en la imagen del servidor o
+#   inicializa el volumen una vez. Este ejemplo no se ha probado aquí con Docker real.
+services:
+  mcp-files:
+    image: python:3.12-slim
+    network_mode: none
+    read_only: true
+    user: "10010:10010"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command:
+      - python3
+      - /bridge/bridge.py
+      - /run/mcp/server.sock
+      - "--"
+      - python3
+      - /srv/my_mcp_server.py   # tu servidor MCP stdio
+    volumes:
+      - ./infrastructure/mcp/bridge.py:/bridge/bridge.py:ro
+      - ./mcp/files:/srv:ro                    # datos que este servidor puede leer
+      - mcp-files-socket:/run/mcp
+    tmpfs: [/tmp]
+    restart: unless-stopped
+
+  backend:
+    environment:
+      MCP_SERVERS: "files=/run/mcp/files/server.sock"
+    volumes:
+      - mcp-files-socket:/run/mcp/files
+
+volumes:
+  mcp-files-socket:

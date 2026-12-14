@@ -7,9 +7,9 @@ Al ejecutar cada paso, y no solo al crearlo, se comprueba (denegar por defecto):
 
 1. la herramienta está registrada, su versión coincide con la del paso y está activa en la
    organización;
-2. el agente de la ejecución la tiene concedida: la versión con la que se lanzó (agente de
-   organización) o su perfil (agente integrado). Una herramienta sin herramienta de chat
-   equivalente (p. ej. `python.run`) aún no se puede conceder;
+2. el agente de la ejecución la tiene concedida: como herramienta de chat (`tools`) o como
+   herramienta del registro (`registry_tools`, M6b) en la versión con la que se lanzó. Un agente
+   integrado solo tiene sus herramientas de chat;
 3. quien lanzó la ejecución sigue siendo miembro con el permiso del contrato.
 
 Después se valida la entrada, se ejecuta con el tiempo máximo del contrato y se valida la salida.
@@ -22,39 +22,42 @@ from __future__ import annotations
 import asyncio
 import json
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Mapping
+from pathlib import Path
 from typing import Any
 
 from nexaro_core.database import Database
 from nexaro_core.organizations import get_membership, has_permission
-from products.agent_runtime import tools
+from products.agent_runtime import mcp, tools
 from products.agent_runtime.contracts import ToolContract
 from products.agent_runtime.engine import ClaimedStep, StepOutcome
 from products.agent_runtime.runner import Handler, StepFailedError
 from products.personal_ai import documents
 from products.personal_ai.agents import AGENTS
 
-_CHAT_BY_TOOL = {tool: chat for chat, tool in tools.CHAT_TOOLS.items()}
 
-
-def _agent_tools(db: sqlite3.Connection, run: sqlite3.Row) -> frozenset[str]:
-    """Herramientas de chat concedidas al agente tal y como era al lanzar la ejecución."""
+def _granted(db: sqlite3.Connection, run: sqlite3.Row) -> frozenset[str]:
+    """Herramientas del registro concedidas al agente tal y como era al lanzar la ejecución."""
     if run["builtin_agent"] is not None:
         agent = AGENTS.get(run["builtin_agent"])
-        return agent.tools if agent else frozenset()
+        builtin_tools = agent.tools if agent else frozenset()
+        return frozenset(tools.CHAT_TOOLS[t] for t in builtin_tools if t in tools.CHAT_TOOLS)
     row = db.execute(
-        "SELECT tools FROM agent_versions WHERE agent_id = ? AND organization_id = ?"
-        " AND version = ?",
+        "SELECT tools, registry_tools FROM agent_versions WHERE agent_id = ?"
+        " AND organization_id = ? AND version = ?",
         (run["agent_id"], run["organization_id"], run["agent_version"]),
     ).fetchone()
-    return frozenset(json.loads(row["tools"])) if row else frozenset()
+    if row is None:
+        return frozenset()
+    chat = {tools.CHAT_TOOLS[t] for t in json.loads(row["tools"]) if t in tools.CHAT_TOOLS}
+    return frozenset(chat | set(json.loads(row["registry_tools"])))
 
 
 def authorize(db: sqlite3.Connection, step: ClaimedStep) -> tuple[ToolContract, dict[str, Any]]:
     """Devuelve el contrato y los argumentos ya validados, o `StepFailedError` sin ejecutar nada."""
     request = step.input or {}
     try:
-        contract = tools.REGISTRY.get(str(request.get("tool")))
+        contract = tools.get_contract(db, str(request.get("tool")))
     except tools.ToolNotFoundError:
         raise StepFailedError("tool_not_registered", not_applied=True) from None
     if step.kind != tools.STEP_PREFIX + contract.name or request.get("version") != contract.version:
@@ -67,8 +70,7 @@ def authorize(db: sqlite3.Connection, step: ClaimedStep) -> tuple[ToolContract, 
         " FROM agent_runs WHERE id = ? AND organization_id = ?",
         (step.run_id, step.organization_id),
     ).fetchone()
-    chat = _CHAT_BY_TOOL.get(contract.name)
-    if run is None or chat is None or chat not in _agent_tools(db, run):
+    if run is None or contract.name not in _granted(db, run):
         raise StepFailedError("agent_without_tool", not_applied=True)
     membership = (
         get_membership(db, run["triggered_by"], step.organization_id)
@@ -109,34 +111,93 @@ _IMPLEMENTATIONS: dict[str, Callable[[sqlite3.Connection, str, dict[str, Any]], 
 }
 
 
-def handlers(database: Database) -> dict[str, Handler]:
-    """Manejadores para el bucle (M4): uno por herramienta implementada, con su autorización."""
+def _run_tool(
+    name: str,
+    implementation: Callable[[ClaimedStep, ToolContract, dict[str, Any]], Any],
+    database: Database,
+) -> Handler:
+    """Autoriza en la base, ejecuta con el tiempo máximo del contrato y valida la salida."""
 
-    def make(name: str) -> Handler:
-        implementation = _IMPLEMENTATIONS[name]
+    def call(step: ClaimedStep) -> tuple[ToolContract, Any]:
+        with database.connect() as db:
+            contract, args = authorize(db, step)
+        return contract, implementation(step, contract, args)
 
-        def call(step: ClaimedStep) -> tuple[ToolContract, Any]:
-            with database.connect() as db:
-                contract, args = authorize(db, step)
-                return contract, implementation(db, step.organization_id, args)
-
-        async def handle(step: ClaimedStep) -> StepOutcome:
-            contract = tools.REGISTRY.get(name)
+    async def handle(step: ClaimedStep) -> StepOutcome:
+        with database.connect() as db:
             try:
-                _, output = await asyncio.wait_for(
-                    asyncio.to_thread(call, step), timeout=contract.timeout_seconds
-                )
-            except asyncio.TimeoutError:
-                raise StepFailedError(
-                    "tool_timeout", not_applied=not contract.side_effects
-                ) from None
-            try:
-                tools.validate(contract.output_schema, output)
-            except tools.ToolError:
-                # Pudo tener efecto: no se da por no aplicado.
-                raise StepFailedError("invalid_output", not_applied=False) from None
-            return StepOutcome(output=output)
+                limit = tools.get_contract(db, name).timeout_seconds
+            except tools.ToolNotFoundError:
+                raise StepFailedError("tool_not_registered", not_applied=True) from None
+        try:
+            contract, output = await asyncio.wait_for(asyncio.to_thread(call, step), limit)
+        except asyncio.TimeoutError:
+            raise StepFailedError("tool_timeout", not_applied=False) from None
+        try:
+            tools.validate(contract.output_schema, output)
+        except tools.ToolError:
+            # Pudo tener efecto: no se da por no aplicado.
+            raise StepFailedError("invalid_output", not_applied=False) from None
+        return StepOutcome(output=output)
 
-        return handle
+    return handle
 
-    return {tools.STEP_PREFIX + name: make(name) for name in _IMPLEMENTATIONS}
+
+class ToolHandlers(Mapping[str, Handler]):
+    """Manejadores para el bucle (M4): los integrados por nombre y, para `tool:mcp.*`, uno
+    construido al vuelo con el servidor de la herramienta clasificada."""
+
+    def __init__(self, database: Database, servers: Mapping[str, Path]) -> None:
+        self.database = database
+        self.servers = dict(servers)
+        self.builtin: dict[str, Handler] = {}
+        for name, fn in _IMPLEMENTATIONS.items():
+            self.builtin[tools.STEP_PREFIX + name] = _run_tool(
+                name, _builtin(database, fn), database
+            )
+
+    def __getitem__(self, kind: str) -> Handler:
+        if kind in self.builtin:
+            return self.builtin[kind]
+        name = kind.removeprefix(tools.STEP_PREFIX)
+        if kind.startswith(tools.STEP_PREFIX) and name.startswith(tools.MCP_PREFIX):
+            return _run_tool(name, self._call_mcp, self.database)
+        raise KeyError(kind)
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self.builtin)
+
+    def __len__(self) -> int:
+        return len(self.builtin)
+
+    def _call_mcp(self, step: ClaimedStep, contract: ToolContract, args: dict[str, Any]) -> Any:
+        with self.database.connect() as db:
+            found = mcp.classified(db, contract.name)
+        if found is None or found[1] not in self.servers:
+            raise StepFailedError("mcp_server_not_configured", not_applied=True)
+        _, server, tool = found
+        client = mcp.McpClient(self.servers[server], timeout=contract.timeout_seconds)
+        try:
+            result = client.call_tool(tool, args)
+        except mcp.McpUnavailableError:
+            raise StepFailedError("mcp_unavailable", not_applied=True) from None
+        except mcp.McpProtocolError:
+            raise StepFailedError("mcp_protocol_error", not_applied=False) from None
+        if result["is_error"]:
+            # El servidor ejecutó y devolvió error: con efectos, incierto.
+            raise StepFailedError("mcp_tool_error", not_applied=not contract.side_effects)
+        return result
+
+
+def _builtin(
+    database: Database, fn: Callable[[sqlite3.Connection, str, dict[str, Any]], Any]
+) -> Callable[[ClaimedStep, ToolContract, dict[str, Any]], Any]:
+    def run(step: ClaimedStep, contract: ToolContract, args: dict[str, Any]) -> Any:
+        with database.connect() as db:
+            return fn(db, step.organization_id, args)
+
+    return run
+
+
+def handlers(database: Database, servers: Mapping[str, Path] | None = None) -> ToolHandlers:
+    return ToolHandlers(database, servers or {})

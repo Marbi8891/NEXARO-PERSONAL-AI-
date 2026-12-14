@@ -23,17 +23,19 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+from collections.abc import Callable
 from typing import Any
 
 from pydantic import ValidationError
 
-from products.agent_runtime import tools
+from products.agent_runtime import tools as tools_module
 from products.agent_runtime.contracts import (
     MUTATING_CATEGORIES,
     NAME_PATTERN,
     AutonomyLevel,
     ExecutionLimits,
     ToolCategory,
+    ToolContract,
 )
 
 
@@ -55,7 +57,7 @@ _CAPABILITY = re.compile(NAME_PATTERN)
 # Categoría de cada herramienta de chat que puede tener un agente, sacada de su contrato en el
 # registro de herramientas (M6). Una herramienta sin contrato no aparece y se rechaza.
 TOOL_CATEGORIES: dict[str, ToolCategory] = {
-    chat: tools.REGISTRY.for_chat_tool(chat).category for chat in tools.CHAT_TOOLS
+    chat: tools_module.REGISTRY.for_chat_tool(chat).category for chat in tools_module.CHAT_TOOLS
 }
 
 # Campos que, al cambiar, crean una versión nueva.
@@ -68,16 +70,24 @@ VERSIONED_FIELDS = (
     "capabilities",
     "autonomy_level",
     "execution_limits",
+    "registry_tools",
 )
+MAX_REGISTRY_TOOLS = 20
 
 
 def _limits_json(limits: ExecutionLimits) -> str:
     return json.dumps(limits.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
 
 
-def validate_enterprise_fields(data: dict[str, Any], tools: list[str]) -> dict[str, Any]:
-    """Valida rol, capacidades, autonomía y límites. `tools` ya viene validado contra el agente
-    base. Devuelve los valores normalizados; los ausentes toman el valor por defecto."""
+def validate_enterprise_fields(
+    data: dict[str, Any],
+    tools: list[str],
+    resolve: Callable[[str], ToolContract] | None = None,
+) -> dict[str, Any]:
+    """Valida rol, capacidades, autonomía, límites y herramientas del registro concedidas
+    (`registry_tools`, M6b). `tools` (de chat) ya viene validado contra el agente base;
+    `resolve` da el contrato de una herramienta del registro (por defecto, solo las integradas).
+    Devuelve los valores normalizados; los ausentes toman el valor por defecto."""
     role = data.get("role", DEFAULT_ROLE)
     if role not in ROLES:
         raise RegistryValidationError("Rol no válido")
@@ -118,7 +128,23 @@ def validate_enterprise_fields(data: dict[str, Any], tools: list[str]) -> dict[s
     unknown = [t for t in tools if t not in TOOL_CATEGORIES]
     if unknown:
         raise RegistryValidationError("Herramienta sin categoría registrada: " + ", ".join(unknown))
-    if role == "supervisor" and any(TOOL_CATEGORIES[t] in MUTATING_CATEGORIES for t in tools):
+    categories = [TOOL_CATEGORIES[t] for t in tools]
+
+    raw_registry = data.get("registry_tools", [])
+    if not isinstance(raw_registry, list) or not all(isinstance(t, str) for t in raw_registry):
+        raise RegistryValidationError("registry_tools debe ser una lista de nombres")
+    registry_tools = sorted(set(raw_registry))
+    if len(registry_tools) > MAX_REGISTRY_TOOLS:
+        raise RegistryValidationError(f"Máximo {MAX_REGISTRY_TOOLS} herramientas del registro")
+    resolve = resolve or tools_module.REGISTRY.get
+    for name in registry_tools:
+        if name in tools_module.CHAT_TOOLS.values():
+            raise RegistryValidationError(f"{name} se concede con 'tools', no con registry_tools")
+        try:
+            categories.append(resolve(name).category)
+        except tools_module.ToolNotFoundError:
+            raise RegistryValidationError(f"Herramienta sin contrato: {name}") from None
+    if role == "supervisor" and any(c in MUTATING_CATEGORIES for c in categories):
         raise RegistryValidationError("Un supervisor no puede tener herramientas con efectos")
 
     return {
@@ -126,6 +152,7 @@ def validate_enterprise_fields(data: dict[str, Any], tools: list[str]) -> dict[s
         "capabilities": capabilities,
         "autonomy_level": int(autonomy),
         "execution_limits": limits.model_dump(mode="json"),
+        "registry_tools": registry_tools,
     }
 
 
@@ -140,6 +167,7 @@ def behaviour(agent: dict[str, Any]) -> dict[str, Any]:
         "capabilities": sorted(agent["capabilities"]),
         "autonomy_level": int(agent["autonomy_level"]),
         "execution_limits": dict(sorted(agent["execution_limits"].items())),
+        "registry_tools": sorted(agent.get("registry_tools", [])),
     }
 
 
@@ -153,8 +181,8 @@ def insert_version(
 ) -> None:
     db.execute(
         "INSERT INTO agent_versions (organization_id, agent_id, version, role, base_agent,"
-        " instructions, tools, model, capabilities, autonomy_level, execution_limits, created_by)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        " instructions, tools, model, capabilities, autonomy_level, execution_limits, created_by,"
+        " registry_tools) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             organization_id,
             agent_id,
@@ -168,6 +196,7 @@ def insert_version(
             int(values["autonomy_level"]),
             _limits_json(ExecutionLimits.model_validate(values["execution_limits"])),
             user_id,
+            json.dumps(sorted(values.get("registry_tools", []))),
         ),
     )
 
@@ -177,6 +206,7 @@ def _version_row(row: sqlite3.Row) -> dict[str, Any]:
     item["tools"] = json.loads(item["tools"])
     item["capabilities"] = json.loads(item["capabilities"])
     item["execution_limits"] = json.loads(item["execution_limits"])
+    item["registry_tools"] = json.loads(item["registry_tools"])
     return item
 
 
@@ -194,7 +224,8 @@ def list_versions(
         raise VersionNotFoundError
     rows = db.execute(
         "SELECT agent_id, version, role, base_agent, instructions, tools, model, capabilities,"
-        " autonomy_level, execution_limits, created_by, created_at FROM agent_versions"
+        " autonomy_level, execution_limits, created_by, created_at, registry_tools"
+        " FROM agent_versions"
         " WHERE agent_id = ? AND organization_id = ? ORDER BY version DESC",
         (agent_id, organization_id),
     ).fetchall()
@@ -206,7 +237,8 @@ def get_version(
 ) -> dict[str, Any]:
     row = db.execute(
         "SELECT agent_id, version, role, base_agent, instructions, tools, model, capabilities,"
-        " autonomy_level, execution_limits, created_by, created_at FROM agent_versions"
+        " autonomy_level, execution_limits, created_by, created_at, registry_tools"
+        " FROM agent_versions"
         " WHERE agent_id = ? AND organization_id = ? AND version = ?",
         (agent_id, organization_id, version),
     ).fetchone()

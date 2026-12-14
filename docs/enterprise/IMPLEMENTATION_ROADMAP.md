@@ -181,7 +181,24 @@ paso se bloquea con `no_handler`. Los registran M3 (orquestador) y M6 (herramien
   Además, una herramienta sin equivalente de chat todavía no se puede conceder a un agente.
 - `operations.py` no cambia: un control al importar asegura que cada operación tiene su contrato.
 
-## M6b — Adaptador MCP (pendiente, NEEDS_HUMAN)
+## M6b — Servidores MCP en contenedores ✔ (ADR-EAP-005, opción C)
+
+**Hecho (rama `feat/enterprise-m6b-mcp-containers`, apilada sobre M6):**
+
+- **`products/agent_runtime/mcp.py`:**
+  - configuración que solo admite sockets bajo `/run/mcp/` (la aplicación no arranca si no es
+    válida);
+  - cliente JSON-RPC por socket Unix con límites;
+  - descubrimiento, clasificación humana y reclasificación al cambiar el esquema.
+- **`infrastructure/mcp/bridge.py`** (stdio ↔ socket Unix, solo biblioteca estándar) y un ejemplo
+  de Compose.
+- **`registry_tools` en las versiones de agente:** concesión explícita de herramientas que no son
+  de chat. Sirve también para `python.*` en F1.
+- **Manejador MCP genérico:** distingue «sin efecto seguro» de «efecto incierto».
+- **Migración `0035_mcp_tools`** y API de administración.
+- **Tests:** 16 nuevos, con el puente real y un servidor MCP falso.
+
+## M6b — Decisión que se tomó
 
 **Decisión necesaria:** dónde corren los procesos de los servidores MCP stdio.
 

@@ -67,3 +67,4 @@ No consume la numeración general (ver ADR-EAP-003). Arquitectura en [`docs/ente
 | [EAP-002](ADR-EAP-002-agent-execution-model.md) | Modelo de ejecución: `agent_runs` ampliada, pasos y mensajes; contratos v1 en Python | Aceptada (implementada en M4) |
 | [EAP-003](ADR-EAP-003-migration-and-adr-numbering.md) | Numeración de migraciones y ADR entre ramas | Aceptada |
 | [EAP-004](ADR-EAP-004-software-factory-on-eap.md) | La Fábrica de software como producto sobre la plataforma | Aceptada en lo principal (con puntos NEEDS_HUMAN) |
+| [EAP-005](ADR-EAP-005-mcp-servers-in-containers.md) | Servidores MCP en contenedores propios, por socket Unix | Aceptada |
