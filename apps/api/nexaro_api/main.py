@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from ai_gateway.model_catalog import load_quality
 from ai_gateway.providers.base import ChatProvider
 from ai_gateway.router import ROUTER_TASKS, Weights
+from nexaro_api.agent_tools import handlers as tool_handlers
 from nexaro_api.bootstrap import migrate
 from nexaro_api.context import AppContext
 from nexaro_api.control import logbuffer
@@ -25,6 +26,7 @@ from nexaro_api.routers import (
     agent_approvals,
     agent_executions,
     agent_runs,
+    agent_tools,
     agent_workspaces,
     agents,
     api_keys,
@@ -190,7 +192,8 @@ def create_app(
         if settings.agent_runs_enabled:
             runner = Runner(
                 database,
-                handlers={},  # el orquestador (M3) y las herramientas (M6) registran los suyos
+                # Herramientas (M6); el orquestador (M3) añadirá los suyos.
+                handlers=tool_handlers(database),
                 lease_seconds=settings.agent_runs_lease_seconds,
                 poll_seconds=settings.agent_runs_poll_seconds,
             )
@@ -299,6 +302,7 @@ def create_app(
         agent_approvals,
         agent_executions,
         agent_runs,
+        agent_tools,
         dashboard,
         documents,
         expenses,
