@@ -1,7 +1,7 @@
 -r aws.txt
 -r audit.txt
 ruff>=0.17.6
-mypy>=1.11
+mypy>=2.4.1
 pytest>=9.2.0
 pytest-cov>=7.1.0
 pip-audit>=2.7
