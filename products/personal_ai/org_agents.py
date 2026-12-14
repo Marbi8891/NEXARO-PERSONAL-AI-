@@ -31,7 +31,7 @@ _SELECT = (
     "SELECT a.id, a.organization_id, a.name, a.description, a.category, a.base_agent,"
     " a.system_prompt, a.tools, a.model, a.status, a.created_by, a.created_at, a.updated_at,"
     " a.role, a.current_version AS version, v.capabilities, v.autonomy_level,"
-    " v.execution_limits FROM agents a JOIN agent_versions v"
+    " v.execution_limits, v.registry_tools FROM agents a JOIN agent_versions v"
     " ON v.agent_id = a.id AND v.organization_id = a.organization_id"
     " AND v.version = a.current_version"
 )
@@ -44,6 +44,7 @@ def _row(row: sqlite3.Row) -> dict[str, Any]:
     item["tools"] = json.loads(item["tools"])
     item["capabilities"] = json.loads(item["capabilities"])
     item["execution_limits"] = json.loads(item["execution_limits"])
+    item["registry_tools"] = json.loads(item["registry_tools"])
     item["custom"] = True
     item["scope"] = "organization"
     return item

@@ -183,6 +183,10 @@ class Settings(BaseSettings):
     agent_runs_lease_seconds: int = Field(
         default=300, ge=30, le=3600, alias="AGENT_RUNS_LEASE_SECONDS"
     )
+    # Servidores MCP en contenedores propios (ADR-EAP-005):
+    # `nombre=/run/mcp/nombre/server.sock,...`.
+    # Solo sockets Unix bajo /run/mcp; se validan al arrancar. Vacío: sin MCP.
+    mcp_servers: str = Field(default="", alias="MCP_SERVERS", max_length=2000)
     agent_runs_poll_seconds: float = Field(
         default=2.0, ge=0.1, le=60, alias="AGENT_RUNS_POLL_SECONDS"
     )

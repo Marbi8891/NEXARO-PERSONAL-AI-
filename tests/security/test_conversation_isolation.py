@@ -409,6 +409,10 @@ def test_12e_no_route_exposes_agents_tasks_or_embeddings_without_a_scoped_test(a
         ("POST", "/api/admin/users/{user_id}/approve"),
         ("POST", "/api/admin/users/{user_id}/reject"),
         ("PATCH", "/api/admin/users/{user_id}/active"),
+        # Servidores MCP (ADR-EAP-005): recursos de la instancia, solo administradores de
+        # plataforma (tests/integration/test_mcp_tools.py::test_admin_api, 403 al usuario).
+        ("POST", "/api/admin/mcp/servers/{name}/discover"),
+        ("PUT", "/api/admin/mcp/tools/{name}"),
         # Control Center (ADR-0052): recursos de la plataforma, no de un usuario; solo
         # administradores (tests/integration/test_control_center.py, 401/403 en todas).
         ("GET", "/api/control/services/{name}/events"),
@@ -779,6 +783,7 @@ def test_migration_numbering_keeps_message_agent_as_7_and_ownership_as_13() -> N
     assert names[32] == "agent_registry"
     assert names[33] == "agent_run_engine"
     assert names[34] == "organization_tools"
+    assert names[35] == "mcp_tools"
     assert [m.version for m in migrations] == list(range(1, len(migrations) + 1))
     for engine in ("sqlite", "postgresql"):
         folder = ROOT / "packages/nexaro_core/database/migrations" / engine

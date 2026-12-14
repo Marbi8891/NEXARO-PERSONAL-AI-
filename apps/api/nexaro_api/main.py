@@ -23,6 +23,7 @@ from nexaro_api.limits import BodyLimitMiddleware
 from nexaro_api.request_context import RequestContextMiddleware
 from nexaro_api.routers import (
     admin,
+    admin_mcp,
     agent_approvals,
     agent_executions,
     agent_runs,
@@ -60,6 +61,7 @@ from nexaro_core.config import Settings, get_settings
 from nexaro_core.database import Database
 from nexaro_core.observability import RequestMetrics, configure_logging, request_id_var
 from nexaro_core.security import ConcurrencyGuard, RateLimiter
+from products.agent_runtime.mcp import parse_servers
 from products.agent_runtime.runner import Runner
 from products.personal_ai.knowledge import Knowledge
 from products.personal_ai.service import PersonalAIService
@@ -100,6 +102,7 @@ def create_app(
 ) -> FastAPI:
     """Fábrica de la aplicación. Sin efectos al importar el módulo."""
     settings = settings or get_settings()
+    mcp_servers = parse_servers(settings.mcp_servers)  # configuración no válida: no arranca
     database = Database(settings.database_path)
     if chat_provider is None:
         gateway = build_gateway(settings, database)
@@ -193,7 +196,7 @@ def create_app(
             runner = Runner(
                 database,
                 # Herramientas (M6); el orquestador (M3) añadirá los suyos.
-                handlers=tool_handlers(database),
+                handlers=tool_handlers(database, mcp_servers),
                 lease_seconds=settings.agent_runs_lease_seconds,
                 poll_seconds=settings.agent_runs_poll_seconds,
             )
@@ -294,6 +297,7 @@ def create_app(
         mfa,
         passkeys,
         admin,
+        admin_mcp,
         api_keys,
         chat,
         agents,
