@@ -65,6 +65,16 @@ def test_native_breaker_matches_python_on_shared_fixture():
             )
 
 
+def test_native_breaker_rejects_zero_threshold():
+    with pytest.raises(ValueError, match="threshold"):
+        nexaro_breaker.RustCircuitBreaker(0, 30.0, Clock(100.0))
+
+
+def test_native_breaker_rejects_threshold_above_u32():
+    with pytest.raises(OverflowError):
+        nexaro_breaker.RustCircuitBreaker(4_294_967_296, 30.0, Clock(100.0))
+
+
 def test_native_breaker_releases_a_probe_after_abandon():
     clock = Clock(100.0)
     breaker = nexaro_breaker.RustCircuitBreaker(1, 0.0, clock)
