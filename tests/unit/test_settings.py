@@ -88,10 +88,7 @@ def test_invalid_numeric_limits_are_rejected() -> None:
 
 def test_breaker_threshold_matches_the_native_u32_contract() -> None:
     assert Settings(ai_breaker_threshold=1).ai_breaker_threshold == 1
-    assert (
-        Settings(ai_breaker_threshold=4_294_967_295).ai_breaker_threshold
-        == 4_294_967_295
-    )
+    assert Settings(ai_breaker_threshold=4_294_967_295).ai_breaker_threshold == 4_294_967_295
     for threshold in (0, -1, 4_294_967_296):
         with pytest.raises(ValidationError):
             Settings(ai_breaker_threshold=threshold)
