@@ -3,7 +3,7 @@ ruff>=0.17.6
 mypy>=1.11
 pytest>=9.2.0
 pytest-cov>=7.1.0
-pip-audit>=2.7
+pip-audit>=2.10.1
 pre-commit>=4.7.0
 pgserver==0.1.4
 psycopg[binary]==3.3.10
