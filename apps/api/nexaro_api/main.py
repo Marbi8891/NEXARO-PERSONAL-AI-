@@ -17,6 +17,7 @@ from nexaro_api.bootstrap import migrate
 from nexaro_api.context import AppContext
 from nexaro_api.control import logbuffer
 from nexaro_api.control.monitor import Monitor
+from nexaro_api.factory_audit import AuditService, executor_runner, github_fetch
 from nexaro_api.gateway import build_gateway
 from nexaro_api.iam import TotpKeys, build_mail_sender
 from nexaro_api.limits import BodyLimitMiddleware
@@ -41,6 +42,7 @@ from nexaro_api.routers import (
     documents,
     expenses,
     factory,
+    factory_audit,
     feedback,
     files,
     health,
@@ -196,7 +198,13 @@ def create_app(
             runner = Runner(
                 database,
                 # Herramientas (M6); el orquestador (M3) añadirá los suyos.
-                handlers=tool_handlers(database, mcp_servers),
+                handlers=tool_handlers(
+                    database,
+                    mcp_servers,
+                    extra=AuditService(
+                        database, settings.workspace_root, github_fetch, executor_runner(settings)
+                    ).handlers(),
+                ),
                 lease_seconds=settings.agent_runs_lease_seconds,
                 poll_seconds=settings.agent_runs_poll_seconds,
             )
@@ -307,6 +315,7 @@ def create_app(
         agent_executions,
         agent_runs,
         agent_tools,
+        factory_audit,
         dashboard,
         documents,
         expenses,

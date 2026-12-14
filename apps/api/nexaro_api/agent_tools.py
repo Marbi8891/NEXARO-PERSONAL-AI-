@@ -147,10 +147,16 @@ class ToolHandlers(Mapping[str, Handler]):
     """Manejadores para el bucle (M4): los integrados por nombre y, para `tool:mcp.*`, uno
     construido al vuelo con el servidor de la herramienta clasificada."""
 
-    def __init__(self, database: Database, servers: Mapping[str, Path]) -> None:
+    def __init__(
+        self,
+        database: Database,
+        servers: Mapping[str, Path],
+        extra: Mapping[str, Handler] | None = None,
+    ) -> None:
         self.database = database
         self.servers = dict(servers)
-        self.builtin: dict[str, Handler] = {}
+        # Otros flujos del motor que no son herramientas (p. ej. la auditoría de la Fábrica).
+        self.builtin: dict[str, Handler] = dict(extra or {})
         for name, fn in _IMPLEMENTATIONS.items():
             self.builtin[tools.STEP_PREFIX + name] = _run_tool(
                 name, _builtin(database, fn), database
@@ -199,5 +205,9 @@ def _builtin(
     return run
 
 
-def handlers(database: Database, servers: Mapping[str, Path] | None = None) -> ToolHandlers:
-    return ToolHandlers(database, servers or {})
+def handlers(
+    database: Database,
+    servers: Mapping[str, Path] | None = None,
+    extra: Mapping[str, Handler] | None = None,
+) -> ToolHandlers:
+    return ToolHandlers(database, servers or {}, extra)
