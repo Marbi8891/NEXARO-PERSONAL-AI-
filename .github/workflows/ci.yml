@@ -96,7 +96,7 @@ jobs:
           python-version: "3.12"
       - run: pip install pip-audit bandit cyclonedx-bom
       - name: Vulnerabilidades en dependencias (incluye transitivas)
-        run: pip-audit -r requirements/base.txt -r requirements/aws.txt
+        run: pip-audit -r requirements/base.txt -r requirements/aws.txt -r requirements/audit.txt
       - name: Análisis estático de seguridad (Bandit)
         run: bandit -q -r apps packages products --severity-level medium --confidence-level medium -x tests
       - name: SBOM (CycloneDX)

@@ -1,0 +1,6 @@
+# Analizadores del modo AUDIT de la Fábrica (F1, ADR-EAP-004). Los ejecuta el servicio ejecutor
+# (misma imagen que el backend) como `python3 -m ...`, sin red. Versiones fijadas: la misma
+# versión sobre el mismo commit produce las mismas huellas.
+ruff==0.17.7
+bandit==1.9.4
+detect-secrets==1.5.0

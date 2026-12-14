@@ -101,6 +101,43 @@ M1 → M2 → M4 → M6 → **F1** → M3 → **F2** → M5 → **F3** → M7 �
 **ASSUMPTION:** F1 en el T480 debería tardar menos de 5 min con un repo del tamaño de NEXARO. Se
 medirá; si no se cumple, se ajusta el alcance de los analizadores, no el hardware.
 
+### Estado de F1 (2026-12-14): backend hecho; la vista `#/factory` pasa a F1b
+
+**Hecho:**
+
+- **`products/factory/audit.py`:** extracción segura, analizadores, huellas, almacenamiento e
+  informe.
+- **`apps/api/nexaro_api/factory_audit.py`:** descarga, workspace, ejecutor y pasos del motor M4.
+- **API en `/api/organizations/{org}/factory`.**
+- **Migración `0036_factory_audit`.**
+- **Tests:** 16. Los cinco criterios de aceptación tienen test:
+  - **Reproducible:** el mismo tarball da las mismas huellas.
+  - **Solo herramientas:** todo hallazgo es de Ruff, Bandit o detect-secrets.
+  - **Solo lectura:** un analizador que escribe en el árbol hace fallar la auditoría.
+  - **Detecta lo sembrado:** las cinco vulnerabilidades de la fixture (`shell=True`, `pickle`,
+    nombre no definido, clave AWS y clave privada).
+  - **Aislamiento:** otra organización recibe 404.
+
+**Desviaciones respecto a §4 y ADR-EAP-004:**
+
+| Plan | Hecho | Motivo |
+|---|---|---|
+| `repo.fetch` con `git clone --depth 1` | Tarball del commit fijado (`api.github.com` → `codeload.github.com`), sin redirecciones | Sin `git` en la imagen ni hooks; solo dos hosts fijos |
+| Imagen de ejecutor propia | Misma imagen con `requirements/audit.txt` (`INSTALL_AUDIT=1` por defecto) | El ejecutor ya usa la imagen del backend; otra imagen se justificará si pesa |
+| Ruff, Bandit, gitleaks, Semgrep | Ruff (E9, F, B), Bandit y detect-secrets como `python3 -m ...` | El ejecutor solo admite `python3`; gitleaks es un binario y Semgrep necesita gestión de reglas. Ambos quedan para después |
+| Herramientas de M6 concedidas a un agente | Pasos fijos del motor autorizados al lanzar (`agents:run`) | No hay modelo que elija herramientas; las concesiones de M6 son para agentes |
+
+**No verificado aquí:**
+
+- Los analizadores dentro del ejecutor real, con Landlock y sin red. Los tests los ejecutan en un
+  proceso local sobre el mismo workspace.
+- La descarga real desde GitHub. Los tests usan un tarball fijo.
+
+**Límites:**
+
+- Repositorios de hasta 5.000 ficheros y 50 MB; se omiten los ficheros de más de 1 MB.
+- Salida de 256 KB por analizador; si se supera, el paso falla con `analyzer_output_truncated`.
+
 ## 6. Pendiente de decisión (NEEDS_HUMAN)
 
 1. Modelos en la nube para EVOLVE y BUILD (coste y privacidad del código).

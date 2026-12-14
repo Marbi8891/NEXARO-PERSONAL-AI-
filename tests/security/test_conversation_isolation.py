@@ -451,6 +451,15 @@ def test_12e_no_route_exposes_agents_tasks_or_embeddings_without_a_scoped_test(a
         # tests/integration/test_agent_tools.py (test_inventory_and_activation_api).
         ("GET", "/api/organizations/{organization_id}/tools"),
         ("PUT", "/api/organizations/{organization_id}/tools/{name}"),
+        # Fábrica F1, AUDIT: otra organización o ajeno = 404 en
+        # tests/integration/test_factory_audit.py (test_api_roles_isolation_and_report).
+        ("GET", "/api/organizations/{organization_id}/factory/repositories"),
+        ("POST", "/api/organizations/{organization_id}/factory/repositories"),
+        ("GET", "/api/organizations/{organization_id}/factory/repositories/{repo_id}/audits"),
+        ("POST", "/api/organizations/{organization_id}/factory/repositories/{repo_id}/audits"),
+        ("GET", "/api/organizations/{organization_id}/factory/audits/{audit_id}"),
+        ("GET", "/api/organizations/{organization_id}/factory/audits/{audit_id}/findings"),
+        ("GET", "/api/organizations/{organization_id}/factory/audits/{audit_id}/report.md"),
         ("GET", "/api/organizations/{organization_id}/prompts"),
         ("POST", "/api/organizations/{organization_id}/prompts"),
         ("POST", "/api/organizations/{organization_id}/prompts/install"),
@@ -784,6 +793,7 @@ def test_migration_numbering_keeps_message_agent_as_7_and_ownership_as_13() -> N
     assert names[33] == "agent_run_engine"
     assert names[34] == "organization_tools"
     assert names[35] == "mcp_tools"
+    assert names[36] == "factory_audit"
     assert [m.version for m in migrations] == list(range(1, len(migrations) + 1))
     for engine in ("sqlite", "postgresql"):
         folder = ROOT / "packages/nexaro_core/database/migrations" / engine
