@@ -27,6 +27,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from products.agent_runtime import tools
 from products.agent_runtime.contracts import (
     MUTATING_CATEGORIES,
     NAME_PATTERN,
@@ -51,10 +52,11 @@ MAX_AUTONOMY = AutonomyLevel.L3_CONTROLLED_AUTO
 MAX_CAPABILITIES = 20
 _CAPABILITY = re.compile(NAME_PATTERN)
 
-# Categoría de cada herramienta de chat que hoy puede tener un agente (personal_ai.agents).
-# Una herramienta nueva sin categoría aquí se rechaza: el registro de herramientas (M6) sustituirá
-# este mapa por sus contratos.
-TOOL_CATEGORIES: dict[str, ToolCategory] = {"documents": ToolCategory.READ}
+# Categoría de cada herramienta de chat que puede tener un agente, sacada de su contrato en el
+# registro de herramientas (M6). Una herramienta sin contrato no aparece y se rechaza.
+TOOL_CATEGORIES: dict[str, ToolCategory] = {
+    chat: tools.REGISTRY.for_chat_tool(chat).category for chat in tools.CHAT_TOOLS
+}
 
 # Campos que, al cambiar, crean una versión nueva.
 VERSIONED_FIELDS = (

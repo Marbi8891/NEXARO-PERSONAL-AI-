@@ -153,7 +153,52 @@ paso se bloquea con `no_handler`. Los registran M3 (orquestador) y M6 (herramien
    actual idéntico.
 10. **Evidencias:** test de actualización con filas en todos los estados antiguos.
 
-## M6 — Tool Registry y adaptador MCP
+## M6 — Tool Registry ✔ (el adaptador MCP pasa a M6b)
+
+**Hecho (rama `feat/enterprise-m6-tool-registry`):**
+
+- **`products/agent_runtime/tools.py`:**
+  - contratos `documents.search`, `python.run` y `python.unittest`;
+  - validador sin dependencias de un subconjunto de JSON Schema: rechaza al registrar las palabras
+    clave que no comprueba y es cerrado por defecto;
+  - activación por organización y `step_spec`, que toma los flags del contrato.
+- **`TOOL_CATEGORIES` del registro de agentes (M2):** ahora sale de los contratos.
+- **`apps/api/nexaro_api/agent_tools.py`:** el único punto de autorización, que se aplica **al
+  ejecutar cada paso**. Comprueba que la herramienta está registrada, que coincide la versión, que
+  está activa, que el agente la tiene concedida y que quien lanzó la ejecución sigue teniendo el
+  permiso. Después valida la entrada, aplica el tiempo máximo y valida la salida.
+- **Manejadores y API:** manejador de `documents.search` conectado al bucle de M4, y API de
+  inventario y activación.
+- **Migración aditiva `0034_organization_tools`.**
+- **Tests:** 25 nuevos.
+
+**Desviaciones:**
+
+- `personal_ai/agents.py` no lee del registro, porque los productos no se importan entre sí. Un
+  test comprueba que `TOOL_PERMISSIONS` y los contratos coinciden.
+- `python.*` tiene contrato pero no manejador. Necesita el proyecto y el workspace de la
+  ejecución, que llegan con la Fábrica F1; hasta entonces sus pasos se bloquean con `no_handler`.
+  Además, una herramienta sin equivalente de chat todavía no se puede conceder a un agente.
+- `operations.py` no cambia: un control al importar asegura que cada operación tiene su contrato.
+
+## M6b — Adaptador MCP (pendiente, NEEDS_HUMAN)
+
+**Decisión necesaria:** dónde corren los procesos de los servidores MCP stdio.
+
+- **A — En el contenedor del backend.** Es lo más sencillo, pero el proceso tendría los permisos
+  del backend: base de datos, secretos y red.
+- **B — En el ejecutor aislado (ADR-0051), sin red.** Es seguro, pero la mayoría de servidores MCP
+  útiles necesitan red o ficheros.
+- **C — Un contenedor por servidor**, con red y volúmenes declarados.
+
+Lo ya decidido para cualquiera de las tres:
+
+- cada herramienta MCP se registra como `ToolContract` desactivado;
+- una persona la clasifica;
+- pasa por el mismo `authorize`;
+- los servidores remotos usan la defensa SSRF de `career/fetch.py`.
+
+## M6 (plan original)
 
 1. **Objetivo:** registro único de herramientas con contrato, riesgo, timeout, validación y auditoría.
 2. **Estado:** una herramienta (`documents`) y dos operaciones (`python.run`, `python.unittest`).
