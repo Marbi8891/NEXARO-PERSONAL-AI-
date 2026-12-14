@@ -3,6 +3,22 @@ use std::sync::{Mutex, MutexGuard, TryLockError};
 use ::nexaro_breaker::{CircuitBreaker, State};
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
+use pyo3::types::{PyBool, PyInt};
+
+/// Same message as `ai_gateway.breaker.CircuitBreaker`, the reference implementation.
+const THRESHOLD_ERROR: &str = "threshold debe estar entre 1 y 4294967295";
+
+/// Validate like the Python reference: only `int` (not `bool`) in `1..=u32::MAX`, and
+/// every rejection is a `ValueError` (PyO3's default conversion would raise
+/// `OverflowError`/`TypeError` and accept `True` as 1).
+fn parse_threshold(value: &Bound<'_, PyAny>) -> PyResult<u32> {
+    if value.is_instance_of::<PyBool>() || !value.is_instance_of::<PyInt>() {
+        return Err(PyValueError::new_err(THRESHOLD_ERROR));
+    }
+    value
+        .extract::<u32>()
+        .map_err(|_| PyValueError::new_err(THRESHOLD_ERROR))
+}
 
 /// Python-facing breaker with the same clock semantics as `ai_gateway.breaker.CircuitBreaker`:
 /// the clock is read inside the lock and only on the paths where the Python reference reads it.
@@ -42,9 +58,13 @@ impl PyCircuitBreaker {
 #[pymethods]
 impl PyCircuitBreaker {
     #[new]
-    fn new(threshold: u32, cooldown_seconds: f64, clock: Py<PyAny>) -> PyResult<Self> {
-        let breaker = CircuitBreaker::new(threshold, cooldown_seconds)
-            .map_err(PyValueError::new_err)?;
+    fn new(
+        threshold: &Bound<'_, PyAny>,
+        cooldown_seconds: f64,
+        clock: Py<PyAny>,
+    ) -> PyResult<Self> {
+        let breaker = CircuitBreaker::new(parse_threshold(threshold)?, cooldown_seconds)
+            .map_err(|_| PyValueError::new_err(THRESHOLD_ERROR))?;
         Ok(Self {
             breaker: Mutex::new(breaker),
             clock,
