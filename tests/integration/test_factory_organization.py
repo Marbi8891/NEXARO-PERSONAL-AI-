@@ -168,9 +168,11 @@ def test_deleting_the_organization_keeps_the_engagement(
 def test_migration_backfills_only_unambiguous_owners(tmp_path: Path) -> None:
     """Base en 0036 con tres propietarios: sin organización, con una y con dos."""
     migrations = all_migrations()
-    assert migrations[-1].name == "factory_engagement_organization"
+    before = next(
+        i for i, m in enumerate(migrations) if m.name == "factory_engagement_organization"
+    )
     database = Database(tmp_path / "nexaro.db")
-    run_migrations(database, migrations[:-1])
+    run_migrations(database, migrations[:before])
     with database.connect() as db:
         users = {
             name: create_user(db, f"{name}@example.com", PASSWORD, approved=True)
