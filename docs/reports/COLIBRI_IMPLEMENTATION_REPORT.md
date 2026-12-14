@@ -69,7 +69,7 @@ principal.
 | `COLIBRI_SOURCE_DIR=…/colibri/c pytest -m colibri tests/integration/test_colibri_live.py` (Colibrì `3f367b9`, 2.4.0) | 5 passed, 1 skipped (sin servidor con modelo) |
 | `pytest --ignore=tests/frontend` (suite completa) | **2026 passed, 46 skipped** (antes 1919/40; +107 nuevos, +6 opcionales saltados) |
 | `ruff check .` / `ruff format --check .` | Sin errores |
-| `mypy packages products apps` | Sin errores con `--python-version 3.12` (con 3.10 el stub de numpy instalado aquí falla antes de analizar; ajeno al cambio) |
+| `mypy packages products apps` | Local: sin errores con `--python-version 3.12` (con 3.10 el stub de numpy de este entorno falla antes de analizar). En CI, con la configuración del repo: OK |
 | `bandit` sobre los archivos tocados | Sin hallazgos |
 | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test --workspace` | OK (Rust no se ha modificado) |
 | `scripts/router_fuzz.py --cases 2000` | 0 diferencias Python/Rust |
@@ -114,5 +114,17 @@ Ver [guía §3](../providers/COLIBRI.md#3-conectarlo-con-nexaro): `COLIBRI_ENABL
 `COLIBRI_ENABLED=false` y `AI_PROVIDER_ORDER=ollama` (o `docker compose -f compose.yaml up -d`).
 Sin migraciones. Para retirar el código: revertir la PR.
 
-## 14. Estado de CI y 15. Estado de la PR
-Se rellena tras abrir la PR draft (ver la propia PR para el estado actualizado).
+## 14. Estado de CI
+Commit `e3e1537`, workflow **CI**:
+
+| Ejecución | Resultado |
+|---|---|
+| `push` (run 49304100510) | Todo verde: quality (ruff, mypy, pytest con cobertura y PostgreSQL real), frontend, rust, security, docker, terraform |
+| `pull_request` (run 49304145525), intento 1 | `frontend` falló por un timeout en `tests/frontend/e2e.mjs` («primeros fragmentos», streaming con el proveedor simulado del frontend). No toca código de esta rama y el mismo commit pasó en el run `push` |
+| `pull_request`, intento 2 (solo trabajos fallidos) | Todo verde |
+
+El fallo del intento 1 parece intermitente (**VERIFY** si se repite en otras PR).
+
+## 15. Estado de la PR
+[#195](https://github.com/Marbi8891/NEXARO-PERSONAL-AI-/pull/195), **draft**, contra `main`, sin
+fusionar. Fusión y despliegue pendientes de revisión y autorización.
