@@ -1,5 +1,17 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/factory-engagements-organization` (ADR-EAP-004 §7)
+
+### Añadido
+- **Encargos de la Fábrica con organización** (migración 0037, aditiva): columna opcional
+  `organization_id` en `factory_engagements`. Es el contexto que necesitará el agente de
+  presupuestos de EAP para lanzar ejecuciones; quién ve el encargo lo sigue decidiendo su
+  propietario.
+- Relleno y valor por defecto sin adivinar: solo si el propietario pertenece, activo, a una única
+  organización activa (su espacio «Personal», ADR-0035). Con varias o ninguna queda en `null`.
+- El esquema (triggers en SQLite y PostgreSQL) rechaza una organización a la que el propietario no
+  pertenece; la API responde 404.
+
 ## [Sin publicar] — rama `feat/pld-integration-admin` (ADR-0055)
 
 ### Añadido

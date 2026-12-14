@@ -467,6 +467,7 @@ class EngagementCreateRequest(BaseModel):
     title: str = Field(min_length=1, max_length=160)
     brief: str = Field(default="", max_length=20_000)
     project_id: str | None = Field(default=None, max_length=64)
+    organization_id: str | None = Field(default=None, max_length=64)
     create_project: bool = False
     hourly_rate_cents: int | None = Field(default=None, ge=0, le=100_000_000)
     contingency_pct: int | None = Field(default=None, ge=0, le=100)
@@ -479,6 +480,7 @@ class EngagementUpdateRequest(BaseModel):
     brief: str | None = Field(default=None, max_length=20_000)
     status: FactoryStatus | None = None
     project_id: str | None = Field(default=None, max_length=64)
+    organization_id: str | None = Field(default=None, max_length=64)
     hourly_rate_cents: int | None = Field(default=None, ge=0, le=100_000_000)
     contingency_pct: int | None = Field(default=None, ge=0, le=100)
     vat_bp: int | None = Field(default=None, ge=0, le=10_000)

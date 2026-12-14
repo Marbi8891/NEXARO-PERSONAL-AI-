@@ -123,6 +123,13 @@ EAP exige organización. Hoy solo los administradores tienen espacio «Personal�
 rellenándolo con el espacio personal, sin romper las rutas actuales. Si no se puede para usuarios
 que no son administradores, la propiedad de la Fábrica pasa a ser **NEEDS_HUMAN**.
 
+**Resuelto (2026-12-14, migración 0037):** `organization_id` opcional en `factory_engagements`,
+rellenado solo cuando el propietario tiene una única organización activa. La visibilidad sigue
+siendo del propietario (la tabla entra en `PERSONAL_OPTIONAL` del guardián de esquema, como
+`conversations`). Un usuario sin organización puede seguir usando los encargos, pero no podrá
+lanzar el agente de presupuestos hasta tener una: eso queda pendiente con el punto 4 de
+`SOFTWARE_FACTORY.md` §6.
+
 ### 8. Modelos
 
 - Se usa solo el NEXARO Router existente.

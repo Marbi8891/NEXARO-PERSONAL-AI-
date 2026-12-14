@@ -5,6 +5,11 @@ del usuario que lo crea: un encargo ajeno no existe (EngagementNotFoundError, 40
 presupuesto lo calcula el código con enteros (céntimos y centésimas de hora) y Decimal para los
 porcentajes, redondeando a céntimo una sola vez por concepto (ROUND_HALF_UP). La IA solo propone
 requisitos y desgloses (assist.py); el usuario los revisa y guarda.
+
+Organización (ADR-EAP-004 §7, migración 0037): opcional y solo de contexto. Quién ve el encargo lo
+sigue decidiendo `owner_user_id`; la organización es la que usará el motor de EAP para lanzar
+ejecuciones sobre él. Al crear, si no se indica, se usa la única organización activa del usuario
+(con varias o ninguna queda vacía: no se adivina).
 """
 
 import sqlite3
@@ -21,7 +26,7 @@ MAX_WORK_ITEMS = 200
 MAX_BRIEF = 20_000
 
 _SELECT_ONE = (
-    "SELECT id, project_id, client_name, title, brief, status, hourly_rate_cents,"
+    "SELECT id, organization_id, project_id, client_name, title, brief, status, hourly_rate_cents,"
     " contingency_pct, vat_bp, proposal_document_id, created_at, updated_at"
     " FROM factory_engagements WHERE id = ? AND owner_user_id = ?"
 )
@@ -33,6 +38,30 @@ class EngagementNotFoundError(Exception):
 
 class FactoryValidationError(ValueError):
     """Mensaje apto para el usuario."""
+
+
+class OrganizationNotFoundError(Exception):
+    """La organización no existe, está desactivada o el usuario no pertenece a ella (404)."""
+
+
+_ACTIVE_ORGS = (
+    "SELECT m.organization_id FROM memberships m JOIN organizations o ON o.id = m.organization_id"
+    " WHERE m.user_id = ? AND m.status = 'active' AND o.status = 'active'"
+)
+
+
+def _check_organization(db: sqlite3.Connection, user_id: str, organization_id: str | None) -> None:
+    """Solo se asigna una organización a la que el usuario pertenece ahora, activa."""
+    if organization_id is None:
+        return
+    row = db.execute(f"{_ACTIVE_ORGS} AND m.organization_id = ?", (user_id, organization_id))
+    if row.fetchone() is None:
+        raise OrganizationNotFoundError(organization_id)
+
+
+def _default_organization(db: sqlite3.Connection, user_id: str) -> str | None:
+    rows = db.execute(f"{_ACTIVE_ORGS} LIMIT 2", (user_id,)).fetchall()
+    return str(rows[0][0]) if len(rows) == 1 else None
 
 
 def _text(value: Any, field: str, limit: int, *, required: bool = True) -> str:
@@ -75,6 +104,8 @@ def _clean(data: dict[str, Any], *, partial: bool) -> dict[str, Any]:
             clean[field] = value
     if "project_id" in data:
         clean["project_id"] = data["project_id"] or None
+    if "organization_id" in data:
+        clean["organization_id"] = data["organization_id"] or None
     return clean
 
 
@@ -92,17 +123,24 @@ def create_engagement(
     ).fetchone()
     if count >= MAX_ENGAGEMENTS:
         raise FactoryValidationError(f"Máximo {MAX_ENGAGEMENTS} encargos por usuario")
+    if "organization_id" in clean:
+        organization_id = clean["organization_id"]
+        _check_organization(db, user_id, organization_id)
+    else:
+        organization_id = _default_organization(db, user_id)
     values = {**defaults, **{k: v for k, v in clean.items() if k in defaults}}
     engagement_id = str(uuid.uuid4())
     db.execute(
         """
-        INSERT INTO factory_engagements (id, owner_user_id, project_id, client_name, title, brief,
-                                         hourly_rate_cents, contingency_pct, vat_bp)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO factory_engagements (id, owner_user_id, organization_id, project_id,
+                                         client_name, title, brief, hourly_rate_cents,
+                                         contingency_pct, vat_bp)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             engagement_id,
             user_id,
+            organization_id,
             clean.get("project_id"),
             clean["client_name"],
             clean["title"],
@@ -119,7 +157,8 @@ def list_engagements(db: sqlite3.Connection, user_id: str) -> list[dict[str, Any
     """Lista con el total de horas: una sola consulta (sin N+1)."""
     rows = db.execute(
         """
-        SELECT e.id, e.client_name, e.title, e.status, e.project_id, e.updated_at,
+        SELECT e.id, e.client_name, e.title, e.status, e.organization_id, e.project_id,
+               e.updated_at,
                COALESCE(SUM(w.hours_x100), 0) AS hours_x100
         FROM factory_engagements e LEFT JOIN factory_work_items w ON w.engagement_id = e.id
         WHERE e.owner_user_id = ?
@@ -172,12 +211,14 @@ def update_engagement(
 ) -> dict[str, Any]:
     current = dict(_get_row(db, user_id, engagement_id))
     clean = _clean(data, partial=True)
+    if clean.get("organization_id") not in (None, current["organization_id"]):
+        _check_organization(db, user_id, clean["organization_id"])
     merged = {**current, **clean}
     db.execute(
         """
         UPDATE factory_engagements SET client_name = ?, title = ?, brief = ?, status = ?,
                hourly_rate_cents = ?, contingency_pct = ?, vat_bp = ?, project_id = ?,
-               updated_at = CURRENT_TIMESTAMP
+               organization_id = ?, updated_at = CURRENT_TIMESTAMP
         WHERE id = ? AND owner_user_id = ?
         """,
         (
@@ -189,6 +230,7 @@ def update_engagement(
             merged["contingency_pct"],
             merged["vat_bp"],
             merged["project_id"],
+            merged["organization_id"],
             engagement_id,
             user_id,
         ),
@@ -410,6 +452,7 @@ def proposal_markdown(engagement: dict[str, Any]) -> str:
 __all__ = [
     "EngagementNotFoundError",
     "FactoryValidationError",
+    "OrganizationNotFoundError",
     "budget",
     "create_engagement",
     "delete_engagement",
