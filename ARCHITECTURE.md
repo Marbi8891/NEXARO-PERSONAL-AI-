@@ -24,7 +24,7 @@ apps/api  ──►  products/*  ──►  packages/{nexaro_core, ai_gateway}
 | `nexaro_core.organizations` | organizaciones, membresías, roles y permisos |
 | `nexaro_core.api_keys` | claves de API: creación, hash, revocación, autenticación (ADR-0009) |
 | `nexaro_core.timeseries` | series diarias sin huecos (los días sin datos valen 0) |
-| `ai_gateway` | `Gateway` (políticas, respaldo, cortacircuitos por proveedor, estado `describe()`, registro de uso), `UsageStore`, proveedores Ollama, Bedrock y SageMaker |
+| `ai_gateway` | `Gateway` (políticas, respaldo, cortacircuitos por proveedor, estado `describe()`, registro de uso), `UsageStore`, proveedores Ollama, Colibrì (local, opcional, ADR-0061), Bedrock y SageMaker |
 | `products.personal_ai` | conversaciones y mensajes, historial acotado, prompt de sistema, resumen de actividad |
 | `products.career` | perfil profesional, ofertas y candidaturas; propuestas de la IA en formato de líneas; encaje determinista (`matching.py`) |
 | `apps/api` | HTTP: rutas, validación de origen, cookies, cabeceras de seguridad, avisos derivados |

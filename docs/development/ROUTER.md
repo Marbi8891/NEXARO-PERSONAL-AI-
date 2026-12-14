@@ -22,6 +22,15 @@ Con el modelo «Según la tarea» (`model: "router"`):
 
 Una elección manual de modelo tiene prioridad y nunca se sustituye ni recibe respaldo.
 
+### Proveedor del inventario
+
+El inventario es el del **proveedor principal** (el primero de `AI_PROVIDER_ORDER`), sea Ollama o
+Colibrì (ADR-0061). Con `AI_PROVIDER_ORDER=colibri,ollama` los candidatos son los modelos que sirve
+Colibrì: sin ficha declarada en `router_rules.json` (no se le suponen especialidades), con el
+contexto que informa Colibrì y la velocidad observada. Un proveedor secundario solo actúa como
+respaldo de la cadena configurada; el router no mezcla modelos de varios proveedores (propuesta
+pendiente en el ADR-0061).
+
 ## Configuración (`.env`)
 
 | Variable | Por defecto | Qué hace |
@@ -63,6 +72,7 @@ En el chat, cada usuario puede fijar un modelo por temática y desactivar el res
 | De punta a punta con la API (historial, respaldo, cortacircuitos, preferencias, streaming) | `tests/integration/test_router_temperature.py` |
 | Paridad Python/Rust | `tests/unit/test_cross_language_router.py`, `cargo test -p nexaro-router`, `scripts/router_fuzz.py` |
 | Ollama real (opcional) | `tests/integration/test_router_ollama_live.py` |
+| Modelos de Colibrì como candidatos (HTTP simulado) | `tests/integration/test_colibri_gateway.py` |
 | Interfaz | `tests/frontend/e2e.mjs` (router y temperatura), `tests/frontend/browser.mjs` (Modelos) |
 
 ### Paridad Python/Rust

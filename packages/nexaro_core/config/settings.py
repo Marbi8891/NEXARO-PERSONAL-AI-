@@ -1,15 +1,61 @@
 """Configuración centralizada y validada. Única fuente de lectura de variables de entorno."""
 
+import ipaddress
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
-KNOWN_PROVIDERS = frozenset({"ollama", "bedrock", "sagemaker"})
+KNOWN_PROVIDERS = frozenset({"ollama", "colibri", "bedrock", "sagemaker"})
 CLOUD_PROVIDERS = frozenset({"bedrock", "sagemaker"})
 DEFAULT_ORIGINS = frozenset({"http://127.0.0.1:8001", "http://localhost:8001"})
+# Destinos admitidos para un proveedor LOCAL (Colibrì, ADR-0061): la máquina, la red privada o un
+# servicio de Compose. Un nombre público haría salir los prompts sin pasar por la política de nube.
+_LOCAL_HOST_SUFFIXES = (".internal", ".local", ".home.arpa")
+_CGNAT = ipaddress.ip_network("100.64.0.0/10")  # Tailscale y similares: red privada del usuario
+
+
+def local_base_url_error(url: str) -> str | None:
+    """Motivo por el que `url` no sirve como URL base de un proveedor local; None si sirve.
+
+    Solo http(s), sin credenciales, consulta ni fragmento, sin ruta, y un host local: loopback,
+    IP privada, enlace local o CGNAT, `localhost`, un nombre de un solo nivel (servicio de Compose)
+    o terminado en .internal/.local/.home.arpa. Comprueba el texto, no la resolución DNS: quien
+    controla el DNS de la red local puede apuntar un nombre a otra IP (riesgo documentado).
+    """
+    try:
+        parts = urlsplit(url)
+        port = parts.port
+    except ValueError:
+        return "no es una URL válida"
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return "debe ser http:// o https:// con un host"
+    if parts.username is not None or parts.password is not None:
+        return "no puede llevar usuario ni contraseña"
+    if parts.query or parts.fragment or parts.path not in ("", "/"):
+        return "solo puede tener esquema, host y puerto"
+    if port == 0:
+        return "el puerto no es válido"
+    host = parts.hostname.lower()
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        if host == "localhost" or "." not in host or host.endswith(_LOCAL_HOST_SUFFIXES):
+            return None
+        return "el host debe ser local (loopback, red privada o servicio de Compose)"
+    if address.is_unspecified or address.is_multicast:
+        return "el host no es una dirección de destino"
+    if (
+        address.is_loopback
+        or address.is_private
+        or address.is_link_local
+        or (address.version == 4 and address in _CGNAT)
+    ):
+        return None
+    return "la IP debe ser local (loopback, red privada o enlace local)"
 
 
 class Settings(BaseSettings):
@@ -120,6 +166,21 @@ class Settings(BaseSettings):
     sagemaker_max_request_cost_usd: float | None = Field(
         default=None, gt=0, alias="SAGEMAKER_MAX_REQUEST_COST_USD"
     )
+
+    # Colibrì (ADR-0061, docs/providers/COLIBRI.md): proveedor local opcional. Desactivado; para
+    # usarlo hacen falta COLIBRI_ENABLED=true Y «colibri» en AI_PROVIDER_ORDER. El timeout es el
+    # de la política (AI_TIMEOUT_SECONDS). `coli serve` escucha por defecto en el puerto 8000.
+    colibri_enabled: bool = Field(default=False, alias="COLIBRI_ENABLED")
+    colibri_base_url: str = Field(default="http://127.0.0.1:8000", alias="COLIBRI_BASE_URL")
+    # Id que sirve `coli serve --model-id`. Colibrì sirve un único modelo por proceso.
+    colibri_model: str = Field(default="", max_length=200, alias="COLIBRI_MODEL")
+    # Solo si el servidor se arrancó con COLI_API_KEY.
+    colibri_api_key: SecretStr | None = Field(default=None, alias="COLIBRI_API_KEY")
+
+    @field_validator("colibri_api_key", mode="before")
+    @classmethod
+    def _empty_colibri_key_is_unset(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
 
     allowed_origins: Annotated[frozenset[str], NoDecode] = Field(
         default=DEFAULT_ORIGINS, alias="ALLOWED_ORIGINS"
@@ -343,6 +404,14 @@ class Settings(BaseSettings):
         unknown = set(order) - KNOWN_PROVIDERS
         if unknown:
             raise ValueError(f"Proveedores desconocidos en AI_PROVIDER_ORDER: {sorted(unknown)}")
+        if "colibri" in order:
+            if not self.colibri_enabled:
+                raise ValueError("«colibri» está en AI_PROVIDER_ORDER: exige COLIBRI_ENABLED=true")
+            if not self.colibri_model.strip():
+                raise ValueError("Colibrì exige COLIBRI_MODEL (el --model-id de coli serve)")
+            reason = local_base_url_error(self.colibri_base_url)
+            if reason is not None:
+                raise ValueError(f"COLIBRI_BASE_URL no es válida: {reason}")
         cloud = set(order) & CLOUD_PROVIDERS
         if not cloud:
             return self

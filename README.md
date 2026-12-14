@@ -33,6 +33,7 @@ NEXARO usa una arquitectura de marca corporativa con productos bajo una marca ma
 | Docker: Ollama externo o incluido (perfil), `make model`, `make smoke`, salud del modelo | Implementado. Verificado en el Mac con Ollama y `qwen2.5:3b` reales (modo externo, `make smoke`); modo incluido probado solo con un Ollama simulado (ADR-0021) |
 | AWS (Terraform: red, KMS, ECR, S3, ALB+Fargate, Aurora, alarmas, presupuesto) | Escrito, **no validado ni aplicado** (ADR-0006) |
 | AI Gateway: políticas, respaldo, registro de uso, proveedores Bedrock/SageMaker | Implementado; AWS probado solo con dobles (ADR-0004) |
+| Proveedor local Colibrì (opcional, desactivado; [docs/providers/COLIBRI.md](docs/providers/COLIBRI.md)) | Implementado; probado con HTTP simulado y con el servidor de Colibrì con motor falso. Sin probar con un modelo real (ADR-0061) |
 | Multiorganización: organizaciones, miembros, roles y permisos | Implementado y probado |
 | Interfaz (sistema de diseño, tema claro/oscuro, panel con datos reales, avisos, PWA) | Implementado; probado con jsdom y Chromium |
 | Developer: claves de API por organización con permisos, `/api/v1/chat` y `/api/v1/conversations`, límite y uso por clave | Implementado y probado |
@@ -112,7 +113,7 @@ Detalles en [DEVELOPMENT.md](DEVELOPMENT.md).
 ```
 apps/api/nexaro_api/   FastAPI: app factory, rutas, dependencias, CLI bootstrap_admin
 packages/nexaro_core/  config, security, database, identity, audit, organizations, api_keys
-packages/ai_gateway/   gateway, políticas, registro de uso y proveedores (Ollama, Bedrock, SageMaker)
+packages/ai_gateway/   gateway, políticas, registro de uso y proveedores (Ollama, Colibrì, Bedrock, SageMaker)
 products/personal_ai/  caso de uso de chat (sin FastAPI)
 frontend/              HTML/CSS/ES Modules (js/, css/, views/), PWA; sistema de diseño en docs/design-system.md
 tests/                 unit, integration, security, frontend (E2E jsdom: tests/frontend/run.sh)
