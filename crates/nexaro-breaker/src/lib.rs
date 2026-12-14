@@ -172,7 +172,8 @@ mod tests {
     fn state_transitions_match_shared_python_fixture() {
         for case in fixture().cases {
             let mut now = case.initial_time;
-            let mut breaker = CircuitBreaker::new(case.threshold, case.cooldown_seconds).expect("positive threshold");
+            let mut breaker = CircuitBreaker::new(case.threshold, case.cooldown_seconds)
+                .expect("positive threshold");
             for (index, action) in case.actions.iter().enumerate() {
                 let actual = match action.op.as_str() {
                     "advance" => {
@@ -216,7 +217,8 @@ mod tests {
 
     #[test]
     fn a_half_open_probe_is_consumed_once_even_with_zero_cooldown() {
-        let mut breaker = CircuitBreaker::new(1, 0.0).expect("positive threshold");
+        let mut breaker =
+            CircuitBreaker::new(1, 0.0).expect("positive threshold");
         breaker.failure(10.0);
         assert!(breaker.allow(10.0));
         assert!(!breaker.allow(10.0));
@@ -242,7 +244,8 @@ mod tests {
     #[test]
     fn lazy_clock_is_read_only_where_python_reads_it() {
         let calls = std::cell::Cell::new(0);
-        let mut breaker = CircuitBreaker::new(2, 30.0).expect("positive threshold");
+        let mut breaker =
+            CircuitBreaker::new(2, 30.0).expect("positive threshold");
 
         // Closed: no reads for state, allow, abandon, or a failure below threshold.
         assert_eq!(
@@ -311,7 +314,8 @@ mod tests {
 
     #[test]
     fn success_resets_failures_and_closes_the_circuit() {
-        let mut breaker = CircuitBreaker::new(3, 30.0).expect("positive threshold");
+        let mut breaker =
+            CircuitBreaker::new(3, 30.0).expect("positive threshold");
         breaker.failure(10.0);
         breaker.failure(11.0);
         breaker.success();
