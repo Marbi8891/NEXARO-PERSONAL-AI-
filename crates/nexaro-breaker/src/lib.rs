@@ -27,14 +27,17 @@ pub struct CircuitBreaker {
 
 impl CircuitBreaker {
     /// Create a breaker. Policy values are supplied by the caller.
-    pub fn new(threshold: u32, cooldown_seconds: f64) -> Self {
-        Self {
+    pub fn new(threshold: u32, cooldown_seconds: f64) -> Result<Self, &'static str> {
+        if threshold == 0 {
+            return Err("threshold must be >= 1");
+        }
+        Ok(Self {
             threshold,
             cooldown_seconds,
             failures: 0,
             opened_at: None,
             probe_in_flight: false,
-        }
+        })
     }
 
     pub fn failures(&self) -> u32 {
@@ -169,7 +172,8 @@ mod tests {
     fn state_transitions_match_shared_python_fixture() {
         for case in fixture().cases {
             let mut now = case.initial_time;
-            let mut breaker = CircuitBreaker::new(case.threshold, case.cooldown_seconds);
+            let mut breaker = CircuitBreaker::new(case.threshold, case.cooldown_seconds)
+                .expect("positive threshold");
             for (index, action) in case.actions.iter().enumerate() {
                 let actual = match action.op.as_str() {
                     "advance" => {
@@ -213,11 +217,16 @@ mod tests {
 
     #[test]
     fn a_half_open_probe_is_consumed_once_even_with_zero_cooldown() {
-        let mut breaker = CircuitBreaker::new(1, 0.0);
+        let mut breaker = CircuitBreaker::new(1, 0.0).expect("positive threshold");
         breaker.failure(10.0);
         assert!(breaker.allow(10.0));
         assert!(!breaker.allow(10.0));
         assert_eq!(breaker.state(10.0), State::Open);
+    }
+
+    #[test]
+    fn rejects_zero_threshold() {
+        assert!(CircuitBreaker::new(0, 30.0).is_err());
     }
 
     /// Clock that counts reads and returns a fixed value or an error.
@@ -234,7 +243,7 @@ mod tests {
     #[test]
     fn lazy_clock_is_read_only_where_python_reads_it() {
         let calls = std::cell::Cell::new(0);
-        let mut breaker = CircuitBreaker::new(2, 30.0);
+        let mut breaker = CircuitBreaker::new(2, 30.0).expect("positive threshold");
 
         // Closed: no reads for state, allow, abandon, or a failure below threshold.
         assert_eq!(
@@ -280,7 +289,7 @@ mod tests {
     #[test]
     fn clock_errors_leave_state_as_python_does() {
         let calls = std::cell::Cell::new(0);
-        let mut breaker = CircuitBreaker::new(2, 30.0);
+        let mut breaker = CircuitBreaker::new(2, 30.0).expect("positive threshold");
         breaker.failure(0.0);
 
         // The failure is counted before the clock is read, but the circuit stays closed.
@@ -303,7 +312,7 @@ mod tests {
 
     #[test]
     fn success_resets_failures_and_closes_the_circuit() {
-        let mut breaker = CircuitBreaker::new(3, 30.0);
+        let mut breaker = CircuitBreaker::new(3, 30.0).expect("positive threshold");
         breaker.failure(10.0);
         breaker.failure(11.0);
         breaker.success();
