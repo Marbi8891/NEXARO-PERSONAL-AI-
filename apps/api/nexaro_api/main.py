@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from ai_gateway.model_catalog import load_quality
 from ai_gateway.providers.base import ChatProvider
 from ai_gateway.router import ROUTER_TASKS, Weights
+from nexaro_api.agent_orchestration import Orchestration
 from nexaro_api.agent_tools import handlers as tool_handlers
 from nexaro_api.bootstrap import migrate
 from nexaro_api.context import AppContext
@@ -197,13 +198,21 @@ def create_app(
         if settings.agent_runs_enabled:
             runner = Runner(
                 database,
-                # Herramientas (M6); el orquestador (M3) añadirá los suyos.
+                # Herramientas (M6), orquestador (M3) y auditoría de la Fábrica (F1).
                 handlers=tool_handlers(
                     database,
                     mcp_servers,
-                    extra=AuditService(
-                        database, settings.workspace_root, github_fetch, executor_runner(settings)
-                    ).handlers(),
+                    extra={
+                        **AuditService(
+                            database,
+                            settings.workspace_root,
+                            github_fetch,
+                            executor_runner(settings),
+                        ).handlers(),
+                        **Orchestration(
+                            database, provider, model, settings.output_tokens_default
+                        ).handlers(),
+                    },
                 ),
                 lease_seconds=settings.agent_runs_lease_seconds,
                 poll_seconds=settings.agent_runs_poll_seconds,

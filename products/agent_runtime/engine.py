@@ -9,6 +9,8 @@ Reglas que protegen los tests:
 
 - **Estados:** toda transición pasa por `contracts.transition`.
 - **Un paso cada vez por organización**, y dentro de una ejecución en orden (`seq`).
+- **Un padre espera a sus hijas (M3):** no se reclama ningún paso de una ejecución con
+  subejecuciones activas; mientras, el padre queda en `waiting`.
 - **Idempotencia:** la misma `idempotency_key` en la organización devuelve la ejecución existente;
   con otro objetivo u otro agente es un conflicto.
 - **Arrendamientos:** solo quien reclamó un paso puede cerrarlo, y solo mientras sea suyo.
@@ -392,8 +394,10 @@ def claim_next(
     row = db.execute(
         "SELECT s.*, COALESCE(r.agent_id, r.builtin_agent) AS agent FROM agent_run_steps s"
         " JOIN agent_runs r ON r.id = s.run_id AND r.organization_id = s.organization_id"
-        " WHERE s.status = 'pending' AND r.status IN ('pending', 'running')"
+        " WHERE s.status = 'pending' AND r.status IN ('pending', 'running', 'waiting')"
         " AND (r.deadline_at IS NULL OR r.deadline_at > ?)"
+        " AND NOT EXISTS (SELECT 1 FROM agent_runs c WHERE c.parent_run_id = r.id"
+        "                 AND c.status IN ('pending', 'running', 'waiting', 'blocked'))"
         " AND s.seq = (SELECT MIN(x.seq) FROM agent_run_steps x WHERE x.run_id = s.run_id"
         "              AND x.status NOT IN ('completed', 'cancelled'))"
         " AND NOT EXISTS (SELECT 1 FROM agent_run_steps y"
@@ -449,6 +453,47 @@ def _owned(db: sqlite3.Connection, step: ClaimedStep, now: int) -> None:
         raise LeaseLostError
 
 
+def has_active_children(db: sqlite3.Connection, run_id: str) -> bool:
+    return (
+        db.execute(
+            "SELECT 1 FROM agent_runs WHERE parent_run_id = ? AND status IN"
+            " ('pending', 'running', 'waiting', 'blocked') LIMIT 1",
+            (run_id,),
+        ).fetchone()
+        is not None
+    )
+
+
+def children(db: sqlite3.Connection, run_id: str) -> list[sqlite3.Row]:
+    """Subejecuciones directas con su clave de idempotencia (la subtarea que las creó)."""
+    return db.execute(
+        "SELECT id, status, error_kind, idempotency_key, COALESCE(agent_id, builtin_agent) AS agent"
+        " FROM agent_runs WHERE parent_run_id = ? ORDER BY created_at, rowid",
+        (run_id,),
+    ).fetchall()
+
+
+def result_payloads(db: sqlite3.Connection, run_id: str) -> list[dict[str, Any]]:
+    """Salidas de los pasos de una ejecución, en orden."""
+    rows = db.execute(
+        "SELECT m.payload FROM agent_messages m"
+        " JOIN agent_run_steps s ON s.output_message_id = m.id"
+        " WHERE s.run_id = ? ORDER BY s.seq",
+        (run_id,),
+    ).fetchall()
+    return [json.loads(r["payload"]) for r in rows]
+
+
+def goal(db: sqlite3.Connection, run_id: str) -> str:
+    """El objetivo con el que se creó la ejecución (primer mensaje)."""
+    row = db.execute(
+        "SELECT payload FROM agent_messages WHERE run_id = ? AND kind = 'task' AND sender = ?"
+        " ORDER BY created_at, rowid LIMIT 1",
+        (run_id, USER),
+    ).fetchone()
+    return str(json.loads(row["payload"]).get("goal", "")) if row else ""
+
+
 def _finish_run_if_done(db: sqlite3.Connection, run_id: str) -> None:
     open_steps = db.execute(
         "SELECT COUNT(*) FROM agent_run_steps WHERE run_id = ? AND status NOT IN"
@@ -487,6 +532,8 @@ def complete_step(
     )
     if outcome.next_steps:
         add_steps(db, step.run_id, outcome.next_steps)
+    if has_active_children(db, step.run_id):
+        _set_run_status(db, step.run_id, TaskStatus.WAITING)
     _finish_run_if_done(db, step.run_id)
 
 

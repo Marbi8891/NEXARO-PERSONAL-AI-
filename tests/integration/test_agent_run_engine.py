@@ -240,8 +240,9 @@ def test_cancel_cascades_and_running_step_loses_its_lease(conn: sqlite3.Connecti
     a = org(conn)
     parent = new_run(conn, a, (READ,), limits=ExecutionLimits(max_delegation_depth=1))
     child = new_run(conn, a, (READ,), limits=ExecutionLimits(), parent_run_id=parent["id"])
+    # El padre espera a su hija (M3): el paso en curso es el de la hija.
     step = engine.claim_next(conn, "w", lease_ms=LEASE, now=T0)
-    assert step is not None and step.run_id == parent["id"]
+    assert step is not None and step.run_id == child["id"]
     engine.cancel_run(conn, a, parent["id"])
     assert status(conn, parent["id"]) == status(conn, child["id"]) == "cancelled"
     with pytest.raises(engine.LeaseLostError):
