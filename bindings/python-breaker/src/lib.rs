@@ -1,7 +1,7 @@
 use std::sync::{Mutex, MutexGuard, TryLockError};
 
 use ::nexaro_breaker::{CircuitBreaker, State};
-use pyo3::exceptions::PyRuntimeError;
+use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 
 /// Python-facing breaker with the same clock semantics as `ai_gateway.breaker.CircuitBreaker`:
@@ -42,11 +42,13 @@ impl PyCircuitBreaker {
 #[pymethods]
 impl PyCircuitBreaker {
     #[new]
-    fn new(threshold: u32, cooldown_seconds: f64, clock: Py<PyAny>) -> Self {
-        Self {
-            breaker: Mutex::new(CircuitBreaker::new(threshold, cooldown_seconds)),
+    fn new(threshold: u32, cooldown_seconds: f64, clock: Py<PyAny>) -> PyResult<Self> {
+        let breaker = CircuitBreaker::new(threshold, cooldown_seconds)
+            .map_err(PyValueError::new_err)?;
+        Ok(Self {
+            breaker: Mutex::new(breaker),
             clock,
-        }
+        })
     }
 
     #[getter]
