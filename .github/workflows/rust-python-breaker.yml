@@ -19,6 +19,8 @@ on:
       - "packages/ai_gateway/rust_breaker.py"
       - "tests/unit/test_rust_breaker_*.py"
       - "tests/unit/test_breaker_shared_fixture.py"
+      - "scripts/benchmark_rust_breaker.py"
+      - "docs/architecture/rust-breaker-benchmark.md"
       - ".github/workflows/rust-python-breaker.yml"
 
 permissions:
