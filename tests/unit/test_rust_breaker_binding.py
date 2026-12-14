@@ -70,9 +70,27 @@ def test_native_breaker_rejects_zero_threshold():
         nexaro_breaker.RustCircuitBreaker(0, 30.0, Clock(100.0))
 
 
-def test_native_breaker_rejects_threshold_above_u32():
-    with pytest.raises(OverflowError):
-        nexaro_breaker.RustCircuitBreaker(4_294_967_296, 30.0, Clock(100.0))
+THRESHOLD_CASES = [0, 1, 4_294_967_295, -1, 4_294_967_296, True, False, 1.5, "3", None]
+
+
+def _construct(factory, threshold):
+    try:
+        factory(threshold, 30.0, Clock(100.0))
+    except Exception as error:  # the exception type and message are the contract
+        return type(error), str(error)
+    return "ok", None
+
+
+@pytest.mark.parametrize("threshold", THRESHOLD_CASES)
+def test_native_threshold_validation_matches_python(threshold):
+    native = _construct(nexaro_breaker.RustCircuitBreaker, threshold)
+    python = _construct(CircuitBreaker, threshold)
+
+    assert native == python
+    if type(threshold) is int and 1 <= threshold <= 4_294_967_295:
+        assert native == ("ok", None)
+    else:
+        assert native[0] is ValueError
 
 
 def test_native_breaker_releases_a_probe_after_abandon():
