@@ -507,6 +507,17 @@ class WorkItemsRequest(BaseModel):
     items: list[WorkItem] = Field(default_factory=list, max_length=200)
 
 
+class QuoteWorkItem(WorkItem):
+    """Tarea de un borrador de presupuesto: `covers` son posiciones (desde 0) de requisitos."""
+
+    covers: list[int] = Field(default_factory=list, max_length=100)
+
+
+class QuoteDraftRequest(BaseModel):
+    requirements: list[RequirementItem] = Field(default_factory=list, max_length=100)
+    work_items: list[QuoteWorkItem] = Field(min_length=1, max_length=200)
+
+
 class FactorySuggestRequest(BaseModel):
     model: str | None = MODEL_FIELD
     temperature: float | None = Field(default=None, ge=0.0, le=2.0)

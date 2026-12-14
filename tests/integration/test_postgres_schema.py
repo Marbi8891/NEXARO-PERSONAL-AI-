@@ -183,6 +183,53 @@ def test_audit_events_are_append_only(pg: str) -> None:
             conn.execute("DELETE FROM audit_events")
 
 
+def test_factory_engagement_organization_and_immutable_quote_drafts(pg: str) -> None:
+    """0037: la organización ha de ser del propietario. 0038: un borrador solo cambia de estado,
+    una vez (el trigger de PostgreSQL es distinto del de SQLite)."""
+    with connect(pg) as conn:
+        user, stranger = uuid.uuid4(), uuid.uuid4()
+        for uid, email in ((user, "fab@example.com"), (stranger, "otro@example.com")):
+            conn.execute(
+                "INSERT INTO users (id, email, password_hash) VALUES (%s, %s, 'x')", (uid, email)
+            )
+        own, foreign = seed_org(conn, "pg-fab"), seed_org(conn, "pg-otra")
+        conn.execute(
+            "INSERT INTO memberships (id, organization_id, user_id, role_id)"
+            " VALUES (%s, %s, %s, 'owner')",
+            (uuid.uuid4(), own, user),
+        )
+        engagement = uuid.uuid4()
+        insert = (
+            "INSERT INTO factory_engagements (id, owner_user_id, organization_id, client_name,"
+            " title, vat_bp) VALUES (%s, %s, %s, 'C', 'T', 2100)"
+        )
+        with pytest.raises(psycopg.errors.RaiseException, match="no pertenece"):
+            conn.execute(insert, (uuid.uuid4(), user, foreign))
+        conn.execute(insert, (engagement, user, own))
+
+        draft = uuid.uuid4()
+        conn.execute(
+            "INSERT INTO factory_quote_drafts (id, engagement_id, version, source,"
+            " requirements_json, work_items_json, checks_json, digest, base_digest)"
+            " VALUES (%s, %s, 1, 'agent', '[]', '[]', '[]', %s, %s)",
+            (draft, engagement, "a" * 64, "b" * 64),
+        )
+        for statement in (
+            "UPDATE factory_quote_drafts SET work_items_json = '[{}]' WHERE id = %s",
+            "UPDATE factory_quote_drafts SET status = 'draft' WHERE id = %s",
+        ):
+            with pytest.raises(psycopg.errors.RaiseException, match="no se modifica"):
+                conn.execute(statement, (draft,))
+        conn.execute(
+            "UPDATE factory_quote_drafts SET status = 'applied', decided_at = now() WHERE id = %s",
+            (draft,),
+        )
+        with pytest.raises(psycopg.errors.RaiseException, match="no se modifica"):
+            conn.execute(
+                "UPDATE factory_quote_drafts SET status = 'discarded' WHERE id = %s", (draft,)
+            )
+
+
 def test_sql_files_are_numbered_without_gaps() -> None:
     numbers = [int(re.match(r"(\d{4})_", p.name).group(1)) for p in sorted(PG_DIR.glob("*.sql"))]  # type: ignore[union-attr]
     assert numbers == list(range(1, len(numbers) + 1))

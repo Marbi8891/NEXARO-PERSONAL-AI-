@@ -15,13 +15,15 @@ from nexaro_api.schemas import (
     EngagementCreateRequest,
     EngagementUpdateRequest,
     FactorySuggestRequest,
+    QuoteDraftRequest,
     RequirementsRequest,
     WorkItemsRequest,
 )
 from nexaro_core.audit import record_event
 from nexaro_core.database import begin_write
-from products.factory import assist
+from products.factory import assist, quote
 from products.factory import service as svc
+from products.factory.quote import QuoteDraftConflictError, QuoteDraftNotFoundError
 from products.factory.service import (
     EngagementNotFoundError,
     FactoryValidationError,
@@ -36,6 +38,7 @@ router = APIRouter(prefix="/api/factory", tags=["factory"])
 
 NOT_FOUND = HTTPException(status_code=404, detail="Encargo no encontrado")
 ORG_NOT_FOUND = HTTPException(status_code=404, detail="Organización no encontrada")
+DRAFT_NOT_FOUND = HTTPException(status_code=404, detail="Borrador no encontrado")
 
 
 def _audit(ctx: Ctx, request: Request, user: dict[str, Any], action: str, target: str) -> None:
@@ -310,3 +313,94 @@ def create_proposal(
         raise NOT_FOUND from None
     _audit(ctx, request, user, "factory.proposal", engagement_id)
     return {"document_id": document["id"], "created": created, "version": document["version"]}
+
+
+# --- borradores de presupuesto (modo QUOTE, ADR-EAP-004) ---------------------------------------
+# El agente de presupuestos crea borradores desde el motor de EAP; aquí una persona también puede
+# guardarlos, y solo una persona los aplica al encargo o los descarta.
+
+
+@router.get("/engagements/{engagement_id}/quote-drafts")
+def list_quote_drafts(engagement_id: str, user: CurrentUser, ctx: Ctx) -> dict[str, Any]:
+    try:
+        with ctx.database.connect() as db:
+            return {"drafts": quote.list_drafts(db, user["id"], engagement_id)}
+    except EngagementNotFoundError:
+        raise NOT_FOUND from None
+
+
+@router.post("/engagements/{engagement_id}/quote-drafts", status_code=201)
+def create_quote_draft(
+    engagement_id: str, body: QuoteDraftRequest, request: Request, user: CurrentUser, ctx: Ctx
+) -> dict[str, Any]:
+    validate_origin(request, ctx)
+    try:
+        with ctx.database.connect() as db:
+            begin_write(db)
+            draft = quote.create_draft(
+                db,
+                user["id"],
+                engagement_id,
+                [i.model_dump() for i in body.requirements],
+                [i.model_dump() for i in body.work_items],
+                source="user",
+            )
+    except EngagementNotFoundError:
+        raise NOT_FOUND from None
+    except FactoryValidationError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    _audit(ctx, request, user, "factory.quote_draft.create", engagement_id)
+    return draft
+
+
+@router.get("/engagements/{engagement_id}/quote-drafts/{draft_id}")
+def get_quote_draft(
+    engagement_id: str, draft_id: str, user: CurrentUser, ctx: Ctx
+) -> dict[str, Any]:
+    try:
+        with ctx.database.connect() as db:
+            return quote.get_draft(db, user["id"], engagement_id, draft_id)
+    except EngagementNotFoundError:
+        raise NOT_FOUND from None
+    except QuoteDraftNotFoundError:
+        raise DRAFT_NOT_FOUND from None
+
+
+@router.post("/engagements/{engagement_id}/quote-drafts/{draft_id}/apply")
+def apply_quote_draft(
+    engagement_id: str, draft_id: str, request: Request, user: CurrentUser, ctx: Ctx
+) -> dict[str, Any]:
+    """Copia requisitos y desglose del borrador al encargo. Los importes siguen saliendo de la
+    tarifa, los imprevistos y el IVA del encargo. 409 si el encargo cambió desde el borrador."""
+    validate_origin(request, ctx)
+    try:
+        with ctx.database.connect() as db:
+            begin_write(db)
+            engagement = quote.apply_draft(db, user["id"], engagement_id, draft_id)
+    except EngagementNotFoundError:
+        raise NOT_FOUND from None
+    except QuoteDraftNotFoundError:
+        raise DRAFT_NOT_FOUND from None
+    except QuoteDraftConflictError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from None
+    _audit(ctx, request, user, "factory.quote_draft.apply", engagement_id)
+    return engagement
+
+
+@router.post("/engagements/{engagement_id}/quote-drafts/{draft_id}/discard", status_code=204)
+def discard_quote_draft(
+    engagement_id: str, draft_id: str, request: Request, user: CurrentUser, ctx: Ctx
+) -> Response:
+    validate_origin(request, ctx)
+    try:
+        with ctx.database.connect() as db:
+            begin_write(db)
+            quote.discard_draft(db, user["id"], engagement_id, draft_id)
+    except EngagementNotFoundError:
+        raise NOT_FOUND from None
+    except QuoteDraftNotFoundError:
+        raise DRAFT_NOT_FOUND from None
+    except QuoteDraftConflictError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from None
+    _audit(ctx, request, user, "factory.quote_draft.discard", engagement_id)
+    return Response(status_code=204)

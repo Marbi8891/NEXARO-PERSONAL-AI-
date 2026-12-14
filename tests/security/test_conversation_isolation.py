@@ -513,6 +513,13 @@ def test_12e_no_route_exposes_agents_tasks_or_embeddings_without_a_scoped_test(a
         ("POST", "/api/factory/engagements/{engagement_id}/requirements/suggest"),
         ("POST", "/api/factory/engagements/{engagement_id}/work-items/suggest"),
         ("POST", "/api/factory/engagements/{engagement_id}/proposal"),
+        # Borradores de presupuesto (QUOTE): ajenos = 404 en
+        # tests/integration/test_factory_quote_drafts.py::test_foreign_drafts_are_404.
+        ("GET", "/api/factory/engagements/{engagement_id}/quote-drafts"),
+        ("POST", "/api/factory/engagements/{engagement_id}/quote-drafts"),
+        ("GET", "/api/factory/engagements/{engagement_id}/quote-drafts/{draft_id}"),
+        ("POST", "/api/factory/engagements/{engagement_id}/quote-drafts/{draft_id}/apply"),
+        ("POST", "/api/factory/engagements/{engagement_id}/quote-drafts/{draft_id}/discard"),
         # Career Assistant (ADR-0037): aislamiento en tests/security/test_career_isolation.py.
         ("GET", "/api/career/applications/{application_id}"),
         ("PATCH", "/api/career/applications/{application_id}"),

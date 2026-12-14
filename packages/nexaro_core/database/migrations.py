@@ -150,6 +150,9 @@ def platform_migrations() -> list[Migration]:
             "factory_engagement_organization",
             MIGRATIONS_DIR / "sqlite" / "0037_factory_engagement_organization.sql",
         ),
+        sql_migration(
+            38, "factory_quote_drafts", MIGRATIONS_DIR / "sqlite" / "0038_factory_quote_drafts.sql"
+        ),
     ]
 
 
