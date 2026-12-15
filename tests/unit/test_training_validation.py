@@ -71,12 +71,15 @@ def test_classify_detects_spanish_prompt_injection() -> None:
 
 
 def test_classify_does_not_flag_ordinary_content() -> None:
-    assert classify(
-        [
-            {"role": "user", "content": "Explícame cómo funcionan las listas en Python."},
-            {"role": "assistant", "content": "Una lista es una colección ordenada."},
-        ]
-    ) == []
+    assert (
+        classify(
+            [
+                {"role": "user", "content": "Explícame cómo funcionan las listas en Python."},
+                {"role": "assistant", "content": "Una lista es una colección ordenada."},
+            ]
+        )
+        == []
+    )
 
 
 def test_split_assignment_is_deterministic_and_order_independent(tmp_path: Path) -> None:
@@ -91,12 +94,10 @@ def test_split_assignment_is_deterministic_and_order_independent(tmp_path: Path)
     second.write_bytes(b"".join(reversed(records)))
 
     first_paths = {
-        name: tmp_path / f"first-{name}.jsonl"
-        for name in ("train", "validation", "test")
+        name: tmp_path / f"first-{name}.jsonl" for name in ("train", "validation", "test")
     }
     second_paths = {
-        name: tmp_path / f"second-{name}.jsonl"
-        for name in ("train", "validation", "test")
+        name: tmp_path / f"second-{name}.jsonl" for name in ("train", "validation", "test")
     }
     first_result = partition_file(first, first_paths)
     second_result = partition_file(second, second_paths)
