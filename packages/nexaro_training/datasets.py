@@ -221,12 +221,17 @@ def _parse(line: bytes) -> list[dict[str, str]]:
 
 
 def _write_records(source: Path, out_path: Path) -> dict[str, Any]:
-    """Normaliza `source` en `out_path` (creado aquí). Devuelve recuentos, hash y errores."""
+    """Normalize JSONL, quarantining risky records without exposing their contents."""
+    from nexaro_training.validation import VALIDATION_VERSION, classify
+
     seen: set[bytes] = set()
     digest = hashlib.sha256()
-    records = duplicates = rejected = size = 0
+    clean_digest = hashlib.sha256()
+    records = duplicates = rejected = quarantined = size = 0
     errors: list[dict[str, Any]] = []
-    with source.open("rb") as src, out_path.open("xb") as out:
+    reason_counts: dict[str, int] = {}
+    quarantine_path = out_path.with_name(out_path.name + ".quarantine")
+    with source.open("rb") as src, out_path.open("xb") as out, quarantine_path.open("xb") as quarantine:
         for number, line in enumerate(src, start=1):
             if not line.strip():
                 continue
@@ -238,7 +243,7 @@ def _write_records(source: Path, out_path: Path) -> dict[str, Any]:
                     errors.append({"line": number, "error": str(exc)})
                 continue
             data = (
-                json.dumps({"messages": messages}, ensure_ascii=False, separators=(",", ":")) + "\n"
+                json.dumps({"messages": messages}, ensure_ascii=False, separators=(",", ":")) + "\\n"
             ).encode("utf-8")
             key = hashlib.sha256(data).digest()
             if key in seen:
@@ -248,20 +253,37 @@ def _write_records(source: Path, out_path: Path) -> dict[str, Any]:
             records += 1
             if records > MAX_RECORDS:
                 raise DatasetError(f"Más de {MAX_RECORDS} registros: divide el fichero")
-            out.write(data)
             digest.update(data)
-            size += len(data)
+            reasons = classify(messages)
+            if reasons:
+                quarantine.write(data)
+                quarantined += 1
+                for reason in reasons:
+                    reason_counts[reason] = reason_counts.get(reason, 0) + 1
+                if len(errors) < MAX_REPORTED_ERRORS:
+                    errors.append({"line": number, "error": "cuarentena: " + ", ".join(reasons)})
+            else:
+                out.write(data)
+                clean_digest.update(data)
+                size += len(data)
         out.flush()
+        quarantine.flush()
         os.fsync(out.fileno())
+        os.fsync(quarantine.fileno())
     return {
         "records": records,
+        "clean_records": records - quarantined,
+        "quarantined": quarantined,
+        "quarantine_reasons": reason_counts,
+        "validation_version": VALIDATION_VERSION,
         "duplicates": duplicates,
         "rejected": rejected,
         "size_bytes": size,
         "sha256": digest.hexdigest(),
+        "clean_sha256": clean_digest.hexdigest(),
         "errors": errors,
+        "quarantine_tmp": str(quarantine_path),
     }
-
 
 def import_version(
     db: sqlite3.Connection,
@@ -290,10 +312,19 @@ def import_version(
     tmp = folder / f".import-{uuid.uuid4().hex}.tmp"
     final: Path | None = None
     manifest_path: Path | None = None
+    final_paths: list[Path] = []
+    split_tmp_paths = {
+        name: folder / f".split-{uuid.uuid4().hex}-{name}.tmp"
+        for name in ("train", "validation", "test")
+    }
+    quarantine_tmp = tmp.with_name(tmp.name + ".quarantine")
     try:
+        from nexaro_training.validation import partition_file
+
         stats = _write_records(path, tmp)
         if stats["records"] == 0:
             raise DatasetError("Ningún registro válido", stats["errors"])
+        split_stats = partition_file(tmp, split_tmp_paths)
         begin_write(db)  # número de versión y comprobación de duplicado sin carreras
         same: sqlite3.Row | None = db.execute(
             "SELECT version FROM training_dataset_versions WHERE dataset_id = ? AND sha256 = ?",
@@ -312,7 +343,23 @@ def import_version(
         relative = f"datasets/{row['id']}/v{version:04d}-{stats['sha256'][:12]}.jsonl"
         final = root / relative
         os.replace(tmp, final)
+        final_paths.append(final)
+        split_paths: dict[str, str] = {}
+        split_hashes = split_stats["sha256"]
+        for split_name, split_tmp in split_tmp_paths.items():
+            split_relative = relative[:-6] + f".{split_name}.jsonl"
+            split_final = root / split_relative
+            os.replace(split_tmp, split_final)
+            final_paths.append(split_final)
+            split_paths[split_name] = split_relative
+        quarantine_relative: str | None = None
+        if stats["quarantined"]:
+            quarantine_relative = relative[:-6] + ".quarantine.jsonl"
+            quarantine_final = root / quarantine_relative
+            os.replace(quarantine_tmp, quarantine_final)
+            final_paths.append(quarantine_final)
         version_id = str(uuid.uuid4())
+        status = "quarantine" if stats["quarantined"] else "draft"
         manifest = {
             "id": version_id,
             "dataset": {"id": row["id"], "name": row["name"], "area": row["area"]},
@@ -320,19 +367,30 @@ def import_version(
             "format": "messages",
             "source": {"id": source["id"], "license": source["license"]},
             "sha256": stats["sha256"],
+            "clean_sha256": stats["clean_sha256"],
             "records": stats["records"],
+            "clean_records": stats["clean_records"],
+            "quarantined": stats["quarantined"],
+            "quarantine_reasons": stats["quarantine_reasons"],
             "duplicates": stats["duplicates"],
             "rejected": stats["rejected"],
             "size_bytes": stats["size_bytes"],
             "storage_path": relative,
-            "status": "draft",
+            "validation": {"version": stats["validation_version"]},
+            "splits": split_stats | {"paths": split_paths},
+            "quarantine": {
+                "path": quarantine_relative,
+                "count": stats["quarantined"],
+                "sha256": hashlib.sha256(Path(stats["quarantine_tmp"]).read_bytes()).hexdigest(),
+            },
+            "status": status,
         }
         manifest_path = final.with_suffix(".manifest.json")
         manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
         db.execute(
             "INSERT INTO training_dataset_versions (id, dataset_id, version, source_id,"
             " source_license, sha256, records, duplicates, rejected, size_bytes, storage_path,"
-            " created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            " status, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 version_id,
                 row["id"],
@@ -345,6 +403,7 @@ def import_version(
                 stats["rejected"],
                 stats["size_bytes"],
                 relative,
+                status,
                 user_id,
             ),
         )
@@ -355,14 +414,20 @@ def import_version(
             actor_user_id=user_id,
             target_type="training_dataset_version",
             target_id=version_id,
-            details={k: manifest[k] for k in ("version", "records", "duplicates", "rejected")}
+            details={
+                k: manifest[k]
+                for k in ("version", "records", "clean_records", "quarantined", "duplicates", "rejected", "status")
+            }
             | {"dataset": row["name"], "source": source["id"]},
         )
         return manifest | {"errors": stats["errors"]}
     except BaseException:
-        for leftover in (final, manifest_path):
+        for leftover in [*final_paths, manifest_path, final]:
             if leftover is not None:
                 leftover.unlink(missing_ok=True)
         raise
     finally:
         tmp.unlink(missing_ok=True)
+        quarantine_tmp.unlink(missing_ok=True)
+        for leftover in split_tmp_paths.values():
+            leftover.unlink(missing_ok=True)
