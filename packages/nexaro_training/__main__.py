@@ -1,14 +1,4 @@
-"""CLI de administración de datasets, para ejecutar dentro del contenedor del backend:
-
-    python -m nexaro_training datasets
-    python -m nexaro_training create  --admin EMAIL --name NOMBRE --area 02_SOFTWARE_ENGINEERING
-    python -m nexaro_training import  --admin EMAIL --dataset NOMBRE --source python-docs \
-        --file datos.jsonl
-    python -m nexaro_training versions --dataset NOMBRE
-
-Las operaciones que escriben exigen el correo de un administrador activo (queda en la auditoría).
-La API y la vista de Administración llegan en incrementos posteriores (ADR-TRAIN-001 D4).
-"""
+"""CLI de administración de datasets y planificación de NEXARO Training."""
 
 import argparse
 import json
@@ -19,6 +9,8 @@ from typing import Any
 from nexaro_core.config.settings import get_settings
 from nexaro_core.database import Database
 from nexaro_training import datasets
+from nexaro_training.engine import build_cpu_lora_plan
+from nexaro_training.lifecycle import transition_version
 
 
 def _admin_id(db: Any, email: str) -> str:
@@ -47,6 +39,17 @@ def main(argv: list[str] | None = None) -> int:
     imp.add_argument("--file", required=True, type=Path)
     versions = sub.add_parser("versions", help="lista las versiones de un dataset")
     versions.add_argument("--dataset", required=True)
+    status = sub.add_parser("set-version-status", help="aprueba, rechaza o archiva una versión")
+    status.add_argument("--admin", required=True)
+    status.add_argument("--version-id", required=True)
+    status.add_argument("--status", required=True, choices=("approved", "rejected", "archived"))
+    plan = sub.add_parser("plan", help="valida y genera un plan LoRA CPU; no inicia entrenamiento")
+    plan.add_argument("--admin", required=True)
+    plan.add_argument("--version-id", required=True)
+    plan.add_argument("--base-model", required=True)
+    plan.add_argument("--max-steps", type=int, default=100)
+    plan.add_argument("--rank", type=int, default=8)
+    plan.add_argument("--alpha", type=int, default=16)
     args = parser.parse_args(argv)
 
     settings = get_settings()
@@ -60,22 +63,28 @@ def main(argv: list[str] | None = None) -> int:
                 result = datasets.list_versions(db, args.dataset)
             elif args.command == "create":
                 result = datasets.create_dataset(
-                    db,
-                    name=args.name,
-                    area=args.area,
-                    description=args.description,
+                    db, name=args.name, area=args.area, description=args.description,
+                    user_id=_admin_id(db, args.admin),
+                )
+            elif args.command == "import":
+                result = datasets.import_version(
+                    db, root=settings.training_root, dataset=args.dataset,
+                    source_id=args.source, path=args.file, user_id=_admin_id(db, args.admin),
+                    max_bytes=settings.training_max_import_bytes,
+                )
+            elif args.command == "set-version-status":
+                result = transition_version(
+                    db, version_id=args.version_id, target=args.status,
                     user_id=_admin_id(db, args.admin),
                 )
             else:
-                result = datasets.import_version(
-                    db,
-                    root=settings.training_root,
-                    dataset=args.dataset,
-                    source_id=args.source,
-                    path=args.file,
-                    user_id=_admin_id(db, args.admin),
-                    max_bytes=settings.training_max_import_bytes,
-                )
+                _admin_id(db, args.admin)
+                result = build_cpu_lora_plan(
+                    db, dataset_version_id=args.version_id, base_model_id=args.base_model,
+                    training_root=settings.training_root,
+                    output_root=settings.training_root / "runs",
+                    max_steps=args.max_steps, rank=args.rank, alpha=args.alpha,
+                ).as_dict()
     except datasets.DatasetNotFoundError as exc:
         print(f"No existe el dataset {exc}", file=sys.stderr)
         return 1

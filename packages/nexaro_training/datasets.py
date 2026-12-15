@@ -248,7 +248,12 @@ def _write_records(source: Path, out_path: Path) -> dict[str, Any]:
                     errors.append({"line": number, "error": str(exc)})
                 continue
             data = (
-                json.dumps({"messages": messages}, ensure_ascii=False, separators=(",", ":")) + "\n"
+                json.dumps(
+                    {"messages": messages},
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                )
+                + "\n"
             ).encode("utf-8")
             key = hashlib.sha256(data).digest()
             if key in seen:
@@ -396,7 +401,9 @@ def import_version(
             "status": status,
         }
         manifest_path = final.with_suffix(".manifest.json")
-        manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+        manifest_path.write_text(
+            json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
         db.execute(
             "INSERT INTO training_dataset_versions (id, dataset_id, version, source_id,"
             " source_license, sha256, records, duplicates, rejected, size_bytes, storage_path,"
