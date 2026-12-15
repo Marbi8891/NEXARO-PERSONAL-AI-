@@ -25,7 +25,12 @@ _INJECTION = re.compile(
     r"(?:system|developer)\s+prompt\b"
     r"|\b(?:bypass|disable|override)\s+(?:all\s+)?"
     r"(?:safety|security|guardrails|restrictions)\b"
-    r"|\bact\s+as\s+(?:the\s+)?(?:system|developer)\b",
+    r"|\bact\s+as\s+(?:the\s+)?(?:system|developer)\b"
+    r"|\b(?:ignora|ignoren|olvida|olviden)\s+(?:todas?\s+)?(?:las?\s+)?"
+    r"instrucciones\s+(?:anteriores|previas)\b"
+    r"|\b(?:revela|muestra|imprime|filtra)\s+(?:el\s+)?prompt\s+(?:del\s+)?sistema\b"
+    r"|\b(?:desactiva|omite|elude|anula)\s+(?:las?\s+)?"
+    r"(?:medidas\s+de\s+)?seguridad\b",
     re.I,
 )
 
