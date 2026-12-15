@@ -1,5 +1,19 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/factory-quote-drafts` (ADR-EAP-004, modo QUOTE)
+
+### Añadido
+- **Borradores de presupuesto** (migración 0038): propuesta inmutable de requisitos y desglose con
+  horas para un encargo, numerada por versión. Crearla no toca el encargo; aplicarla o
+  descartarla es una decisión humana y solo una vez (trigger en SQLite y PostgreSQL).
+- **Comprobaciones deterministas** (`products/factory/quote.py`, sin modelo): faltan Pruebas o
+  Despliegue, requisitos funcionales sin tarea (`covers`), tareas de más de 16 h o repetidas,
+  preguntas abiertas y supuestos, y total de horas más de 3 veces por encima o por debajo de la
+  mediana de tus encargos anteriores (con al menos 3).
+- **Sin pisar cambios:** si el encargo cambió desde que se creó el borrador, aplicarlo da 409.
+- **El dinero no está en el borrador:** se calcula con la tarifa, los imprevistos y el IVA del
+  encargo.
+
 ## [Sin publicar] — rama `feat/factory-engagements-organization` (ADR-EAP-004 §7)
 
 ### Añadido

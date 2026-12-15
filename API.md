@@ -136,6 +136,9 @@ Solo del propietario: lo ajeno responde 404. Importes en céntimos, IVA en punto
 | POST | `/factory/engagements/{id}/requirements/suggest` | sesión + `Origin` | `{model? («router» admitido), temperature?}` → `{items, ignored_lines, refused, model_used, truncated}`. Exige brief. No guarda nada |
 | POST | `/factory/engagements/{id}/work-items/suggest` | sesión + `Origin` | igual; `items` con `phase`, `description`, `hours` (0,25–200) |
 | POST | `/factory/engagements/{id}/proposal` | sesión + `Origin` | Crea o actualiza (versión nueva) un documento de Writing `proposal` con lo guardado, en el proyecto del encargo → `{document_id, created, version}`. Auditoría `factory.proposal`, sin contenido |
+| GET/POST | `/factory/engagements/{id}/quote-drafts` | sesión (+ `Origin` al crear) | Borradores de presupuesto (modo QUOTE). Crear: `{requirements: [...], work_items: [{phase, description, hours, origin?, covers?}]}` → 201, sin tocar el encargo; `covers` son posiciones de requisitos. Devuelve `checks` deterministas (`warning`/`info`), `warnings`, `stale` y `budget` calculado con la tarifa, imprevistos e IVA del encargo. Referencias inexistentes o desglose vacío → 422. Auditoría `factory.quote_draft.create` |
+| GET | `/factory/engagements/{id}/quote-drafts/{draft}` | sesión | Borrador completo. Ajeno o de otro encargo → 404 |
+| POST | `/factory/engagements/{id}/quote-drafts/{draft}/apply` · `/discard` | sesión + `Origin` | Solo una persona: `apply` copia requisitos y desglose al encargo (200 con el encargo); `discard` → 204. Ya decidido, o encargo cambiado desde el borrador (`stale`) → 409. Auditoría `factory.quote_draft.apply` / `.discard` |
 
 ## Empleo: Career Assistant (ADR-0037)
 

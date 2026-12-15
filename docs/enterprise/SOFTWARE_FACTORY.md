@@ -138,6 +138,27 @@ medirá; si no se cumple, se ajusta el alcance de los analizadores, no el hardwa
 - Repositorios de hasta 5.000 ficheros y 50 MB; se omiten los ficheros de más de 1 MB.
 - Salida de 256 KB por analizador; si se supera, el paso falla con `analyzer_output_truncated`.
 
+## 5b. Modo QUOTE: agente de presupuestos (decisión del propietario, 2026-12-14)
+
+El propietario pidió un agente que prepare presupuestos de encargos, en EAP y con autonomía L3.
+Es una versión del rol `factory.planner` (no un sexto rol, §3) con un flujo fijo:
+
+1. requisitos propuestos por el modelo (`assist.parse_requirements`);
+2. desglose con horas y requisitos cubiertos (`assist.parse_work_items`);
+3. comprobaciones deterministas (`quote.run_checks`);
+4. borrador inmutable (`factory_quote_drafts`): efecto de riesgo bajo, en L3 sin aprobación;
+5. aplicar el borrador al encargo: solo una persona, desde la API.
+
+El agente nunca fija tarifa, imprevistos ni IVA, nunca crea la propuesta en Writing y nunca envía
+nada al cliente. L4 sigue desactivado (AUTONOMY_MODEL §6).
+
+| PR | Entrega | Estado |
+|---|---|---|
+| Q1 | `organization_id` en encargos (0037) | PR #199 |
+| Q2 | Borradores, comprobaciones y API (0038) | esta rama |
+| Q3 | Ejecución en el motor de EAP con modelo + batería de 10 briefs | Requiere M3 |
+| Q4 | Vista en `#/factory` | Pendiente |
+
 ## 6. Pendiente de decisión (NEEDS_HUMAN)
 
 1. Modelos en la nube para EVOLVE y BUILD (coste y privacidad del código).
