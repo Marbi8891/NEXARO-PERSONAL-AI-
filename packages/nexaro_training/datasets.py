@@ -294,6 +294,7 @@ def _write_records(source: Path, out_path: Path) -> dict[str, Any]:
         "quarantine_tmp": str(quarantine_path),
     }
 
+
 def import_version(
     db: sqlite3.Connection,
     *,
