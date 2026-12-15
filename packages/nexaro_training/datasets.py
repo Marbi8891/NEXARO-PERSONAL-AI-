@@ -248,7 +248,7 @@ def _write_records(source: Path, out_path: Path) -> dict[str, Any]:
                     errors.append({"line": number, "error": str(exc)})
                 continue
             data = (
-                json.dumps({"messages": messages}, ensure_ascii=False, separators=(",", ":")) + "\n
+                json.dumps({"messages": messages}, ensure_ascii=False, separators=(",", ":")) + "\n"
             ).encode("utf-8")
             key = hashlib.sha256(data).digest()
             if key in seen:
