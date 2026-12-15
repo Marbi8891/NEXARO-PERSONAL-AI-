@@ -6,7 +6,7 @@ import hashlib
 import re
 from collections import Counter
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 VALIDATION_VERSION = "1"
 SPLIT_VERSION = "sha256-mod100-v1"
@@ -60,7 +60,7 @@ def partition_file(source: Path, outputs: dict[str, Path]) -> dict[str, Any]:
     counts = Counter()
     digests = {name: hashlib.sha256() for name in outputs}
     sizes = Counter()
-    handles = {}
+    handles: dict[str, BinaryIO] = {}
     try:
         for name, path in outputs.items():
             handles[name] = path.open("xb")
