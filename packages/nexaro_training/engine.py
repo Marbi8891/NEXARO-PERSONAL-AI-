@@ -134,7 +134,7 @@ def build_cpu_lora_plan(
         or manifest.get("status") != "draft"
         or _sha256_file(data_file) != version["sha256"]
     ):
-        raise DatasetError("El manifiesto o el fichero original no coincide con la versión aprobada")
+        raise DatasetError("El manifiesto o el fichero original no coincide con la versión")
     split_data = manifest.get("splits")
     if not isinstance(split_data, dict):
         raise DatasetError("El manifiesto no contiene información de splits")
