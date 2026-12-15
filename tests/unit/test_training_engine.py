@@ -27,7 +27,13 @@ def setup_training(tmp_path: Path) -> tuple[Database, str, Path, str]:
     root.mkdir()
     source = tmp_path / "input.jsonl"
     source.write_text(
-        json.dumps({"prompt": "Explica una función de Python", "completion": "Una función agrupa instrucciones."}) + "\n",
+        json.dumps(
+            {
+                "prompt": "Explica una función de Python",
+                "completion": "Una función agrupa instrucciones.",
+            }
+        )
+        + "\n",
         encoding="utf-8",
     )
     with database.connect() as db:
@@ -58,7 +64,10 @@ def test_quarantined_version_cannot_be_approved(tmp_path: Path) -> None:
         dataset = datasets.create_dataset(db, name="quarantine", area=AREA, user_id=user_id)
     root = tmp_path / "training"
     source = tmp_path / "pii.jsonl"
-    source.write_text(json.dumps({"prompt": "Contacta test@example.com", "completion": "No."}) + "\n", encoding="utf-8")
+    source.write_text(
+        json.dumps({"prompt": "Contacta test@example.com", "completion": "No."}) + "\n",
+        encoding="utf-8",
+    )
     with database.connect() as db:
         imported = datasets.import_version(
             db, root=root, dataset=dataset["id"], source_id="python-docs",
@@ -84,7 +93,7 @@ def test_cpu_plan_only_accepts_approved_small_model_and_dataset(
         assert plan.base_model_license == "Apache-2.0"
         assert Path(plan.train_file).is_file()
         assert Path(plan.validation_file).is_file()
-        with pytest.raises(datasets.DatasetError, match="solo admite qwen2.5-1.5b-instruct"):
+        with pytest.raises(datasets.DatasetError, match=r"solo admite qwen2\.5-1\.5b-instruct"):
             build_cpu_lora_plan(
                 db, dataset_version_id=version_id, base_model_id="qwen2.5-3b-instruct",
                 training_root=root, output_root=tmp_path / "artifacts",
@@ -95,9 +104,10 @@ def test_plan_rejects_unapproved_dataset(
     setup_training: tuple[Database, str, Path, str], tmp_path: Path
 ) -> None:
     database, _, root, version_id = setup_training
-    with database.connect() as db:
-        with pytest.raises(datasets.DatasetError, match="debe estar approved"):
-            build_cpu_lora_plan(
+    with database.connect() as db, pytest.raises(
+        datasets.DatasetError, match="debe estar approved"
+    ):
+        build_cpu_lora_plan(
                 db, dataset_version_id=version_id, base_model_id="qwen2.5-1.5b-instruct",
                 training_root=root, output_root=tmp_path / "artifacts",
             )
