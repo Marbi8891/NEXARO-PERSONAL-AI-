@@ -24,7 +24,10 @@ def transition_version(
     """Cambia el estado de una versión; no permite saltarse cuarentena ni reaprobar rechazadas."""
     if target not in {"approved", "rejected", "archived"}:
         raise DatasetError(f"Estado de destino no permitido: {target}")
-    begin_write(db)
+    # Reutiliza la transacción del llamador cuando ya existe; BEGIN IMMEDIATE
+    # solo es necesario al invocar esta operación fuera de una transacción.
+    if not db.in_transaction:
+        begin_write(db)
     row = db.execute(
         "SELECT id, dataset_id, version, status, sha256 "
         "FROM training_dataset_versions WHERE id = ?",
