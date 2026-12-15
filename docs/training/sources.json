@@ -23,8 +23,10 @@
       "format": "STIX 2.1 JSON",
       "volume": "UNKNOWN",
       "quality": "Curada por MITRE; taxonomía estable.",
-      "areas": ["03_CYBERSECURITY"],
-      "intended_use": "training",
+      "areas": [
+        "03_CYBERSECURITY"
+      ],
+      "intended_use": "rag",
       "consulted_on": "2026-12-15",
       "status": "approved"
     },
@@ -39,8 +41,11 @@
       "format": "XML / CSV",
       "volume": "UNKNOWN",
       "quality": "Curada por MITRE; taxonomía estable.",
-      "areas": ["02_SOFTWARE_ENGINEERING", "03_CYBERSECURITY"],
-      "intended_use": "training",
+      "areas": [
+        "02_SOFTWARE_ENGINEERING",
+        "03_CYBERSECURITY"
+      ],
+      "intended_use": "rag",
       "consulted_on": "2026-12-15",
       "status": "approved"
     },
@@ -55,8 +60,10 @@
       "format": "XML / CSV",
       "volume": "UNKNOWN",
       "quality": "Curada por MITRE; taxonomía estable.",
-      "areas": ["03_CYBERSECURITY"],
-      "intended_use": "training",
+      "areas": [
+        "03_CYBERSECURITY"
+      ],
+      "intended_use": "rag",
       "consulted_on": "2026-12-15",
       "status": "approved"
     },
@@ -71,8 +78,10 @@
       "format": "JSON (API 2.0)",
       "volume": "UNKNOWN",
       "quality": "Oficial; datos que cambian a diario (puntuaciones y estados de CVE caducan).",
-      "areas": ["03_CYBERSECURITY"],
-      "intended_use": "training",
+      "areas": [
+        "03_CYBERSECURITY"
+      ],
+      "intended_use": "rag",
       "consulted_on": "2026-12-15",
       "status": "approved"
     },
@@ -87,8 +96,11 @@
       "format": "OSV JSON",
       "volume": "UNKNOWN",
       "quality": "Revisada por GitHub; formato estructurado.",
-      "areas": ["02_SOFTWARE_ENGINEERING", "03_CYBERSECURITY"],
-      "intended_use": "training",
+      "areas": [
+        "02_SOFTWARE_ENGINEERING",
+        "03_CYBERSECURITY"
+      ],
+      "intended_use": "rag",
       "consulted_on": "2026-12-15",
       "status": "approved"
     },
@@ -103,8 +115,10 @@
       "format": "OSV JSON",
       "volume": "UNKNOWN",
       "quality": "Depende de la fuente.",
-      "areas": ["03_CYBERSECURITY"],
-      "intended_use": "training",
+      "areas": [
+        "03_CYBERSECURITY"
+      ],
+      "intended_use": "rag",
       "consulted_on": "2026-12-15",
       "status": "quarantine"
     },
@@ -119,7 +133,10 @@
       "format": "Markdown",
       "volume": "UNKNOWN",
       "quality": "Proyecto insignia de OWASP; guías prácticas.",
-      "areas": ["02_SOFTWARE_ENGINEERING", "03_CYBERSECURITY"],
+      "areas": [
+        "02_SOFTWARE_ENGINEERING",
+        "03_CYBERSECURITY"
+      ],
       "intended_use": "rag",
       "consulted_on": "2026-12-15",
       "status": "quarantine"
@@ -135,7 +152,10 @@
       "format": "reStructuredText / HTML",
       "volume": "UNKNOWN",
       "quality": "Oficial.",
-      "areas": ["02_SOFTWARE_ENGINEERING", "05_DATA_ANALYSIS"],
+      "areas": [
+        "02_SOFTWARE_ENGINEERING",
+        "05_DATA_ANALYSIS"
+      ],
       "intended_use": "training",
       "consulted_on": "2026-12-15",
       "status": "approved"
@@ -151,7 +171,9 @@
       "format": "Markdown",
       "volume": "UNKNOWN",
       "quality": "Oficial.",
-      "areas": ["02_SOFTWARE_ENGINEERING"],
+      "areas": [
+        "02_SOFTWARE_ENGINEERING"
+      ],
       "intended_use": "training",
       "consulted_on": "2026-12-15",
       "status": "approved"
@@ -167,7 +189,10 @@
       "format": "Markdown",
       "volume": "UNKNOWN",
       "quality": "Oficial.",
-      "areas": ["02_SOFTWARE_ENGINEERING", "04_SYSTEM_ADMINISTRATION"],
+      "areas": [
+        "02_SOFTWARE_ENGINEERING",
+        "04_SYSTEM_ADMINISTRATION"
+      ],
       "intended_use": "training",
       "consulted_on": "2026-12-15",
       "status": "approved"
@@ -183,7 +208,9 @@
       "format": "Markdown",
       "volume": "UNKNOWN",
       "quality": "Oficial; muchos ejemplos ejecutables.",
-      "areas": ["02_SOFTWARE_ENGINEERING"],
+      "areas": [
+        "02_SOFTWARE_ENGINEERING"
+      ],
       "intended_use": "training",
       "consulted_on": "2026-12-15",
       "status": "approved"
@@ -199,7 +226,9 @@
       "format": "reStructuredText / roff",
       "volume": "UNKNOWN",
       "quality": "Oficial.",
-      "areas": ["04_SYSTEM_ADMINISTRATION"],
+      "areas": [
+        "04_SYSTEM_ADMINISTRATION"
+      ],
       "intended_use": "training",
       "consulted_on": "2026-12-15",
       "status": "quarantine"
@@ -231,7 +260,10 @@
       "format": "JSONL (messages)",
       "volume": "2185 ejemplos",
       "quality": "Revisión experta declarada por los autores; no evaluada.",
-      "areas": ["02_SOFTWARE_ENGINEERING", "03_CYBERSECURITY"],
+      "areas": [
+        "02_SOFTWARE_ENGINEERING",
+        "03_CYBERSECURITY"
+      ],
       "intended_use": "training",
       "consulted_on": "2026-12-15",
       "status": "rejected"
@@ -247,7 +279,10 @@
       "format": "Tareas en formato Harbor (instrucción, entorno, tests, solución)",
       "volume": "250 tareas",
       "quality": "Benchmark con tests deterministas; no evaluado.",
-      "areas": ["03_CYBERSECURITY", "08_EVALUATION"],
+      "areas": [
+        "03_CYBERSECURITY",
+        "08_EVALUATION"
+      ],
       "intended_use": "eval",
       "consulted_on": "2026-12-15",
       "status": "rejected"
@@ -263,7 +298,9 @@
       "format": "messages",
       "volume": "~121000 filas",
       "quality": "No evaluada.",
-      "areas": ["03_CYBERSECURITY"],
+      "areas": [
+        "03_CYBERSECURITY"
+      ],
       "intended_use": "training",
       "consulted_on": "2026-12-15",
       "status": "rejected"
@@ -279,7 +316,9 @@
       "format": "Parquet (varias configuraciones)",
       "volume": "kb_vuln 400870 CVE; decenas de GB en total",
       "quality": "Agregador; no evaluado.",
-      "areas": ["03_CYBERSECURITY"],
+      "areas": [
+        "03_CYBERSECURITY"
+      ],
       "intended_use": "training",
       "consulted_on": "2026-12-15",
       "status": "quarantine"
@@ -295,7 +334,9 @@
       "format": "Parquet (system/user/assistant)",
       "volume": "83920 filas",
       "quality": "Ciberseguridad defensiva; no evaluada.",
-      "areas": ["03_CYBERSECURITY"],
+      "areas": [
+        "03_CYBERSECURITY"
+      ],
       "intended_use": "training",
       "consulted_on": "2026-12-15",
       "status": "quarantine"

@@ -1,7 +1,7 @@
 # ADR-TRAIN-001: Motor de datasets, entrenamiento y evaluación (NEXARO Training)
 
-- **Estado:** Aceptada por el propietario el 2026-12-15 en D1, D3, D4 y D5. D2 queda abierta hasta
-  tener la evaluación comparativa (incremento 2).
+- **Estado:** Aceptada por el propietario el 2026-12-15 (D1–D5). El tamaño del modelo base (D2) se
+  fija con la evaluación comparativa del incremento 2.
 - **Fecha:** 2026-12-15
 - **Relacionado:** ADR-0049 (NEXARO Router), ADR-0057 (valoración de respuestas), ADR-0058 (búsqueda
   híbrida), ADR-EAP-003 (numeración), ADR-TRAIN-002 (LinUCB), [`docs/training/AUDIT.md`](../training/AUDIT.md)
@@ -41,43 +41,44 @@ Restricciones verificadas:
 - Solo un administrador con sesión aprueba o publica. Ni las claves de API ni los agentes pueden
   hacerlo (mismo criterio que `routers/feedback.py`).
 
-### D2. Modelo base: se decide con datos (abierta)
+### D2. Modelo base: familia Qwen2.5 con licencia Apache 2.0
 
-Candidatos con licencia compatible con uso comercial, a comparar con la batería de evaluación antes de
-elegir:
+Se adopta **Qwen2.5 Instruct en sus tamaños con licencia Apache 2.0**:
 
-| Candidato | Licencia | Paso a Ollama |
+| Tamaño | Uso | Paso a Ollama |
 |---|---|---|
-| Qwen2.5 1.5B / 7B Instruct | Apache 2.0 | Fusionar adaptador → GGUF (llama.cpp) → `ollama create` |
-| Llama 3.2 1B / 3B Instruct | Llama 3.2 Community License (nombre con prefijo «Llama», aviso «Built with Llama», política de uso) | `ADAPTER` directo en el Modelfile |
+| 1.5B | Validar el pipeline completo en CPU (incremento 5) | Fusionar adaptador → GGUF (llama.cpp) → `ollama create` |
+| 7B | Candidato de producción; entrenamiento con GPU | Igual |
 
-Descartado como base: `qwen2.5:3b` (Qwen Research License). Detalle y fuentes en
+Razón: licencia sin condiciones de marca ni de nombre (frente a Llama 3.2), misma familia que el
+modelo predeterminado actual (comportamiento conocido en español y plantilla de chat ya probada) y un
+tamaño pequeño entrenable en este equipo. El incremento 2 confirma con datos que el 1.5B/7B no queda
+por debajo del `qwen2.5:3b` actual en las categorías críticas; si quedara, se revisa esta decisión.
+
+Descartados como base: `qwen2.5:3b` (Qwen Research License, no comercial) y Llama 3.2 (válido, pero
+obliga a nombrar el modelo «Llama-…» y a mostrar «Built with Llama»). Detalle y fuentes en
 [`docs/training/sources.json`](../training/sources.json) (`base_models`).
 
-### D3. Las fuentes de referencia se usan para entrenar (decisión del propietario)
+### D3. Fuentes de referencia a la base de conocimiento (RAG), no al entrenamiento
 
-ATT&CK, CWE, CAPEC, NVD y GitHub Advisory Database se convertirán en ejemplos de entrenamiento.
+ATT&CK, CWE, CAPEC, NVD y GitHub Advisory Database van a **NEXARO Knowledge** (recuperación con cita de
+la fuente), no a los pesos del modelo.
 
-**Desacuerdo registrado.** La recomendación técnica era llevarlas a la base de conocimiento (RAG) y
-reservar el fine-tuning para comportamiento: un modelo de 1,5–7B memoriza mal datos exactos (la
-evaluación ya registró una máscara de red inventada) y los datos de vulnerabilidades cambian a diario.
-El propietario decide entrenar con ellas; esta ADR fija las condiciones para que el riesgo sea medible:
+Razón: un modelo de 1,5–7B memoriza mal datos exactos (la evaluación ya registró una máscara de red
+inventada) y los datos de vulnerabilidades cambian a diario; con RAG la respuesta usa el dato vigente y
+cita de dónde sale. Depende de la búsqueda híbrida (ADR-0058).
 
-1. Solo fuentes con `status: approved` en el catálogo; cada ejemplo guarda `source_id`, versión y fecha
-   de la fuente.
-2. Si los pares pregunta-respuesta se generan con un modelo, la licencia de ese modelo debe permitir
-   usar su salida para entrenar, y el modelo queda registrado en el dataset.
-3. La evaluación incluye preguntas factuales sobre esas fuentes **no vistas en entrenamiento**, medidas
-   antes y después. Un aumento de respuestas factuales incorrectas bloquea la aprobación.
-4. **PROPUESTA (no decidida):** limitar el entrenamiento a contenido estable (taxonomías y
-   descripciones de CWE/CAPEC/ATT&CK) y no a puntuaciones ni estados de CVE concretos, que caducan.
+El fine-tuning se reserva para **comportamiento**: seguir las reglas del modo tutor, estilo en español,
+negarse cuando corresponde, formato de llamadas a herramientas y uso correcto del contexto recuperado.
+Las fuentes de documentación técnica aprobadas (Python, Rust, Docker, FastAPI) pueden aportar ejemplos
+de formato y estilo, no hechos que memorizar.
 
 ### D4. La evaluación va antes que el pipeline de entrenamiento
 
 Orden de incrementos revisado: 1 arquitectura y catálogo → **2 evaluación comparativa** → 3 Dataset
 Manager → 4 validación, licencias y versionado → 5 pipeline de entrenamiento → 6 registro de modelos →
 7 feedback y LinUCB → 8 integración con el router → 9 Training Center → 10 seguridad y release.
-Razón: la evaluación decide D2 y es la puerta de publicación; entrenar sin ella no permite saber si un
+Razón: la evaluación confirma D2 y es la puerta de publicación; entrenar sin ella no permite saber si un
 modelo es mejor.
 
 ### D5. Los datos de entrenamiento no van en git
@@ -91,7 +92,7 @@ manifiestos de versión con hash). Las 9 áreas del prompt maestro (`01_GENERAL_
 - Un servicio más (`trainer`), pero apagado por defecto y sin red: no cambia el despliegue actual.
 - Sin GPU local, el entrenamiento serio necesita GPU externa. Eso saca los datos del equipo y solo es
   compatible con Zero Data Retention si el dataset es público o sintético.
-- D3 acepta un riesgo de exactitud a cambio de un modelo que responda sin depender de la recuperación.
+- D3 obliga a terminar la búsqueda híbrida (ADR-0058) antes de que las fuentes de referencia aporten valor.
 
 ## Consecuencias
 

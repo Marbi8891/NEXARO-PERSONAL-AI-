@@ -75,5 +75,5 @@ No consume la numeración general (ver ADR-EAP-003). Arquitectura y auditoría e
 
 | ADR | Título | Estado |
 |---|---|---|
-| [TRAIN-001](ADR-TRAIN-001-training-engine.md) | Motor de datasets, entrenamiento y evaluación: `trainer` fuera de proceso, evaluación antes del pipeline, base comercial elegida con datos | Aceptada (D2 abierta) |
-| [TRAIN-002](ADR-TRAIN-002-linucb-model-selection.md) | LinUCB como componente `quality` del router; revisa la opción 1 de ADR-0057 | Aceptada (modo de arranque NEEDS_HUMAN) |
+| [TRAIN-001](ADR-TRAIN-001-training-engine.md) | Motor de datasets, entrenamiento y evaluación: `trainer` fuera de proceso, evaluación antes del pipeline, base Qwen2.5 (Apache 2.0), fuentes de referencia a RAG | Aceptada |
+| [TRAIN-002](ADR-TRAIN-002-linucb-model-selection.md) | LinUCB aplazado: ADR-0057 sigue vigente; condiciones para reconsiderarlo y diseño previsto | No adoptada por ahora |

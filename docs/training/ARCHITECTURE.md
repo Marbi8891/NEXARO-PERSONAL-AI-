@@ -13,7 +13,6 @@ Decisiones en [ADR-TRAIN-001](../decisions/ADR-TRAIN-001-training-engine.md) y
                  │             cuarentena → split determinista train/val/test                               │
                  │   registry  versiones Draft→Training→Evaluation→Approved/Rejected→Production→Archived    │
                  │   evaluation  quality_eval.py → informe → puerta «no peor que la base» → quality del router│
-                 │   linucb    estimación por modelo y contexto → componente `quality` (modo sombra/activo)  │
                  └───────────────┬───────────────────────────────────────────────────────▲──────────────┘
                                  │ trabajo `queued` en la BD                             │ métricas, estado
                                  ▼                                                       │
@@ -22,7 +21,7 @@ Decisiones en [ADR-TRAIN-001](../decisions/ADR-TRAIN-001-training-engine.md) y
                  │ volumen nexaro_training (datos, checkpoints, adaptadores)                           │
                  └──────────────────────────────┬──────────────────────────────────────────────────────┘
                                                 ▼ tras aprobación humana
-                 Qwen: fusionar → GGUF (llama.cpp) → ollama create   ·   Llama 3.2: ADAPTER en Modelfile
+                 Qwen2.5 1.5B/7B: fusionar adaptador → GGUF (llama.cpp) → ollama create
                                                 ▼
                  Ollama (`ollama-local`) → evaluación de nuevo → catálogo del router (paridad Rust)
 ```
@@ -32,6 +31,7 @@ Decisiones en [ADR-TRAIN-001](../decisions/ADR-TRAIN-001-training-engine.md) y
 - **Nunca se entrena dentro de un endpoint.** La API solo encola.
 - Datos de entrenamiento fuera de git (volumen `nexaro_training`); en el repo, solo metadatos.
 - Nada entra en un dataset sin `status: approved` en el catálogo; nada de usuarios sin curación humana.
+- Las fuentes de referencia (ATT&CK, CWE, CAPEC, NVD, GHSA) van a NEXARO Knowledge (RAG), no a los pesos.
 - Solo un administrador con sesión aprueba y publica; claves de API y agentes, no.
 - Rollback: reactivar la versión anterior en `Production` (el modelo anterior sigue en Ollama).
 
@@ -40,12 +40,12 @@ Decisiones en [ADR-TRAIN-001](../decisions/ADR-TRAIN-001-training-engine.md) y
 | # | Incremento | Entregable | Dependencias nuevas |
 |---|---|---|---|
 | 1 | Arquitectura y catálogo | Esta carpeta, ADR-TRAIN-001/002, `sources.json` + test | Ninguna |
-| 2 | **Evaluación comparativa** | Mapeo caso→temática, conversor a `quality` del router, línea base de los modelos instalados y de los candidatos, preguntas factuales para D3 | Ninguna |
+| 2 | **Evaluación comparativa** | Mapeo caso→temática, conversor a `quality` del router, línea base de los modelos instalados y de Qwen2.5 1.5B/7B | Ninguna |
 | 3 | Dataset Manager | `packages/nexaro_training/datasets.py`, migración de catálogo y versiones | Ninguna |
 | 4 | Validación, licencias y versionado | PII, prompt injection, cuarentena, split por hash | Ninguna |
 | 5 | Pipeline de entrenamiento | Servicio `trainer`, LoRA en CPU sobre 0,5–1,5B para validar el pipeline | `torch` (CPU), `transformers`, `peft`, `trl`, `datasets`, `accelerate` (solo en la imagen `trainer`) |
 | 6 | Registro de modelos | Estados, historial, rollback | Ninguna |
-| 7 | Feedback y LinUCB | Corrección en la valoración, cola de curación, LinUCB en modo sombra | Ninguna |
+| 7 | Feedback | Corrección en la valoración y cola de curación hacia datasets (LinUCB aplazado, ADR-TRAIN-002) | Ninguna |
 | 8 | Integración con el router | Modelos aprobados en el catálogo, paridad Rust | Ninguna |
 | 9 | Training Center | Vista en Administración (ES Modules, diseño actual) | Ninguna |
 | 10 | Seguridad, pruebas y release | Pruebas de regresión y de seguridad, documentación | Ninguna |

@@ -19,11 +19,11 @@
 
 | Pieza | Estado | Reutilización |
 |---|---|---|
-| NEXARO Router (`packages/ai_gateway/router.py`, `router_rules.json`) | Determinista, 8 temáticas, puntuación `topic/quality/latency/memory/cost/switch` | `quality` es la entrada para LinUCB y para la calidad medida |
+| NEXARO Router (`packages/ai_gateway/router.py`, `router_rules.json`) | Determinista, 8 temáticas, puntuación `topic/quality/latency/memory/cost/switch` | `quality` es la entrada para la calidad medida (evaluación) |
 | Crate Rust `nexaro-router` | Modo sombra/pruebas; recibe `quality` como dato | Paridad garantizada si `quality` se calcula fuera |
 | `scripts/quality_eval.py` + `scripts/eval/cases.json` | 42 casos, `seed=42`, código ejecutado en sandbox sin red | Base del Evaluation Engine |
 | `apps/api/nexaro_api/model_registry.py` (APEX A3) | Calculado en vivo; sin versiones | Base del registro de versiones |
-| `message_feedback` (migración 0028, ADR-0057) | Valoración `-1/1` + motivo cerrado; informe con `MIN_SAMPLE=20` | Recompensa de LinUCB y fuente de candidatos |
+| `message_feedback` (migración 0028, ADR-0057) | Valoración `-1/1` + motivo cerrado; informe con `MIN_SAMPLE=20` | Fuente de candidatos para datasets (con curación) |
 | `models_feedback`, LinUCB | **No existen** | VERIFICADO con `git grep` |
 | Entrenamiento (`torch`, `transformers`, `peft`, `trl`) | **No existe** | VERIFICADO |
 
@@ -66,8 +66,8 @@ Resultado completo, con URL y fecha de consulta: [`sources.json`](sources.json).
 - Cuarentena: OSV (por fuente), OWASP Cheat Sheets (CC-BY-SA), CyberSet (licencia por fila), Fenrir v2.0
   (procedencia), documentación de Linux, Hugging Face como plataforma.
 - Rechazadas: SecureCode (CC-BY-NC-SA), CyberStrike (no comercial), cyberstrike-sft-120k.
-- Modelos base: `qwen2.5:3b` rechazado (Qwen Research License); Qwen2.5 1.5B/7B (Apache-2.0) y Llama 3.2
-  (licencia comunitaria con condiciones) aprobados como candidatos.
+- Modelos base: `qwen2.5:3b` rechazado (Qwen Research License). Elegida la familia Qwen2.5 1.5B/7B
+  (Apache-2.0, ADR-TRAIN-001 D2); Llama 3.2 es válido pero no se adopta (condiciones de marca).
 
 Esto no es asesoramiento legal: antes de comercializar un modelo derivado, revisión por un abogado.
 
@@ -76,8 +76,9 @@ Esto no es asesoramiento legal: antes de comercializar un modelo derivado, revis
 1. Sin datos propios de entrenamiento: el feedback es de una persona y binario.
 2. Hardware: entrenar compite con el servicio; GPU externa choca con Zero Data Retention salvo datos
    públicos o sintéticos.
-3. Entrenar con fuentes de referencia (decisión del propietario, ADR-TRAIN-001 D3): riesgo de datos
-   inventados; se mide con preguntas factuales no vistas.
-4. LinUCB con un solo usuario (ADR-TRAIN-002): varianza alta; se contiene con el modo sombra.
+3. Las fuentes de referencia van a RAG (ADR-TRAIN-001 D3): dependen de terminar la búsqueda híbrida
+   (ADR-0058, hoy en propuesta).
+4. LinUCB aplazado (ADR-TRAIN-002): con un solo usuario aprendería del ruido; se reconsidera con
+   condiciones medibles.
 5. Paridad Rust–Python si se cambian reglas o el catálogo del router.
 6. Numeración de migraciones entre PR abiertas (ADR-EAP-003).
