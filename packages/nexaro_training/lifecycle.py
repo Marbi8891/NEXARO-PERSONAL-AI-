@@ -26,7 +26,8 @@ def transition_version(
         raise DatasetError(f"Estado de destino no permitido: {target}")
     begin_write(db)
     row = db.execute(
-        "SELECT id, dataset_id, version, status, sha256 FROM training_dataset_versions WHERE id = ?",
+        "SELECT id, dataset_id, version, status, sha256 "
+        "FROM training_dataset_versions WHERE id = ?",
         (version_id,),
     ).fetchone()
     if row is None:
