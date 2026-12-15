@@ -13,19 +13,19 @@ SPLIT_VERSION = "sha256-mod100-v1"
 
 # Conservative recognizers. A match quarantines the complete record; no value is logged.
 _PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("pii_email", re.compile(r"(?<![\\w.+-])[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+", re.I)),
-    ("pii_iban", re.compile(r"\\b[A-Z]{2}\\d{2}(?:[ ]?[A-Z0-9]){11,30}\\b", re.I)),
-    ("pii_es_id", re.compile(r"\\b(?:[0-9]{8}[A-Z]|[XYZ][0-9]{7}[A-Z])\\b", re.I)),
-    ("pii_phone", re.compile(r"(?<!\\w)(?:\\+34[ .-]?)?[6789](?:[ .-]?\\d){8}(?!\\w)")),
+    ("pii_email", re.compile(r"(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+", re.I)),
+    ("pii_iban", re.compile(r"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]){11,30}\b", re.I)),
+    ("pii_es_id", re.compile(r"\b(?:[0-9]{8}[A-Z]|[XYZ][0-9]{7}[A-Z])\b", re.I)),
+    ("pii_phone", re.compile(r"(?<!\w)(?:\+34[ .-]?)?[6789](?:[ .-]?\d){8}(?!\w)")),
 )
 _INJECTION = re.compile(
-    r"\\b(?:ignore|disregard|forget)\\s+(?:all\\s+)?(?:the\\s+)?"
-    r"(?:previous|prior|above)\\s+instructions\\b"
-    r"|\\b(?:reveal|print|show|leak)\\s+(?:the\\s+)?"
-    r"(?:system|developer)\\s+prompt\\b"
-    r"|\\b(?:bypass|disable|override)\\s+(?:all\\s+)?"
-    r"(?:safety|security|guardrails|restrictions)\\b"
-    r"|\\bact\\s+as\\s+(?:the\\s+)?(?:system|developer)\\b",
+    r"\b(?:ignore|disregard|forget)\s+(?:all\s+)?(?:the\s+)?"
+    r"(?:previous|prior|above)\s+instructions\b"
+    r"|\b(?:reveal|print|show|leak)\s+(?:the\s+)?"
+    r"(?:system|developer)\s+prompt\b"
+    r"|\b(?:bypass|disable|override)\s+(?:all\s+)?"
+    r"(?:safety|security|guardrails|restrictions)\b"
+    r"|\bact\s+as\s+(?:the\s+)?(?:system|developer)\b",
     re.I,
 )
 
