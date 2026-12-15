@@ -39,9 +39,12 @@ Mantener el núcleo de inferencia estable mientras se incorporan entrenamiento, 
 5. Integrar feedback y evaluación offline.
 6. Considerar selección adaptativa solo cuando existan muestras suficientes y un experimento medible.
 
-## Estado
+## Estado de implementación
 
-- La CI del incremento 4 (557f502fc5bdd2460f79810c0d7ad06b7d924f37) terminó con éxito.
-- La auditoría del 2026-12-15 confirma que el router Python/Rust y sus fixtures existen.
-- El motor de entrenamiento y las tablas de ejecuciones todavía deben implementarse.
+- Incremento 4: CI completa con éxito en el commit 557f502fc5bdd2460f79810c0d7ad06b7d924f37.
+- Núcleo: límites entre inferencia, router, registro, datasets, entrenamiento y evaluación documentados.
+- Ciclo de datasets: función de transición auditada y CLI para aprobar, rechazar y archivar versiones.
+- Planificador: valida estado, licencia, manifiesto, SHA-256, splits y perfil CPU permitido; solo genera un plan, no ejecuta entrenamiento.
+- Perfil inicial: qwen2.5-1.5b-instruct, Apache-2.0, LoRA CPU.
+- Pendiente: servicio ejecutor aislado, persistencia de jobs/checkpoints, evaluación de adaptadores y publicación controlada.
 - LinUCB permanece aplazado; el feedback actual de un único usuario no justifica aprendizaje online.
