@@ -241,7 +241,7 @@ def _history(db: sqlite3.Connection, user_id: str, engagement_id: str) -> list[i
         JOIN factory_work_items w ON w.engagement_id = e.id
         WHERE e.owner_user_id = ? AND e.id <> ? AND e.status IN ({marks})
         GROUP BY e.id
-        """,  # noqa: S608 - solo marcadores
+        """,  # noqa: S608  # nosec B608 - solo marcadores
         (user_id, engagement_id, *HISTORY_STATUSES),
     ).fetchall()
     return [int(r[0]) for r in rows]
@@ -315,11 +315,11 @@ def create_draft(
     checks = run_checks(reqs, items, _history(db, user_id, engagement_id))
     draft_id = str(uuid.uuid4())
     db.execute(
-        f"""
+        """
         INSERT INTO factory_quote_drafts (id, engagement_id, version, source, run_id, model,
             requirements_json, work_items_json, checks_json, digest, base_digest, created_by)
-        VALUES ({", ".join("?" for _ in range(12))})
-        """,  # noqa: S608 - solo marcadores
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
         (
             draft_id,
             engagement_id,
@@ -341,7 +341,7 @@ def create_draft(
 def list_drafts(db: sqlite3.Connection, user_id: str, engagement_id: str) -> list[dict[str, Any]]:
     engagement = get_engagement(db, user_id, engagement_id)
     rows = db.execute(
-        f"SELECT {_COLUMNS} FROM factory_quote_drafts WHERE engagement_id = ?"  # noqa: S608
+        f"SELECT {_COLUMNS} FROM factory_quote_drafts WHERE engagement_id = ?"  # noqa: S608  # nosec B608
         " ORDER BY version DESC",
         (engagement_id,),
     ).fetchall()
@@ -350,7 +350,7 @@ def list_drafts(db: sqlite3.Connection, user_id: str, engagement_id: str) -> lis
 
 def _row(db: sqlite3.Connection, engagement_id: str, draft_id: str) -> sqlite3.Row:
     row: sqlite3.Row | None = db.execute(
-        f"SELECT {_COLUMNS} FROM factory_quote_drafts"  # noqa: S608
+        f"SELECT {_COLUMNS} FROM factory_quote_drafts"  # noqa: S608  # nosec B608
         " WHERE id = ? AND engagement_id = ?",
         (draft_id, engagement_id),
     ).fetchone()
