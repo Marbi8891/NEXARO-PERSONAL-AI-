@@ -345,7 +345,6 @@ def import_version(
         os.replace(tmp, final)
         final_paths.append(final)
         split_paths: dict[str, str] = {}
-        split_hashes = split_stats["sha256"]
         for split_name, split_tmp in split_tmp_paths.items():
             split_relative = relative[:-6] + f".{split_name}.jsonl"
             split_final = root / split_relative
