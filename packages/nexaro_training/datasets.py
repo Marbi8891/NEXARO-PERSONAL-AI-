@@ -232,7 +232,11 @@ def _write_records(source: Path, out_path: Path) -> dict[str, Any]:
     errors: list[dict[str, Any]] = []
     reason_counts: dict[str, int] = {}
     quarantine_path = out_path.with_name(out_path.name + ".quarantine")
-    with source.open("rb") as src, out_path.open("xb") as out, quarantine_path.open("xb") as quarantine:
+    with (
+        source.open("rb") as src,
+        out_path.open("xb") as out,
+        quarantine_path.open("xb") as quarantine,
+    ):
         for number, line in enumerate(src, start=1):
             if not line.strip():
                 continue
@@ -244,7 +248,7 @@ def _write_records(source: Path, out_path: Path) -> dict[str, Any]:
                     errors.append({"line": number, "error": str(exc)})
                 continue
             data = (
-                json.dumps({"messages": messages}, ensure_ascii=False, separators=(",", ":")) + "\\n"
+                json.dumps({"messages": messages}, ensure_ascii=False, separators=(",", ":")) + "\n
             ).encode("utf-8")
             key = hashlib.sha256(data).digest()
             if key in seen:
@@ -421,7 +425,15 @@ def import_version(
             target_id=version_id,
             details={
                 k: manifest[k]
-                for k in ("version", "records", "clean_records", "quarantined", "duplicates", "rejected", "status")
+                for k in (
+                    "version",
+                    "records",
+                    "clean_records",
+                    "quarantined",
+                    "duplicates",
+                    "rejected",
+                    "status",
+                )
             }
             | {"dataset": row["name"], "source": source["id"]},
         )
