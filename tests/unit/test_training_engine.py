@@ -101,9 +101,9 @@ def test_cpu_plan_only_accepts_approved_small_model_and_dataset(
         Path(plan.train_file).write_text("{}\\n", encoding="utf-8")
         with pytest.raises(datasets.DatasetError, match="split train"):
             build_cpu_lora_plan(
-                db, dataset_version_id=version_id, base_model_id="qwen2.5-1.5b-instruct",
-                training_root=root, output_root=tmp_path / "artifacts",
-            )
+            db, dataset_version_id=version_id, base_model_id="qwen2.5-1.5b-instruct",
+            training_root=root, output_root=tmp_path / "artifacts",
+        )
 
 
 def test_plan_rejects_unapproved_dataset(
