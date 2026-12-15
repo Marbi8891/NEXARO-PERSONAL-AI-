@@ -127,15 +127,21 @@ def build_cpu_lora_plan(
         manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         raise DatasetError("El manifiesto del dataset no se puede leer") from None
+    if not isinstance(manifest, dict):
+        raise DatasetError("El manifiesto del dataset tiene un formato no válido")
     if (
         manifest.get("sha256") != version["sha256"]
         or manifest.get("status") != "draft"
         or _sha256_file(data_file) != version["sha256"]
     ):
         raise DatasetError("El manifiesto o el fichero original no coincide con la versión aprobada")
-    split_data = manifest.get("splits", {})
-    split_paths = split_data.get("paths", {})
-    split_hashes = split_data.get("sha256", {})
+    split_data = manifest.get("splits")
+    if not isinstance(split_data, dict):
+        raise DatasetError("El manifiesto no contiene información de splits")
+    split_paths = split_data.get("paths")
+    split_hashes = split_data.get("sha256")
+    if not isinstance(split_paths, dict) or not isinstance(split_hashes, dict):
+        raise DatasetError("El manifiesto no contiene rutas y hashes válidos para los splits")
     expected_paths = {
         "train": train_file.relative_to(root).as_posix(),
         "validation": validation_file.relative_to(root).as_posix(),
@@ -146,8 +152,9 @@ def build_cpu_lora_plan(
             or split_hashes.get(name) != _sha256_file(path)
         ):
             raise DatasetError(f"El split {name} no coincide con el manifiesto")
-    if int(manifest.get("quarantined", -1)) != 0:
-        raise DatasetError("El dataset contiene registros en cuarentena")
+    quarantined = manifest.get("quarantined")
+    if not isinstance(quarantined, int) or quarantined != 0:
+        raise DatasetError("El dataset contiene registros en cuarentena o el recuento no es válido")
 
     config = {
         "dataset_version_id": dataset_version_id,
