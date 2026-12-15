@@ -17,6 +17,14 @@ MAX_CPU_STEPS = 200
 MAX_CPU_RANK = 16
 
 
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 @dataclass(frozen=True)
 class TrainingPlan:
     run_id: str
@@ -104,17 +112,40 @@ def build_cpu_lora_plan(
             "No se encuentra el fichero de datos dentro del volumen de entrenamiento"
         )
     stem = data_file.name[:-6] if data_file.name.endswith(".jsonl") else data_file.stem
-    train_file = data_file.with_name(stem + ".train.jsonl")
-    validation_file = data_file.with_name(stem + ".validation.jsonl")
+    train_file = data_file.with_name(stem + ".train.jsonl").resolve()
+    validation_file = data_file.with_name(stem + ".validation.jsonl").resolve()
     manifest_file = data_file.with_name(stem + ".manifest.json")
-    if not train_file.is_file() or not validation_file.is_file() or not manifest_file.is_file():
+    if (
+        root not in train_file.parents
+        or root not in validation_file.parents
+        or not train_file.is_file()
+        or not validation_file.is_file()
+        or not manifest_file.is_file()
+    ):
         raise DatasetError("Faltan los splits o el manifiesto de la versión")
     try:
         manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         raise DatasetError("El manifiesto del dataset no se puede leer") from None
-    if manifest.get("sha256") != version["sha256"] or manifest.get("status") != "draft":
-        raise DatasetError("El manifiesto no coincide con la versión aprobada o no es íntegro")
+    if (
+        manifest.get("sha256") != version["sha256"]
+        or manifest.get("status") != "draft"
+        or _sha256_file(data_file) != version["sha256"]
+    ):
+        raise DatasetError("El manifiesto o el fichero original no coincide con la versión aprobada")
+    split_data = manifest.get("splits", {})
+    split_paths = split_data.get("paths", {})
+    split_hashes = split_data.get("sha256", {})
+    expected_paths = {
+        "train": train_file.relative_to(root).as_posix(),
+        "validation": validation_file.relative_to(root).as_posix(),
+    }
+    for name, path in (("train", train_file), ("validation", validation_file)):
+        if (
+            split_paths.get(name) != expected_paths[name]
+            or split_hashes.get(name) != _sha256_file(path)
+        ):
+            raise DatasetError(f"El split {name} no coincide con el manifiesto")
     if int(manifest.get("quarantined", -1)) != 0:
         raise DatasetError("El dataset contiene registros en cuarentena")
 
