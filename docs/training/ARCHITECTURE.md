@@ -42,7 +42,7 @@ Decisiones en [ADR-TRAIN-001](../decisions/ADR-TRAIN-001-training-engine.md) y
 | 1 | Arquitectura y catálogo | Esta carpeta, ADR-TRAIN-001/002, `sources.json` + test | Ninguna |
 | 2 | **Evaluación comparativa** | `scripts/eval_to_router_quality.py` (caso→temática, calidad por modelo y temática), procedimiento en `AI_EVALUATION.md`, línea base de los modelos instalados y de Qwen2.5 1.5B/7B | Ninguna |
 | 3 | Dataset Manager ✅ | `packages/nexaro_training/` (catálogo → tabla, datasets, versiones inmutables, CLI), migración 0037 | Ninguna |
-| 4 | Validación, licencias y versionado | PII, prompt injection, cuarentena, split por hash | Ninguna |
+| 4 | **Validación y cuarentena** | `validation.py`: detectores conservadores de PII/prompt injection, cuarentena separada y particionado determinista por hash; manifiesto con hashes y recuentos | Ninguna |
 | 5 | Pipeline de entrenamiento | Servicio `trainer`, LoRA en CPU sobre 0,5–1,5B para validar el pipeline | `torch` (CPU), `transformers`, `peft`, `trl`, `datasets`, `accelerate` (solo en la imagen `trainer`) |
 | 6 | Registro de modelos | Estados, historial, rollback | Ninguna |
 | 7 | Feedback | Corrección en la valoración y cola de curación hacia datasets (LinUCB aplazado, ADR-TRAIN-002) | Ninguna |
@@ -80,6 +80,16 @@ Decisiones en [ADR-TRAIN-001](../decisions/ADR-TRAIN-001-training-engine.md) y
 - **Pendiente:** datos personales, prompt injection, cuarentena y split train/val/test
   (incremento 4); API y vista de Administración (incremento 9). Las copias de seguridad
   (`scripts/backup_nexaro.ps1`) **no** incluyen `/data/training` (decisión pendiente).
+
+## Validación de datasets (incremento 4)
+
+- La importación normaliza y deduplica primero. Después aplica detectores conservadores a todos los mensajes.
+- Los registros con correo, IBAN, DNI/NIE, teléfono español o indicadores conocidos de prompt injection se apartan completos a `*.quarantine.jsonl`. No se registran valores detectados en logs ni en el manifiesto.
+- La cuarentena conserva el texto original normalizado en el volumen protegido para revisión administrativa. Una versión con cualquier registro en cuarentena queda en estado `quarantine`; no es apta para entrenamiento.
+- Los registros limpios se dividen en `train`, `validation` y `test` mediante SHA-256 del JSONL normalizado (`sha256-mod100-v1`, 80/10/10). El resultado no depende del orden de importación.
+- El manifiesto registra hashes, recuentos, tamaños, rutas y versión del detector. El hash de versión identifica el contenido normalizado completo, incluidos los registros apartados, para mantener la detección de reimportaciones idénticas.
+- Los detectores son heurísticos y no prueban ausencia de PII o prompt injection. Los falsos positivos requieren revisión humana. No hay redacción automática.
+- La API de revisión/aprobación humana aún no está implementada; hasta entonces, las versiones `quarantine` permanecen bloqueadas. No se deben cambiar manualmente a `draft` para entrenarlas.
 
 ## Perfiles de especialización
 
