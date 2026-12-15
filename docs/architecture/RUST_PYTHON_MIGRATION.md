@@ -1,8 +1,7 @@
 # Arquitectura híbrida Rust + Python para NEXARO AI
 
-**Estado:** dirección objetivo, integración incremental  
-**Rama:** `architecture/rust-python-hybrid`  
-**Base de referencia:** `main` en el SHA `66d31afffcc6116323f714e34bfbd1f7a5d7264c`
+**Estado:** dirección objetivo, integración incremental. La fundación Rust y los contratos compartidos están integrados mediante las PR #101 y #102; la migración funcional del Circuit Breaker continúa en las PR Draft #183, #185 y #194.  
+**Base de referencia:** `main` en el SHA `daa8575030a221d27936057c7ab07881bdec4228` (revisado el 16-12-2026).
 
 ## 1. Decisión
 
