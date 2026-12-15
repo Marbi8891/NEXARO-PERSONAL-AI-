@@ -227,7 +227,7 @@ def test_new_content_is_a_new_version_and_identical_content_is_refused(
     with pytest.raises(datasets.DatasetError, match="ya es la versión 1"):
         do_import(database, root, admin, same)
     files = sorted(p.name for p in (root / "datasets" / dataset).iterdir())
-    assert len(files) == 4  # dos versiones con su manifiesto: nada a medias
+    assert len(files) == 10  # cada versión: JSONL limpio, 3 splits y manifiesto
     with database.connect() as db:
         assert [v["version"] for v in datasets.list_versions(db, dataset)] == [1, 2]
 
