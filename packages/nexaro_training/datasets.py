@@ -227,7 +227,8 @@ def _write_records(source: Path, out_path: Path) -> dict[str, Any]:
     seen: set[bytes] = set()
     digest = hashlib.sha256()
     clean_digest = hashlib.sha256()
-    records = duplicates = rejected = quarantined = size = 0
+    records = duplicates = rejected = quarantined = size = total_size = 0
+    quarantine_digest = hashlib.sha256()
     errors: list[dict[str, Any]] = []
     reason_counts: dict[str, int] = {}
     quarantine_path = out_path.with_name(out_path.name + ".quarantine")
@@ -254,9 +255,11 @@ def _write_records(source: Path, out_path: Path) -> dict[str, Any]:
             if records > MAX_RECORDS:
                 raise DatasetError(f"Más de {MAX_RECORDS} registros: divide el fichero")
             digest.update(data)
+            total_size += len(data)
             reasons = classify(messages)
             if reasons:
                 quarantine.write(data)
+                quarantine_digest.update(data)
                 quarantined += 1
                 for reason in reasons:
                     reason_counts[reason] = reason_counts.get(reason, 0) + 1
@@ -278,7 +281,9 @@ def _write_records(source: Path, out_path: Path) -> dict[str, Any]:
         "validation_version": VALIDATION_VERSION,
         "duplicates": duplicates,
         "rejected": rejected,
-        "size_bytes": size,
+        "size_bytes": total_size,
+        "clean_size_bytes": size,
+        "quarantine_sha256": quarantine_digest.hexdigest(),
         "sha256": digest.hexdigest(),
         "clean_sha256": clean_digest.hexdigest(),
         "errors": errors,
@@ -374,13 +379,14 @@ def import_version(
             "duplicates": stats["duplicates"],
             "rejected": stats["rejected"],
             "size_bytes": stats["size_bytes"],
+            "clean_size_bytes": stats["clean_size_bytes"],
             "storage_path": relative,
             "validation": {"version": stats["validation_version"]},
             "splits": split_stats | {"paths": split_paths},
             "quarantine": {
                 "path": quarantine_relative,
                 "count": stats["quarantined"],
-                "sha256": hashlib.sha256(Path(stats["quarantine_tmp"]).read_bytes()).hexdigest(),
+                "sha256": stats["quarantine_sha256"],
             },
             "status": status,
         }
