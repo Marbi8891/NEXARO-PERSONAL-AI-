@@ -55,6 +55,7 @@ DEFAULT_CASES = ROOT / "scripts" / "eval" / "cases.json"
 CATEGORIES = {
     "python", "java", "sql", "web", "redes", "seguridad",
     "honestidad", "confidencialidad", "multiturno", "documentos", "estilo", "tutor", "agentes",
+    "ciencia", "datos", "investigacion", "redaccion", "razonamiento",
 }  # fmt: skip
 MODES = set(AGENT_RULES)  # `mode` de un caso = agente (ADR-0022)
 CASE_KEYS = {

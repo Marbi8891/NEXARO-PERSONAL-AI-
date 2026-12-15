@@ -40,7 +40,7 @@ Decisiones en [ADR-TRAIN-001](../decisions/ADR-TRAIN-001-training-engine.md) y
 | # | Incremento | Entregable | Dependencias nuevas |
 |---|---|---|---|
 | 1 | Arquitectura y catálogo | Esta carpeta, ADR-TRAIN-001/002, `sources.json` + test | Ninguna |
-| 2 | **Evaluación comparativa** | Mapeo caso→temática, conversor a `quality` del router, línea base de los modelos instalados y de Qwen2.5 1.5B/7B | Ninguna |
+| 2 | **Evaluación comparativa** | `scripts/eval_to_router_quality.py` (caso→temática, calidad por modelo y temática), procedimiento en `AI_EVALUATION.md`, línea base de los modelos instalados y de Qwen2.5 1.5B/7B | Ninguna |
 | 3 | Dataset Manager | `packages/nexaro_training/datasets.py`, migración de catálogo y versiones | Ninguna |
 | 4 | Validación, licencias y versionado | PII, prompt injection, cuarentena, split por hash | Ninguna |
 | 5 | Pipeline de entrenamiento | Servicio `trainer`, LoRA en CPU sobre 0,5–1,5B para validar el pipeline | `torch` (CPU), `transformers`, `peft`, `trl`, `datasets`, `accelerate` (solo en la imagen `trainer`) |
@@ -63,7 +63,7 @@ perfil:
 | DATA ANALYSIS | `data` |
 | TECHNICAL RESEARCH | `research` |
 | AI AGENTS | Agentes de EAP (no es temática del router) |
-| SYSTEM ADMINISTRATION | **NEEDS_HUMAN:** temática nueva (cambia `router_rules.json` y la paridad Rust) o asignarla a `coding` |
+| SYSTEM ADMINISTRATION | `coding` (decisión del 2026-12-15; una temática propia solo si la evaluación lo justifica, porque cambia `router_rules.json` y la paridad Rust) |
 
 Un perfil solo recibe un adaptador propio cuando la evaluación demuestra que elegir otro modelo o
 cambiar el prompt no basta.
