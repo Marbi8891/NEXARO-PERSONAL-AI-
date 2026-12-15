@@ -62,9 +62,9 @@ def partition_file(source: Path, outputs: dict[str, Path]) -> dict[str, Any]:
     """Stream clean JSONL into deterministic split files and return counts and SHA-256s."""
     if set(outputs) != {"train", "validation", "test"}:
         raise ValueError("outputs must contain train, validation and test")
-    counts = Counter()
+    counts: Counter[str] = Counter()
     digests = {name: hashlib.sha256() for name in outputs}
-    sizes = Counter()
+    sizes: Counter[str] = Counter()
     handles: dict[str, BinaryIO] = {}
     try:
         for name, path in outputs.items():
