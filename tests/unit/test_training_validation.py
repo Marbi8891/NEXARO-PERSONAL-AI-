@@ -104,9 +104,9 @@ def test_split_assignment_is_deterministic_and_order_independent(tmp_path: Path)
     assert first_result["counts"] == second_result["counts"]
     assert sum(first_result["counts"].values()) == len(records)
     for name in first_paths:
-        assert {line for line in first_paths[name].read_bytes().splitlines()} == {
-            line for line in second_paths[name].read_bytes().splitlines()
-        }
+        assert set(first_paths[name].read_bytes().splitlines()) == set(
+            second_paths[name].read_bytes().splitlines()
+        )
     assert set(assignments.values()) <= {"train", "validation", "test"}
 
 
