@@ -59,7 +59,7 @@ Ollama en uso por NEXARO (`ollama`, proyecto `ollama-local`): `deepseek-r1:14b`,
 
 ## 6. Licencias
 
-Resultado completo, con URL y fecha de consulta: [`sources.json`](sources.json). Resumen:
+Resultado completo, con URL y fecha de consulta: [`sources.json`](../../packages/nexaro_training/sources.json). Resumen:
 
 - Aprobadas (uso comercial con o sin condiciones): MITRE ATT&CK, CWE, CAPEC, NVD, GitHub Advisory
   Database, documentación de Python, Rust, Docker y FastAPI.

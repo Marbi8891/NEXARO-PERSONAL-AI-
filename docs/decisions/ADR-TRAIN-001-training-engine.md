@@ -57,7 +57,7 @@ por debajo del `qwen2.5:3b` actual en las categorías críticas; si quedara, se 
 
 Descartados como base: `qwen2.5:3b` (Qwen Research License, no comercial) y Llama 3.2 (válido, pero
 obliga a nombrar el modelo «Llama-…» y a mostrar «Built with Llama»). Detalle y fuentes en
-[`docs/training/sources.json`](../training/sources.json) (`base_models`).
+[`packages/nexaro_training/sources.json`](../../packages/nexaro_training/sources.json) (`base_models`).
 
 ### D3. Fuentes de referencia a la base de conocimiento (RAG), no al entrenamiento
 
