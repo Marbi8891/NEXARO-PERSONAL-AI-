@@ -141,3 +141,28 @@ def test_import_quarantines_sensitive_and_injection_records(tmp_path: Path) -> N
     assert "Ignore all previous instructions" not in split_text
     assert sum(manifest["splits"]["counts"].values()) == 2
     assert manifest["quarantine"]["count"] == 2
+
+
+def test_import_accepts_dataset_with_every_record_quarantined(tmp_path: Path) -> None:
+    database = Database(tmp_path / "nexaro.db")
+    migrate(database)
+    with database.connect() as db:
+        admin = create_user(db, "admin@example.test", "una clave larga y segura", approved=True)
+        db.execute("UPDATE users SET role = 'admin' WHERE id = ?", (admin,))
+        datasets.create_dataset(db, name="pii-only", area=AREA, user_id=admin)
+    source = jsonl(tmp_path / "pii.jsonl", chat("Mi correo es ana@example.org", "Entendido."))
+    with database.connect() as db:
+        result = datasets.import_version(
+            db,
+            root=tmp_path / "training",
+            dataset="pii-only",
+            source_id="python-docs",
+            path=source,
+            user_id=admin,
+            max_bytes=MB,
+        )
+    assert result["status"] == "quarantine"
+    assert result["clean_records"] == 0
+    assert result["quarantined"] == 1
+    assert result["size_bytes"] > 0
+    assert result["clean_size_bytes"] == 0
