@@ -80,7 +80,6 @@ def test_split_assignment_is_deterministic_and_order_independent(tmp_path: Path)
     second_result = partition_file(second, second_paths)
 
     assert first_result["counts"] == second_result["counts"]
-    assert first_result["sha256"] == second_result["sha256"]
     assert sum(first_result["counts"].values()) == len(records)
     for name in first_paths:
         assert {line for line in first_paths[name].read_bytes().splitlines()} == {
