@@ -81,7 +81,8 @@ def main(argv: list[str] | None = None) -> int:
                 _admin_id(db, args.admin)
                 result = build_cpu_lora_plan(
                     db, dataset_version_id=args.version_id, base_model_id=args.base_model,
-                    training_root=settings.training_root, output_root=settings.training_root / "runs",
+                    training_root=settings.training_root,
+                    output_root=settings.training_root / "runs",
                     max_steps=args.max_steps, rank=args.rank, alpha=args.alpha,
                 ).as_dict()
     except datasets.DatasetNotFoundError as exc:
