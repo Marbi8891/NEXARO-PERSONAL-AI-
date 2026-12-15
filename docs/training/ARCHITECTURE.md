@@ -8,7 +8,7 @@ Decisiones en [ADR-TRAIN-001](../decisions/ADR-TRAIN-001-training-engine.md) y
 ```
                  ┌────────────────────────── backend (sin dependencias de ML) ──────────────────────────┐
  Administrador ─▶│ /api/admin/training/...  →  packages/nexaro_training/                                   │
- (sesión, MFA)   │   sources   catálogo y licencias (docs/training/sources.json → tabla)                    │
+ (sesión, MFA)   │   sources   catálogo y licencias (nexaro_training/sources.json → tabla)                  │
                  │   datasets  importar → normalizar (messages) → validar → hash → duplicados → PII →      │
                  │             cuarentena → split determinista train/val/test                               │
                  │   registry  versiones Draft→Training→Evaluation→Approved/Rejected→Production→Archived    │
@@ -41,7 +41,7 @@ Decisiones en [ADR-TRAIN-001](../decisions/ADR-TRAIN-001-training-engine.md) y
 |---|---|---|---|
 | 1 | Arquitectura y catálogo | Esta carpeta, ADR-TRAIN-001/002, `sources.json` + test | Ninguna |
 | 2 | **Evaluación comparativa** | `scripts/eval_to_router_quality.py` (caso→temática, calidad por modelo y temática), procedimiento en `AI_EVALUATION.md`, línea base de los modelos instalados y de Qwen2.5 1.5B/7B | Ninguna |
-| 3 | Dataset Manager | `packages/nexaro_training/datasets.py`, migración de catálogo y versiones | Ninguna |
+| 3 | Dataset Manager ✅ | `packages/nexaro_training/` (catálogo → tabla, datasets, versiones inmutables, CLI), migración 0037 | Ninguna |
 | 4 | Validación, licencias y versionado | PII, prompt injection, cuarentena, split por hash | Ninguna |
 | 5 | Pipeline de entrenamiento | Servicio `trainer`, LoRA en CPU sobre 0,5–1,5B para validar el pipeline | `torch` (CPU), `transformers`, `peft`, `trl`, `datasets`, `accelerate` (solo en la imagen `trainer`) |
 | 6 | Registro de modelos | Estados, historial, rollback | Ninguna |
@@ -49,6 +49,37 @@ Decisiones en [ADR-TRAIN-001](../decisions/ADR-TRAIN-001-training-engine.md) y
 | 8 | Integración con el router | Modelos aprobados en el catálogo, paridad Rust | Ninguna |
 | 9 | Training Center | Vista en Administración (ES Modules, diseño actual) | Ninguna |
 | 10 | Seguridad, pruebas y release | Pruebas de regresión y de seguridad, documentación | Ninguna |
+
+## Dataset Manager (incremento 3)
+
+- **Catálogo:** `packages/nexaro_training/sources.json` (va en la imagen; antes en `docs/training/`)
+  se refleja en `training_sources` en cada alta o importación. Una entrada que desaparece del JSON
+  pasa a `quarantine`; no se borra porque la referencian versiones antiguas.
+- **Puerta de fuente:** solo importa una fuente `approved`, de uso `training` o `eval`, con uso
+  comercial `yes`/`yes_with_conditions` y que cubra el área del dataset.
+- **Versión:** JSONL de entrada (`messages`, `instruction/input/output` o `prompt/completion|response`)
+  → normalizado a `{"messages": [...]}` (system opcional al inicio, user/assistant alternados,
+  termina en assistant) → sin duplicados exactos → `datasets/<id>/vNNNN-<sha12>.jsonl` +
+  `.manifest.json` en `TRAINING_DATA_PATH` (vacío = `<carpeta de la BD>/training`). La versión nace
+  `draft`, guarda la licencia de la fuente en ese momento y no se puede importar dos veces el mismo
+  contenido (UNIQUE por SHA-256). Las líneas rechazadas se cuentan y se informan las 20 primeras.
+- **Transacciones:** el fichero se procesa sin bloqueo de escritura de SQLite; solo el alta final
+  (número de versión, comprobación de duplicado e INSERT) va en `BEGIN IMMEDIATE`.
+- **Uso** (dentro del contenedor; las operaciones que escriben exigen un administrador activo y
+  quedan en la auditoría):
+
+  ```bash
+  docker compose exec backend python -m nexaro_training create --admin TU_CORREO \
+      --name python-tutor --area 02_SOFTWARE_ENGINEERING
+  docker compose cp datos.jsonl backend:/data/entrada.jsonl
+  docker compose exec backend python -m nexaro_training import --admin TU_CORREO \
+      --dataset python-tutor --source python-docs --file /data/entrada.jsonl
+  docker compose exec backend python -m nexaro_training versions --dataset python-tutor
+  ```
+
+- **Pendiente:** datos personales, prompt injection, cuarentena y split train/val/test
+  (incremento 4); API y vista de Administración (incremento 9). Las copias de seguridad
+  (`scripts/backup_nexaro.ps1`) **no** incluyen `/data/training` (decisión pendiente).
 
 ## Perfiles de especialización
 

@@ -227,6 +227,25 @@ class Settings(BaseSettings):
     def workspace_root(self) -> Path:
         return self.agent_workspace_root or self.database_path.parent / "agent-workspaces"
 
+    # NEXARO Training (ADR-TRAIN-001 D5): datasets fuera de git. Vacío = junto a la base de datos
+    # (<DATABASE_PATH>/../training); el servicio `trainer` (incremento 5) montará el mismo volumen.
+    training_data_path: Path | None = Field(default=None, alias="TRAINING_DATA_PATH")
+    training_max_import_bytes: int = Field(
+        default=200 * 1024 * 1024,
+        gt=0,
+        le=2 * 1024 * 1024 * 1024,
+        alias="TRAINING_MAX_IMPORT_BYTES",
+    )
+
+    @field_validator("training_data_path", mode="before")
+    @classmethod
+    def _empty_training_path_is_default(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @property
+    def training_root(self) -> Path:
+        return self.training_data_path or self.database_path.parent / "training"
+
     # None = solo en desarrollo. Swagger/OpenAPI describen toda la superficie de la API.
     api_docs: bool | None = Field(default=None, alias="API_DOCS")
 

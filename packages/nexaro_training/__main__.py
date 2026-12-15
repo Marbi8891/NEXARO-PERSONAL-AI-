@@ -1,0 +1,92 @@
+"""CLI de administración de datasets, para ejecutar dentro del contenedor del backend:
+
+    python -m nexaro_training datasets
+    python -m nexaro_training create  --admin EMAIL --name NOMBRE --area 02_SOFTWARE_ENGINEERING
+    python -m nexaro_training import  --admin EMAIL --dataset NOMBRE --source python-docs \
+        --file datos.jsonl
+    python -m nexaro_training versions --dataset NOMBRE
+
+Las operaciones que escriben exigen el correo de un administrador activo (queda en la auditoría).
+La API y la vista de Administración llegan en incrementos posteriores (ADR-TRAIN-001 D4).
+"""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+from nexaro_core.config.settings import get_settings
+from nexaro_core.database import Database
+from nexaro_training import datasets
+
+
+def _admin_id(db: Any, email: str) -> str:
+    row = db.execute(
+        "SELECT id FROM users WHERE lower(email) = lower(?) AND role = 'admin' AND is_active = 1",
+        (email,),
+    ).fetchone()
+    if row is None:
+        raise datasets.DatasetError(f"{email} no es un administrador activo")
+    return str(row["id"])
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m nexaro_training")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("datasets", help="lista los datasets")
+    create = sub.add_parser("create", help="crea un dataset vacío")
+    create.add_argument("--admin", required=True)
+    create.add_argument("--name", required=True)
+    create.add_argument("--area", required=True)
+    create.add_argument("--description", default="")
+    imp = sub.add_parser("import", help="importa un JSONL como nueva versión")
+    imp.add_argument("--admin", required=True)
+    imp.add_argument("--dataset", required=True)
+    imp.add_argument("--source", required=True)
+    imp.add_argument("--file", required=True, type=Path)
+    versions = sub.add_parser("versions", help="lista las versiones de un dataset")
+    versions.add_argument("--dataset", required=True)
+    args = parser.parse_args(argv)
+
+    settings = get_settings()
+    database = Database(settings.database_path)
+    try:
+        with database.connect() as db:
+            result: Any
+            if args.command == "datasets":
+                result = datasets.list_datasets(db)
+            elif args.command == "versions":
+                result = datasets.list_versions(db, args.dataset)
+            elif args.command == "create":
+                result = datasets.create_dataset(
+                    db,
+                    name=args.name,
+                    area=args.area,
+                    description=args.description,
+                    user_id=_admin_id(db, args.admin),
+                )
+            else:
+                result = datasets.import_version(
+                    db,
+                    root=settings.training_root,
+                    dataset=args.dataset,
+                    source_id=args.source,
+                    path=args.file,
+                    user_id=_admin_id(db, args.admin),
+                    max_bytes=settings.training_max_import_bytes,
+                )
+    except datasets.DatasetNotFoundError as exc:
+        print(f"No existe el dataset {exc}", file=sys.stderr)
+        return 1
+    except datasets.DatasetError as exc:
+        print(str(exc), file=sys.stderr)
+        for error in exc.errors:
+            print(f"  línea {error['line']}: {error['error']}", file=sys.stderr)
+        return 1
+    print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

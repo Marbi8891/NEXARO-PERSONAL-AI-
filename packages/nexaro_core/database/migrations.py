@@ -145,6 +145,9 @@ def platform_migrations() -> list[Migration]:
         ),
         sql_migration(35, "mcp_tools", MIGRATIONS_DIR / "sqlite" / "0035_mcp_tools.sql"),
         sql_migration(36, "factory_audit", MIGRATIONS_DIR / "sqlite" / "0036_factory_audit.sql"),
+        sql_migration(
+            37, "training_datasets", MIGRATIONS_DIR / "sqlite" / "0037_training_datasets.sql"
+        ),
     ]
 
 
