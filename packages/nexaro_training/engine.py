@@ -63,7 +63,8 @@ def build_cpu_lora_plan(
 
     sync_catalog(db)
     model = db.execute(
-        "SELECT id, license, commercial_use, intended_use, status FROM training_sources WHERE id = ? AND kind = 'base_model'",
+        "SELECT id, license, commercial_use, intended_use, status FROM training_sources "
+        "WHERE id = ? AND kind = 'base_model'",
         (base_model_id,),
     ).fetchone()
     if model is None or model["status"] != "approved":
@@ -74,7 +75,8 @@ def build_cpu_lora_plan(
         raise DatasetError("La entrada del catálogo no es un modelo base")
 
     version = db.execute(
-        "SELECT id, source_id, sha256, status, storage_path FROM training_dataset_versions WHERE id = ?",
+        "SELECT id, source_id, sha256, status, storage_path "
+        "FROM training_dataset_versions WHERE id = ?",
         (dataset_version_id,),
     ).fetchone()
     if version is None:
@@ -89,13 +91,18 @@ def build_cpu_lora_plan(
     ).fetchone()
     if source is None or source["status"] != "approved":
         raise DatasetError("La fuente del dataset no está aprobada")
-    if source["commercial_use"] not in {"yes", "yes_with_conditions"} or source["intended_use"] != "training":
+    if (
+        source["commercial_use"] not in {"yes", "yes_with_conditions"}
+        or source["intended_use"] != "training"
+    ):
         raise DatasetError("La fuente del dataset no está autorizada para entrenamiento comercial")
 
     root = training_root.resolve()
     data_file = (root / str(version["storage_path"])).resolve()
     if root not in data_file.parents or not data_file.is_file():
-        raise DatasetError("No se encuentra el fichero de datos dentro del volumen de entrenamiento")
+        raise DatasetError(
+            "No se encuentra el fichero de datos dentro del volumen de entrenamiento"
+        )
     stem = data_file.name[:-6] if data_file.name.endswith(".jsonl") else data_file.stem
     train_file = data_file.with_name(stem + ".train.jsonl")
     validation_file = data_file.with_name(stem + ".validation.jsonl")
