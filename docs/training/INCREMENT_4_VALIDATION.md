@@ -1,6 +1,6 @@
 # NEXARO Training — incremento 4: validación, cuarentena y particionado
 
-Estado: propuesta técnica para revisión. Esta PR no modifica el importador ni ejecuta entrenamiento.
+Estado: contrato e implementación del incremento 4 (PR #206). El importador aplica los detectores, separa la cuarentena y genera los tres conjuntos deterministas. El entrenamiento sigue fuera de alcance.
 
 ## Objetivo
 
