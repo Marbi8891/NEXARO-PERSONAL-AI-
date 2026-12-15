@@ -893,8 +893,7 @@ await check("un enlace en el chat ofrece analizarlo en Empleo con el enlace ya p
   location.hash = link.getAttribute("href");
   await until(() => $("#career-offer-url"), "formulario de Empleo");
   assert.equal($("#career-offer-url").value, "https://www.infojobs.net/getafe/administrativo/of-i887d6?x=1");
-  location.hash = "#/chat";
-  await until(() => $(".composer"), "vuelta al chat");
+  await enterChat();
 });
 await check("botón Detener corta la respuesta, conserva lo generado y deja enviar de nuevo", async () => {
   $("#message").value = "algo lento";
