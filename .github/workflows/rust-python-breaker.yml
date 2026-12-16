@@ -42,7 +42,7 @@ jobs:
         run: |
           source .venv/bin/activate
           maturin develop --release --manifest-path bindings/python-breaker/Cargo.toml
-      - name: Test native extension, shared fixture, and Python fallback
+      - name: Test native extension, clock parity, shared fixture, and Python fallback
         env:
           PYTHONPATH: packages
-        run: .venv/bin/python -m pytest -q tests/unit/test_rust_breaker_adapter.py tests/unit/test_rust_breaker_binding.py tests/unit/test_breaker_shared_fixture.py
+        run: .venv/bin/python -m pytest -q tests/unit/test_rust_breaker_adapter.py tests/unit/test_rust_breaker_binding.py tests/unit/test_rust_breaker_clock_parity.py tests/unit/test_breaker_shared_fixture.py
