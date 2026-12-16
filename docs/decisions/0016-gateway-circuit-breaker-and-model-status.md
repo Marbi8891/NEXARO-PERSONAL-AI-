@@ -31,5 +31,6 @@ no están medidos. Se reabre con datos de `scripts/ollama_benchmark.py` (DECISIO
 
 ## Consecuencias
 
+- El umbral es un entero entre `1` y `4294967295`, para mantener el mismo contrato en Python y en el binding Rust (`u32`).
 - Una sonda fallida reinicia la pausa; la nube sigue exigiendo su política y presupuesto.
 - Las peticiones rechazadas por el circuito quedan en `model_usage` como `denied/circuit_open`.
