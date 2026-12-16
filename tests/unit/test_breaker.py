@@ -22,6 +22,18 @@ class Clock:
         return self.now
 
 
+@pytest.mark.parametrize("threshold", [0, -1, 4_294_967_296, True])
+def test_breaker_rejects_threshold_outside_native_contract(threshold: object) -> None:
+    with pytest.raises(ValueError, match="threshold"):
+        CircuitBreaker(threshold, 30.0, Clock())  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("threshold", [0, -1, 4_294_967_296, True])
+def test_gateway_policy_rejects_threshold_outside_native_contract(threshold: object) -> None:
+    with pytest.raises(ValueError, match="breaker_threshold"):
+        GatewayPolicy(breaker_threshold=threshold)  # type: ignore[arg-type]
+
+
 def test_breaker_opens_after_threshold_and_probes_after_cooldown() -> None:
     clock = Clock()
     breaker = CircuitBreaker(2, 30.0, clock)
