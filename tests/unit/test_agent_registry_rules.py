@@ -65,6 +65,8 @@ def test_prompt_architect_is_registered_as_a_builtin_agent() -> None:
     agent = get_agent("prompt_architect")
     assert agent.name == "PROMPT ARCHITECT"
     assert agent.tools == frozenset()
-    assert "PROMPT ARCHITECT" in build_system_prompt("prompt_architect")
+    prompt = build_system_prompt("prompt_architect")
+    assert "AGENTE PROMPT ARCHITECT" in prompt
+    assert "\\\\n" not in prompt
     assert "claridad 20" in AGENT_RULES["prompt_architect"]
     assert "MULTI-MODEL" in AGENT_RULES["prompt_architect"]
