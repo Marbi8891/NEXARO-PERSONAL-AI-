@@ -113,7 +113,9 @@ fn sequential(iterations: usize, warmup: usize) -> Value {
 fn contention(iterations: usize, threads: usize) -> Value {
     let mut results = serde_json::Map::new();
     for name in ["contended_allow", "contended_failure"] {
-        let breaker = Arc::new(Mutex::new(CircuitBreaker::new(u32::MAX, 30.0).expect("positive threshold")));
+        let breaker = Arc::new(Mutex::new(
+            CircuitBreaker::new(u32::MAX, 30.0).expect("positive threshold"),
+        ));
         let barrier = Arc::new(Barrier::new(threads));
         let per_thread = (iterations / threads).max(1);
         let wall = Instant::now();
