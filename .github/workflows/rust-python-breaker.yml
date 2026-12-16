@@ -9,6 +9,8 @@ on:
       - "packages/ai_gateway/rust_breaker.py"
       - "tests/unit/test_rust_breaker_*.py"
       - "tests/unit/test_breaker_shared_fixture.py"
+      - "scripts/benchmark_rust_breaker.py"
+      - "docs/architecture/rust-breaker-benchmark.md"
       - ".github/workflows/rust-python-breaker.yml"
   pull_request:
     paths:
@@ -46,3 +48,9 @@ jobs:
         env:
           PYTHONPATH: packages
         run: .venv/bin/python -m pytest -q tests/unit/test_rust_breaker_adapter.py tests/unit/test_rust_breaker_binding.py tests/unit/test_rust_breaker_clock_parity.py tests/unit/test_breaker_shared_fixture.py
+      - name: Smoke-test Python/Rust benchmark harness
+        env:
+          PYTHONPATH: packages
+        run: |
+          cargo build --release -p nexaro-breaker --example breaker_bench
+          .venv/bin/python scripts/benchmark_rust_breaker.py --iterations 1000 --warmup 100 --repeats 2 --threads 1,2 --require-native --rust-native-bin target/release/examples/breaker_bench --output /tmp/rust-breaker-benchmark.json
