@@ -20,7 +20,7 @@
 
 El documento `docs/architecture/RUST_PYTHON_MIGRATION.md` indica como base de referencia el SHA `66d31afffcc6116323f714e34bfbd1f7a5d7264c`, anterior al `main` auditado. La rama de arquitectura repite esa referencia. Esto puede inducir a revisar la integración contra una base antigua.
 
-**Acción:** actualizar el baseline con el SHA real y registrar qué componentes Rust están integrados, cuáles son opcionales y cuáles siguen fuera del flujo de producción. No cambiar el comportamiento del gateway.
+**Acción aplicada en esta PR:** actualizar el SHA de referencia y distinguir el Circuit Breaker integrado del router Rust que sigue fuera del flujo de producción. No se cambia el comportamiento del gateway.
 
 ### H-02. Documentación contradictoria sobre recuperación de contraseña
 
@@ -28,13 +28,7 @@ El documento `docs/architecture/RUST_PYTHON_MIGRATION.md` indica como base de re
 
 ADR-0056 resuelve la diferencia: el flujo de recuperación está implementado, pero el backend de correo puede estar en modo `disabled`; en ese caso el envío por correo queda pendiente de configuración y se conserva la recuperación administrativa por CLI. La instalación local revisada por el propietario tenía SMTP deshabilitado.
 
-**Acción:** corregir la documentación para separar con claridad:
-- disponibilidad del flujo de tokens;
-- configuración del backend de correo (`disabled`, `file`, `smtp`);
-- recuperación administrativa por CLI;
-- requisitos para habilitar SMTP en una instalación concreta.
-
-No incluir credenciales SMTP en el repositorio ni activar correo sin configuración y prueba explícitas.
+**Acción aplicada en esta PR:** corregir `SECURITY.md` para separar el flujo de tokens, los modos `disabled`/`file`/`smtp`, la recuperación por CLI y la caducidad por inactividad definida en ADR-0056. No se incluyen credenciales ni se activa correo.
 
 ### H-03. Acumulación de pull requests y dependencias apiladas
 
@@ -66,10 +60,10 @@ La documentación de NEXARO Training mantiene LinUCB aplazado hasta disponer de 
 ## 3. Plan de trabajo propuesto
 
 ### P0 — Baseline, documentación y control de cambios
-1. Actualizar la referencia de la arquitectura Rust/Python.
-2. Corregir la descripción de recuperación de contraseña y correo.
-3. Crear inventario de las 81 PR abiertas y sus dependencias.
-4. Identificar ramas sin PR, ramas apiladas y ramas cuya base haya quedado obsoleta.
+1. Actualizar la referencia de la arquitectura Rust/Python. **Aplicado en esta PR.**
+2. Corregir la descripción de recuperación de contraseña y correo. **Aplicado en esta PR.**
+3. Crear inventario de las 81 PR abiertas y sus dependencias. Pendiente.
+4. Identificar ramas sin PR, ramas apiladas y ramas cuya base haya quedado obsoleta. Pendiente.
 5. Mantener `main` sin cambios directos.
 
 ### P1 — IAM y recuperación de cuenta
@@ -116,4 +110,4 @@ Esta revisión se ha realizado mediante metadatos de GitHub y lectura de archivo
 
 ## 6. Siguiente incremento
 
-La primera implementación recomendada es cerrar P0: corregir la documentación de recuperación y el baseline Rust/Python, y preparar un inventario verificable de PR. Después se aborda IAM con pruebas en entorno aislado. No se fusiona nada en `main` hasta revisar CI y dependencias.
+La primera parte de P0 (baseline Rust/Python y documentación de recuperación) está aplicada en esta rama. El siguiente incremento es completar el inventario de PR y ramas, revisar sus dependencias y después abordar las pruebas IAM en entorno aislado. No se fusiona nada en `main` hasta revisar CI y dependencias.
