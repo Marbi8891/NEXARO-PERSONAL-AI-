@@ -30,6 +30,7 @@ def test_capabilities_returns_safe_registry_and_builtin_agents(
         "data",
         "tutor",
         "milo",
+        "prompt-architect",
     }
     serialized = response.text.lower()
     for forbidden in ("qwen", "ollama", "sqlite", "password", "secret", "token"):
