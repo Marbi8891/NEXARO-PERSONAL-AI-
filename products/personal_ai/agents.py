@@ -115,7 +115,7 @@ AGENTS: dict[str, Agent] = {
             long_code_answers=False,
         ),
         Agent(
-            "prompt_architect",
+            "prompt-architect",
             "PROMPT ARCHITECT",
             "Diseña, optimiza, audita y adapta prompts para modelos de IA.",
             frozenset(),
