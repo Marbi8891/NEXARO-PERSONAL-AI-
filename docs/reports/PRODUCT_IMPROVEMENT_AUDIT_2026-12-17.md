@@ -42,7 +42,7 @@ La consulta encontró 81 PR abiertas. Entre los grupos identificables:
 Hay PR que describen reconstrucciones para evitar bases obsoletas, por lo que no se deben fusionar en bloque ni asumir que el orden numérico equivale al orden de integración. Ya existe una auditoría de readiness en la PR #198, pero su baseline es del 14-12-2026 (68 PR abiertas) y su rama está 3 commits detrás de `main`; esta revisión actualiza el inventario a 81 PR abiertas.
 
 Comparaciones directas contra `main` auditado:
-- #212 (Prompt Architect), #210 (dependencias) y #211 (benchmark) parten del SHA actual de `main` y GitHub los marca mergeables; siguen en Draft y sus pruebas deben revisarse antes de integrarlos.
+- #212 (Prompt Architect), #210 (dependencias) y #211 (benchmark) parten del SHA actual de `main` y GitHub los marca mergeables. #210 tiene CI correcta; #211 tiene CI y workflow opcional Rust correctos. La primera CI de #212 falló en cuatro pruebas Python y una E2E: el nuevo ID con guion bajo no cumplía el patrón de la API y una prueba de privacidad confundía el ID con una filtración del prompt. Se corrigió a `prompt-architect` y se ajustaron las pruebas; la nueva CI está pendiente (run `50013268553`).
 - #208 (documentación Rust/Python) y #202 (Training incremento 1) parten del `main` anterior inmediato y están 1 commit detrás.
 - #203–#207 forman una cadena de Training apilada; no deben evaluarse como PR independientes.
 - #158 (Memory Core) diverge con 24 commits propios y 226 commits de `main` por delante de su base; GitHub lo marca no mergeable.
@@ -66,6 +66,10 @@ README distingue capacidades implementadas de otras que son solo esquema o ident
 La documentación de NEXARO Training mantiene LinUCB aplazado hasta disponer de evaluación y criterios medibles. No conviene activar aprendizaje online ni modificar la selección de modelos por defecto antes de completar esa evaluación.
 
 **Acción:** priorizar métricas reproducibles y modo sombra; conservar Python como implementación predeterminada. Cualquier activación de Rust o aprendizaje adaptativo requiere pruebas de paridad, calidad, latencia, memoria, fallback y rollback.
+
+### H-06. CI de PROMPT ARCHITECT
+
+La primera ejecución de CI de la PR #212 falló por incompatibilidad del identificador del agente con el esquema de `ChatRequest` y por expectativas de tests que no contemplaban el nuevo agente. La corrección usa `prompt-architect`, actualiza los registros esperados y hace que el test de privacidad inspeccione campos, no subcadenas del JSON. El nuevo workflow sigue pendiente; no se considera resuelto hasta que CI termine correctamente.
 
 ## 3. Plan de trabajo propuesto
 
