@@ -1,8 +1,8 @@
 # Arquitectura híbrida Rust + Python para NEXARO AI
 
 **Estado:** dirección objetivo, integración incremental  
-**Documento de referencia:** arquitectura híbrida Rust + Python  
-**Base de referencia auditada:** `main` en el SHA `fa6c6959d75a4473feecdb87c3f06e862aa347ec` (2026-12-17)
+**Rama:** `architecture/rust-python-hybrid`  
+**Base de referencia:** `main` en el SHA `66d31afffcc6116323f714e34bfbd1f7a5d7264c`
 
 ## 1. Decisión
 
@@ -17,7 +17,7 @@ No se migrará un módulo a Rust por el lenguaje en sí. La complejidad operativ
 
 ## 2. Estado real de la base
 
-En el SHA de referencia auditado, `main` contiene:
+La auditoría inicial de esta propuesta se realizó antes de integrar la fundación Rust. En el SHA de referencia indicado, `main` ya contiene:
 
 - Workspace Cargo con `nexaro-contracts`, `nexaro-router` y `nexaro-breaker`.
 - Contratos Rust con DTOs compatibles con los esquemas del gateway Python y fixtures JSON compartidos.
@@ -26,7 +26,7 @@ En el SHA de referencia auditado, `main` contiene:
 - Adaptador Python `packages/ai_gateway/rust_breaker.py`, con fallback a Python.
 - Router funcional Python en `packages/ai_gateway/router.py`.
 
-La paridad del Circuit Breaker Python/Rust está integrada en `main` y dispone de un workflow específico de CI. Su selección sigue siendo explícita: Python conserva el valor predeterminado. El crate Rust `nexaro-router` y sus contratos/fixtures existen, pero la decisión del router en producción sigue siendo Python; no se debe describir el router Rust como activo en producción.
+La implementación Rust del router todavía no debe considerarse integrada en el flujo de producción Python. El Circuit Breaker Rust se puede seleccionar mediante inyección explícita; Python sigue siendo el valor predeterminado.
 
 La aplicación principal mantiene FastAPI/Python. SQLite sigue siendo el motor de persistencia utilizado por la aplicación. Esta propuesta no implica cambiar base de datos, despliegue ni API pública.
 
@@ -85,14 +85,11 @@ Los fixtures JSON compartidos serán la referencia de compatibilidad. Python y R
 ### Fase 0 — Baseline y contratos
 Inventariar las rutas reales, contratos, consumidores, dependencias, errores y métricas. Ejecutar CI completa y registrar fallos preexistentes por separado.
 
-### Fase 1 — Fundaciones compartidas (integrada en main)
-El workspace Cargo, los DTOs y los fixtures compartidos están en `main`. Mantener la CI Rust y las pruebas de compatibilidad como requisito de cada cambio.
+### Fase 1 — Fundaciones compartidas
+Mantener el workspace Cargo, los DTOs y los fixtures. Asegurar CI independiente para Rust y pruebas de compatibilidad con Python.
 
-### Fase 2 — Adaptador optativo del Circuit Breaker (integrado en main)
-El adaptador PyO3 y la paridad del Circuit Breaker están integrados. Python sigue siendo el valor predeterminado y Rust se selecciona mediante inyección explícita.
-
-### Fase 2b — Router Rust (pendiente de integración de producción)
-Mantener el router Python como referencia. Cualquier binding o activación Rust debe demostrar paridad con los fixtures, fallback, concurrencia, errores y mejora medida antes de cambiar el comportamiento.
+### Fase 2 — Adaptadores optativos
+Completar el adaptador PyO3 del Circuit Breaker y evaluar el binding del router solo después de comprobar la compatibilidad con el router Python actual.
 
 ### Fase 3 — Integración en el plano Python
 Inyectar fábricas o funciones Rust detrás de interfaces Python. Mantener el control de políticas, permisos, proveedores, agentes y workflows en Python.
