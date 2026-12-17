@@ -39,7 +39,17 @@ La consulta encontró 81 PR abiertas. Entre los grupos identificables:
 - Router Rust: #79, #112, #116, #118 y #122.
 - IDE: varias PR de fundación, emparejamiento, autenticación y cliente.
 
-Hay PR que describen reconstrucciones para evitar bases obsoletas, por lo que no se deben fusionar en bloque ni asumir que el orden numérico equivale al orden de integración.
+Hay PR que describen reconstrucciones para evitar bases obsoletas, por lo que no se deben fusionar en bloque ni asumir que el orden numérico equivale al orden de integración. Ya existe una auditoría de readiness en la PR #198, pero su baseline es del 14-12-2026 (68 PR abiertas) y su rama está 3 commits detrás de `main`; esta revisión actualiza el inventario a 81 PR abiertas.
+
+Comparaciones directas contra `main` auditado:
+- #212 (Prompt Architect), #210 (dependencias) y #211 (benchmark) parten del SHA actual de `main` y GitHub los marca mergeables; siguen en Draft y sus pruebas deben revisarse antes de integrarlos.
+- #208 (documentación Rust/Python) y #202 (Training incremento 1) parten del `main` anterior inmediato y están 1 commit detrás.
+- #203–#207 forman una cadena de Training apilada; no deben evaluarse como PR independientes.
+- #158 (Memory Core) diverge con 24 commits propios y 226 commits de `main` por delante de su base; GitHub lo marca no mergeable.
+- #153 (LinUCB) diverge con 10 commits propios y 242 commits de `main` por delante de su base; GitHub lo marca no mergeable.
+- #164 (Studio 2.0) diverge con 7 commits propios y 193 commits de `main` por delante de su base; GitHub lo marca no mergeable.
+
+Los conteos de divergencia son comparaciones de historial, no estimaciones de esfuerzo ni pruebas de incompatibilidad funcional.
 
 **Acción:** inventariar cada PR por base, head, commits, archivos, estado de CI, dependencias, solapamientos y decisión (integrar, reconstruir, mantener en Draft o cerrar). No cerrar ni fusionar automáticamente.
 
