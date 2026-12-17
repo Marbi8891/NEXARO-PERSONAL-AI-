@@ -69,7 +69,9 @@ def test_agents_endpoint_requires_a_session(client: TestClient, logged_in: Facto
     tutor = next(a for a in body["agents"] if a["id"] == "tutor")
     assert tutor["tools"] == [] and tutor["name"] == "Tutor de programación"
     assert "rules" not in tutor
-    assert all(not {"rules", "prompt", "system_prompt"}.intersection(agent) for agent in body["agents"])
+    assert all(
+        not {"rules", "prompt", "system_prompt"}.intersection(agent) for agent in body["agents"]
+    )
 
 
 @pytest.mark.parametrize("agent", list(AGENTS))
