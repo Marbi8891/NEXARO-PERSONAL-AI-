@@ -21,12 +21,13 @@
 
 La rama `main` es la rama predeterminada. El último commit observado es `fa6c6959d75a4473feecdb87c3f06e862aa347ec`. Las ejecuciones recientes de los workflows `CI` y `Optional Rust Python Breaker` asociadas a ese SHA finalizaron correctamente (run `49749407993` y `49749407944`).
 
-La consulta de ramas devolvió `protected: false` para las ramas listadas, incluida `main`. El endpoint de protección de rama devolvió 403 al conector, por lo que no se pudo verificar la configuración de rulesets ni confirmar si existen reglas de protección equivalentes. Antes de permitir merges automáticos, revisar esta configuración desde GitHub con permisos de administración.
+`main` devuelve `protected: false`, `protection.enabled: false` y `required_status_checks.enforcement_level: off`. La consulta del endpoint de rulesets del repositorio devuelve una lista vacía. Con la información visible, no hay protección clásica ni rulesets de repositorio que exijan checks para `main`. Esto deja la rama expuesta a pushes directos y merges sin gates obligatorios.
 
 ## 2. Hallazgos y riesgos
 
 ### H-01 — CI falla en dos PR recientes por el mismo job
 
+- PR #208, `docs/update-rust-python-migration-baseline`: run `50012979877`; job `quality` falló en la misma línea.
 - PR #213, `audit/product-improvement-baseline-2026-12-17`: run `50013559202`; jobs `rust`, `security`, Terraform y `frontend` completaron correctamente; job `quality` falló en `mypy packages products apps`.
 - PR #214, `fix/chat-conversation-scroll-2026-12-17`: run `50014662922`; el mismo job falló en la misma línea y con el mismo diagnóstico.
 - Los logs completos de ambos jobs muestran: `products/personal_ai/service.py:169: error: Returning Any from function declared to return "Row" [no-any-return]`.
@@ -39,7 +40,7 @@ La consulta de ramas devolvió `protected: false` para las ramas listadas, inclu
 
 La dependencia de desarrollo declara `mypy>=1.11`, sin límite superior. En la CI verde de `main` se instaló mypy `2.4.1`; en las CI del 17-12 se instaló `2.5.0`. La nueva versión informa un error en `products/personal_ai/service.py:169` (`no-any-return`), reproducido en las PR #213 y #214.
 
-La PR #193 de Dependabot propone actualizar el mínimo de mypy, pero no fija una versión máxima y por tanto no evita que el resolver instale una versión posterior. La solución preferida es corregir la anotación/retorno en el código fuente y mantener el typecheck estricto. Si el diagnóstico fuera un cambio incompatible de mypy, documentar una restricción temporal explícita y una fecha para retirarla.
+La PR #193 de Dependabot propone actualizar el mínimo de mypy, pero no fija una versión máxima y por tanto no evita que el resolver instale una versión posterior. La misma firma de error se reprodujo en #208 (run `50012979877`), además de #213 y #214. La solución preferida es corregir la anotación/retorno en el código fuente y mantener el typecheck estricto. Si el diagnóstico fuera un cambio incompatible de mypy, documentar una restricción temporal explícita y una fecha para retirarla.
 
 ### H-03 — Gran volumen de PR apiladas
 
@@ -64,11 +65,11 @@ La API devolvió 216 ramas en tres páginas. 133 no aparecen como head de ningun
 
 **Acción:** clasificar cada rama por último commit, distancia respecto a `main`, existencia de PR cerrada/fusionada, referencias desde otras ramas y valor de recuperación. No borrar ninguna rama hasta tener esa evidencia y autorización.
 
-### H-05 — Protección de `main` no confirmada
+### H-05 — `main` no tiene protección ni checks obligatorios
 
-El campo `protected` de la respuesta de ramas fue `false` para las ramas consultadas. El endpoint de branch protection no pudo leerse (403). Esto debe tratarse como una comprobación pendiente de administración, no como prueba de que no existan rulesets.
+La respuesta de GitHub para `main` devuelve `protected: false`, `protection.enabled: false` y `required_status_checks.enforcement_level: off`. La consulta de rulesets del repositorio devuelve `[]`. No hay reglas visibles que obliguen a usar PR, revisión o checks antes de integrar cambios.
 
-**Acción:** comprobar en Settings → Rules → Rulesets y Branches si `main` exige PR, checks obligatorios, revisión y bloqueo de force-push/deletion. No activar ni cambiar reglas desde esta auditoría.
+**Riesgo:** un push directo puede saltarse el proceso de revisión y CI. La auditoría no ha modificado la configuración. Se recomienda que el propietario active protección para `main` con PR obligatoria, al menos una aprobación (si trabaja con revisores), checks de calidad obligatorios y bloqueo de force-push y borrado. Esta configuración requiere una decisión y un cambio administrativo explícito.
 
 ### H-06 — Documentación histórica desactualizada
 
@@ -82,8 +83,9 @@ El campo `protected` de la respuesta de ramas fue `false` para las ramas consult
 ### P0 — Recuperar CI y establecer reglas de integración
 1. Obtener y clasificar el error completo de mypy en #213 y #214.
 2. Confirmar reglasets y protección de `main` desde una sesión con permisos de administración.
-3. Definir checks obligatorios mínimos: calidad Python (Ruff + mypy + pytest), frontend cuando haya cambios UI, seguridad cuando cambien dependencias/seguridad y Rust cuando se toque workspace/bindings.
-4. Mantener `main` sin cambios directos.
+3. Activar protección de `main` desde Settings, con PR obligatoria, checks requeridos y bloqueo de force-push/deletion (requiere autorización del propietario).
+4. Definir checks obligatorios mínimos: calidad Python (Ruff + mypy + pytest), frontend cuando haya cambios UI, seguridad cuando cambien dependencias/seguridad y Rust cuando se toque workspace/bindings.
+5. Mantener `main` sin cambios directos.
 
 ### P1 — Triage de PR abiertas
 Para cada PR: registrar objetivo, autor, head SHA, base SHA, edad, Draft, estado CI, archivos afectados, commits ahead/behind, conflictos, dependencias, solapamiento y recomendación. Etiquetar como:
@@ -341,7 +343,7 @@ Estas ramas no aparecen como head en el conjunto de PR abiertas consultado. No s
 - No se ejecutó el repositorio localmente ni se clonó para correr la suite completa.
 - No se inspeccionaron los diffs completos de las 83 PR.
 - No se recuperaron los logs detallados del fallo mypy; solo el job y el paso que fallaron.
-- La consulta de branch protection/rulesets quedó limitada por permisos del conector (403).
+- La protección clásica y los rulesets sí se consultaron mediante los metadatos de la rama y el endpoint de rulesets; el resultado fue protección desactivada y lista de rulesets vacía.
 - La clasificación de cadenas se basa en los campos `base.ref` y `head.ref`; requiere comparar commits y diffs antes de integrar.
 - No se modificó `main`, no se fusionó ni cerró ninguna PR y no se borró ninguna rama.
 
