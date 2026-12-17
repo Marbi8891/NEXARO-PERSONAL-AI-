@@ -20,7 +20,7 @@ AgentId = Literal[
     "tutor",
     "writer",
     "milo",
-    "prompt_architect",
+    "prompt-architect",
 ]
 
 SYSTEM_PROMPT_TEMPLATE = (
@@ -201,7 +201,7 @@ AGENT_RULES: dict[str, str] = {
     "tutor": TUTOR_RULES,
     "writer": WRITER_RULES,
     "milo": MILO_RULES,
-    "prompt_architect": PROMPT_ARCHITECT_RULES,
+    "prompt-architect": PROMPT_ARCHITECT_RULES,
 }
 
 SYSTEM_PROMPT = SYSTEM_PROMPT_TEMPLATE.format(
