@@ -13,9 +13,9 @@ import { rememberAgent, rememberConversation, rememberModel, rememberRouterPrefs
 import { formatBytes } from "./models.js";
 import { ACCEPT as ATTACH_ACCEPT, formatBytes as fileSize } from "./files.js";
 
-const PLACEHOLDERS = { tutor: "Cuéntame tu ejercicio o pega tu código...", prompt_architect: "Describe lo que quieres conseguir o pega un prompt para mejorarlo..." };
+const PLACEHOLDERS = { tutor: "Cuéntame tu ejercicio o pega tu código...", prompt-architect: "Describe lo que quieres conseguir o pega un prompt para mejorarlo..." };
 const DEFAULT_PLACEHOLDER = "Escribe un mensaje";
-const AGENT_ICONS = { general: "chat", developer: "developer", security: "security", research: "search", productivity: "dashboard", data: "finance", tutor: "library", milo: "library", prompt_architect: "agents" };
+const AGENT_ICONS = { general: "chat", developer: "developer", security: "security", research: "search", productivity: "dashboard", data: "finance", tutor: "library", milo: "library", prompt-architect: "agents" };
 const TOOL_LABELS = { documents: "Consulta documentos" };
 // Temáticas de NEXARO Router (ADR-0049). El servidor manda sus nombres en /api/models; estos
 // solo se usan si aún no han llegado.
