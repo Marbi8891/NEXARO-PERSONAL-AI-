@@ -27,13 +27,21 @@ La consulta de ramas devolvió `protected: false` para las ramas listadas, inclu
 
 ### H-01 — CI falla en dos PR recientes por el mismo job
 
-- PR #213, `audit/product-improvement-baseline-2026-12-17`: run `50013559202`; jobs `rust`, `security`, Terraform y `frontend` completaron correctamente; job `quality` falló en el paso `Run mypy packages products apps`.
-- PR #214, `fix/chat-conversation-scroll-2026-12-17`: run `50014662922`; el job `quality` falló en el mismo paso de mypy. Los demás jobs visibles completaron correctamente o fueron omitidos (Docker).
-- No se pudo recuperar el log detallado ni las anotaciones del fallo a través de la conexión disponible. No se atribuye el fallo a una línea concreta sin ese log.
+- PR #213, `audit/product-improvement-baseline-2026-12-17`: run `50013559202`; jobs `rust`, `security`, Terraform y `frontend` completaron correctamente; job `quality` falló en `mypy packages products apps`.
+- PR #214, `fix/chat-conversation-scroll-2026-12-17`: run `50014662922`; el mismo job falló en la misma línea y con el mismo diagnóstico.
+- Los logs completos de ambos jobs muestran: `products/personal_ai/service.py:169: error: Returning Any from function declared to return "Row" [no-any-return]`.
+- La CI verde de `main` (run `49749407993`, 2026-12-16) instaló mypy `2.4.1` y terminó con `Success: no issues found in 184 source files`. Los runs de #213 y #214 instalaron mypy `2.5.0` y ambos detectaron el error anterior.
+- La evidencia apunta a una incompatibilidad/diagnóstico nuevo al resolver la versión más reciente de mypy, no a cambios funcionales de #213 o #214: sus diffs no modifican `products/personal_ai/service.py`. No se ha probado aún si el error se debe a cambio de comportamiento de mypy, stubs o configuración.
 
-**Acción:** obtener el log completo de mypy en GitHub Actions y determinar si ambos fallos comparten causa. No reejecutar ni modificar PR ajenas como parte de esta auditoría.
+**Acción:** tratarlo como fallo de calidad común del baseline/toolchain. Decidir entre corregir el tipado de la función en una PR específica o fijar temporalmente una versión compatible, con preferencia por corregir el tipo sin ocultar el chequeo. No reejecutar ni modificar PR ajenas como parte de esta auditoría.
 
-### H-02 — Gran volumen de PR apiladas
+### H-02 — Deriva de dependencias de desarrollo expone un fallo de tipado
+
+La dependencia de desarrollo declara `mypy>=1.11`, sin límite superior. En la CI verde de `main` se instaló mypy `2.4.1`; en las CI del 17-12 se instaló `2.5.0`. La nueva versión informa un error en `products/personal_ai/service.py:169` (`no-any-return`), reproducido en las PR #213 y #214.
+
+La PR #193 de Dependabot propone actualizar el mínimo de mypy, pero no fija una versión máxima y por tanto no evita que el resolver instale una versión posterior. La solución preferida es corregir la anotación/retorno en el código fuente y mantener el typecheck estricto. Si el diagnóstico fuera un cambio incompatible de mypy, documentar una restricción temporal explícita y una fecha para retirarla.
+
+### H-03 — Gran volumen de PR apiladas
 
 Hay 83 PR abiertas y 68 siguen en Draft. Solo 49 apuntan directamente a `main`; el resto depende de ramas intermedias. Esto aumenta el riesgo de integrar en orden incorrecto o comparar diffs contra bases obsoletas.
 
@@ -50,19 +58,19 @@ Cadenas visibles que requieren revisión coordinada:
 
 La flecha representa dependencia aparente por la rama base, no una aprobación para fusionar en ese orden. Debe confirmarse con commits, diffs y pruebas.
 
-### H-03 — Inventario de ramas necesita depuración, no borrado automático
+### H-04 — Inventario de ramas necesita depuración, no borrado automático
 
 La API devolvió 216 ramas en tres páginas. 133 no aparecen como head de ninguna PR abierta. Esto no significa que estén abandonadas: puede haber backups, ramas locales publicadas, ramas de integración o trabajo sin PR.
 
 **Acción:** clasificar cada rama por último commit, distancia respecto a `main`, existencia de PR cerrada/fusionada, referencias desde otras ramas y valor de recuperación. No borrar ninguna rama hasta tener esa evidencia y autorización.
 
-### H-04 — Protección de `main` no confirmada
+### H-05 — Protección de `main` no confirmada
 
 El campo `protected` de la respuesta de ramas fue `false` para las ramas consultadas. El endpoint de branch protection no pudo leerse (403). Esto debe tratarse como una comprobación pendiente de administración, no como prueba de que no existan rulesets.
 
 **Acción:** comprobar en Settings → Rules → Rulesets y Branches si `main` exige PR, checks obligatorios, revisión y bloqueo de force-push/deletion. No activar ni cambiar reglas desde esta auditoría.
 
-### H-05 — Documentación histórica desactualizada
+### H-06 — Documentación histórica desactualizada
 
 - `ROADMAP.md` todavía prioriza la consolidación inicial de `backup/macbook` y refleja decisiones de noviembre. Su prioridad ya no representa el estado actual de `main`.
 - `AUDIT_REPORT.md` está fechado el 2026-11-22 y describe el estado histórico del repositorio. Debe conservarse como registro histórico, pero no usarse como baseline actual.
