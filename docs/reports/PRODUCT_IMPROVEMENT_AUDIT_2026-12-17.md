@@ -20,7 +20,7 @@
 
 El documento `docs/architecture/RUST_PYTHON_MIGRATION.md` indica como base de referencia el SHA `66d31afffcc6116323f714e34bfbd1f7a5d7264c`, anterior al `main` auditado. La rama de arquitectura repite esa referencia. Esto puede inducir a revisar la integración contra una base antigua.
 
-**Acción aplicada en esta PR:** actualizar el SHA de referencia y distinguir el Circuit Breaker integrado del router Rust que sigue fuera del flujo de producción. No se cambia el comportamiento del gateway.
+**Acción aplicada en la PR #208:** actualizar el SHA de referencia y distinguir el Circuit Breaker integrado del router Rust que sigue fuera del flujo de producción. Esta auditoría evita duplicar ese cambio.
 
 ### H-02. Documentación contradictoria sobre recuperación de contraseña
 
@@ -70,7 +70,7 @@ La documentación de NEXARO Training mantiene LinUCB aplazado hasta disponer de 
 ## 3. Plan de trabajo propuesto
 
 ### P0 — Baseline, documentación y control de cambios
-1. Actualizar la referencia de la arquitectura Rust/Python. **Aplicado en esta PR.**
+1. Actualizar la referencia de la arquitectura Rust/Python. **Aplicado en la PR #208.**
 2. Corregir la descripción de recuperación de contraseña y correo. **Aplicado en esta PR.**
 3. Crear inventario de las 81 PR abiertas y sus dependencias. Pendiente.
 4. Identificar ramas sin PR, ramas apiladas y ramas cuya base haya quedado obsoleta. Pendiente.
@@ -120,4 +120,4 @@ Esta revisión se ha realizado mediante metadatos de GitHub y lectura de archivo
 
 ## 6. Siguiente incremento
 
-La primera parte de P0 (baseline Rust/Python y documentación de recuperación) está aplicada en esta rama. El siguiente incremento es completar el inventario de PR y ramas, revisar sus dependencias y después abordar las pruebas IAM en entorno aislado. No se fusiona nada en `main` hasta revisar CI y dependencias.
+La referencia Rust/Python está actualizada en la PR #208 y la documentación de recuperación está corregida en esta rama. El siguiente incremento es completar el inventario de PR y ramas, revisar sus dependencias y después abordar las pruebas IAM en entorno aislado. No se fusiona nada en `main` hasta revisar CI y dependencias.
