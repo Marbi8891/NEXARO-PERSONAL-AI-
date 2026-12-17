@@ -69,7 +69,7 @@ La documentación de NEXARO Training mantiene LinUCB aplazado hasta disponer de 
 
 ### H-06. CI de PROMPT ARCHITECT
 
-La primera ejecución de CI de la PR #212 falló por incompatibilidad del identificador del agente con el esquema de `ChatRequest` y por expectativas de tests que no contemplaban el nuevo agente. La corrección usa `prompt-architect`, actualiza los registros esperados y hace que el test de privacidad inspeccione campos, no subcadenas del JSON. El nuevo workflow sigue pendiente; no se considera resuelto hasta que CI termine correctamente.
+La primera ejecución de CI de la PR #212 falló por incompatibilidad del identificador del agente con el esquema de `ChatRequest` y por expectativas de tests que no contemplaban el nuevo agente. La corrección usa `prompt-architect`, actualiza los registros esperados y hace que el test de privacidad inspeccione campos, no subcadenas del JSON. Una segunda CI (run 1825, sobre un SHA anterior al actual) detectó además formato Ruff y una clave JavaScript con guion sin comillas. Se corrigieron ambos problemas; el head actual aún no tiene una ejecución CI asociada. No se considera resuelto hasta validar ese SHA.
 
 ## 3. Plan de trabajo propuesto
 
