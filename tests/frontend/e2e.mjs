@@ -901,6 +901,14 @@ await check("botón Detener corta la respuesta, conserva lo generado y deja envi
   await until(() => $(".send-button").textContent === "Detener", "botón Detener");
   assert.ok($(".message.generating"), "indicador de generación");
   await until(() => $(".message.generating")?.textContent.includes("parte"), "primeros fragmentos");
+  const messages = $(".messages");
+  Object.defineProperties(messages, {
+    scrollHeight: { configurable: true, value: 1200 },
+    clientHeight: { configurable: true, value: 500 },
+  });
+  messages.scrollTop = 0; // el usuario sube para consultar mensajes anteriores
+  await sleep(130); // llegan más fragmentos mientras sigue generándose
+  assert.equal(messages.scrollTop, 0, "la generación no debe forzar el scroll hacia abajo");
   $(".send-button").click();
   await until(() => $(".send-button").textContent === "Enviar", "enviar de nuevo");
   assert.ok(text().includes("Respuesta detenida."));
