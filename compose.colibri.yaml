@@ -1,0 +1,23 @@
+# Colibrì como proveedor local adicional (ADR-0061, docs/providers/COLIBRI.md). OPCIONAL.
+#
+#   docker compose -f compose.yaml -f compose.colibri.yaml up -d      # activar
+#   docker compose -f compose.yaml up -d                              # volver a solo Ollama
+#
+# Colibrì NO corre en Compose: `coli serve` se ejecuta en el anfitrión (necesita sus pesos y su
+# hardware). Arráncalo con `--allowed-host host.docker.internal`, o su guarda anti DNS-rebinding
+# rechazará al backend con 403.
+#
+# compose.yaml no pasa AI_PROVIDER_ORDER a propósito (así un .env copiado no puede activar la
+# nube). Este archivo fija el orden con una variable propia; la nube sigue sin poder activarse
+# porque AI_ALLOW_CLOUD no llega al contenedor (Settings se niega a arrancar si se intenta).
+services:
+  backend:
+    environment:
+      AI_PROVIDER_ORDER: "${COLIBRI_PROVIDER_ORDER:-ollama,colibri}"
+      COLIBRI_ENABLED: "true"
+      COLIBRI_BASE_URL: "${COLIBRI_BASE_URL:-http://host.docker.internal:8000}"
+      COLIBRI_MODEL: "${COLIBRI_MODEL:?COLIBRI_MODEL es obligatorio: el --model-id de coli serve}"
+      COLIBRI_API_KEY: "${COLIBRI_API_KEY:-}"
+    # Docker Desktop (Windows/macOS) ya resuelve host.docker.internal; en Linux hace falta esto.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

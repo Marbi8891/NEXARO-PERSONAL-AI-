@@ -13,6 +13,7 @@ addopts = "-ra --strict-markers"
 markers = [
     "security: pruebas de seguridad (autorización, aislamiento, abuso)",
     "integration: pruebas que levantan la app completa",
+    "colibri: pruebas opcionales contra un servidor Colibrì (se saltan sin configuración)",
 ]
 
 [tool.ruff]

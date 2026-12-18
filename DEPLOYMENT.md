@@ -190,6 +190,14 @@ docker exec -it nexaro-backend python -m nexaro_api.bootstrap_admin \
     --confirm-database /data/nexaro.db --email TU_CORREO [--promote-existing]
 ```
 
+### Colibrì (opcional, desactivado)
+
+Proveedor local adicional (ADR-0061). `coli serve` corre en el anfitrión con
+`--allowed-host host.docker.internal`; NEXARO se conecta con
+`docker compose -f compose.yaml -f compose.colibri.yaml up -d` y `COLIBRI_MODEL` en `.env`. Para
+volver atrás, `docker compose -f compose.yaml up -d`. Guía completa:
+[docs/providers/COLIBRI.md](docs/providers/COLIBRI.md).
+
 ### Nube (opcional, desactivada)
 
 `docker build --build-arg INSTALL_AWS=1 .` instala boto3. Variables en `.env.example`. Las

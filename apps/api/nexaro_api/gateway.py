@@ -24,6 +24,18 @@ def build_gateway(settings: Settings, database: Database) -> Gateway:
                 num_thread=settings.ollama_num_thread,
             )
             routes.append(Route(name, settings.ollama_model))
+        elif name == "colibri":
+            from ai_gateway.providers.colibri import ColibriProvider
+
+            # Settings garantiza COLIBRI_ENABLED, el modelo y una URL local (ADR-0061).
+            assert settings.colibri_enabled and settings.colibri_model
+            key = settings.colibri_api_key
+            providers[name] = ColibriProvider(
+                settings.colibri_base_url,
+                api_key=key.get_secret_value() if key is not None else None,
+                default_timeout=settings.ai_timeout_seconds,
+            )
+            routes.append(Route(name, settings.colibri_model))
         elif name == "bedrock":
             from ai_gateway.providers.bedrock import BedrockProvider  # boto3 solo si se usa
 
