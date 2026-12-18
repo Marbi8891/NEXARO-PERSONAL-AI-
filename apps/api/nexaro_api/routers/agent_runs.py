@@ -2,6 +2,8 @@
 
 - Crear: `agents:run`. El agente es uno de la organización (activo; se guarda su versión vigente,
   con sus límites y su autonomía) o uno integrado (límites por defecto, autonomía L2).
+- `orchestrate: true` (M3): el agente coordina; planifica y delega en subejecuciones. Exige un
+  agente de organización con `max_delegation_depth >= 1` (por defecto es 0: sin delegación).
 - Ver, sus pasos y sus mensajes: `agents:read`.
 - Cancelar: `agents:manage` o quien la lanzó. Resolver una ejecución bloqueada: `agents:manage`.
 
@@ -15,6 +17,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, model_validator
 
+from nexaro_api.agent_orchestration import first_steps
 from nexaro_api.deps import Ctx, OrgAccess, client_ip, require_permission, validate_origin
 from nexaro_core.audit import record_event
 from nexaro_core.database import begin_write
@@ -43,6 +46,7 @@ class RunCreateRequest(BaseModel):
     idempotency_key: str | None = Field(
         default=None, min_length=1, max_length=engine.MAX_IDEMPOTENCY_KEY
     )
+    orchestrate: bool = False
 
     @model_validator(mode="after")
     def _one_agent(self) -> "RunCreateRequest":
@@ -89,6 +93,11 @@ def create_run(
                 autonomy, version = agent["autonomy_level"], agent["version"]
             elif body.builtin_agent not in AGENTS:
                 raise AgentNotFoundError
+            if body.orchestrate and limits.max_delegation_depth < 1:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Solo un agente coordinador con delegación puede orquestar",
+                )
             run, created = engine.create_run(
                 db,
                 organization_id=organization_id,
@@ -101,6 +110,7 @@ def create_run(
                 builtin_agent=body.builtin_agent,
                 idempotency_key=body.idempotency_key,
                 request_id=request_id_var.get(),
+                steps=first_steps() if body.orchestrate else (),
             )
     except AgentNotFoundError:
         raise HTTPException(status_code=422, detail="Agente no disponible") from None

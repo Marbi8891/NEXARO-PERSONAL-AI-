@@ -18,7 +18,7 @@ flowchart LR
     M2 --> M4[M4 Task Engine]
     M4 --> M6[M6 Tools + MCP]
     M6 --> F1[F1 Fábrica: AUDIT]
-    F1 --> M3[M3 Orchestrator]
+    F1 --> M3[M3 Orchestrator ✔]
     M3 --> F2[F2 Fábrica: AUDIT + IA]
     F2 --> M5[M5 Autonomy]
     M5 --> F3[F3 Fábrica: EVOLVE]
@@ -228,7 +228,50 @@ Lo ya decidido para cualquiera de las tres:
 9. **Aceptación:** el chat actual con documentos funciona igual; ninguna herramienta sin contrato.
 10. **Evidencias:** inventario generado del registro en la PR.
 
-## M3 — Multi-Agent Orchestrator
+## M3 — Multi-Agent Orchestrator ✔
+
+**Hecho (rama `feat/enterprise-m3-orchestrator`):**
+
+- **`products/agent_runtime/orchestrator.py`** (puro): plan JSON validado con el subconjunto de
+  esquema de M6 y reglas de grafo (ids, dependencias, ciclos, agentes); un plan no válido falla el
+  paso y no se repara. Pasos `orchestrator.plan → dispatch (×n) → aggregate` y `agent.task` en las
+  hijas.
+- **Motor (M4):** un padre con subejecuciones activas pasa a `waiting` y no se le reclama ningún
+  paso hasta que terminan. Cancelar el padre cancela las hijas (ya existía).
+- **Hijas:** una por subtarea, `parent_run_id`, clave de idempotencia `padre:subtarea`, límites con
+  un nivel de delegación menos y el resto iguales (`allows_delegation_of`). Contexto = solo los
+  resultados de sus dependencias, delimitados como datos.
+- **Composición** en `nexaro_api/agent_orchestration.py` (prompt de cada agente, proveedor de IA,
+  atribución `experience=agent_run`).
+- **API:** `orchestrate: true` al crear una ejecución. Solo un coordinador con
+  `max_delegation_depth >= 1`; el resto, 422. Sin rutas nuevas ni migraciones.
+- **Agregación determinista:** une los resultados en orden de plan. La revisión es M7.
+- **Decisión sobre `council.py` (PR #160, abierta):** no se reutiliza. Combina varios modelos para
+  una misma petición; aquí se agregan resultados de subtareas distintas. Si #160 se fusiona, podrá
+  ser una estrategia de un agente trabajador, no del orquestador.
+- **Tests:** 23 nuevos con un modelo falso determinista. Flujo de dos agentes de extremo a
+  extremo, padre en espera, plan inválido (un intento, sin hijas), agente de otra organización,
+  agente de organización como trabajador, fallo de subtarea y cancelación en cascada.
+
+Traza de la prueba de aceptación (sin contenido):
+
+```text
+orchestrator.plan:completed
+orchestrator.dispatch:completed   # crea «a» (research); el padre espera
+orchestrator.dispatch:completed   # «a» terminó: crea «b» (writer) con el resultado de «a»
+orchestrator.dispatch:completed   # todas terminadas
+orchestrator.aggregate:completed
+  research:completed
+  writer:completed
+```
+
+**VERIFY:**
+
+- Calidad de los planes con `qwen2.5:3b` real. Con un modelo pequeño se espera una tasa alta de
+  `invalid_plan`; medir antes de F2.
+- Coste: cada subtarea es una llamada completa al modelo local.
+
+### Plan original
 
 1. **Objetivo:** plan → subtareas → delegación → agregación con mensajes v1.
 2. **Estado:** solo el planificador determinista (`reasoning/planner.py`).
