@@ -55,3 +55,16 @@ def test_behaviour_ignores_order_of_lists() -> None:
     a = registry.behaviour({**base, "tools": ["b", "a"], "capabilities": ["y", "x"]})
     b = registry.behaviour({**base, "tools": ["a", "b"], "capabilities": ["x", "y"]})
     assert a == b
+
+
+def test_prompt_architect_is_registered_as_a_builtin_agent() -> None:
+    from products.personal_ai.agents import get_agent
+    from products.personal_ai.prompts import AGENT_RULES, build_system_prompt
+
+    agent = get_agent("prompt-architect")
+    assert agent.name == "PROMPT ARCHITECT"
+    assert agent.tools == frozenset()
+    prompt = build_system_prompt("prompt-architect")
+    assert "AGENTE PROMPT ARCHITECT" in prompt
+    assert "claridad 20" in AGENT_RULES["prompt-architect"]
+    assert "MULTI-MODEL" in AGENT_RULES["prompt-architect"]
