@@ -13,7 +13,9 @@ from nexaro_core.database import Database
 from nexaro_core.organizations import create_organization
 
 # Tablas con organization_id opcional a propósito: contenido personal sin organización.
-PERSONAL_OPTIONAL = {"conversations", "model_usage"}
+# factory_engagements (0037): el encargo es de su propietario; la organización solo es el contexto
+# para lanzar ejecuciones de EAP, y el esquema exige que el propietario pertenezca a ella.
+PERSONAL_OPTIONAL = {"conversations", "model_usage", "factory_engagements"}
 
 
 def new_id() -> str:

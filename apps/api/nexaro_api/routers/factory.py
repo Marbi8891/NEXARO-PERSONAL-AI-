@@ -22,7 +22,11 @@ from nexaro_core.audit import record_event
 from nexaro_core.database import begin_write
 from products.factory import assist
 from products.factory import service as svc
-from products.factory.service import EngagementNotFoundError, FactoryValidationError
+from products.factory.service import (
+    EngagementNotFoundError,
+    FactoryValidationError,
+    OrganizationNotFoundError,
+)
 from products.personal_ai import projects
 from products.personal_ai.projects import ProjectNotFoundError, ProjectValidationError
 from products.writing import documents as writing
@@ -31,6 +35,7 @@ from products.writing.documents import WritingNotFoundError
 router = APIRouter(prefix="/api/factory", tags=["factory"])
 
 NOT_FOUND = HTTPException(status_code=404, detail="Encargo no encontrado")
+ORG_NOT_FOUND = HTTPException(status_code=404, detail="Organización no encontrada")
 
 
 def _audit(ctx: Ctx, request: Request, user: dict[str, Any], action: str, target: str) -> None:
@@ -94,6 +99,8 @@ def create_engagement(
             engagement = svc.create_engagement(db, user["id"], data, _defaults(ctx))
     except ProjectNotFoundError:
         raise HTTPException(status_code=404, detail="Proyecto no encontrado") from None
+    except OrganizationNotFoundError:
+        raise ORG_NOT_FOUND from None
     except (FactoryValidationError, ProjectValidationError) as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
     _audit(ctx, request, user, "factory.create", engagement["id"])
@@ -130,6 +137,8 @@ def update_engagement(
         raise NOT_FOUND from None
     except ProjectNotFoundError:
         raise HTTPException(status_code=404, detail="Proyecto no encontrado") from None
+    except OrganizationNotFoundError:
+        raise ORG_NOT_FOUND from None
     except FactoryValidationError as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
 
