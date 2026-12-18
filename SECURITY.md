@@ -4,7 +4,7 @@
 
 - Contraseñas con Argon2id (m=19 MiB, t=2, p=1); los hashes scrypt heredados se reescriben al iniciar sesión (ADR-0056). Política: ≥12 caracteres, frases largas, sin composición ni caducidad. Sin contraseñas ni secretos en código ni logs.
 - MFA (ADR-0056): TOTP RFC 6238 con antirreplay y secreto cifrado (AES-256-GCM), passkeys WebAuthn (segundo factor y acceso sin contraseña, resistentes al phishing) y 10 códigos de recuperación de un solo uso. Obligatorio para administradores; el servidor lo aplica en todas las rutas.
-- Recuperación de contraseña con enlace de un solo uso (≤15 min, solo el hash en base), respuesta genérica y envío en segundo plano; no toca el MFA. Recuperación de MFA por código, otra passkey, otro administrador (con motivo y reautenticación) o la consola del servidor.
+- Recuperación de contraseña con enlace de un solo uso (≤15 min, solo el hash en base), respuesta genérica y envío en segundo plano; no toca el MFA. El envío depende del backend de correo: `disabled` es el valor por defecto, `file` se usa en desarrollo y `smtp` requiere configuración explícita. Recuperación de MFA por código, otra passkey, otro administrador (con motivo y reautenticación) o la consola del servidor.
 - Sesiones con nivel de autenticación, caducidad por inactividad, rotación al subir de nivel, reautenticación para operaciones sensibles y gestión de sesiones por el usuario (`docs/iam/`).
 - Sesiones: token opaco de 256 bits, solo se almacena su SHA-256; cookie HttpOnly,
   `SameSite=Strict`, `Secure` configurable (obligatoria en producción).
@@ -43,8 +43,8 @@
 - RLS solo existe en el DDL de PostgreSQL y no protege frente a superusuarios; la aplicación aún no
   ejecuta sobre PostgreSQL (ADR-0005). En SQLite el aislamiento depende de claves compuestas y de la capa de aplicación.
 - Tareas y embeddings tienen tablas pero aún no API: el aislamiento está probado a nivel de esquema.
-- Sin recuperación de contraseña olvidada (no hay correo saliente); el cambio con la contraseña actual sí existe (Perfil).
-- Sesiones de 7 días sin caducidad por inactividad.
+- Recuperación de contraseña: el flujo de tokens está implementado, pero no se envía el enlace mientras `IAM_MAIL_BACKEND=disabled`. Para habilitar correo hay que configurar y probar el backend `smtp`; en desarrollo puede usarse `file`. El administrador conserva el procedimiento de recuperación por CLI (`bootstrap_admin`). El cambio con la contraseña actual también está disponible en Perfil.
+- ADR-0056 define una caducidad por inactividad de 8 horas (`IAM_SESSION_IDLE_TIMEOUT`). Verificar el valor efectivo de esa variable en cada despliegue.
 
 Revisión completa de la v1.0 (hallazgos, correcciones y riesgos): [SECURITY_REVIEW_V1.md](SECURITY_REVIEW_V1.md).
 
