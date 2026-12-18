@@ -68,3 +68,12 @@ No consume la numeración general (ver ADR-EAP-003). Arquitectura en [`docs/ente
 | [EAP-003](ADR-EAP-003-migration-and-adr-numbering.md) | Numeración de migraciones y ADR entre ramas | Aceptada |
 | [EAP-004](ADR-EAP-004-software-factory-on-eap.md) | La Fábrica de software como producto sobre la plataforma | Aceptada en lo principal (con puntos NEEDS_HUMAN) |
 | [EAP-005](ADR-EAP-005-mcp-servers-in-containers.md) | Servidores MCP en contenedores propios, por socket Unix | Aceptada |
+
+## Serie NEXARO Training (`ADR-TRAIN-NNN`)
+
+No consume la numeración general (ver ADR-EAP-003). Arquitectura y auditoría en [`docs/training/`](../training/ARCHITECTURE.md).
+
+| ADR | Título | Estado |
+|---|---|---|
+| [TRAIN-001](ADR-TRAIN-001-training-engine.md) | Motor de datasets, entrenamiento y evaluación: `trainer` fuera de proceso, evaluación antes del pipeline, base Qwen2.5 (Apache 2.0), fuentes de referencia a RAG | Aceptada |
+| [TRAIN-002](ADR-TRAIN-002-linucb-model-selection.md) | LinUCB aplazado: ADR-0057 sigue vigente; condiciones para reconsiderarlo y diseño previsto | No adoptada por ahora |
