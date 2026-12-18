@@ -665,14 +665,25 @@ export async function chatView({ container, params, shell }) {
     );
   }
 
+  // Mantiene el seguimiento automático solo mientras el usuario está cerca del final.
+  // Si sube para leer mensajes anteriores, la generación no debe devolverlo abajo.
+  const SCROLL_BOTTOM_THRESHOLD = 96;
+  function isNearMessagesBottom() {
+    return messages.scrollHeight - messages.scrollTop - messages.clientHeight <= SCROLL_BOTTOM_THRESHOLD;
+  }
+  function scrollMessagesToBottom() {
+    messages.scrollTop = messages.scrollHeight;
+  }
+
   // Solo se repinta el mensaje en curso, como mucho cada ~60 ms, no todo el historial.
   function liveRenderer(node) {
     let text = "";
     let timer = null;
     const paint = () => {
       timer = null;
+      const followOutput = isNearMessagesBottom();
       node.replaceChildren(...renderMarkdown(text));
-      messages.scrollTop = messages.scrollHeight;
+      if (followOutput) scrollMessagesToBottom();
     };
     return {
       push(piece) {
