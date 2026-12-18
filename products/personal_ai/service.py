@@ -9,7 +9,7 @@ import uuid
 from collections import OrderedDict, deque
 from collections.abc import AsyncIterator, Mapping
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 from ai_gateway.errors import PolicyError, ProviderError, describe_error
 from ai_gateway.model_catalog import ModelInventory
@@ -166,7 +166,7 @@ def get_conversation_for_user(
         ).fetchone()
     if row is None:
         raise ConversationNotFoundError
-    return row
+    return cast(sqlite3.Row, row)
 
 
 def _files_note(files: str) -> str:
