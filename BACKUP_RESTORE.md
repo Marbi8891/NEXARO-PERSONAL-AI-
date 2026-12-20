@@ -17,6 +17,7 @@ Cada copia es una carpeta `nexaro-<AAAAMMDD-HHMMSS>-<motivo>` con:
 |---|---|
 | `nexaro.db` | Base SQLite completa (usuarios, sesiones, conversaciones, mensajes, organizaciones, **documentos y sus fragmentos**, claves de API (solo hash), gastos, auditoría, uso del modelo). Copia consistente con la API de backup de SQLite. |
 | `workspaces.tar.gz` | Workspaces de los agentes (volumen `nexaro_workspaces`), leídos en solo lectura y con sus permisos. Entran siempre en la copia (decisión del 2026-12-07). Si el volumen aún no existe, el manifiesto lo anota (`workspaces.present = false`). Con el ejecutor en marcha, un archivo que esté escribiendo un trabajo puede quedar a medias en la copia. |
+| `training.tar.gz` | Datasets de NEXARO Training (`/data/training` del volumen de datos, ADR-TRAIN-001 D5), leídos en solo lectura. Entran siempre en la copia (decisión del 2026-12-20). Si aún no hay ninguno, el manifiesto lo anota (`training.present = false`). Solo cubre la ruta por defecto: con `TRAINING_DATA_PATH` apuntando fuera de `/data`, esa carpeta no entra en la copia. |
 | `config/compose.yaml`, `config/.env.example` | Configuración del despliegue. |
 | `config/env.redacted` | Tu `.env` con los valores de claves sensibles (`*SECRET*`, `*TOKEN*`, `*PASSWORD*`, `*KEY*`, credenciales) sustituidos por `<redacted>`. |
 | `container.json` | Imagen del backend y variables de entorno **no sensibles** del contenedor. |
@@ -122,15 +123,18 @@ docker start nexaro-backend
 Con `-IntoLiveVolume` el script hace esto, en orden (no admite `-Yes`):
 
 1. Exige el backend parado, y también el ejecutor (`docker stop nexaro-executor`) si está en marcha.
-2. Hace una copia `pre-restore` del estado actual, con los workspaces incluidos.
+2. Hace una copia `pre-restore` del estado actual, con los workspaces y los datasets incluidos.
 3. Pide que escribas `RESTAURAR`.
 4. **Renombra** la base anterior a `nexaro.replaced-<fecha>.db` dentro del volumen, sin borrarla, y
    copia la restaurada.
 5. Si la copia trae workspaces, **mueve** los actuales a `.replaced-<fecha>/` dentro del volumen,
    sin borrarlos; después extrae los de la copia y reaplica los permisos de M1 (0770 y 0660).
+6. Si la copia trae datasets, hace lo mismo en `/data/training` del volumen de datos: lo que hubiera
+   pasa a `/data/training/.replaced-<fecha>/` y los restaurados quedan con 0750 y 0640.
 
 En la restauración de prueba, los workspaces van a un volumen nuevo,
-`nexaro-restore-<fecha>-workspaces`. Antes de extraer nada, el archivo se inspecciona: se rechaza
+`nexaro-restore-<fecha>-workspaces`, y los datasets, a `/data/training` del volumen restaurado.
+Antes de extraer nada, el archivo se inspecciona: se rechaza
 cualquier entrada que salga del destino o que no sea un archivo, un directorio o un enlace. Un
 enlace que apunte fuera del destino se omite, y el informe lo cuenta en `skipped`.
 

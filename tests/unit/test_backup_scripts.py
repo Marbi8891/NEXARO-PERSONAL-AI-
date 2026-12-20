@@ -345,3 +345,70 @@ def test_backup_script_includes_the_workspaces_volume_and_restore_handles_it() -
     assert "'inspect-archive', '/backup/workspaces.tar.gz'" in verify
     restore = (SCRIPTS / "restore_nexaro.ps1").read_text(encoding="utf-8-sig")
     assert "'restore-workspaces'" in restore and "nexaro-restore-$stamp-workspaces" in restore
+
+
+# --- datasets de entrenamiento (decisión 2026-12-20: entran en todas las copias) -----------------
+
+
+def test_optional_archive_of_a_missing_folder_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    dest = tmp_path / "training.tar.gz"
+    assert helper.main(["archive", str(tmp_path / "no-existe"), str(dest), "--optional"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"present": False}
+    assert not dest.exists()
+    # una opción desconocida es un error de uso (y no archiva nada)
+    assert helper.main(["archive", str(tmp_path / "x"), str(dest), "--otro"]) == 2
+    assert not dest.exists()
+
+
+def test_training_archive_round_trip_creates_the_root_with_backend_only_modes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source = tmp_path / "training"
+    (source / "datasets" / "d1").mkdir(parents=True)
+    (source / "datasets" / "d1" / "v0001-abc.jsonl").write_text('{"messages":[]}\n')
+    (source / "datasets" / "d1" / "v0001-abc.manifest.json").write_text("{}\n")
+    archive = tmp_path / "training.tar.gz"
+    assert helper.main(["archive", str(source), str(archive), "--optional"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report == {"present": True, "files": 2, "dirs": 2, "symlinks": 0, "bytes": 19}
+
+    data = tmp_path / "data"
+    data.mkdir()
+    assert (
+        helper.main(["restore-training", str(archive), str(data / "training"), "20261220-1"]) == 0
+    )
+    restored = data / "training" / "datasets" / "d1"
+    assert (restored / "v0001-abc.jsonl").read_text() == '{"messages":[]}\n'
+    assert restored.stat().st_mode & 0o777 == 0o750
+    assert (restored / "v0001-abc.jsonl").stat().st_mode & 0o777 == 0o640
+
+
+def test_training_restore_moves_existing_datasets_aside(tmp_path: Path) -> None:
+    source = tmp_path / "src"
+    (source / "datasets" / "nuevo").mkdir(parents=True)
+    (source / "datasets" / "nuevo" / "v1.jsonl").write_text("{}\n")
+    helper.archive(source, tmp_path / "t.tar.gz")
+    live = tmp_path / "training"
+    (live / "datasets" / "viejo").mkdir(parents=True)
+    (live / "datasets" / "viejo" / "v1.jsonl").write_text("no se pierde")
+    result = helper.restore_training(tmp_path / "t.tar.gz", live, "20261220-2")
+    assert result["moved_aside"] == 1
+    assert (live / ".replaced-20261220-2" / "datasets" / "viejo" / "v1.jsonl").read_text() == (
+        "no se pierde"
+    )
+    assert (live / "datasets" / "nuevo" / "v1.jsonl").exists()
+
+
+def test_backup_verify_and_restore_handle_the_training_datasets() -> None:
+    backup = (SCRIPTS / "backup_nexaro.ps1").read_text(encoding="utf-8-sig")
+    assert "'archive', '/data/training', '/backup/training.tar.gz', '--optional'" in backup
+    assert '"${Volume}:/data:ro"' in backup  # el volumen vivo, en solo lectura
+    assert "training = $training" in backup
+    verify = (SCRIPTS / "verify_backup.ps1").read_text(encoding="utf-8-sig")
+    assert "'inspect-archive', '/backup/training.tar.gz'" in verify
+    restore = (SCRIPTS / "restore_nexaro.ps1").read_text(encoding="utf-8-sig")
+    assert "'restore-training', '/backup/training.tar.gz', '/data/training'" in restore
+    e2e = (SCRIPTS / "test_backup_restore.ps1").read_text(encoding="utf-8-sig")
+    assert "datasets-recuperados" in e2e

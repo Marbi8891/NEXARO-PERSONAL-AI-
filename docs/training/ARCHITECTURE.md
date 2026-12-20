@@ -78,8 +78,10 @@ Decisiones en [ADR-TRAIN-001](../decisions/ADR-TRAIN-001-training-engine.md) y
   ```
 
 - **Pendiente:** datos personales, prompt injection, cuarentena y split train/val/test
-  (incremento 4); API y vista de Administración (incremento 9). Las copias de seguridad
-  (`scripts/backup_nexaro.ps1`) **no** incluyen `/data/training` (decisión pendiente).
+  (incremento 4); API y vista de Administración (incremento 9).
+- **Copias de seguridad:** `/data/training` entra en todas las copias como `training.tar.gz`
+  (decisión del 2026-12-20; ver `BACKUP_RESTORE.md`). Con `TRAINING_DATA_PATH` fuera de `/data`,
+  no entra.
 
 ## Perfiles de especialización
 

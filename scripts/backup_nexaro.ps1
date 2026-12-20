@@ -7,6 +7,8 @@
     nexaro.db            copia consistente (API de backup de SQLite; segura con la app en marcha)
     workspaces.tar.gz    workspaces de agentes (volumen nexaro_workspaces, leído en solo lectura);
                          si el volumen no existe, el manifiesto lo indica (workspaces.present=false)
+    training.tar.gz      datasets de entrenamiento (/data/training del volumen de datos, en solo
+                         lectura); si aún no hay ninguno, training.present=false
     config\              compose.yaml, .env.example y .env REDACTADO (sin valores sensibles)
     models.txt           `ollama list` y modelo configurado
     container.json       imagen, versión del esquema y variables NO sensibles del backend
@@ -91,7 +93,7 @@ try {
     }
     Write-Ok "integrity=ok, esquema v$($report.schema_version), $($report.counts | ConvertTo-Json -Compress)"
 
-    Write-Step '3/6 Workspaces de agentes'
+    Write-Step '3/6 Workspaces de agentes y datasets de entrenamiento'
     # Decisión 2026-12-07: los workspaces entran en todas las copias. El volumen se monta en solo
     # lectura; con trabajos en marcha en el ejecutor la copia puede pillar un archivo a medias.
     if (Test-VolumeExists $WorkspacesVolume) {
@@ -103,6 +105,14 @@ try {
         $workspaces = [ordered]@{ present = $false; volume = $WorkspacesVolume }
         Write-Warn2 "no existe el volumen $WorkspacesVolume (aún no hay workspaces): se anota en el manifiesto"
     }
+    # Decisión 2026-12-20: los datasets de NEXARO Training (ADR-TRAIN-001 D5) entran en todas las
+    # copias. Viven en /data/training (TRAINING_DATA_PATH vacío); una versión es inmutable, así que
+    # leerla con el backend en marcha no pilla nada a medias salvo una importación en curso.
+    $tr = Invoke-HelperInContainer -Image $img -Mounts @("${Volume}:/data:ro", "$(ConvertTo-DockerPath $work):/backup") `
+        -HelperArgs @('archive', '/data/training', '/backup/training.tar.gz', '--optional')
+    $trReport = $tr.Output | ConvertFrom-Json
+    $training = [ordered]@{ present = [bool]$trReport.present; path = '/data/training'; report = $trReport }
+    if ($training.present) { Write-Ok "datasets: $($tr.Output)" } else { Write-Ok 'sin datasets de entrenamiento: se anota en el manifiesto' }
 
     Write-Step '4/6 Configuración (sin secretos) y modelos'
     foreach ($file in @('compose.yaml', '.env.example')) {
@@ -151,6 +161,7 @@ try {
         backend_running = $running
         database = $report
         workspaces = $workspaces
+        training = $training
         files = @($sums)
     }
     [System.IO.File]::WriteAllText((Join-Path $work 'manifest.json'), ($manifest | ConvertTo-Json -Depth 6))
@@ -183,6 +194,7 @@ try {
     $result.counts = $report.counts
     $result.size_bytes = $report.size_bytes
     $result.workspaces = $workspaces
+    $result.training = $training
 } catch {
     $result.error = $_.Exception.Message
     # Un intento fallido no deja copias parciales de datos personales por ahí.
