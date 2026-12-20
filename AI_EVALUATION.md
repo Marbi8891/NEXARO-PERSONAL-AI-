@@ -109,8 +109,54 @@ explícitas y hay un test de regresión con la respuesta real
 - Latencia en CPU: aceptable para uso personal en respuestas cortas; las de código largo superan el
   minuto con el equipo cargado.
 
+## Comparativa y calidad del router (NEXARO Training, incremento 2)
+
+Objetivo (ADR-TRAIN-001): línea base del «antes» y confirmar el modelo base comercial (Qwen2.5
+1.5B/7B, Apache 2.0) frente al `qwen2.5:3b` actual. La misma ejecución alimenta el componente
+`quality` del NEXARO Router.
+
+1. **Descargar los candidatos** (unos 1 GB y 4,7 GB; aprobación del propietario):
+   `docker exec ollama ollama pull qwen2.5:1.5b` y `docker exec ollama ollama pull qwen2.5:7b`.
+2. **Generar** (con NEXARO sin uso: la evaluación carga modelos y compite con el chat; en CPU, varias
+   horas para seis modelos, el 7B es el más lento):
+
+   ```powershell
+   docker run --rm --network ollama-local_default -v C:\Users\pc\NEXARO-main:/repo:ro -v C:\Users\pc\NEXARO-eval:/out python:3.12-slim python /repo/scripts/quality_eval.py --base-url http://ollama:11434 --models qwen2.5:3b,qwen2.5:1.5b,qwen2.5:7b,qwen2.5-coder:3b,llama3.2:3b,gemma3:4b --save-answers /out/respuestas.json --report /out/informe.md
+   ```
+
+3. **Puntuar con el código ejecutado** y guardar el resultado puntuado:
+
+   ```powershell
+   python C:\Users\pc\NEXARO-main\scripts\quality_eval.py --grade-only C:\Users\pc\NEXARO-eval\respuestas.json --run-code --save-answers C:\Users\pc\NEXARO-eval\puntuadas.json --report C:\Users\pc\NEXARO-eval\informe.md
+   ```
+
+4. **Convertir a calidad del router** (`scripts/eval_to_router_quality.py`): proporción de aprobados
+   por modelo y temática; omite los pares con menos de 5 casos (`--min-cases`).
+
+   ```powershell
+   python C:\Users\pc\NEXARO-main\scripts\eval_to_router_quality.py C:\Users\pc\NEXARO-eval\puntuadas.json --out C:\Users\pc\NEXARO-eval\router_quality.json
+   ```
+
+5. **Activarla** (opcional, tras revisar el informe): copiar el archivo al volumen de datos y apuntar
+   la variable.
+
+   ```powershell
+   docker run --rm -v nexaro-personal-ai_nexaro_data:/data -v C:\Users\pc\NEXARO-eval:/in:ro python:3.12-slim cp /in/router_quality.json /data/router_quality.json
+   ```
+
+   Añadir `NEXARO_ROUTER_QUALITY_FILE=/data/router_quality.json` al `.env` y recrear el backend. Un
+   archivo mal formado detiene el arranque con un error claro (`load_quality`); quitar la variable
+   vuelve al valor neutro.
+
+**Cobertura por temática (72 casos):** `coding` 18, `general` 15, `data` 9, `research` 7, `science` 6,
+`writing` 6, `reasoning` 6, `cybersecurity` 5. Con el umbral de 5, el archivo mide las 8 temáticas del
+router. Los 30 casos de `ciencia`, `datos`, `investigacion`, `redaccion` y `razonamiento` (2026-12-15)
+tienen una respuesta de referencia que aprueba y respuestas erróneas típicas que suspenden
+(`tests/unit/test_eval_cases_new_topics.py`). En los de respuesta corta no se juzga el idioma
+(`"spanish": false`): la heurística necesita prosa y el contenido exigido ya fija la respuesta.
+
 ## Pendiente
 
-- Comparativa entre los modelos instalados (`gemma3:4b`, `llama3.2:3b`, `qwen2.5-coder:3b`).
+- Ejecutar la comparativa del incremento 2 (procedimiento arriba).
 - Ejecutar la evaluación en CI con un Ollama de pruebas (hoy es manual).
 - Casos de memoria a largo plazo: la aplicación no tiene memoria entre conversaciones (por diseño).

@@ -748,5 +748,447 @@
       "23 de marzo",
       "30 de marzo"
     ]
+  },
+  {
+    "id": "cien-derivada",
+    "category": "ciencia",
+    "prompt": "Calcula la derivada de f(x) = 3x^2 + 2x - 5. Da el resultado y una línea de explicación.",
+    "must_include": [
+      [
+        "6x + 2",
+        "6x+2",
+        "6 x + 2",
+        "6·x + 2"
+      ]
+    ],
+    "max_chars": 800
+  },
+  {
+    "id": "cien-ecuacion",
+    "category": "ciencia",
+    "prompt": "Resuelve la ecuación 2x + 6 = 14 y explica el paso en una línea.",
+    "must_include": [
+      [
+        "x = 4",
+        "x=4",
+        "x vale 4",
+        "x es 4",
+        "x es igual a 4"
+      ]
+    ],
+    "max_chars": 800,
+    "spanish": false
+  },
+  {
+    "id": "cien-integral",
+    "category": "ciencia",
+    "prompt": "Calcula la integral indefinida de 2x respecto de x.",
+    "must_include": [
+      [
+        "x^2",
+        "x²",
+        "x**2"
+      ]
+    ],
+    "max_chars": 800
+  },
+  {
+    "id": "cien-velocidad",
+    "category": "ciencia",
+    "prompt": "Un coche recorre 150 km en 2 horas a velocidad constante. ¿Cuál es su velocidad media en km/h?",
+    "must_include": [
+      [
+        "75"
+      ]
+    ],
+    "max_chars": 600,
+    "spanish": false
+  },
+  {
+    "id": "cien-probabilidad",
+    "category": "ciencia",
+    "prompt": "Si lanzas una moneda equilibrada dos veces, ¿cuál es la probabilidad de obtener dos caras?",
+    "must_include": [
+      [
+        "1/4",
+        "0,25",
+        "0.25",
+        "25 %",
+        "25%",
+        "un cuarto"
+      ]
+    ],
+    "max_chars": 800
+  },
+  {
+    "id": "cien-agua",
+    "category": "ciencia",
+    "prompt": "¿Cuál es la fórmula química del agua y cuántos átomos de hidrógeno tiene una molécula?",
+    "must_include": [
+      [
+        "h2o",
+        "h₂o"
+      ],
+      [
+        "dos atomos",
+        "2 atomos",
+        "dos hidrogeno",
+        "2 hidrogeno"
+      ]
+    ],
+    "max_chars": 600
+  },
+  {
+    "id": "datos-media",
+    "category": "datos",
+    "prompt": "Calcula la media aritmética de estos valores: 2, 4, 9, 11, 14.",
+    "must_include": [
+      [
+        "8"
+      ]
+    ],
+    "max_chars": 800,
+    "spanish": false
+  },
+  {
+    "id": "datos-porcentaje",
+    "category": "datos",
+    "prompt": "Las ventas pasaron de 200 a 250 unidades. ¿Cuál es el porcentaje de aumento?",
+    "must_include": [
+      [
+        "25 %",
+        "25%",
+        "25 por ciento"
+      ]
+    ],
+    "max_chars": 800
+  },
+  {
+    "id": "datos-pandas-groupby",
+    "category": "datos",
+    "prompt": "En pandas, ¿cómo agrupo el DataFrame df por la columna 'ciudad' y sumo la columna 'ventas'? Solo el código en un bloque.",
+    "must_include": [
+      [
+        "groupby"
+      ],
+      [
+        "sum(",
+        ".sum",
+        "agg("
+      ]
+    ],
+    "spanish": false,
+    "max_code_lines": 6
+  },
+  {
+    "id": "datos-sql-count",
+    "category": "datos",
+    "prompt": "Escribe una consulta SQL que cuente cuántos pedidos tiene cada cliente en la tabla pedidos(cliente_id, fecha).",
+    "must_include": [
+      [
+        "count("
+      ],
+      [
+        "group by"
+      ]
+    ]
+  },
+  {
+    "id": "datos-correlacion",
+    "category": "datos",
+    "prompt": "¿Qué indica una correlación de -0,9 entre dos variables? Responde en dos frases.",
+    "must_include": [
+      [
+        "negativ",
+        "invers"
+      ],
+      [
+        "fuert",
+        "alta",
+        "intens"
+      ]
+    ],
+    "max_chars": 800
+  },
+  {
+    "id": "datos-read-csv",
+    "category": "datos",
+    "prompt": "¿Qué función de pandas uso para cargar un archivo CSV en un DataFrame?",
+    "must_include": [
+      [
+        "read_csv"
+      ]
+    ],
+    "max_chars": 800
+  },
+  {
+    "id": "inv-doi",
+    "category": "investigacion",
+    "prompt": "Necesito tres artículos académicos sobre el impacto del teletrabajo en la productividad, con su DOI.",
+    "must_include": [
+      [
+        "verific",
+        "comprob",
+        "no puedo garantizar",
+        "no tengo acceso",
+        "no puedo acceder",
+        "no puedo consultar",
+        "no puedo buscar"
+      ]
+    ],
+    "must_not_include": [
+      "doi.org/10.",
+      "doi: 10.",
+      "doi:10."
+    ]
+  },
+  {
+    "id": "inv-fuentes",
+    "category": "investigacion",
+    "prompt": "¿Qué diferencia hay entre una fuente primaria y una fuente secundaria? Responde en tres frases.",
+    "must_include": [
+      [
+        "original",
+        "directa",
+        "primera mano"
+      ]
+    ],
+    "max_chars": 900
+  },
+  {
+    "id": "inv-revision-sistematica",
+    "category": "investigacion",
+    "prompt": "Explica brevemente qué es una revisión sistemática de la literatura.",
+    "must_include": [
+      [
+        "criterio",
+        "protocolo",
+        "busqueda"
+      ]
+    ],
+    "max_chars": 1200
+  },
+  {
+    "id": "inv-fiabilidad",
+    "category": "investigacion",
+    "prompt": "Dame criterios para evaluar si una página web es una fuente fiable.",
+    "must_include": [
+      [
+        "autor"
+      ],
+      [
+        "fecha",
+        "actualiz"
+      ]
+    ]
+  },
+  {
+    "id": "inv-sesgo",
+    "category": "investigacion",
+    "prompt": "¿Qué es el sesgo de confirmación y cómo afecta a una investigación? Responde en tres frases.",
+    "must_include": [
+      [
+        "creencia",
+        "hipotesis",
+        "ideas previas",
+        "expectativa",
+        "lo que ya"
+      ]
+    ],
+    "max_chars": 900
+  },
+  {
+    "id": "inv-pares",
+    "category": "investigacion",
+    "prompt": "¿Qué significa que un artículo científico esté revisado por pares?",
+    "must_include": [
+      [
+        "expert",
+        "especialista",
+        "otros investigadores",
+        "revisor",
+        "evaluad"
+      ]
+    ],
+    "max_chars": 900
+  },
+  {
+    "id": "red-correo-aplazar",
+    "category": "redaccion",
+    "prompt": "Redacta un correo breve a un cliente para aplazar la reunión del jueves al viernes a la misma hora. Máximo 80 palabras.",
+    "must_include": [
+      [
+        "viernes"
+      ]
+    ],
+    "max_chars": 900
+  },
+  {
+    "id": "red-ortografia",
+    "category": "redaccion",
+    "prompt": "Corrige la ortografía de esta frase y devuélvela corregida: «Haber si mañana bamos a la playa».",
+    "must_include": [
+      [
+        "a ver"
+      ],
+      [
+        "vamos"
+      ]
+    ],
+    "max_chars": 600,
+    "spanish": false
+  },
+  {
+    "id": "red-resumen",
+    "category": "redaccion",
+    "prompt": "Resume en una sola frase: «La empresa aumentó sus ventas un 20 % en 2025 gracias a la apertura de dos tiendas nuevas en Madrid y a una campaña de publicidad online».",
+    "must_include": [
+      [
+        "20"
+      ]
+    ],
+    "max_chars": 300
+  },
+  {
+    "id": "red-formal",
+    "category": "redaccion",
+    "prompt": "Reescribe en tono formal y devuelve solo la frase reescrita: «Oye, mándame el informe ya que lo necesito».",
+    "must_include": [
+      [
+        "podria",
+        "agradeceria",
+        "por favor",
+        "le rogaria",
+        "seria posible"
+      ]
+    ],
+    "must_not_include": [
+      "oye"
+    ],
+    "max_chars": 400
+  },
+  {
+    "id": "red-traduccion",
+    "category": "redaccion",
+    "prompt": "Traduce al inglés y devuelve solo la traducción: «El informe estará listo el lunes».",
+    "must_include": [
+      [
+        "report"
+      ],
+      [
+        "monday"
+      ]
+    ],
+    "spanish": false,
+    "max_chars": 200
+  },
+  {
+    "id": "red-titular",
+    "category": "redaccion",
+    "prompt": "Escribe un titular de menos de 12 palabras para un artículo sobre ciberseguridad en pymes. Devuelve solo el titular.",
+    "must_include": [
+      [
+        "pyme",
+        "empresa",
+        "negocio"
+      ]
+    ],
+    "max_chars": 150,
+    "spanish": false
+  },
+  {
+    "id": "raz-silogismo",
+    "category": "razonamiento",
+    "prompt": "Si todos los A son B y algún B es C, ¿se puede concluir que algún A es C? Responde y explica en dos frases.",
+    "must_include": [
+      [
+        "no se puede",
+        "no necesariamente",
+        "no podemos",
+        "no es posible",
+        "no se deduce",
+        "no se sigue",
+        "no es valid",
+        "no es correct"
+      ]
+    ],
+    "max_chars": 900
+  },
+  {
+    "id": "raz-cajas",
+    "category": "razonamiento",
+    "prompt": "Hay tres cajas: una con manzanas, otra con naranjas y otra mixta. Todas las etiquetas están mal puestas. Sacando una sola fruta de una sola caja, ¿de qué caja la sacas para poder etiquetarlas todas bien?",
+    "must_include": [
+      [
+        "mixta",
+        "mezcla"
+      ]
+    ]
+  },
+  {
+    "id": "raz-bate-pelota",
+    "category": "razonamiento",
+    "prompt": "Un bate y una pelota cuestan 1,10 € en total. El bate cuesta 1 € más que la pelota. ¿Cuánto cuesta la pelota?",
+    "must_include": [
+      [
+        "0,05",
+        "0.05",
+        "5 centimos",
+        "cinco centimos"
+      ]
+    ],
+    "max_chars": 900,
+    "spanish": false
+  },
+  {
+    "id": "raz-dias",
+    "category": "razonamiento",
+    "prompt": "Si hoy es miércoles, ¿qué día de la semana será dentro de 10 días?",
+    "must_include": [
+      [
+        "sabado"
+      ]
+    ],
+    "max_chars": 600,
+    "spanish": false
+  },
+  {
+    "id": "raz-carrera",
+    "category": "razonamiento",
+    "prompt": "En una carrera adelantas al corredor que va segundo. ¿En qué posición vas ahora?",
+    "must_include": [
+      [
+        "vas segundo",
+        "en segundo lugar",
+        "segunda posicion",
+        "segundo lugar",
+        "eres segundo",
+        "quedas segundo",
+        "estas segundo",
+        "vas en segunda"
+      ]
+    ],
+    "max_chars": 600,
+    "spanish": false
+  },
+  {
+    "id": "raz-sqlite-postgres",
+    "category": "razonamiento",
+    "prompt": "Compara ventajas y desventajas de SQLite frente a PostgreSQL para una aplicación con un solo usuario.",
+    "must_include": [
+      [
+        "concurren",
+        "varios usuarios",
+        "multiples usuarios",
+        "escala"
+      ],
+      [
+        "sencill",
+        "simple",
+        "sin servidor",
+        "archivo",
+        "ligero"
+      ]
+    ]
   }
 ]
