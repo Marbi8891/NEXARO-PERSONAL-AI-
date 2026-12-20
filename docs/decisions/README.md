@@ -77,3 +77,4 @@ No consume la numeración general (ver ADR-EAP-003). Arquitectura y auditoría e
 |---|---|---|
 | [TRAIN-001](ADR-TRAIN-001-training-engine.md) | Motor de datasets, entrenamiento y evaluación: `trainer` fuera de proceso, evaluación antes del pipeline, base Qwen2.5 (Apache 2.0), fuentes de referencia a RAG | Aceptada |
 | [TRAIN-002](ADR-TRAIN-002-linucb-model-selection.md) | LinUCB aplazado: ADR-0057 sigue vigente; condiciones para reconsiderarlo y diseño previsto | No adoptada por ahora |
+| [TRAIN-003](ADR-TRAIN-003-dataset-validation.md) | Validación de datasets: detectores deterministas (datos personales, secretos, prompt injection), cuarentena sin redacción, reparto train/val/test por hash y aprobación humana | Propuesta |
