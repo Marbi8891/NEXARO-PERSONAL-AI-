@@ -148,13 +148,15 @@ Objetivo (ADR-TRAIN-001): línea base del «antes» y confirmar el modelo base c
    archivo mal formado detiene el arranque con un error claro (`load_quality`); quitar la variable
    vuelve al valor neutro.
 
-**Cobertura por temática con los 42 casos actuales:** `coding` 18, `general` 15, `cybersecurity` 5,
-`data` 3, `research` 1; `science`, `writing` y `reasoning`, ninguno. Con el umbral de 5, el archivo
-solo mide `coding`, `general` y `cybersecurity`; el resto sigue neutro hasta añadir casos.
+**Cobertura por temática (72 casos):** `coding` 18, `general` 15, `data` 9, `research` 7, `science` 6,
+`writing` 6, `reasoning` 6, `cybersecurity` 5. Con el umbral de 5, el archivo mide las 8 temáticas del
+router. Los 30 casos de `ciencia`, `datos`, `investigacion`, `redaccion` y `razonamiento` (2026-12-15)
+tienen una respuesta de referencia que aprueba y respuestas erróneas típicas que suspenden
+(`tests/unit/test_eval_cases_new_topics.py`). En los de respuesta corta no se juzga el idioma
+(`"spanish": false`): la heurística necesita prosa y el contenido exigido ya fija la respuesta.
 
 ## Pendiente
 
 - Ejecutar la comparativa del incremento 2 (procedimiento arriba).
-- Casos para `data`, `research`, `science`, `writing` y `reasoning` (al menos 5 por temática).
 - Ejecutar la evaluación en CI con un Ollama de pruebas (hoy es manual).
 - Casos de memoria a largo plazo: la aplicación no tiene memoria entre conversaciones (por diseño).

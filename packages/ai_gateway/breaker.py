@@ -34,6 +34,12 @@ class CircuitBreaker:
     def __init__(
         self, threshold: int, cooldown_seconds: float, clock: Callable[[], float] = time.monotonic
     ) -> None:
+        if (
+            isinstance(threshold, bool)
+            or not isinstance(threshold, int)
+            or not 1 <= threshold <= 4_294_967_295
+        ):
+            raise ValueError("threshold debe estar entre 1 y 4294967295")
         self._threshold = threshold
         self._cooldown = cooldown_seconds
         self._clock = clock

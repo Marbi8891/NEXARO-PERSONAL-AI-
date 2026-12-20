@@ -48,6 +48,11 @@ CATEGORY_TASK = {
     "documentos": "general",
     "estilo": "general",
     "agentes": "general",  # se usa el agente del caso (MODE_TASK) cuando lo fija
+    "ciencia": "science",
+    "datos": "data",
+    "investigacion": "research",
+    "redaccion": "writing",
+    "razonamiento": "reasoning",
 }
 # Agente (`mode`) → temática del router. `general` no cambia la de la categoría.
 MODE_TASK = {
