@@ -9,7 +9,7 @@ import pytest
 from nexaro_api.bootstrap import migrate
 from nexaro_core.database import Database
 from nexaro_core.identity.service import create_user
-from nexaro_training import datasets
+from nexaro_training import datasets, splits
 from nexaro_training.__main__ import main
 from nexaro_training.validation import KINDS, scan
 
@@ -191,20 +191,20 @@ def test_split_is_deterministic_and_close_to_80_10_10(
     database: Database, admin: str, tmp_path: Path
 ) -> None:
     line = b'{"messages":[]}\n'
-    assert datasets.split_of(line) == datasets.split_of(line)
+    assert splits.split_of(line) == splits.split_of(line)
     root = tmp_path / "vol"
     records = [chat(f"pregunta {i}", f"respuesta {i}") for i in range(3000)]
     result = do_import(database, root, admin, write(tmp_path / "big.jsonl", records))
     counts = result["splits"]
     assert sum(counts.values()) == 3000
     assert 2250 <= counts["train"] <= 2550 and 200 <= counts["val"] <= 400
-    for split in datasets.SPLITS:  # el `trainer` lee exactamente los mismos conjuntos
+    for split in splits.SPLITS:  # el `trainer` lee exactamente los mismos conjuntos
         assert (
-            sum(1 for _ in datasets.iter_split(root, result["storage_path"], split))
+            sum(1 for _ in splits.iter_split(root, result["storage_path"], split))
             == (counts[split])
         )
     with pytest.raises(ValueError, match="Conjunto desconocido"):
-        next(datasets.iter_split(root, result["storage_path"], "dev"))
+        next(splits.iter_split(root, result["storage_path"], "dev"))
 
 
 # --- aprobación ---------------------------------------------------------------------------------
@@ -214,7 +214,7 @@ def _record_outside_train() -> dict[str, Any]:
     for i in range(1000):
         record = chat(f"q{i}", f"a{i}")
         line = (json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
-        if datasets.split_of(line) != "train":
+        if splits.split_of(line) != "train":
             return record
     raise AssertionError("no hay registro fuera de train")  # pragma: no cover
 

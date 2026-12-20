@@ -21,13 +21,13 @@ import os
 import sqlite3
 import uuid
 from collections import Counter
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 from nexaro_core.audit.service import record_event
 from nexaro_core.database.connection import begin_write
 from nexaro_training.catalog import load_catalog, sync_catalog
+from nexaro_training.splits import SPLIT_RULE, SPLITS, split_of
 from nexaro_training.validation import scan
 
 ROLES = ("system", "user", "assistant")
@@ -38,11 +38,6 @@ MAX_LINE_BYTES = 256 * 1024
 MAX_RECORD_CHARS = 32_000
 MAX_MESSAGES = 64
 MAX_REPORTED_ERRORS = 20
-
-# Reparto determinista por el hash de cada registro (ADR-TRAIN-003): un registro cae siempre en el
-# mismo conjunto, en cualquier versión y en cualquier máquina.
-SPLITS = ("train", "val", "test")
-SPLIT_RULE = "sha256(línea)[:8] mod 100: <80 train, <90 val, resto test"
 
 _VERSION_COLUMNS = (
     "id, dataset_id, version, source_id, source_license, sha256, records, duplicates, rejected,"
@@ -219,26 +214,6 @@ def list_versions(db: sqlite3.Connection, ref: str) -> list[dict[str, Any]]:
         item["validation"] = json.loads(item.pop("validation_json"))
         versions.append(item)
     return versions
-
-
-# --- reparto train/val/test ---------------------------------------------------------------------
-
-
-def split_of(line: bytes) -> str:
-    """Conjunto de una línea del JSONL normalizado (con su salto de línea final)."""
-    bucket = int.from_bytes(hashlib.sha256(line).digest()[:8], "big") % 100
-    return "train" if bucket < 80 else "val" if bucket < 90 else "test"
-
-
-def iter_split(root: Path, storage_path: str, split: str) -> Iterator[dict[str, Any]]:
-    """Registros de un conjunto, leyendo el fichero en streaming (para el `trainer`)."""
-    if split not in SPLITS:
-        raise ValueError(f"Conjunto desconocido: {split}")
-    with (root / storage_path).open("rb") as handle:
-        for line in handle:
-            if split_of(line) == split:
-                record: dict[str, Any] = json.loads(line)
-                yield record
 
 
 # --- importación --------------------------------------------------------------------------------

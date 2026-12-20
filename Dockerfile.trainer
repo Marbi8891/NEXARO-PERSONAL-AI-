@@ -1,0 +1,35 @@
+# Servicio `trainer` de NEXARO Training (ADR-TRAIN-004). Imagen aparte: torch, transformers y peft
+# (~1 GB) no entran en la del backend. Misma base fijada por digest que el Dockerfile principal.
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
+
+WORKDIR /app
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PYTHONPATH=/app/packages:/app/apps/trainer
+
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 nexaro \
+    && useradd --uid 10001 --gid nexaro --no-create-home --shell /usr/sbin/nologin nexaro
+
+# torch solo para CPU (el equipo de ejecución no tiene GPU dedicada; ADR-TRAIN-001).
+ARG TORCH_SPEC="torch>=2.5,<3"
+RUN pip install --index-url https://download.pytorch.org/whl/cpu "${TORCH_SPEC}"
+COPY requirements/trainer.txt requirements/trainer.txt
+RUN pip install -r requirements/trainer.txt
+
+# Solo lo que el trainer necesita: el contrato de ficheros, el reparto y el catálogo. Nada del
+# backend, ni la base de datos.
+COPY packages/nexaro_training ./packages/nexaro_training
+COPY apps/trainer ./apps/trainer
+
+# Docker copia propietario y permisos al crear el volumen de modelos.
+RUN chmod -R a+rX /app \
+    && mkdir -p /training /models && chown 10001:10001 /training /models
+
+USER 10001:10001
+ENTRYPOINT ["python", "-m", "nexaro_trainer"]
+CMD ["run", "--all"]

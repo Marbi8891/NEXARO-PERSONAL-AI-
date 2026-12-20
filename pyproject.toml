@@ -7,7 +7,7 @@ requires-python = ">=3.10"
 # Las dependencias viven en requirements/*.txt (ver docs/decisions/0002).
 
 [tool.pytest.ini_options]
-pythonpath = ["packages", "apps/api", "."]
+pythonpath = ["packages", "apps/api", "apps/trainer", "."]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
 markers = [
@@ -32,7 +32,7 @@ ignore = ["S101"]  # assert es válido en tests; el código de producción no lo
 
 [tool.mypy]
 python_version = "3.10"
-mypy_path = ["packages", "apps/api", "."]
+mypy_path = ["packages", "apps/api", "apps/trainer", "."]
 explicit_package_bases = true
 namespace_packages = true
 warn_unused_ignores = true
@@ -47,6 +47,11 @@ exclude = ["^_to_delete/", "^\\.venv", "^tests/"]
 module = ["boto3.*", "botocore.*"]
 ignore_missing_imports = true
 
+# Solo en la imagen del trainer (requirements/trainer.txt): no están en el entorno del backend.
+[[tool.mypy.overrides]]
+module = ["torch.*", "transformers.*", "peft.*", "huggingface_hub.*"]
+ignore_missing_imports = true
+
 [tool.coverage.run]
 source = ["packages", "apps/api/nexaro_api", "products"]
 branch = true
@@ -59,4 +64,4 @@ skip_covered = true
 exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "raise NotImplementedError"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["nexaro_core", "nexaro_api", "ai_gateway", "nexaro_training", "products"]
+known-first-party = ["nexaro_core", "nexaro_api", "ai_gateway", "nexaro_training", "nexaro_trainer", "products"]
