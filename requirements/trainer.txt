@@ -1,0 +1,8 @@
+# Solo la imagen del trainer (Dockerfile.trainer, ADR-TRAIN-004); el backend no las usa.
+# torch (CPU) se instala antes, aparte, desde el índice de PyTorch: así no entra la versión con
+# CUDA de PyPI (~3 GB de librerías que en este equipo no sirven).
+transformers>=5.27,<6
+peft>=0.22,<1
+accelerate>=1.16,<2
+safetensors>=0.8,<1
+huggingface_hub>=2.8,<3

@@ -290,6 +290,78 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # NEXARO Training (ADR-TRAIN-004). Perfil `training`: no arrancan con `docker compose up`; se
+  # lanzan a demanda y terminan al acabar.
+  # - trainer: entrena los trabajos pendientes. SIN red, sin socket de Docker y SIN la base de
+  #   datos: solo ve la subcarpeta `training` del volumen de datos (jobs y datasets) y los modelos
+  #   base en solo lectura. Uso: docker compose --profile training run --rm trainer
+  # - trainer-fetch: el único con red; descarga un modelo base APROBADO en el catálogo.
+  #   Uso: docker compose --profile training run --rm trainer-fetch --base-model qwen2.5-1.5b-instruct
+  trainer:
+    profiles: ["training"]
+    build:
+      context: .
+      dockerfile: Dockerfile.trainer
+    image: nexaro-trainer
+    user: "10001:10001"
+    network_mode: none
+    environment:
+      TRAINING_ROOT: "/training"
+      MODELS_ROOT: "/models"
+      TRAINER_MAX_PARAMS_B: "${TRAINER_MAX_PARAMS_B:-2}"
+      TRAINER_THREADS: "${TRAINER_THREADS:-}"
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      HF_HOME: "/tmp/hf"
+    volumes:
+      # Requiere Docker Compose >= 2.27 / Docker Engine >= 26 (subpath). La carpeta la crea el
+      # backend en la primera importación de un dataset.
+      - type: volume
+        source: nexaro_data
+        target: /training
+        volume:
+          subpath: training
+      - nexaro_models:/models:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: "${TRAINER_MEMORY:-24g}"
+    cpus: "${TRAINER_CPUS:-6}"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  trainer-fetch:
+    profiles: ["training"]
+    image: nexaro-trainer
+    build:
+      context: .
+      dockerfile: Dockerfile.trainer
+    user: "10001:10001"
+    entrypoint: ["python", "-m", "nexaro_trainer", "fetch"]
+    command: ["--help"]
+    environment:
+      MODELS_ROOT: "/models"
+      HF_HOME: "/tmp/hf"
+    volumes:
+      - nexaro_models:/models
+    read_only: true
+    tmpfs:
+      - /tmp:size=2g,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 2g
+
 volumes:
   nexaro_data:
   nexaro_workspaces:
@@ -297,6 +369,9 @@ volumes:
   nexaro_controller:
   nexaro_controller_state:
   ollama_models:
+  # Pesos de los modelos base de NEXARO Training: se vuelven a descargar, así que no entran en
+  # las copias de seguridad (los adaptadores, sí: viven en /data/training).
+  nexaro_models:
 
 networks:
   ollama_net:

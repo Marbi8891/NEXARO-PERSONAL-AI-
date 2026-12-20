@@ -7,6 +7,9 @@
     python -m nexaro_training versions --dataset NOMBRE
     python -m nexaro_training approve --admin EMAIL --dataset NOMBRE --version 1
     python -m nexaro_training reject  --admin EMAIL --dataset NOMBRE --version 1
+    python -m nexaro_training train   --admin EMAIL --dataset NOMBRE --version 1 \
+        --base-model qwen2.5-1.5b-instruct [--param max_steps=50 ...]
+    python -m nexaro_training jobs    # sincroniza el estado que deja el trainer y lista
 
 Las operaciones que escriben exigen el correo de un administrador activo (queda en la auditoría).
 La API y la vista de Administración llegan en incrementos posteriores (ADR-TRAIN-001 D4).
@@ -20,7 +23,7 @@ from typing import Any
 
 from nexaro_core.config.settings import Settings
 from nexaro_core.database import Database
-from nexaro_training import datasets
+from nexaro_training import datasets, jobs
 
 
 def _admin_id(db: Any, email: str) -> str:
@@ -31,6 +34,13 @@ def _admin_id(db: Any, email: str) -> str:
     if row is None:
         raise datasets.DatasetError(f"{email} no es un administrador activo")
     return str(row["id"])
+
+
+def _pair(item: str) -> tuple[str, str]:
+    key, sep, value = item.partition("=")
+    if not sep or not key:
+        raise datasets.DatasetError(f"--param espera CLAVE=VALOR: {item}")
+    return key.strip(), value.strip()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -49,6 +59,13 @@ def main(argv: list[str] | None = None) -> int:
     imp.add_argument("--file", required=True, type=Path)
     versions = sub.add_parser("versions", help="lista las versiones de un dataset")
     versions.add_argument("--dataset", required=True)
+    train = sub.add_parser("train", help="encola un entrenamiento LoRA (lo ejecuta el trainer)")
+    train.add_argument("--admin", required=True)
+    train.add_argument("--dataset", required=True)
+    train.add_argument("--version", required=True, type=int)
+    train.add_argument("--base-model", required=True)
+    train.add_argument("--param", action="append", default=[], metavar="CLAVE=VALOR")
+    sub.add_parser("jobs", help="sincroniza y lista los trabajos de entrenamiento")
     for name, text in (("approve", "aprueba"), ("reject", "rechaza")):
         decide = sub.add_parser(name, help=f"{text} una versión draft")
         decide.add_argument("--admin", required=True)
@@ -67,6 +84,20 @@ def main(argv: list[str] | None = None) -> int:
                 result = datasets.list_datasets(db)
             elif args.command == "versions":
                 result = datasets.list_versions(db, args.dataset)
+            elif args.command == "jobs":
+                jobs.sync_jobs(db, settings.training_root)
+                result = jobs.list_jobs(db)
+            elif args.command == "train":
+                overrides = dict(_pair(item) for item in args.param)
+                result = jobs.create_job(
+                    db,
+                    root=settings.training_root,
+                    dataset=args.dataset,
+                    version=args.version,
+                    base_model=args.base_model,
+                    overrides=overrides,
+                    user_id=_admin_id(db, args.admin),
+                )
             elif args.command in ("approve", "reject"):
                 result = datasets.decide_version(
                     db,

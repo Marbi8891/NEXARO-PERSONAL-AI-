@@ -43,7 +43,7 @@ Decisiones en [ADR-TRAIN-001](../decisions/ADR-TRAIN-001-training-engine.md) y
 | 2 | **Evaluación comparativa** | `scripts/eval_to_router_quality.py` (caso→temática, calidad por modelo y temática), procedimiento en `AI_EVALUATION.md`, línea base de los modelos instalados y de Qwen2.5 1.5B/7B | Ninguna |
 | 3 | Dataset Manager ✅ | `packages/nexaro_training/` (catálogo → tabla, datasets, versiones inmutables, CLI), migración 0037 | Ninguna |
 | 4 | Validación, licencias y versionado ✅ | Datos personales, secretos y prompt injection → cuarentena; split por hash; aprobación (ADR-TRAIN-003, migración 0038) | Ninguna |
-| 5 | Pipeline de entrenamiento | Servicio `trainer`, LoRA en CPU sobre 0,5–1,5B para validar el pipeline | `torch` (CPU), `transformers`, `peft`, `trl`, `datasets`, `accelerate` (solo en la imagen `trainer`) |
+| 5 | Pipeline de entrenamiento ✅ | Servicios `trainer` y `trainer-fetch`, LoRA en CPU, cola por ficheros (ADR-TRAIN-004, migración 0039) | `torch` (CPU), `transformers`, `peft`, `accelerate` (solo en la imagen `trainer`; `trl` y `datasets` no hacen falta) |
 | 6 | Registro de modelos | Estados, historial, rollback | Ninguna |
 | 7 | Feedback | Corrección en la valoración y cola de curación hacia datasets (LinUCB aplazado, ADR-TRAIN-002) | Ninguna |
 | 8 | Integración con el router | Modelos aprobados en el catálogo, paridad Rust | Ninguna |
@@ -93,6 +93,25 @@ Decisiones en [ADR-TRAIN-001](../decisions/ADR-TRAIN-001-training-engine.md) y
 - **Copias de seguridad:** `/data/training` entra en todas las copias como `training.tar.gz`
   (decisión del 2026-12-20; ver `BACKUP_RESTORE.md`). Con `TRAINING_DATA_PATH` fuera de `/data`,
   no entra.
+
+## Entrenamiento (incremento 5, [ADR-TRAIN-004](../decisions/ADR-TRAIN-004-trainer-service.md))
+
+```bash
+# 1. Una vez: descargar el modelo base (el único paso con red)
+docker compose --profile training build trainer
+docker compose --profile training run --rm trainer-fetch --base-model qwen2.5-1.5b-instruct
+
+# 2. Encolar sobre una versión APROBADA (max_steps corto para validar el pipeline)
+docker compose exec backend python -m nexaro_training train --admin TU_CORREO \
+    --dataset python-tutor --version 1 --base-model qwen2.5-1.5b-instruct --param max_steps=50
+
+# 3. Entrenar (sin red; termina al acabar) y ver el resultado
+docker compose --profile training run --rm trainer
+docker compose exec backend python -m nexaro_training jobs
+```
+
+El adaptador queda en `/data/training/jobs/<id>/adapter/` (entra en las copias de seguridad). Los
+pesos base, en el volumen `nexaro_models` (no entran: se vuelven a descargar).
 
 ## Perfiles de especialización
 
