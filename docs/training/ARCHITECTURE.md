@@ -42,7 +42,7 @@ Decisiones en [ADR-TRAIN-001](../decisions/ADR-TRAIN-001-training-engine.md) y
 | 1 | Arquitectura y catálogo | Esta carpeta, ADR-TRAIN-001/002, `sources.json` + test | Ninguna |
 | 2 | **Evaluación comparativa** | `scripts/eval_to_router_quality.py` (caso→temática, calidad por modelo y temática), procedimiento en `AI_EVALUATION.md`, línea base de los modelos instalados y de Qwen2.5 1.5B/7B | Ninguna |
 | 3 | Dataset Manager ✅ | `packages/nexaro_training/` (catálogo → tabla, datasets, versiones inmutables, CLI), migración 0037 | Ninguna |
-| 4 | Validación, licencias y versionado | PII, prompt injection, cuarentena, split por hash | Ninguna |
+| 4 | Validación, licencias y versionado ✅ | Datos personales, secretos y prompt injection → cuarentena; split por hash; aprobación (ADR-TRAIN-003, migración 0038) | Ninguna |
 | 5 | Pipeline de entrenamiento | Servicio `trainer`, LoRA en CPU sobre 0,5–1,5B para validar el pipeline | `torch` (CPU), `transformers`, `peft`, `trl`, `datasets`, `accelerate` (solo en la imagen `trainer`) |
 | 6 | Registro de modelos | Estados, historial, rollback | Ninguna |
 | 7 | Feedback | Corrección en la valoración y cola de curación hacia datasets (LinUCB aplazado, ADR-TRAIN-002) | Ninguna |
@@ -77,8 +77,19 @@ Decisiones en [ADR-TRAIN-001](../decisions/ADR-TRAIN-001-training-engine.md) y
   docker compose exec backend python -m nexaro_training versions --dataset python-tutor
   ```
 
-- **Pendiente:** datos personales, prompt injection, cuarentena y split train/val/test
-  (incremento 4); API y vista de Administración (incremento 9).
+- **Validación (incremento 4, [ADR-TRAIN-003](../decisions/ADR-TRAIN-003-dataset-validation.md)):**
+  cada registro pasa por detectores deterministas (correo, teléfono, DNI/NIE, IBAN, tarjeta,
+  secretos y prompt injection). Lo marcado va a `vNNNN-<sha12>.quarantine.jsonl` y no entra en el
+  entrenamiento; el manifiesto, la base y la auditoría solo guardan recuentos por tipo. El conjunto
+  train/val/test (80/10/10) lo decide el hash de cada línea; `iter_split()` lo lee en streaming.
+  Un administrador aprueba o rechaza cada versión `draft`:
+
+  ```bash
+  docker compose exec backend python -m nexaro_training approve --admin TU_CORREO \
+      --dataset python-tutor --version 1
+  ```
+
+- **Pendiente:** API y vista de Administración (incremento 9).
 - **Copias de seguridad:** `/data/training` entra en todas las copias como `training.tar.gz`
   (decisión del 2026-12-20; ver `BACKUP_RESTORE.md`). Con `TRAINING_DATA_PATH` fuera de `/data`,
   no entra.

@@ -5,6 +5,8 @@
     python -m nexaro_training import  --admin EMAIL --dataset NOMBRE --source python-docs \
         --file datos.jsonl
     python -m nexaro_training versions --dataset NOMBRE
+    python -m nexaro_training approve --admin EMAIL --dataset NOMBRE --version 1
+    python -m nexaro_training reject  --admin EMAIL --dataset NOMBRE --version 1
 
 Las operaciones que escriben exigen el correo de un administrador activo (queda en la auditoría).
 La API y la vista de Administración llegan en incrementos posteriores (ADR-TRAIN-001 D4).
@@ -16,7 +18,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from nexaro_core.config.settings import get_settings
+from nexaro_core.config.settings import Settings
 from nexaro_core.database import Database
 from nexaro_training import datasets
 
@@ -47,9 +49,16 @@ def main(argv: list[str] | None = None) -> int:
     imp.add_argument("--file", required=True, type=Path)
     versions = sub.add_parser("versions", help="lista las versiones de un dataset")
     versions.add_argument("--dataset", required=True)
+    for name, text in (("approve", "aprueba"), ("reject", "rechaza")):
+        decide = sub.add_parser(name, help=f"{text} una versión draft")
+        decide.add_argument("--admin", required=True)
+        decide.add_argument("--dataset", required=True)
+        decide.add_argument("--version", required=True, type=int)
     args = parser.parse_args(argv)
 
-    settings = get_settings()
+    # Sin la caché de get_settings(): cada invocación lee su entorno (main() se llama varias veces
+    # en un mismo proceso en las pruebas).
+    settings = Settings()
     database = Database(settings.database_path)
     try:
         with database.connect() as db:
@@ -58,6 +67,14 @@ def main(argv: list[str] | None = None) -> int:
                 result = datasets.list_datasets(db)
             elif args.command == "versions":
                 result = datasets.list_versions(db, args.dataset)
+            elif args.command in ("approve", "reject"):
+                result = datasets.decide_version(
+                    db,
+                    dataset=args.dataset,
+                    version=args.version,
+                    approve=args.command == "approve",
+                    user_id=_admin_id(db, args.admin),
+                )
             elif args.command == "create":
                 result = datasets.create_dataset(
                     db,
