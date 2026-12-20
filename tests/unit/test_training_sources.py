@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-CATALOG = Path(__file__).resolve().parents[2] / "docs" / "training" / "sources.json"
+CATALOG = Path(__file__).resolve().parents[2] / "packages" / "nexaro_training" / "sources.json"
 
 REQUIRED = {
     "id",

@@ -9,12 +9,17 @@ host needs neither Python nor sqlite3. It can also be imported by the tests.
     inspect PATH [--immutable] JSON: integrity, foreign keys, schema version and row counts
     status-write PATH B64     writes the backup status (base64-encoded JSON) for the ops panel
     remove PATH               deletes a temporary snapshot created by `snapshot` (name-checked)
-    archive SRC DST           tar.gz of the agent workspaces (SRC read-only); never overwrites DST
+    archive SRC DST [--optional]
+                              tar.gz of SRC (read-only); never overwrites DST. With --optional a
+                              missing SRC is not an error: prints {"present": false}, writes nothing
     inspect-archive PATH      JSON: entries, sizes, and whether every entry is safe to extract
     restore-workspaces ARCHIVE ROOT STAMP
                               extracts into ROOT. Anything already there is MOVED to
                               ROOT/.replaced-STAMP; nothing is deleted. The M1 modes are
                               re-applied (dirs 0770, files 0660)
+    restore-training ARCHIVE ROOT STAMP
+                              same for the training datasets (decision 2026-12-20): ROOT is
+                              created if missing; dirs 0750, files 0640 (only the backend uid)
 
 It never modifies SRC: `snapshot` only reads it; `inspect --immutable` opens the file read-only and
 without locks (only for copies or for a database nobody is writing to).
@@ -171,16 +176,42 @@ def inspect_archive(path: Path) -> dict[str, Any]:
 
 
 def restore_workspaces(archive_path: Path, root: Path, stamp: str) -> dict[str, Any]:
+    return restore_tree(archive_path, root, stamp, DIR_MODE, FILE_MODE)
+
+
+# --- training datasets (ADR-TRAIN-001 D5; decision 2026-12-20: part of every backup) ----------
+
+TRAINING_DIR_MODE, TRAINING_FILE_MODE = 0o750, 0o640
+
+
+def restore_training(archive_path: Path, root: Path, stamp: str) -> dict[str, Any]:
+    return restore_tree(
+        archive_path, root, stamp, TRAINING_DIR_MODE, TRAINING_FILE_MODE, create_root=True
+    )
+
+
+def restore_tree(
+    archive_path: Path,
+    root: Path,
+    stamp: str,
+    dir_mode: int,
+    file_mode: int,
+    *,
+    create_root: bool = False,
+) -> dict[str, Any]:
+    """Extracts a checked archive into ROOT; whatever was there is moved aside, never deleted."""
     report = inspect_archive(archive_path)
     if not report["safe"]:
         raise SystemExit(f"archivo no seguro: {report['problems']}")
     if not stamp.replace("-", "").isalnum():
         raise SystemExit("sello invalido")
+    if create_root:
+        root.mkdir(mode=dir_mode, parents=True, exist_ok=True)
     existing = [p for p in root.iterdir() if not p.name.startswith(".replaced-")]
     moved = 0
     if existing:
         aside = root / f".replaced-{stamp}"
-        aside.mkdir(mode=DIR_MODE)  # falla si ya existe: nunca mezcla dos restauraciones
+        aside.mkdir(mode=dir_mode)  # falla si ya existe: nunca mezcla dos restauraciones
         for entry in existing:
             os.replace(entry, aside / entry.name)
             moved += 1
@@ -196,11 +227,11 @@ def restore_workspaces(archive_path: Path, root: Path, stamp: str) -> dict[str, 
         if here == root:
             dirs[:] = [d for d in dirs if not d.startswith(".replaced-")]  # set aside as-is
         else:
-            os.chmod(here, DIR_MODE)
+            os.chmod(here, dir_mode)
         for name in files:
             target = here / name
             if not target.is_symlink():
-                os.chmod(target, FILE_MODE)
+                os.chmod(target, file_mode)
     return {**report, "moved_aside": moved, "skipped": skipped}
 
 
@@ -224,8 +255,12 @@ def main(argv: list[str]) -> int:
             raise SystemExit(f"se niega a borrar {target}")
         target.unlink(missing_ok=True)
         return 0
-    if len(argv) == 3 and argv[0] == "archive":
-        print(json.dumps(archive(Path(argv[1]), Path(argv[2])), sort_keys=True))
+    if len(argv) in (3, 4) and argv[0] == "archive" and argv[3:] in ([], ["--optional"]):
+        source = Path(argv[1])
+        if argv[3:] and not source.is_dir():
+            print(json.dumps({"present": False}, sort_keys=True))
+            return 0
+        print(json.dumps({"present": True, **archive(source, Path(argv[2]))}, sort_keys=True))
         return 0
     if len(argv) == 2 and argv[0] == "inspect-archive":
         report = inspect_archive(Path(argv[1]))
@@ -233,6 +268,10 @@ def main(argv: list[str]) -> int:
         return 0 if report["safe"] else 1
     if len(argv) == 4 and argv[0] == "restore-workspaces":
         report = restore_workspaces(Path(argv[1]), Path(argv[2]), argv[3])
+        print(json.dumps(report, sort_keys=True))
+        return 0
+    if len(argv) == 4 and argv[0] == "restore-training":
+        report = restore_training(Path(argv[1]), Path(argv[2]), argv[3])
         print(json.dumps(report, sort_keys=True))
         return 0
     print(__doc__, file=sys.stderr)

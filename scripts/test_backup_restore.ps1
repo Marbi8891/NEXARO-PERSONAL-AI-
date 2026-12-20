@@ -86,6 +86,9 @@ try {
     $wsKey = 'a' * 64
     Invoke-Docker @('run', '--rm', '--network', 'none', '--entrypoint', 'python', '-v', "${srcWsVolume}:/workspaces", $Image,
         '-c', "import os; os.makedirs('/workspaces/$wsKey/src', mode=0o770); open('/workspaces/$wsKey/src/app.py', 'w').write('print(42)')") | Out-Null
+    # Un dataset sintético en /data/training (uid 10001) para comprobar que entra en la copia.
+    Invoke-Docker @('run', '--rm', '--network', 'none', '--entrypoint', 'python', '-v', "${srcVolume}:/data", $Image,
+        '-c', "import os; os.makedirs('/data/training/datasets/d1', mode=0o750); open('/data/training/datasets/d1/v0001.jsonl', 'w').write('{}')") | Out-Null
     Check 'arranque-origen' (Start-Backend $srcName $srcVolume $PortA)
 
     # Datos sintéticos: usuario y conversación por Python (el chat real necesitaría Ollama);
@@ -160,6 +163,9 @@ print(cid)
     $restoredWs = & docker run --rm --network none --entrypoint python -v "${dstWsVolume}:/workspaces:ro" $Image `
         -c "import os; p='/workspaces/$wsKey/src/app.py'; print(open(p).read(), oct(os.stat(p).st_mode & 0o777))"
     Check 'workspaces-recuperados' ((($restoredWs | Out-String).Trim()) -eq 'print(42) 0o660') "$restoredWs"
+    $restoredTr = & docker run --rm --network none --entrypoint python -v "${dstVolume}:/data:ro" $Image `
+        -c "import os; p='/data/training/datasets/d1/v0001.jsonl'; print(open(p).read(), oct(os.stat(p).st_mode & 0o777))"
+    Check 'datasets-recuperados' ((($restoredTr | Out-String).Trim()) -eq '{} 0o640') "$restoredTr"
 
     Write-Step 'Arranque, login y datos sobre la copia restaurada'
     Check 'arranque-restaurado' (Start-Backend $dstName $dstVolume $PortB)

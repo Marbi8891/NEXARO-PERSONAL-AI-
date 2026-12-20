@@ -15,6 +15,9 @@
   volumen nuevo (nexaro-restore-<fecha>-workspaces) o, con -IntoLiveVolume, en el real con el
   ejecutor parado. Lo que hubiera en el volumen real no se borra: se mueve a .replaced-<fecha>/.
 
+  Si la copia incluye training.tar.gz, los datasets de entrenamiento se restauran en
+  /data/training del mismo volumen de destino que la base (lo anterior, a .replaced-<fecha>/).
+
 .EXAMPLE
   pwsh -File C:\Users\pc\NEXARO-PERSONAL-AI-\scripts\restore_nexaro.ps1 -Path C:\Users\pc\NEXARO-Backups\nexaro-20261123-030000-daily
 .EXAMPLE
@@ -57,7 +60,7 @@ if ($IntoLiveVolume) {
     Write-Step '2/5 Copia de seguridad del estado actual (pre-restore)'
     & (Join-Path $PSScriptRoot 'backup_nexaro.ps1') -BackupRoot $BackupRoot -Reason pre-restore -Container $Container -Volume $LiveVolume -Image $img -NoPrune
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo copiar el estado actual: no se restaura' }
-    $answer = Read-Host "Se sustituirá la base de $LiveVolume (y los workspaces, si la copia los trae) por los de $(Split-Path $dir -Leaf). Escribe RESTAURAR"
+    $answer = Read-Host "Se sustituirá la base de $LiveVolume (y los workspaces y datasets, si la copia los trae) por los de $(Split-Path $dir -Leaf). Escribe RESTAURAR"
     if ($answer -cne 'RESTAURAR') { throw 'Cancelado: no se ha cambiado nada' }
 } else {
     if (-not $TargetVolume) { $TargetVolume = "nexaro-restore-$stamp" }
@@ -115,6 +118,14 @@ if (Test-Path -LiteralPath $wsArchive) {
 } else {
     Write-Step '4/5 Workspaces de agentes'
     Write-Ok 'la copia no incluye workspaces: no se toca ningún volumen de workspaces'
+}
+
+$trArchive = Join-Path $dir 'training.tar.gz'
+if (Test-Path -LiteralPath $trArchive) {
+    Write-Step "4b/5 Datasets de entrenamiento a ${TargetVolume}:/data/training"
+    $tr = Invoke-HelperInContainer -Image $img -Mounts @("${TargetVolume}:/data", "$(ConvertTo-DockerPath $dir):/backup:ro") `
+        -HelperArgs @('restore-training', '/backup/training.tar.gz', '/data/training', $stamp)
+    Write-Ok $tr.Output
 }
 
 Write-Step '5/5 Comprobación de la base restaurada'
