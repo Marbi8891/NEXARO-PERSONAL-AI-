@@ -410,3 +410,15 @@ def test_each_key_has_its_own_requests_per_minute_limit(logged_in: Factory, app:
     blocked = call(anonymous, first)
     assert blocked.status_code == 429 and blocked.headers["retry-after"] == "60"
     assert call(anonymous, second).status_code == 200  # otra clave no se ve afectada
+
+
+def test_wrong_keys_from_an_ip_are_limited_without_blocking_valid_ones(logged_in: Factory) -> None:
+    """Regresión: tras la NAT de Docker todos comparten IP, y cinco claves erróneas de cualquiera
+    dejaban sin servicio a las claves válidas durante 15 minutos."""
+    admin, org = setup_org(logged_in)
+    secret = make_key(admin, org)["secret"]
+    anonymous = TestClient(admin.app)
+    codes = [call(anonymous, f"nxr_mala{i}").status_code for i in range(7)]
+    assert codes == [401] * 5 + [429] * 2
+    assert call(anonymous, secret).status_code == 200
+    assert call(anonymous, "nxr_otra").status_code == 429, "una válida no reinicia el límite"

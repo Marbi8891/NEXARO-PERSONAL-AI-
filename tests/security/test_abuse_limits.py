@@ -1,13 +1,18 @@
 """Abuso de recursos: ritmo y concurrencia del modelo, cuerpo, login tras NAT y cabeceras."""
 
+import asyncio
+import sqlite3
 from collections.abc import Callable, Iterator
 from typing import Any
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from nexaro_api.main import create_app
 from nexaro_core.config import Settings
+from nexaro_core.database import Database
+from nexaro_core.identity import set_registration_enabled
 from nexaro_core.security import ConcurrencyGuard, TooBusy
 from tests.conftest import HEADERS, PASSWORD, FakeProvider, login
 
@@ -220,3 +225,52 @@ def test_health_probe_is_cached_when_configured(settings: Settings) -> None:
         assert client.get("/api/health").status_code == 200
         provider.healthy = False
         assert client.get("/api/health").status_code == 200  # no vuelve a sondear a Ollama
+
+
+def test_registration_is_rate_limited_per_ip(settings: Settings, database: Database) -> None:
+    """Cuentan todas las solicitudes, también las correctas y las repetidas (enumeración)."""
+    tuned = settings.model_copy(update={"login_ip_max_attempts": 3})
+    with TestClient(create_app(tuned, chat_provider=FakeProvider())) as client:
+        with database.connect() as db:
+            set_registration_enabled(db, True)
+
+        def register(email: str) -> int:
+            body = {"email": email, "password": PASSWORD}
+            return client.post("/api/auth/register", json=body, headers=HEADERS).status_code
+
+        emails = ("a@example.com", "a@example.com", "b@example.com", "c@example.com")
+        assert [register(e) for e in emails] == [201, 409, 201, 429]
+        with database.connect() as db:
+            assert db.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 2
+
+
+def test_a_waiting_upload_does_not_freeze_other_requests(
+    settings: Settings, logged_in: Callable[..., TestClient], app: Any
+) -> None:
+    """Regresión: la subida esperaba el bloqueo de SQLite dentro del event loop y paraba todo."""
+    user = logged_in("a@example.com")
+
+    async def scenario() -> tuple[int, bool, int]:
+        transport = httpx.ASGITransport(app=app)
+        lock = sqlite3.connect(settings.database_path, isolation_level=None)
+        lock.execute("BEGIN IMMEDIATE")
+        try:
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://testserver", cookies=dict(user.cookies)
+            ) as http:
+                upload = asyncio.create_task(
+                    http.post(
+                        "/api/files?name=a.txt",
+                        content=b"hola",
+                        headers={**HEADERS, "Content-Type": "text/plain"},
+                    )
+                )
+                await asyncio.sleep(0.3)  # la subida ya espera el bloqueo
+                live = await http.get("/api/health/live")
+                waiting = not upload.done()
+                lock.execute("ROLLBACK")
+                return live.status_code, waiting, (await upload).status_code
+        finally:
+            lock.close()
+
+    assert asyncio.run(scenario()) == (200, True, 201)
