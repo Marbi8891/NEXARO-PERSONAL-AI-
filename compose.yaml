@@ -20,6 +20,9 @@ services:
       OLLAMA_MODEL: "${OLLAMA_MODEL:-qwen2.5:3b}"
       OLLAMA_KEEP_ALIVE: "${OLLAMA_KEEP_ALIVE:-30m}"
       OLLAMA_NUM_CTX: "${OLLAMA_NUM_CTX:-4096}"
+      # Búsqueda semántica en documentos (ADR-0058). Vacío: solo BM25. El modelo debe estar
+      # descargado en Ollama y consume memoria además del de chat.
+      EMBEDDING_MODEL: "${EMBEDDING_MODEL:-}"
       # Compose no pasa el .env entero al contenedor: cada variable que deba llegar va aquí.
       # Los modelos grandes en CPU (p. ej. 14B) pueden necesitar 600 s o más.
       AI_TIMEOUT_SECONDS: "${AI_TIMEOUT_SECONDS:-180}"
@@ -56,9 +59,13 @@ services:
       AGENT_RUNS_ENABLED: "${AGENT_RUNS_ENABLED:-false}"
       AGENT_RUNS_LEASE_SECONDS: "${AGENT_RUNS_LEASE_SECONDS:-300}"
       AGENT_RUNS_POLL_SECONDS: "${AGENT_RUNS_POLL_SECONDS:-2.0}"
+      # Servidores MCP en contenedores propios (ADR-EAP-005). Vacío: ninguno. El volumen del socket
+      # se añade con infrastructure/mcp/compose.mcp.example.yaml.
+      MCP_SERVERS: "${MCP_SERVERS:-}"
       # NEXARO Control Center (ADR-0052). Vacío: sin control del ciclo de vida. Con el perfil
       # `control`, pon CONTROLLER_SOCKET=/run/nexaro-controller/controller.sock en .env.
       CONTROLLER_SOCKET: "${CONTROLLER_SOCKET:-}"
+      CONTROLLER_ACTION_TIMEOUT: "${CONTROLLER_ACTION_TIMEOUT:-180}"
       CONTROL_SAMPLE_SECONDS: "${CONTROL_SAMPLE_SECONDS:-60}"
       CONTROL_RETENTION_DAYS: "${CONTROL_RETENTION_DAYS:-7}"
       # NEXARO Private Network (ADR-0053): estado de Tailscale que escribe el agente de Windows
@@ -82,6 +89,8 @@ services:
       NEXARO_ROUTER_WEIGHTS: "${NEXARO_ROUTER_WEIGHTS:-}"
       NEXARO_ROUTER_CONFIDENCE_THRESHOLD: "${NEXARO_ROUTER_CONFIDENCE_THRESHOLD:-}"
       NEXARO_ROUTER_MAX_PARAMS_B: "${NEXARO_ROUTER_MAX_PARAMS_B:-}"
+      # Ruta DENTRO del contenedor (p. ej. /data/router-quality.json). Si no existe, no arranca.
+      NEXARO_ROUTER_QUALITY_FILE: "${NEXARO_ROUTER_QUALITY_FILE:-}"
       # La nube (AI_ALLOW_CLOUD, BEDROCK_*, SAGEMAKER_*) NO se pasa a propósito: este despliegue
       # es solo local y así un .env copiado de otro entorno no puede activarla.
       # Acceso remoto privado (REMOTE_ACCESS.md): añade aquí la URL https de Tailscale Serve y
