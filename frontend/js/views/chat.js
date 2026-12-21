@@ -702,9 +702,17 @@ export async function chatView({ container, params, shell }) {
     send.title = value ? "Detener" : "Enviar (Intro)";
   }
 
+  // Turno de pantalla: un envío, o una apertura posterior, invalida a una apertura que aún espera al
+  // servidor. Al entrar en /chat se restaura la última conversación en segundo plano; si el usuario
+  // ya ha enviado un mensaje, esa restauración no debe borrarlo ni cortar la respuesta en curso.
+  let screenTurn = 0;
+
   async function openConversation(id) {
+    const turn = ++screenTurn;
+    const superseded = () => turn !== screenTurn;
     try {
       const data = await api.conversation(id);
+      if (superseded()) return;
       conversationId = id;
       rememberConversation(id);
       shell.history.setActive(id);
@@ -716,16 +724,22 @@ export async function chatView({ container, params, shell }) {
       for (const message of data.messages) addMessage(message.role === "user" ? "user" : "assistant", message.content, { copy: true, files: message.attachments ?? [], messageId: message.id, rating: message.feedback ?? null });
       // Al reabrir una conversación se continúa con su modelo y con el agente de la última respuesta.
       await modelsReady;
+      if (superseded()) return;
       renderModels(data.conversation.model || "auto");
       await agentsReady;
+      if (superseded()) return;
       const last = [...data.messages].reverse().find((m) => m.role === "assistant" && m.agent);
       if (last) chooseAgent(last.agent);
     } catch (error) {
+      // Ya no existe: se olvida (si sigue siendo la recordada; un envío posterior pudo cambiarla).
+      if (error.status === 404 && rememberedConversation() === id) rememberConversation(null);
+      if (superseded()) return;
       if (error.status === 404) {
-        rememberConversation(null);
         conversationId = null;
         showWelcome();
-        navigate("/chat");
+        // Solo se corrige la dirección: volver a montar la vista (navigate) borraba lo que el
+        // usuario estuviera haciendo, sin aportar nada (la bienvenida ya está en pantalla).
+        history.replaceState(null, "", "#/chat");
         return;
       }
       clear(messages);
@@ -743,6 +757,7 @@ export async function chatView({ container, params, shell }) {
     const fileIds = sentFiles.map((f) => f.file_id);
     queued = [];
     renderTray();
+    screenTurn++; // lo que muestra la pantalla ahora es este envío (ver openConversation)
     setSending(true);
     input.value = "";
     autosize();
@@ -912,8 +927,8 @@ export async function chatView({ container, params, shell }) {
     setTitle(`Nueva conversación en ${pendingProject.name}`);
   }
   // Borrador preparado desde la biblioteca de prompts o el Learning Hub: se coloca en el cuadro,
-  // no se envía solo. Si esta vista ya se sustituyó (la conversación recordada no existía y se
-  // volvió a /chat), el borrador se deja para la vista nueva en lugar de perderlo.
+  // no se envía solo. Si esta vista ya se sustituyó (el usuario navegó a otra mientras cargaba),
+  // el borrador se deja para la vista siguiente en lugar de perderlo.
   if (input.isConnected) {
     const draft = takeChatDraft();
     if (draft) input.value = draft;
