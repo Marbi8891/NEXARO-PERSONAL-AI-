@@ -11,7 +11,7 @@ from typing import Any
 
 from nexaro_core import files
 from products.personal_ai import pdf
-from products.personal_ai.documents import DocumentError
+from products.personal_ai.documents import DocumentError, neutralize_tag
 
 MAX_ATTACHMENTS = 5
 MIN_USEFUL_CHARS = 200  # por debajo no merece la pena enviar un trozo: se avisa en su lugar
@@ -98,7 +98,7 @@ def build_context(attachments: list[Attachment], budget: int) -> tuple[str, list
             if share < MIN_USEFUL_CHARS:
                 item["note"] = "No cabe en el contexto de este mensaje"
             else:
-                text = attachment.text.replace("</adjunto", "&lt;/adjunto")
+                text = neutralize_tag(attachment.text, "adjunto")
                 truncated = len(text) > share
                 body = text[:share]
                 if truncated:
