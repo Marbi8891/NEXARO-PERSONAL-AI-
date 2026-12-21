@@ -1,6 +1,6 @@
 -r aws.txt
 -r audit.txt
-ruff>=0.17.6
+ruff>=0.17.8
 mypy>=1.11
 pytest>=9.2.0
 pytest-cov>=7.1.0
