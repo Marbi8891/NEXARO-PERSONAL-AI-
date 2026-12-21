@@ -895,6 +895,69 @@ await check("un enlace en el chat ofrece analizarlo en Empleo con el enlace ya p
   assert.equal($("#career-offer-url").value, "https://www.infojobs.net/getafe/administrativo/of-i887d6?x=1");
   await enterChat();
 });
+await check("dos navegaciones seguidas montan la vista final una sola vez", async () => {
+  // Cada hashchange encolado leía la dirección ACTUAL: el rezagado volvía a montar el chat y borraba
+  // un mensaje recién enviado (fallo intermitente de «primeros fragmentos» en la CI).
+  let mounts = 0;
+  const observer = new window.MutationObserver((records) => {
+    for (const r of records) for (const n of r.addedNodes) if (n.classList?.contains("chat-main")) mounts++;
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  try {
+    location.hash = "#/models";
+    location.hash = "#/chat";
+    await until(() => $("#chat-agent")?.querySelectorAll("input").length > 1, "vista del chat");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.equal(mounts, 1, `la vista del chat se montó ${mounts} veces`);
+    assert.equal(location.hash, "#/chat");
+  } finally {
+    observer.disconnect();
+  }
+});
+await check("enviar mientras se restaura una conversación recordada que ya no existe no pierde el mensaje", async () => {
+  // Al entrar en /chat se restaura en segundo plano la última conversación. Si ya no existía, el 404
+  // volvía a montar el chat entero y borraba el mensaje que el usuario acabara de enviar (otro fallo
+  // intermitente de «primeros fragmentos»). Se retiene esa carga hasta después de enviar.
+  const { getUser } = await import(pathToFileURL(`${REPO}/frontend/js/state.js`).href);
+  const realFetch = globalThis.fetch;
+  let release;
+  let held = false;
+  const gate = new Promise((resolve) => (release = resolve));
+  globalThis.fetch = async (path, opts = {}) => {
+    if (path === "/api/conversations/ya-no-existe" && (opts.method ?? "GET") === "GET") {
+      held = true;
+      await gate;
+    }
+    return realFetch(path, opts);
+  };
+  let mounts = 0;
+  const observer = new window.MutationObserver((records) => {
+    for (const r of records) for (const n of r.addedNodes) if (n.classList?.contains("chat-main")) mounts++;
+  });
+  try {
+    location.hash = "#/models";
+    await until(() => !$("#chat-agent"), "fuera del chat");
+    localStorage.setItem("nexaro_conversation_id", JSON.stringify({ user: getUser().id, id: "ya-no-existe" }));
+    observer.observe(document.body, { childList: true, subtree: true });
+    location.hash = "#/chat";
+    await until(() => held && $("#chat-agent")?.querySelectorAll("input").length > 1, "restauración retenida");
+    $("#message").value = "pregunta enviada durante la restauración";
+    submit($(".composer"));
+    await until(() => $(".send-button").textContent === "Detener", "envío en curso");
+    release();
+    await until(() => $(".send-button").textContent === "Enviar", "respuesta terminada");
+    assert.ok(text().includes("pregunta enviada durante la restauración"), "el mensaje sigue en pantalla");
+    const last = [...document.querySelectorAll(".message.assistant")].pop();
+    assert.ok(last && !last.classList.contains("error"), "la respuesta no se pierde");
+    assert.equal(mounts, 1, `la vista del chat se montó ${mounts} veces`);
+    assert.equal(localStorage.getItem("nexaro_conversation_id")?.includes("ya-no-existe"), false);
+  } finally {
+    release();
+    observer.disconnect();
+    globalThis.fetch = realFetch;
+  }
+});
+await enterChat();
 await check("botón Detener corta la respuesta, conserva lo generado y deja enviar de nuevo", async () => {
   $("#message").value = "algo lento";
   submit($(".composer"));
