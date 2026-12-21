@@ -1,5 +1,11 @@
 # Servicio `trainer` de NEXARO Training (ADR-TRAIN-004). Imagen aparte: torch, transformers y peft
 # (~1 GB) no entran en la del backend. Misma base fijada por digest que el Dockerfile principal.
+
+# Conversor LoRA → GGUF de llama.cpp (ADR-TRAIN-005), fijado por commit: release b13560.
+# Solo se copian el conversor y sus módulos Python; nada de C++ ni binarios.
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS llamacpp
+ADD --keep-git-dir=false https://github.com/ggml-org/llama.cpp.git#336d4593b161582f2783fda26c5c381f1ec10533 /src
+
 FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 
 WORKDIR /app
@@ -20,6 +26,13 @@ ARG TORCH_SPEC="torch>=2.5,<3"
 RUN pip install --index-url https://download.pytorch.org/whl/cpu "${TORCH_SPEC}"
 COPY requirements/trainer.txt requirements/trainer.txt
 RUN pip install -r requirements/trainer.txt
+
+COPY --from=llamacpp /src/convert_lora_to_gguf.py /opt/llama.cpp/convert_lora_to_gguf.py
+COPY --from=llamacpp /src/conversion /opt/llama.cpp/conversion
+COPY --from=llamacpp /src/gguf-py /opt/llama.cpp/gguf-py
+COPY --from=llamacpp /src/LICENSE /opt/llama.cpp/LICENSE
+RUN pip install /opt/llama.cpp/gguf-py
+ENV LLAMA_CPP_DIR=/opt/llama.cpp
 
 # Solo lo que el trainer necesita: el contrato de ficheros, el reparto y el catálogo. Nada del
 # backend, ni la base de datos.

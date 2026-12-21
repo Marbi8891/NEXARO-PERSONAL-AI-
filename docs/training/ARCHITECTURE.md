@@ -44,7 +44,7 @@ Decisiones en [ADR-TRAIN-001](../decisions/ADR-TRAIN-001-training-engine.md) y
 | 3 | Dataset Manager ✅ | `packages/nexaro_training/` (catálogo → tabla, datasets, versiones inmutables, CLI), migración 0037 | Ninguna |
 | 4 | Validación, licencias y versionado ✅ | Datos personales, secretos y prompt injection → cuarentena; split por hash; aprobación (ADR-TRAIN-003, migración 0038) | Ninguna |
 | 5 | Pipeline de entrenamiento ✅ | Servicios `trainer` y `trainer-fetch`, LoRA en CPU, cola por ficheros (ADR-TRAIN-004, migración 0039) | `torch` (CPU), `transformers`, `peft`, `accelerate` (solo en la imagen `trainer`; `trl` y `datasets` no hacen falta) |
-| 6 | Registro de modelos | Estados, historial, rollback | Ninguna |
+| 6 | Registro de modelos ✅ | Adaptador GGUF publicado en Ollama, estados, historial (auditoría), rollback y puerta de evaluación (ADR-TRAIN-005, migración 0040) | Conversor de llama.cpp (solo en la imagen `trainer`) |
 | 7 | Feedback | Corrección en la valoración y cola de curación hacia datasets (LinUCB aplazado, ADR-TRAIN-002) | Ninguna |
 | 8 | Integración con el router | Modelos aprobados en el catálogo, paridad Rust | Ninguna |
 | 9 | Training Center | Vista en Administración (ES Modules, diseño actual) | Ninguna |
@@ -112,6 +112,29 @@ docker compose exec backend python -m nexaro_training jobs
 
 El adaptador queda en `/data/training/jobs/<id>/adapter/` (entra en las copias de seguridad). Los
 pesos base, en el volumen `nexaro_models` (no entran: se vuelven a descargar).
+
+## Registro y publicación (incremento 6, [ADR-TRAIN-005](../decisions/ADR-TRAIN-005-model-registry.md))
+
+El trainer ya deja `adapter.gguf` junto al adaptador. Desde ahí:
+
+```bash
+CLI="docker compose exec backend python -m nexaro_training"
+$CLI model register --admin TU_CORREO --job <id_trabajo>
+$CLI model publish  --admin TU_CORREO --model nexaro-ft/python-tutor:v1-xxxxxxxx
+
+# Evaluar base y candidato en la misma ejecución (ver la cabecera de quality_eval.py)
+python scripts/quality_eval.py --base-url http://ollama:11434 \
+    --models qwen2.5:1.5b-instruct,nexaro-ft/python-tutor:v1-xxxxxxxx --save-answers eval.json
+docker compose cp eval.json backend:/data/eval.json
+$CLI model evaluate --admin TU_CORREO --model nexaro-ft/python-tutor:v1-xxxxxxxx --answers /data/eval.json
+
+$CLI model approve  --admin TU_CORREO --model nexaro-ft/python-tutor:v1-xxxxxxxx
+$CLI model activate --admin TU_CORREO --model nexaro-ft/python-tutor:v1-xxxxxxxx
+$CLI model rollback --admin TU_CORREO --dataset python-tutor   # vuelve al anterior o al base
+```
+
+Si la conversión a GGUF falló, se repite sin reentrenar:
+`docker compose --profile training run --rm trainer export <id_trabajo>`.
 
 ## Perfiles de especialización
 

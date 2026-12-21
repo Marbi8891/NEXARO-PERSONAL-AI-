@@ -110,6 +110,9 @@ def test_real_lora_training_produces_a_loadable_adapter(
     assert metrics["steps"] == 6 and metrics["train_examples"] > 30
     assert metrics["trainable_params"] > 0 and metrics["train_loss"] > 0
     assert "eval_loss" in metrics and metrics["val_examples"] > 0
+    # Puerta de ADR-TRAIN-005: pérdida en test con y sin el adaptador, sobre el mismo modelo.
+    assert metrics["test_examples"] > 0
+    assert metrics["test_loss"] > 0 and metrics["base_test_loss"] > 0
     adapter = folder / "adapter"
     assert (adapter / "adapter_config.json").is_file()
     assert (adapter / "adapter_model.safetensors").is_file()

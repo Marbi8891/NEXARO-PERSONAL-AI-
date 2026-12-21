@@ -373,7 +373,8 @@
       "areas": [],
       "intended_use": "base_model",
       "consulted_on": "2026-12-15",
-      "status": "approved"
+      "status": "approved",
+      "ollama": "qwen2.5:1.5b-instruct"
     },
     {
       "id": "qwen2.5-7b-instruct",
@@ -389,7 +390,8 @@
       "areas": [],
       "intended_use": "base_model",
       "consulted_on": "2026-12-15",
-      "status": "approved"
+      "status": "approved",
+      "ollama": "qwen2.5:7b-instruct"
     },
     {
       "id": "llama-3.2-instruct",

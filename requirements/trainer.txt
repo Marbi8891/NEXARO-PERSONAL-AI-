@@ -6,3 +6,6 @@ peft>=0.22,<1
 accelerate>=1.16,<2
 safetensors>=0.8,<1
 huggingface_hub>=2.8,<3
+# Conversor LoRA → GGUF de llama.cpp (ADR-TRAIN-005); gguf se instala desde su propio árbol.
+sentencepiece>=0.1.98,<0.3
+protobuf>=4.21,<5

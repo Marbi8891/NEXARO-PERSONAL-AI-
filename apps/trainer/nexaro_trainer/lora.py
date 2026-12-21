@@ -187,6 +187,15 @@ def train(
     }
     if val_set:
         metrics["eval_loss"] = round(float(trainer.evaluate()["eval_loss"]), 4)
+    # Pérdida en test del adaptador frente al modelo base sin él (ADR-TRAIN-005: puerta de
+    # aprobación). Mismo modelo en memoria: disable_adapter() no duplica los pesos.
+    test_set, _ = encode(tokenizer, iter_split(data_root, storage, "test"), max_len)
+    if test_set:
+        metrics["test_examples"] = len(test_set)
+        metrics["test_loss"] = round(float(trainer.evaluate(test_set)["eval_loss"]), 4)
+        with model.disable_adapter():
+            base_loss = trainer.evaluate(test_set)["eval_loss"]
+        metrics["base_test_loss"] = round(float(base_loss), 4)
     model.save_pretrained(out_dir)
     tokenizer.save_pretrained(out_dir)
     return metrics
