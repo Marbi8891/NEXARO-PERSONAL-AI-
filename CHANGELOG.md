@@ -1,5 +1,23 @@
 # Changelog
 
+## [Sin publicar] — rama `fix/apex-os-2-m1-stabilization` (APEX OS 2.0, hito 1: estabilización)
+
+### Seguridad
+- **Copias:** `IAM_TOTP_ENCRYPTION_KEY` se guardaba en claro en `env.redacted` y `container.json`. Ahora
+  se redacta toda variable `*_KEY`. Las copias anteriores pueden contenerla: BACKUP_RESTORE.md.
+- **Claves de API:** cinco claves erróneas desde una IP ya no bloquean las claves válidas de esa IP.
+- **Registro:** límite de solicitudes por IP (el mismo umbral que el acceso).
+- **Adjuntos del chat:** no pueden cerrar su delimitador con mayúsculas o espacios.
+
+### Corregido
+- `/api/chat/stream` devuelve 422 con el motivo, como `/api/chat`, cuando se bloquea un adjunto
+  (antes, 500).
+- `compose.yaml` pasa al backend `EMBEDDING_MODEL`, `MCP_SERVERS`, `NEXARO_ROUTER_QUALITY_FILE` y
+  `CONTROLLER_ACTION_TIMEOUT`: antes el `.env` no tenía efecto. Un test impide olvidar otra.
+- Con la clave TOTP perdida, verificar responde 503 con la salida posible (antes, 500), y un código de
+  recuperación permite quitar la app autenticadora. La copia avisa si la clave vive solo en el volumen.
+- Subir un archivo ya no detiene el resto de peticiones mientras espera a la base de datos.
+
 ## [Sin publicar] — rama `feat/pld-integration-admin` (ADR-0055)
 
 ### Añadido

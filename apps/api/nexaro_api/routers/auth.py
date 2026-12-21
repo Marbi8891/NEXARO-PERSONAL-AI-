@@ -51,8 +51,15 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 @router.post("/register", status_code=201)
 def register(request: Request, credentials: RegisterRequest, ctx: Ctx) -> dict[str, Any]:
     validate_origin(request, ctx)
-    ensure_not_breached(ctx.settings, credentials.password)
     ip = client_ip(request)
+    # Cada solicitud cuenta, también las correctas: frena altas en masa, el coste de Argon2 y la
+    # enumeración de correos por el 409. Reserva atómica: vale con peticiones concurrentes.
+    ip_key = f"register-ip:{ip}"
+    reservation = ctx.ip_limiter.reserve(ip_key)
+    if reservation is None:
+        raise HTTPException(status_code=429, detail="Demasiadas solicitudes. Inténtalo más tarde.")
+    ctx.ip_limiter.resolve(ip_key, reservation, failed=True)
+    ensure_not_breached(ctx.settings, credentials.password)
     error: HTTPException | None = None
     user_id = ""
 

@@ -18,10 +18,10 @@ Cada copia es una carpeta `nexaro-<AAAAMMDD-HHMMSS>-<motivo>` con:
 | `nexaro.db` | Base SQLite completa (usuarios, sesiones, conversaciones, mensajes, organizaciones, **documentos y sus fragmentos**, claves de API (solo hash), gastos, auditoría, uso del modelo). Copia consistente con la API de backup de SQLite. |
 | `workspaces.tar.gz` | Workspaces de los agentes (volumen `nexaro_workspaces`), leídos en solo lectura y con sus permisos. Entran siempre en la copia (decisión del 2026-12-07). Si el volumen aún no existe, el manifiesto lo anota (`workspaces.present = false`). Con el ejecutor en marcha, un archivo que esté escribiendo un trabajo puede quedar a medias en la copia. |
 | `config/compose.yaml`, `config/.env.example` | Configuración del despliegue. |
-| `config/env.redacted` | Tu `.env` con los valores de claves sensibles (`*SECRET*`, `*TOKEN*`, `*PASSWORD*`, `*KEY*`, credenciales) sustituidos por `<redacted>`. |
+| `config/env.redacted` | Tu `.env` con los valores de claves sensibles (`*SECRET*`, `*TOKEN*`, `*PASSWORD*`, `*_KEY`, credenciales) sustituidos por `<redacted>`. |
 | `container.json` | Imagen del backend y variables de entorno **no sensibles** del contenedor. |
 | `models.txt` | Modelo configurado y `ollama list` (los modelos se vuelven a descargar con `make model`; no se copian los GB de pesos). |
-| `manifest.json` | Motivo, fecha, commit, imagen, versión del esquema, recuentos por tabla e integridad. |
+| `manifest.json` | Motivo, fecha, commit, imagen, versión del esquema, recuentos por tabla e integridad. `totp_key_source` dice de dónde sale la clave TOTP (`env`, `file` o `unknown`), nunca su valor. |
 | `SHA256SUMS` | SHA-256 de cada archivo. |
 
 Los archivos se marcan como **solo lectura**; el nombre lleva fecha y hora y el script falla si ya
@@ -87,6 +87,29 @@ Con el controller activo (perfil `control`), Control Center → Backups lista la
 las sumas SHA-256 de cualquiera de ellas (el mismo paso 1 de `verify_backup.ps1`). La
 restauración no se lanza desde el navegador: se hace con `restore_nexaro.ps1` (ver
 [docs/CONTROL_CENTER.md](docs/CONTROL_CENTER.md), sección 8).
+
+## Clave TOTP (verificación en dos pasos)
+
+La clave que cifra los secretos TOTP **no entra en la copia**: guardada junto a la base, el cifrado
+no protegería nada. Sin ella, tras restaurar en otro volumen los códigos de la app autenticadora
+no valen (el acceso responde 503 y lo explica); los códigos de recuperación y las passkeys sí.
+
+- **`totp_key_source = env`:** la clave es `IAM_TOTP_ENCRYPTION_KEY` de tu `.env`. Consérvala en tu
+  gestor de contraseñas y ponla en el `.env` del equipo donde restaures.
+- **`totp_key_source = file`:** vive solo en `/data/iam-totp.key`, dentro del volumen. Pásala al
+  `.env` con el mismo valor, sin volver a dar de alta la app. Este comando **muestra la clave en
+  pantalla**: cópiala a tu gestor de contraseñas y a `IAM_TOTP_ENCRYPTION_KEY`, y no la compartas.
+
+  ```powershell
+  docker exec nexaro-backend cat /data/iam-totp.key
+  ```
+
+**Copias anteriores al 2026-12-21:** si ya tenías `IAM_TOTP_ENCRYPTION_KEY` en el `.env`, esas copias
+la contienen **en claro** en `config/env.redacted` y `container.json` (el filtro no la reconocía).
+Trátalas como secretas.
+
+**Si has perdido la clave:** entra con un código de recuperación, registra una passkey, desactiva la
+app autenticadora con otro código de recuperación y vuelve a darla de alta.
 
 ## Restauración
 

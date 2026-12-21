@@ -5,6 +5,7 @@ cuerpo crudo (como `/documents/pdf`) con el tipo en `Content-Type`; es la única
 superar `MAX_BODY_BYTES`, hasta `FILE_MAX_BYTES`. La descarga siempre es un adjunto.
 """
 
+import asyncio
 from typing import Annotated, Any
 from urllib.parse import quote
 
@@ -61,7 +62,8 @@ async def upload(
 ) -> dict[str, Any]:
     validate_origin(request, ctx)
     data = await request.body()
-    try:
+
+    def store() -> dict[str, Any]:
         with ctx.database.connect() as db:
             begin_write(db)
             stored = files.store_file(
@@ -85,9 +87,14 @@ async def upload(
                 ip=client_ip(request),
                 details={"kind": stored["kind"], "size": stored["size_bytes"], "source": source},
             )
+        return stored
+
+    try:
+        # En un hilo: esperar el bloqueo de SQLite (hasta 10 s) y escribir hasta 10 MiB en el
+        # event loop pararía todas las peticiones, incluidos los chats en streaming.
+        return await asyncio.to_thread(store)
     except files.FileStorageError as exc:
         raise _error(exc) from None
-    return stored
 
 
 @router.get("/{file_id}")

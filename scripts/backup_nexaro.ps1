@@ -123,6 +123,18 @@ try {
         $containerInfo = [ordered]@{ container = $Container; image = $img; env = $safeEnv }
         [System.IO.File]::WriteAllText((Join-Path $work 'container.json'), ($containerInfo | ConvertTo-Json -Depth 4))
     }
+    # La clave que cifra los secretos TOTP NO entra en la copia: guardarla junto a la base anularía
+    # el cifrado. Se anota de dónde sale y se avisa si vive solo en el volumen (P1-3).
+    $totpKeySource = 'unknown'
+    if (Test-ContainerExists $Container) {
+        $totpKeySource = if (@($envVars | Where-Object { $_ -match '^IAM_TOTP_ENCRYPTION_KEY=.+' }).Count -gt 0) { 'env' } else { 'file' }
+    }
+    if ($totpKeySource -eq 'file') {
+        Write-Warn2 'IAM_TOTP_ENCRYPTION_KEY no está definida: la clave TOTP vive solo en el volumen y NO está en esta copia.'
+        Write-Warn2 'Sin ella, tras restaurar en otro volumen los códigos de la app autenticadora no valdrán. Ver BACKUP_RESTORE.md, «Clave TOTP».'
+    } elseif ($totpKeySource -eq 'env') {
+        Write-Ok 'clave TOTP definida en .env (no se copia: consérvala en tu gestor de contraseñas)'
+    }
     if (Test-ContainerRunning $OllamaContainer) {
         $list = & docker exec $OllamaContainer ollama list 2>&1 | Out-String
         $models += "`n`nollama list ($OllamaContainer):`n$list"
@@ -151,6 +163,7 @@ try {
         backend_running = $running
         database = $report
         workspaces = $workspaces
+        totp_key_source = $totpKeySource
         files = @($sums)
     }
     [System.IO.File]::WriteAllText((Join-Path $work 'manifest.json'), ($manifest | ConvertTo-Json -Depth 6))

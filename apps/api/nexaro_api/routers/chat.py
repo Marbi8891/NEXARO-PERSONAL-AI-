@@ -291,6 +291,11 @@ async def chat_stream(
         lease.release()
         if isinstance(exc, ConversationNotFoundError):
             raise NOT_FOUND from None
+        # Mismas respuestas que /chat: aún no se ha emitido nada, se puede usar el código HTTP.
+        if isinstance(exc, PolicyError):
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        if isinstance(exc, ProviderError):
+            raise ai_http_error(exc) from exc
         raise
 
     if document_org is not None:

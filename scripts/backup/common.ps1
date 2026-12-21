@@ -7,7 +7,7 @@ Set-StrictMode -Version 3.0
 $script:RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $script:HelperPath = Join-Path $PSScriptRoot 'nexaro_backup_helper.py'
 $script:BackupNamePattern = '^nexaro-\d{8}-\d{6}-(daily|pre-migration|pre-update|pre-restore|manual)$'
-$script:SensitivePattern = '(?i)(secret|token|password|passwd|api_key|apikey|private|credential|aws_access|aws_session)'
+$script:SensitivePattern = '(?i)(secret|token|password|passwd|api_key|apikey|private|credential|aws_access|aws_session|(^|_)key(_|$))'
 
 function Write-Step([string]$Message) { Write-Host "==> $Message" }
 function Write-Ok([string]$Message) { Write-Host "  OK    $Message" }
