@@ -64,9 +64,12 @@ Después, un administrador aprueba. El registro lee la salida de `--save-answers
   el anfitrión) y se registra después. No se automatiza aún para no ejecutar Docker desde el
   backend.
 - Rollback y retirada borran el modelo de Ollama. Para reactivarlo habría que volver a publicarlo.
-- La compatibilidad del conversor de llama.cpp con transformers 5 (llama.cpp fija 4.57.6 para su
-  conversor) está **por verificar** (VERIFY). Si falla, el plan B es un entorno aparte con
-  transformers 4.57.6 solo para la conversión.
+- llama.cpp fija transformers 4.57.6 para su conversor, pero se ha verificado (2026-12-21) que la
+  release b13560 convierte con transformers 5.27, el entorno del trainer. El resultado es un GGUF
+  con `general.type = adapter`, `adapter.type = lora` y arquitectura `qwen2`
+  (`test_real_gguf_export_is_a_lora_adapter_for_ollama`, que se ejecuta con `LLAMA_CPP_DIR`). Si
+  una versión futura rompe la compatibilidad, el plan B es un entorno aparte con la versión que
+  fije llama.cpp, solo para convertir.
 
 ## Consecuencias
 
