@@ -9,6 +9,7 @@ que Qwen2.5 1.5B, en segundos y sin descargar nada.
 
 import hashlib
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -110,6 +111,9 @@ def test_real_lora_training_produces_a_loadable_adapter(
     assert metrics["steps"] == 6 and metrics["train_examples"] > 30
     assert metrics["trainable_params"] > 0 and metrics["train_loss"] > 0
     assert "eval_loss" in metrics and metrics["val_examples"] > 0
+    # Puerta de ADR-TRAIN-005: pérdida en test con y sin el adaptador, sobre el mismo modelo.
+    assert metrics["test_examples"] > 0
+    assert metrics["test_loss"] > 0 and metrics["base_test_loss"] > 0
     adapter = folder / "adapter"
     assert (adapter / "adapter_config.json").is_file()
     assert (adapter / "adapter_model.safetensors").is_file()
@@ -148,3 +152,37 @@ def test_missing_base_model_points_to_trainer_fetch(tmp_path: Path) -> None:
     job(root, 10, {"max_steps": 1})
     [result] = runner.run(root, tmp_path / "models", train=lora.train, run_all=True)
     assert result["status"] == "failed" and "trainer-fetch" in result["error"]
+
+
+@pytest.mark.skipif(
+    not os.environ.get("LLAMA_CPP_DIR"),
+    reason="sin LLAMA_CPP_DIR (conversor de llama.cpp; va en la imagen del trainer)",
+)
+def test_real_gguf_export_is_a_lora_adapter_for_ollama(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR-TRAIN-005: el GGUF que sale del trainer es un adaptador LoRA de la misma arquitectura."""
+    gguf = pytest.importorskip("gguf")
+    from nexaro_trainer import export
+
+    models, root = tmp_path / "models", tmp_path / "training"
+    tiny_base(models / "tiny-qwen2")
+    folder = job(root, 30, {"max_steps": 2, "grad_accum": 1, "max_seq_len": 64, "lora_r": 4})
+    monkeypatch.setenv("TRAINER_THREADS", "1")
+
+    [result] = runner.run(root, models, train=lora.train, run_all=True, export=export.export_gguf)
+
+    assert result["status"] == "succeeded", result.get("error")
+    assert "gguf_error" not in result["metrics"], result["metrics"].get("gguf_error")
+    info = result["metrics"]["gguf"]
+    path = folder / info["file"]
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == info["sha256"]
+    reader = gguf.GGUFReader(path)
+
+    def field(key: str) -> str:
+        part = reader.fields[key]
+        return bytes(part.parts[part.data[0]]).decode()
+
+    assert field("general.type") == "adapter" and field("adapter.type") == "lora"
+    assert field("general.architecture") == "qwen2"
+    assert {t.name.rsplit(".", 1)[1] for t in reader.tensors} == {"lora_a", "lora_b"}

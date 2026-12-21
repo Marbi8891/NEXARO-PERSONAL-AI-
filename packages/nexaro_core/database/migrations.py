@@ -152,6 +152,9 @@ def platform_migrations() -> list[Migration]:
             38, "training_validation", MIGRATIONS_DIR / "sqlite" / "0038_training_validation.sql"
         ),
         sql_migration(39, "training_jobs", MIGRATIONS_DIR / "sqlite" / "0039_training_jobs.sql"),
+        sql_migration(
+            40, "training_models", MIGRATIONS_DIR / "sqlite" / "0040_training_models.sql"
+        ),
     ]
 
 

@@ -26,6 +26,8 @@ REQUIRED = {
     "consulted_on",
     "status",
 }
+OPTIONAL_BASE_MODEL = {"ollama"}
+OLLAMA_TAG = re.compile(r"^[a-z0-9][a-z0-9._-]*:[a-z0-9][a-z0-9._-]*$")
 KINDS = {"reference", "documentation", "platform", "dataset", "base_model"}
 COMMERCIAL = {"yes", "yes_with_conditions", "no", "unknown"}
 STATUS = {"approved", "quarantine", "rejected"}
@@ -51,7 +53,10 @@ def test_catalog_has_sources_and_base_models() -> None:
 
 @pytest.mark.parametrize("entry", _entries(), ids=lambda e: e.get("id", "?"))
 def test_entry_structure(entry: dict) -> None:
-    assert set(entry) == REQUIRED, f"campos distintos de los requeridos: {set(entry) ^ REQUIRED}"
+    fields = set(entry) - OPTIONAL_BASE_MODEL if entry.get("kind") == "base_model" else set(entry)
+    assert fields == REQUIRED, f"campos distintos de los requeridos: {fields ^ REQUIRED}"
+    if "ollama" in entry:  # etiqueta sobre la que se publican los adaptadores (ADR-TRAIN-005)
+        assert OLLAMA_TAG.match(entry["ollama"]), entry["ollama"]
     assert ID.match(entry["id"])
     assert entry["kind"] in KINDS
     assert entry["commercial_use"] in COMMERCIAL

@@ -18,6 +18,7 @@ from typing import Any
 from nexaro_training import protocol
 
 TrainFn = Callable[..., dict[str, Any]]
+ExportFn = Callable[[Path, Path, Path], dict[str, Any]]
 
 
 def _now() -> str:
@@ -51,7 +52,41 @@ def _claim(folder: Path) -> bool:
     return True
 
 
-def run_job(folder: Path, *, root: Path, models_root: Path, train: TrainFn) -> dict[str, Any]:
+def _export(folder: Path, base_dir: Path, export: ExportFn | None) -> dict[str, Any]:
+    """Exporta el adaptador a GGUF. Un fallo NO tumba el trabajo: el adaptador ya entrenado se
+    conserva y la exportación se puede repetir (python -m nexaro_trainer export <id>)."""
+    if export is None:
+        return {}
+    try:
+        return {"gguf": export(folder / "adapter", base_dir, folder / "adapter.gguf")}
+    except Exception as exc:  # cualquier fallo queda anotado; el entrenamiento ya está hecho
+        print(traceback.format_exc(), flush=True)
+        return {"gguf_error": f"{type(exc).__name__}: {exc}"[:1500]}
+
+
+def export_job(folder: Path, *, models_root: Path, export: ExportFn) -> dict[str, Any]:
+    """Repite la exportación de un trabajo terminado y actualiza su `status.json`."""
+    status = protocol.read_json(folder / "status.json") or {}
+    if status.get("status") != "succeeded":
+        raise protocol.ProtocolError("Solo se exporta un trabajo terminado con éxito")
+    spec = protocol.read_json(folder / "job.json") or {}
+    metrics = {
+        k: v for k, v in (status.get("metrics") or {}).items() if k not in ("gguf", "gguf_error")
+    }
+    metrics |= _export(folder, models_root / spec["base_model"]["id"], export)
+    status["metrics"] = metrics
+    protocol.write_json(folder / "status.json", status)
+    return status
+
+
+def run_job(
+    folder: Path,
+    *,
+    root: Path,
+    models_root: Path,
+    train: TrainFn,
+    export: ExportFn | None = None,
+) -> dict[str, Any]:
     """Ejecuta un trabajo ya tomado y deja su `status.json` final. Nunca lanza excepciones."""
     status: dict[str, Any] = {"status": "running", "started_at": _now()}
     protocol.write_json(folder / "status.json", status)
@@ -69,14 +104,16 @@ def run_job(folder: Path, *, root: Path, models_root: Path, train: TrainFn) -> d
         def progress(metrics: dict[str, Any]) -> None:
             protocol.write_json(folder / "status.json", status | {"metrics": metrics})
 
+        base_dir = models_root / spec["base_model"]["id"]
         metrics = train(
             spec=spec,
             params=params,
             data_root=root,
-            base_dir=models_root / spec["base_model"]["id"],
+            base_dir=base_dir,
             out_dir=output,
             progress=progress,
         )
+        metrics |= _export(folder, base_dir, export)
         status |= {
             "status": "succeeded",
             "metrics": metrics,
@@ -92,14 +129,21 @@ def run_job(folder: Path, *, root: Path, models_root: Path, train: TrainFn) -> d
     return status
 
 
-def run(root: Path, models_root: Path, *, train: TrainFn, run_all: bool) -> list[dict[str, Any]]:
+def run(
+    root: Path,
+    models_root: Path,
+    *,
+    train: TrainFn,
+    run_all: bool,
+    export: ExportFn | None = None,
+) -> list[dict[str, Any]]:
     """Ejecuta el trabajo pendiente más antiguo (o todos, con run_all). Devuelve sus estados."""
     results = []
     for folder in pending(root):
         if not _claim(folder):
             continue
         print(f"trabajo {folder.name}: entrenando", flush=True)
-        result = run_job(folder, root=root, models_root=models_root, train=train)
+        result = run_job(folder, root=root, models_root=models_root, train=train, export=export)
         print(f"trabajo {folder.name}: {result['status']}", flush=True)
         results.append(result)
         if not run_all:

@@ -79,3 +79,4 @@ No consume la numeración general (ver ADR-EAP-003). Arquitectura y auditoría e
 | [TRAIN-002](ADR-TRAIN-002-linucb-model-selection.md) | LinUCB aplazado: ADR-0057 sigue vigente; condiciones para reconsiderarlo y diseño previsto | No adoptada por ahora |
 | [TRAIN-003](ADR-TRAIN-003-dataset-validation.md) | Validación de datasets: detectores deterministas (datos personales, secretos, prompt injection), cuarentena sin redacción, reparto train/val/test por hash y aprobación humana | Propuesta |
 | [TRAIN-004](ADR-TRAIN-004-trainer-service.md) | Servicio `trainer`: contrato por ficheros (sin acceso a la base), ejecución a demanda, `trainer-fetch` con red y volumen de modelos aparte, LoRA en CPU con límite de tamaño | Propuesta |
+| [TRAIN-005](ADR-TRAIN-005-model-registry.md) | Registro de modelos afinados: adaptador GGUF sobre el base de Ollama, ciclo de vida con un activo por dataset y rollback, puerta de pérdida en test + `quality_eval` sin regresión | Propuesta |

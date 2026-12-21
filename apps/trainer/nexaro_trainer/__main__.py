@@ -3,6 +3,7 @@
     python -m nexaro_trainer run [--all]       ejecuta trabajos pendientes (sin red)
     python -m nexaro_trainer fetch --base-model ID [--revision R]
                                                descarga un modelo base (con red)
+    python -m nexaro_trainer export JOB_ID     repite la exportación a GGUF de un trabajo
 
 Rutas: TRAINING_ROOT (por defecto /training) y MODELS_ROOT (por defecto /models).
 """
@@ -22,6 +23,8 @@ def main(argv: list[str] | None = None) -> int:
     fetch = sub.add_parser("fetch", help="descarga un modelo base aprobado")
     fetch.add_argument("--base-model", required=True)
     fetch.add_argument("--revision")
+    again = sub.add_parser("export", help="repite la exportación a GGUF de un trabajo terminado")
+    again.add_argument("job_id")
     args = parser.parse_args(argv)
 
     root = Path(os.environ.get("TRAINING_ROOT", "/training"))
@@ -38,10 +41,24 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(manifest, indent=2))
         return 0
 
+    from nexaro_trainer.export import export_gguf
     from nexaro_trainer.lora import train
+    from nexaro_trainer.runner import export_job
     from nexaro_trainer.runner import run as do_run
+    from nexaro_training import protocol
 
-    results = do_run(root, models, train=train, run_all=args.all)
+    if args.command == "export":
+        try:
+            status = export_job(
+                protocol.job_dir(root, args.job_id), models_root=models, export=export_gguf
+            )
+        except protocol.ProtocolError as exc:
+            print(str(exc), file=sys.stderr)
+            return 1
+        print(json.dumps(status["metrics"], indent=2))
+        return 1 if "gguf_error" in status["metrics"] else 0
+
+    results = do_run(root, models, train=train, run_all=args.all, export=export_gguf)
     if not results:
         print("No hay trabajos pendientes")
     return 1 if any(r["status"] == "failed" for r in results) else 0
