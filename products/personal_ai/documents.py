@@ -337,12 +337,15 @@ NO_FRAGMENTS_RULES = (
     "no inventes su contenido."
 )
 
-_DELIMITER = re.compile(r"<(/?)\s*fragmento", re.IGNORECASE)
+
+def neutralize_tag(text: str, tag: str) -> str:
+    """El texto no confiable no puede abrir ni cerrar el delimitador `tag` (inyección indirecta),
+    tampoco con mayúsculas o espacios. La usan los documentos y los adjuntos del chat."""
+    return re.sub(rf"<\s*(/?)\s*{re.escape(tag)}", rf"&lt;\1{tag}", text, flags=re.IGNORECASE)
 
 
 def _neutralize(text: str) -> str:
-    """Un documento no puede cerrar ni abrir los delimitadores (inyección indirecta)."""
-    return _DELIMITER.sub(lambda m: f"&lt;{m.group(1)}fragmento", text)
+    return neutralize_tag(text, "fragmento")
 
 
 def build_context(hits: list[Hit]) -> str:

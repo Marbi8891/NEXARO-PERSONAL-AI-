@@ -316,3 +316,31 @@ def test_with_env_key_no_key_file_is_written(env_key_app: TestClient, tmp_path: 
     assert login(env_key_app, "u@example.com").status_code == 200
     enroll(env_key_app)
     assert not (tmp_path / "iam-totp.key").exists()
+
+
+def test_lost_totp_key_is_explained_and_recoverable(
+    make_user: Callable[..., TestClient], settings: Settings, database: Database, app: Any
+) -> None:
+    """Restaurar solo la base (sin la clave) no puede dar un 500 ni dejar a nadie sin salida."""
+    user = make_user("u@example.com")
+    secret, codes = enroll(user)
+    settings.totp_key_path.unlink()
+    with TestClient(create_app(settings, chat_provider=app.state.ctx.provider)) as restored:
+        assert login(restored, "u@example.com").status_code == 200
+        for _ in range(settings.login_max_attempts + 1):  # no gasta los intentos del usuario
+            answer = restored.post(
+                "/api/auth/mfa/verify", json={"code": next_code(secret)}, headers=HEADERS
+            )
+            assert answer.status_code == 503 and "código de recuperación" in answer.json()["detail"]
+        assert restored.get(PROTECTED).status_code == 403, "la clave perdida no salta el MFA"
+
+        def post(path: str, body: dict[str, str]) -> int:
+            return restored.post(f"/api/auth/mfa/{path}", json=body, headers=HEADERS).status_code
+
+        assert post("recovery", {"code": codes[0]}) == 200
+        assert post("disable", {"password": PASSWORD, "code": "000000"}) == 403
+        assert post("disable", {"password": PASSWORD, "code": codes[1]}) == 200
+        enroll(restored)  # vuelve a darse de alta con la clave nueva
+    with database.connect() as db:
+        details = [r["details"] for r in db.execute("SELECT details FROM audit_events")]
+    assert any("key_mismatch" in (d or "") for d in details)

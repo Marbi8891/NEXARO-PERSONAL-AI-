@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 DIGITS = 6
@@ -79,6 +80,11 @@ def provisioning_uri(secret_b32: str, account: str, issuer: str = "NEXARO") -> s
     return f"otpauth://totp/{label}?{query}"
 
 
+class TotpKeyError(Exception):
+    """El secreto guardado no se descifra con la clave actual del servidor: clave perdida o
+    cambiada (p. ej. al restaurar una copia sin ella)."""
+
+
 class SecretCipher:
     """AES-256-GCM con el `user_id` como dato asociado: copiado a otra fila, no descifra."""
 
@@ -97,7 +103,11 @@ class SecretCipher:
         if version != _CIPHER_VERSION:
             raise ValueError("Formato de secreto cifrado desconocido")
         raw = base64.b64decode(payload)
-        return self._aead.decrypt(raw[:12], raw[12:], user_id.encode("utf-8")).decode("utf-8")
+        try:
+            plain = self._aead.decrypt(raw[:12], raw[12:], user_id.encode("utf-8"))
+        except InvalidTag:
+            raise TotpKeyError("El secreto TOTP no se descifra con la clave actual") from None
+        return plain.decode("utf-8")
 
 
 def decode_key(value: str) -> bytes:

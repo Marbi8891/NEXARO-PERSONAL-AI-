@@ -182,15 +182,18 @@ def get_api_key_identity(request: Request, ctx: Ctx) -> ApiKeyIdentity:
 
     No usa cookies ni exige Origin (no hay navegador). Los fallos se limitan por IP y no
     distinguen si la clave no existe, caducó o fue revocada."""
-    ip = f"apikey-ip:{client_ip(request)}"
-    if ctx.limiter.is_limited(ip):
-        raise HTTPException(status_code=429, detail="Demasiados intentos. Inténtalo más tarde.")
     scheme, _, secret = request.headers.get("authorization", "").partition(" ")
     identity = None
     if scheme.lower() == "bearer" and secret:
         with ctx.database.connect() as db:
             identity = authenticate_api_key(db, secret.strip())
     if identity is None:
+        # El límite va DESPUÉS de comprobar la clave: tras la NAT de Docker muchos clientes
+        # comparten IP y las claves erróneas de uno no deben bloquear las válidas de los demás.
+        # No debilita nada: la clave tiene 256 bits y no se puede adivinar probando.
+        ip = f"apikey-ip:{client_ip(request)}"
+        if ctx.limiter.is_limited(ip):
+            raise HTTPException(status_code=429, detail="Demasiados intentos. Inténtalo más tarde.")
         ctx.limiter.record(ip)
         raise HTTPException(
             status_code=401,

@@ -11,6 +11,7 @@ import sqlite3
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any, get_args
 
 import pytest
 
@@ -345,3 +346,48 @@ def test_backup_script_includes_the_workspaces_volume_and_restore_handles_it() -
     assert "'inspect-archive', '/backup/workspaces.tar.gz'" in verify
     restore = (SCRIPTS / "restore_nexaro.ps1").read_text(encoding="utf-8-sig")
     assert "'restore-workspaces'" in restore and "nexaro-restore-$stamp-workspaces" in restore
+
+
+def test_backup_redacts_every_secret_setting_and_reports_the_totp_key_source() -> None:
+    """Regresión: IAM_TOTP_ENCRYPTION_KEY no casaba con el patrón y se copiaba en claro junto a la
+    base que protege. Todo ajuste secreto de Settings tiene que casar."""
+    from pydantic import SecretStr
+
+    from nexaro_core.config import Settings
+
+    common = (SCRIPTS / "backup" / "common.ps1").read_text(encoding="utf-8-sig")
+    found = re.search(r"SensitivePattern = '([^']+)'", common)
+    assert found is not None
+    pattern = re.compile(found.group(1))
+    secrets = [
+        f.alias for f in Settings.model_fields.values() if f.alias and SecretStr in _types(f)
+    ]
+    assert {"IAM_TOTP_ENCRYPTION_KEY", "SMTP_PASSWORD"} <= set(secrets)
+    assert [name for name in secrets if not pattern.search(name)] == []
+    for harmless in ("OLLAMA_MODEL", "OLLAMA_KEEP_ALIVE", "ALLOWED_ORIGINS"):
+        assert not pattern.search(harmless), harmless
+
+    script = (SCRIPTS / "backup_nexaro.ps1").read_text(encoding="utf-8-sig")
+    assert "totp_key_source = $totpKeySource" in script
+    assert "iam-totp.key" not in script, "la clave no se copia junto a la base"
+
+
+def _types(field: Any) -> tuple[Any, ...]:
+    return (field.annotation, *get_args(field.annotation))
+
+
+@pytest.mark.skipif(shutil.which("pwsh") is None, reason="sin PowerShell 7")
+def test_redacted_env_never_contains_the_totp_key(tmp_path: Path) -> None:
+    env = tmp_path / ".env"
+    env.write_text("IAM_TOTP_ENCRYPTION_KEY=valor-secreto\nOLLAMA_MODEL=m\n", encoding="utf-8")
+    command = f". '{SCRIPTS / 'backup' / 'common.ps1'}'; Get-RedactedEnv '{env}'"
+    proc = subprocess.run(  # noqa: S603
+        [shutil.which("pwsh") or "pwsh", "-NoProfile", "-NonInteractive", "-Command", command],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "valor-secreto" not in proc.stdout
+    assert "IAM_TOTP_ENCRYPTION_KEY=<redacted>" in proc.stdout and "OLLAMA_MODEL=m" in proc.stdout

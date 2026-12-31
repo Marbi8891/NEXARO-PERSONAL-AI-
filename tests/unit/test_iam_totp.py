@@ -6,10 +6,10 @@ import stat
 from pathlib import Path
 
 import pytest
-from cryptography.exceptions import InvalidTag
 
 from nexaro_core.identity.totp import (
     SecretCipher,
+    TotpKeyError,
     code_at,
     current_step,
     decode_key,
@@ -91,9 +91,9 @@ def test_cipher_round_trip_and_binding_to_user() -> None:
     assert "JBSWY3DPEHPK3PXP" not in sealed
     assert cipher.decrypt("user-a", sealed) == "JBSWY3DPEHPK3PXP"
     assert cipher.encrypt("user-a", "JBSWY3DPEHPK3PXP") != sealed  # nonce aleatorio
-    with pytest.raises(InvalidTag):
+    with pytest.raises(TotpKeyError):
         cipher.decrypt("user-b", sealed)  # copiado a otro usuario no descifra
-    with pytest.raises(InvalidTag):
+    with pytest.raises(TotpKeyError):
         SecretCipher(os.urandom(32)).decrypt("user-a", sealed)  # otra clave
 
 

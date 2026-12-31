@@ -35,8 +35,8 @@ también en tu gestor de contraseñas: si se pierde, los secretos TOTP no se pue
 usuario tendrá que entrar con un código de recuperación o una passkey y volver a dar de alta TOTP.
 
 Sin la variable, fuera de producción, NEXARO crea `/data/iam-totp.key` (permisos 0600) la
-primera vez que alguien da de alta TOTP. **Inclúyela en las copias de seguridad**:
-`scripts/backup_nexaro.ps1` solo copia la base de datos.
+primera vez que alguien da de alta TOTP. `scripts/backup_nexaro.ps1` **no** la copia y avisa: pásala
+a `IAM_TOTP_ENCRYPTION_KEY` como explica [BACKUP_RESTORE.md](../../BACKUP_RESTORE.md#clave-totp-verificación-en-dos-pasos).
 
 ## Passkeys (WebAuthn) y origen canónico
 

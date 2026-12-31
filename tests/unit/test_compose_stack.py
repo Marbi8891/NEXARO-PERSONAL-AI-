@@ -277,3 +277,57 @@ def test_security_settings_from_env_reach_the_backend_with_the_same_defaults() -
 def test_cloud_settings_never_reach_the_local_container() -> None:
     for name in CLOUD_VARIABLES:
         assert f"{name}:" not in BACKEND, name
+
+
+# Variables de Settings que compose NO pasa, cada una a propósito. Una variable nueva de Settings
+# tiene que ir a compose.yaml o a esta lista: antes, olvidarla la dejaba sin efecto en Docker.
+NOT_IN_COMPOSE = {
+    # Fijas en la imagen.
+    "FRONTEND_PATH",
+    # Nube: este despliegue es solo local.
+    "AI_ALLOW_CLOUD",
+    "AI_PROVIDER_ORDER",
+    "AI_CLOUD_MONTHLY_BUDGET_USD",
+    "AWS_REGION",
+    "BEDROCK_MODEL_ID",
+    "BEDROCK_PRICE_INPUT_PER_1K",
+    "BEDROCK_PRICE_OUTPUT_PER_1K",
+    "SAGEMAKER_ENDPOINT",
+    "SAGEMAKER_MAX_REQUEST_COST_USD",
+    # Ajuste fino: en Docker valen los de Settings. Pasarlas exige tratar «» como vacío.
+    "OLLAMA_NUM_THREAD",
+    "OUTPUT_TOKENS_SHORT",
+    "OUTPUT_TOKENS_DEFAULT",
+    "OUTPUT_TOKENS_CODE",
+    "CHAT_HISTORY_MAX_CHARS",
+    "CHAT_ATTACHMENT_MAX_CHARS",
+    "FACTORY_VAT_PERCENT",
+    "FACTORY_HOURLY_RATE",
+    "FACTORY_CONTINGENCY_PERCENT",
+    "AI_BREAKER_THRESHOLD",
+    "AI_BREAKER_COOLDOWN_SECONDS",
+    "CONTROL_LOG_BUFFER",
+    "CONTROL_REQUESTS_PER_MINUTE",
+    "OBSIDIAN_MAX_NOTE_BYTES",
+    "OBSIDIAN_MAX_FILES",
+    "IAM_WEBAUTHN_RP_NAME",
+    "IAM_MAIL_OUTBOX_PATH",
+}
+
+
+def test_every_setting_reaches_the_backend_or_is_excluded_on_purpose() -> None:
+    from nexaro_core.config import Settings
+
+    aliases = {field.alias for field in Settings.model_fields.values() if field.alias}
+    passed = set(re.findall(r"^      ([A-Z][A-Z0-9_]*):", BACKEND, re.MULTILINE))
+    assert aliases - passed == NOT_IN_COMPOSE
+
+
+def test_optional_features_can_be_enabled_from_env_and_are_off_by_default() -> None:
+    from nexaro_core.config import Settings
+
+    names = ("EMBEDDING_MODEL", "MCP_SERVERS", "NEXARO_ROUTER_QUALITY_FILE")
+    assert [_compose_default(name) for name in names] == ["", "", ""]
+    settings = Settings(**dict.fromkeys(names, ""))  # lo que recibe el contenedor sin .env
+    assert (settings.embedding_model, settings.mcp_servers) == ("", "")
+    assert settings.router_quality_file is None

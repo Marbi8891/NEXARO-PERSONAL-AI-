@@ -5,6 +5,8 @@ Las rutas que deben funcionar ANTES de completar el MFA (alta, verificación, re
 (`FullSession`) y una reautenticación reciente. Nunca se registra un código ni un secreto.
 """
 
+import logging
+import sqlite3
 from typing import Any
 
 import segno
@@ -38,11 +40,17 @@ from nexaro_core.identity import (
     verify_totp,
     verify_user_password,
 )
-from nexaro_core.identity.totp import provisioning_uri
+from nexaro_core.identity.totp import SecretCipher, TotpKeyError, provisioning_uri
+
+logger = logging.getLogger("nexaro.iam")
 
 router = APIRouter(prefix="/api/auth/mfa", tags=["mfa"])
 
 TOO_MANY = HTTPException(status_code=429, detail="Demasiados intentos. Inténtalo más tarde.")
+TOTP_KEY_MESSAGE = (
+    "El servidor no puede comprobar los códigos de tu app autenticadora. Entra con un código de "
+    "recuperación o una passkey y avisa al administrador."
+)
 
 
 def _limit_key(session: SessionInfo) -> str:
@@ -62,6 +70,25 @@ def _failed_attempt(ctx: Any, session: SessionInfo, request: Request) -> None:
             record_event(
                 db, "mfa.lockout", "denied", actor_user_id=session.user_id, ip=client_ip(request)
             )
+
+
+def _totp_key_mismatch(user_id: str) -> None:
+    logger.error(
+        "totp_key_mismatch: la clave TOTP del servidor no descifra el secreto guardado "
+        "(docs/iam/CONFIGURATION.md)",
+        extra={"fields": {"user_id": user_id}},
+    )
+
+
+def _verify_totp_if_readable(
+    db: sqlite3.Connection, user_id: str, cipher: SecretCipher, code: str
+) -> bool:
+    """Con la clave perdida, un código de recuperación debe seguir pudiendo quitar el TOTP."""
+    try:
+        return verify_totp(db, user_id, cipher, code)
+    except TotpKeyError:
+        _totp_key_mismatch(user_id)
+        return False
 
 
 def _elevated(ctx: Any, session: SessionInfo, body: dict[str, Any]) -> JSONResponse:
@@ -151,16 +178,23 @@ def verify(
     validate_origin(request, ctx)
     _check_limit(ctx, session)
     cipher = ctx.totp_keys.cipher()
+    ok = key_mismatch = False
     with ctx.database.connect() as db:
-        ok = verify_totp(db, session.user_id, cipher, payload.code)
+        try:
+            ok = verify_totp(db, session.user_id, cipher, payload.code)
+        except TotpKeyError:
+            key_mismatch = True
         record_event(
             db,
             "mfa.verify",
             "success" if ok else "failure",
             actor_user_id=session.user_id,
             ip=client_ip(request),
-            details={"method": "totp"},
+            details={"method": "totp", **({"reason": "key_mismatch"} if key_mismatch else {})},
         )
+    if key_mismatch:  # no es un fallo del usuario: no gasta sus intentos
+        _totp_key_mismatch(session.user_id)
+        raise HTTPException(status_code=503, detail=TOTP_KEY_MESSAGE)
     if not ok:
         _failed_attempt(ctx, session, request)
         raise HTTPException(status_code=401, detail="El código no es correcto o ya se ha usado")
@@ -238,7 +272,7 @@ def disable(
         elif not (
             verify_user_password(db, session.user_id, payload.password)
             and (
-                verify_totp(db, session.user_id, cipher, payload.code)
+                _verify_totp_if_readable(db, session.user_id, cipher, payload.code)
                 or use_recovery_code(db, session.user_id, payload.code)
             )
         ):
