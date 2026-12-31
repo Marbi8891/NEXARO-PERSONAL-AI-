@@ -1,5 +1,15 @@
 # Changelog
 
+## [Sin publicar] — rama `feat/agents-devops-architect` (ADR-0022)
+
+### Añadido
+- **Agentes `devops` y `architect`** en el chat, los agentes personales y la API. Son perfiles: consultan
+  documentos con permiso, pero no ejecutan comandos ni despliegan.
+- **`productivity`** planifica por hitos y documenta proyectos cuando se le pide.
+
+### Corregido
+- La autodescripción del asistente decía que había siete perfiles; ahora los nombra todos.
+
 ## [Sin publicar] — rama `fix/apex-os-2-m1-stabilization` (APEX OS 2.0, hito 1: estabilización)
 
 ### Seguridad

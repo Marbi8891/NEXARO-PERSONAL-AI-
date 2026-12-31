@@ -27,8 +27,9 @@ CAPABILITIES: tuple[Capability, ...] = (
         "specialized_agents",
         "Agentes especializados",
         "available",
-        "Hay siete perfiles predefinidos: general, desarrollo, ciberseguridad, "
-        "investigación, productividad, datos y tutoría.",
+        "Hay perfiles predefinidos de asistencia general, desarrollo, ciberseguridad, "
+        "investigación, escritura, productividad y documentación de proyectos, datos, "
+        "DevOps, arquitectura de software y tutoría.",
     ),
     Capability(
         "personal_agents",

@@ -87,7 +87,7 @@ AGENTS: dict[str, Agent] = {
         Agent(
             "productivity",
             "Gestor de productividad",
-            "Planificar, priorizar y dividir el trabajo en pasos.",
+            "Planificar, priorizar, dividir el trabajo en pasos y documentar proyectos.",
             DOCUMENTS,
             long_code_answers=False,
         ),
@@ -96,6 +96,20 @@ AGENTS: dict[str, Agent] = {
             "Analista de datos",
             "Análisis de datos, consultas SQL y código de análisis.",
             DOCUMENTS,
+        ),
+        Agent(
+            "devops",
+            "Ingeniero DevOps",
+            "Contenedores, CI/CD, despliegues y diagnóstico de infraestructura.",
+            DOCUMENTS,
+        ),
+        # El código es cosa de «developer»: el arquitecto compara opciones y documenta decisiones.
+        Agent(
+            "architect",
+            "Arquitecto de software",
+            "Diseño de sistemas, comparación de opciones y decisiones (ADR).",
+            DOCUMENTS,
+            long_code_answers=False,
         ),
         # Sin documentos: trabaja sobre el ejercicio del estudiante (mínimo privilegio).
         Agent(

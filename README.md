@@ -40,7 +40,7 @@ NEXARO usa una arquitectura de marca corporativa con productos bajo una marca ma
 | Finanzas: gastos con resumen mensual y exportación CSV | Implementado y probado |
 | Security: resumen de seguridad derivado de la auditoría (solo administradores) | Implementado y probado |
 | Finance, Business | Solo identidad de marca; sin funcionalidad (no aparecen en la navegación) |
-| Agentes: 6 especializados + tutor, herramientas con permiso por agente y usuario, auditoría `agent.tool`, selector en el chat | Implementado y probado (ADR-0022) |
+| Agentes: 9 especializados + 2 tutores, herramientas con permiso por agente y usuario, auditoría `agent.tool`, selector en el chat | Implementado y probado (ADR-0022) |
 | Tareas, embeddings | Solo esquema (sin API) |
 | Migraciones versionadas | Implementado (SQLite, hasta la 13), con copia verificada antes de migrar; actualización desde versiones anteriores probada |
 | Copias de seguridad y restauración (Windows, PowerShell) | Implementado; prueba completa de restauración en entorno temporal: PASS ([BACKUP_RESTORE.md](BACKUP_RESTORE.md)) |
