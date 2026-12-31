@@ -80,8 +80,18 @@ export async function render() {
   cleanup = await route.view({ container: shell.main, params: found.params, shell });
 }
 
+// Un hashchange que llega cuando la dirección ya ha vuelto a cambiar está obsoleto: dos navegaciones
+// seguidas encolan dos eventos y ambos leían la dirección ACTUAL, así que el rezagado volvía a montar
+// la vista final y se perdía lo que el usuario ya estaba haciendo (p. ej. un mensaje en curso). Si la
+// dirección cambió con location.hash, su propio evento la pinta; si fue con replaceState, la vista
+// que ya está montada es quien lo hizo.
+function onHashChange(event) {
+  if (event.newURL && event.newURL !== location.href) return;
+  render();
+}
+
 export function startRouter(container) {
   root = container;
-  window.addEventListener("hashchange", render);
+  window.addEventListener("hashchange", onHashChange);
   return render();
 }
