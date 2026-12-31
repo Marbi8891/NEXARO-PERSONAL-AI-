@@ -1,0 +1,459 @@
+{
+  "version": 1,
+  "_comment": "Catálogo de fuentes de datos y modelos base (09_METADATA, ADR-TRAIN-001). Solo metadatos: aquí no se descarga nada. status: approved = licencia compatible con uso comercial verificada; quarantine = sin verificar o con condiciones pendientes de revisión; rejected = incompatible. commercial_use: yes | yes_with_conditions | no | unknown. Un test (tests/unit/test_training_sources.py) impide aprobar algo no comercial o sin verificar. Esto no es asesoramiento legal.",
+  "areas": [
+    "01_GENERAL_AI",
+    "02_SOFTWARE_ENGINEERING",
+    "03_CYBERSECURITY",
+    "04_SYSTEM_ADMINISTRATION",
+    "05_DATA_ANALYSIS",
+    "06_AI_AGENTS",
+    "07_NEXARO_KNOWLEDGE",
+    "08_EVALUATION"
+  ],
+  "sources": [
+    {
+      "id": "mitre-attack",
+      "name": "MITRE ATT&CK",
+      "kind": "reference",
+      "url": "https://attack.mitre.org/resources/legal-and-branding/terms-of-use/",
+      "license": "MITRE ATT&CK Terms of Use",
+      "commercial_use": "yes_with_conditions",
+      "restrictions": "Reproducir la designación de copyright de MITRE y la licencia en cada copia; normas de marca («MITRE ATT&CK®» en la primera referencia).",
+      "format": "STIX 2.1 JSON",
+      "volume": "UNKNOWN",
+      "quality": "Curada por MITRE; taxonomía estable.",
+      "areas": [
+        "03_CYBERSECURITY"
+      ],
+      "intended_use": "rag",
+      "consulted_on": "2026-12-15",
+      "status": "approved"
+    },
+    {
+      "id": "mitre-cwe",
+      "name": "MITRE CWE",
+      "kind": "reference",
+      "url": "https://cwe.mitre.org/about/termsofuse.html",
+      "license": "CWE Terms of Use",
+      "commercial_use": "yes_with_conditions",
+      "restrictions": "Uso libre para investigación, desarrollo y fines comerciales según sus términos; conservar avisos de copyright.",
+      "format": "XML / CSV",
+      "volume": "UNKNOWN",
+      "quality": "Curada por MITRE; taxonomía estable.",
+      "areas": [
+        "02_SOFTWARE_ENGINEERING",
+        "03_CYBERSECURITY"
+      ],
+      "intended_use": "rag",
+      "consulted_on": "2026-12-15",
+      "status": "approved"
+    },
+    {
+      "id": "mitre-capec",
+      "name": "MITRE CAPEC",
+      "kind": "reference",
+      "url": "https://capec.mitre.org/about/termsofuse.html",
+      "license": "CAPEC Terms of Use (SPDX: CAPEC-tou)",
+      "commercial_use": "yes_with_conditions",
+      "restrictions": "Licencia no exclusiva y sin royalties para investigación, desarrollo y fines comerciales; conservar avisos de copyright.",
+      "format": "XML / CSV",
+      "volume": "UNKNOWN",
+      "quality": "Curada por MITRE; taxonomía estable.",
+      "areas": [
+        "03_CYBERSECURITY"
+      ],
+      "intended_use": "rag",
+      "consulted_on": "2026-12-15",
+      "status": "approved"
+    },
+    {
+      "id": "nvd",
+      "name": "NIST National Vulnerability Database",
+      "kind": "reference",
+      "url": "https://nvd.nist.gov/developers/start-here",
+      "license": "Dominio público (Title 17 U.S.C.) + Términos de uso de la API NVD",
+      "commercial_use": "yes_with_conditions",
+      "restrictions": "Mostrar el aviso «This product uses data from the NVD API but is not endorsed or certified by the NVD.»; límites de peticiones de la API; no implicar respaldo de NIST.",
+      "format": "JSON (API 2.0)",
+      "volume": "UNKNOWN",
+      "quality": "Oficial; datos que cambian a diario (puntuaciones y estados de CVE caducan).",
+      "areas": [
+        "03_CYBERSECURITY"
+      ],
+      "intended_use": "rag",
+      "consulted_on": "2026-12-15",
+      "status": "approved"
+    },
+    {
+      "id": "github-advisory-database",
+      "name": "GitHub Advisory Database",
+      "kind": "reference",
+      "url": "https://github.com/github/advisory-database",
+      "license": "CC-BY-4.0",
+      "commercial_use": "yes_with_conditions",
+      "restrictions": "Atribución.",
+      "format": "OSV JSON",
+      "volume": "UNKNOWN",
+      "quality": "Revisada por GitHub; formato estructurado.",
+      "areas": [
+        "02_SOFTWARE_ENGINEERING",
+        "03_CYBERSECURITY"
+      ],
+      "intended_use": "rag",
+      "consulted_on": "2026-12-15",
+      "status": "approved"
+    },
+    {
+      "id": "osv",
+      "name": "OSV.dev (agregador)",
+      "kind": "reference",
+      "url": "https://osv.dev",
+      "license": "Variable según la base de datos de origen (CC0, CC-BY-4.0, CC-BY-SA-4.0, Apache-2.0, MIT, BSD, sin licencia)",
+      "commercial_use": "unknown",
+      "restrictions": "Filtrar por fuente de cada registro; las fuentes share-alike (p. ej. Ubuntu, CC-BY-SA-4.0) o sin licencia quedan fuera.",
+      "format": "OSV JSON",
+      "volume": "UNKNOWN",
+      "quality": "Depende de la fuente.",
+      "areas": [
+        "03_CYBERSECURITY"
+      ],
+      "intended_use": "rag",
+      "consulted_on": "2026-12-15",
+      "status": "quarantine"
+    },
+    {
+      "id": "owasp-cheat-sheets",
+      "name": "OWASP Cheat Sheet Series",
+      "kind": "documentation",
+      "url": "https://github.com/OWASP/CheatSheetSeries",
+      "license": "CC-BY-SA-4.0",
+      "commercial_use": "yes_with_conditions",
+      "restrictions": "Share-alike: obras derivadas con la misma licencia. Revisión legal antes de usarlo para entrenar pesos.",
+      "format": "Markdown",
+      "volume": "UNKNOWN",
+      "quality": "Proyecto insignia de OWASP; guías prácticas.",
+      "areas": [
+        "02_SOFTWARE_ENGINEERING",
+        "03_CYBERSECURITY"
+      ],
+      "intended_use": "rag",
+      "consulted_on": "2026-12-15",
+      "status": "quarantine"
+    },
+    {
+      "id": "python-docs",
+      "name": "Documentación oficial de Python",
+      "kind": "documentation",
+      "url": "https://docs.python.org/3/license.html",
+      "license": "PSF-2.0 (texto); 0BSD y PSF para el código de la documentación desde Python 3.8.6",
+      "commercial_use": "yes_with_conditions",
+      "restrictions": "Conservar el aviso de copyright de la PSF en el texto.",
+      "format": "reStructuredText / HTML",
+      "volume": "UNKNOWN",
+      "quality": "Oficial.",
+      "areas": [
+        "02_SOFTWARE_ENGINEERING",
+        "05_DATA_ANALYSIS"
+      ],
+      "intended_use": "training",
+      "consulted_on": "2026-12-15",
+      "status": "approved"
+    },
+    {
+      "id": "rust-book",
+      "name": "The Rust Programming Language (libro)",
+      "kind": "documentation",
+      "url": "https://github.com/rust-lang/book",
+      "license": "MIT OR Apache-2.0",
+      "commercial_use": "yes",
+      "restrictions": "Aviso de licencia; normas de marca de Rust.",
+      "format": "Markdown",
+      "volume": "UNKNOWN",
+      "quality": "Oficial.",
+      "areas": [
+        "02_SOFTWARE_ENGINEERING"
+      ],
+      "intended_use": "training",
+      "consulted_on": "2026-12-15",
+      "status": "approved"
+    },
+    {
+      "id": "docker-docs",
+      "name": "Documentación de Docker",
+      "kind": "documentation",
+      "url": "https://github.com/docker/docs",
+      "license": "Apache-2.0",
+      "commercial_use": "yes_with_conditions",
+      "restrictions": "Aviso de licencia y NOTICE; marcas de Docker.",
+      "format": "Markdown",
+      "volume": "UNKNOWN",
+      "quality": "Oficial.",
+      "areas": [
+        "02_SOFTWARE_ENGINEERING",
+        "04_SYSTEM_ADMINISTRATION"
+      ],
+      "intended_use": "training",
+      "consulted_on": "2026-12-15",
+      "status": "approved"
+    },
+    {
+      "id": "fastapi-docs",
+      "name": "Documentación de FastAPI",
+      "kind": "documentation",
+      "url": "https://github.com/fastapi/fastapi",
+      "license": "MIT",
+      "commercial_use": "yes",
+      "restrictions": "Aviso de licencia.",
+      "format": "Markdown",
+      "volume": "UNKNOWN",
+      "quality": "Oficial; muchos ejemplos ejecutables.",
+      "areas": [
+        "02_SOFTWARE_ENGINEERING"
+      ],
+      "intended_use": "training",
+      "consulted_on": "2026-12-15",
+      "status": "approved"
+    },
+    {
+      "id": "linux-docs",
+      "name": "Documentación de Linux (man-pages y kernel)",
+      "kind": "documentation",
+      "url": "https://www.kernel.org/doc/html/latest/",
+      "license": "UNKNOWN (licencias mezcladas; documentación del kernel GPL-2.0)",
+      "commercial_use": "unknown",
+      "restrictions": "Verificar página a página antes de usar.",
+      "format": "reStructuredText / roff",
+      "volume": "UNKNOWN",
+      "quality": "Oficial.",
+      "areas": [
+        "04_SYSTEM_ADMINISTRATION"
+      ],
+      "intended_use": "training",
+      "consulted_on": "2026-12-15",
+      "status": "quarantine"
+    },
+    {
+      "id": "huggingface-datasets",
+      "name": "Hugging Face Datasets (plataforma)",
+      "kind": "platform",
+      "url": "https://huggingface.co/datasets",
+      "license": "No aplica: cada dataset declara la suya",
+      "commercial_use": "unknown",
+      "restrictions": "Cada dataset se registra aparte; la licencia declarada en la ficha no garantiza la procedencia.",
+      "format": "Variable",
+      "volume": "UNKNOWN",
+      "quality": "Variable.",
+      "areas": [],
+      "intended_use": "training",
+      "consulted_on": "2026-12-15",
+      "status": "quarantine"
+    },
+    {
+      "id": "securecode",
+      "name": "SecureCode (scthornton/securecode)",
+      "kind": "dataset",
+      "url": "https://huggingface.co/datasets/scthornton/securecode",
+      "license": "CC-BY-NC-SA-4.0",
+      "commercial_use": "no",
+      "restrictions": "No comercial y share-alike.",
+      "format": "JSONL (messages)",
+      "volume": "2185 ejemplos",
+      "quality": "Revisión experta declarada por los autores; no evaluada.",
+      "areas": [
+        "02_SOFTWARE_ENGINEERING",
+        "03_CYBERSECURITY"
+      ],
+      "intended_use": "training",
+      "consulted_on": "2026-12-15",
+      "status": "rejected"
+    },
+    {
+      "id": "cyberstrike",
+      "name": "CyberStrike (TuringFrontierResearchLab/CyberStrike)",
+      "kind": "dataset",
+      "url": "https://huggingface.co/datasets/TuringFrontierResearchLab/CyberStrike",
+      "license": "Uso previsto: investigación no comercial",
+      "commercial_use": "no",
+      "restrictions": "No comercial.",
+      "format": "Tareas en formato Harbor (instrucción, entorno, tests, solución)",
+      "volume": "250 tareas",
+      "quality": "Benchmark con tests deterministas; no evaluado.",
+      "areas": [
+        "03_CYBERSECURITY",
+        "08_EVALUATION"
+      ],
+      "intended_use": "eval",
+      "consulted_on": "2026-12-15",
+      "status": "rejected"
+    },
+    {
+      "id": "cyberstrike-sft-120k",
+      "name": "cyberstrike-sft-120k (oyildirim)",
+      "kind": "dataset",
+      "url": "https://huggingface.co/datasets/oyildirim/cyberstrike-sft-120k",
+      "license": "UNKNOWN",
+      "commercial_use": "unknown",
+      "restrictions": "Orientación ofensiva (operador de red team); procedencia sin verificar.",
+      "format": "messages",
+      "volume": "~121000 filas",
+      "quality": "No evaluada.",
+      "areas": [
+        "03_CYBERSECURITY"
+      ],
+      "intended_use": "training",
+      "consulted_on": "2026-12-15",
+      "status": "rejected"
+    },
+    {
+      "id": "cyberset",
+      "name": "CyberSet (mvd001/cyberset)",
+      "kind": "dataset",
+      "url": "https://huggingface.co/datasets/mvd001/cyberset",
+      "license": "other (licencia por configuración y por fila, campo source_license)",
+      "commercial_use": "unknown",
+      "restrictions": "Contiene configuraciones solo no comerciales (net_flow_nf_uq_nids_v2) y GPL-3.0 (MegaVul). Como mucho, las tablas kb_* filtradas fila a fila; mejor ir a las fuentes originales.",
+      "format": "Parquet (varias configuraciones)",
+      "volume": "kb_vuln 400870 CVE; decenas de GB en total",
+      "quality": "Agregador; no evaluado.",
+      "areas": [
+        "03_CYBERSECURITY"
+      ],
+      "intended_use": "training",
+      "consulted_on": "2026-12-15",
+      "status": "quarantine"
+    },
+    {
+      "id": "fenrir-v2",
+      "name": "Cybersecurity-Dataset-Fenrir-v2.0 (AlicanKiraz0)",
+      "kind": "dataset",
+      "url": "https://huggingface.co/datasets/AlicanKiraz0/Cybersecurity-Dataset-Fenrir-v2.0",
+      "license": "Apache-2.0 (declarada)",
+      "commercial_use": "unknown",
+      "restrictions": "Falta verificar con qué modelo se generó y si su licencia permite entrenar con su salida.",
+      "format": "Parquet (system/user/assistant)",
+      "volume": "83920 filas",
+      "quality": "Ciberseguridad defensiva; no evaluada.",
+      "areas": [
+        "03_CYBERSECURITY"
+      ],
+      "intended_use": "training",
+      "consulted_on": "2026-12-15",
+      "status": "quarantine"
+    }
+  ],
+  "base_models": [
+    {
+      "id": "qwen2.5-3b-instruct",
+      "name": "Qwen2.5-3B-Instruct (qwen2.5:3b, predeterminado actual)",
+      "kind": "base_model",
+      "url": "https://huggingface.co/Qwen/Qwen2.5-3B-Instruct",
+      "license": "Qwen Research License",
+      "commercial_use": "no",
+      "restrictions": "No comercial. Revisar también su uso para inferencia en un producto de pago.",
+      "format": "safetensors",
+      "volume": "3,09B parámetros",
+      "quality": "81 % (34/42) en la evaluación del 2026-11-23.",
+      "areas": [],
+      "intended_use": "base_model",
+      "consulted_on": "2026-12-15",
+      "status": "rejected"
+    },
+    {
+      "id": "qwen2.5-1.5b-instruct",
+      "name": "Qwen2.5-1.5B-Instruct",
+      "kind": "base_model",
+      "url": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct",
+      "license": "Apache-2.0",
+      "commercial_use": "yes",
+      "restrictions": "Ollama no importa adaptadores de Qwen: fusionar y convertir a GGUF.",
+      "format": "safetensors",
+      "volume": "1,54B parámetros",
+      "quality": "Sin evaluar en NEXARO.",
+      "areas": [],
+      "intended_use": "base_model",
+      "consulted_on": "2026-12-15",
+      "status": "approved"
+    },
+    {
+      "id": "qwen2.5-7b-instruct",
+      "name": "Qwen2.5-7B-Instruct",
+      "kind": "base_model",
+      "url": "https://huggingface.co/Qwen/Qwen2.5-7B-Instruct",
+      "license": "Apache-2.0",
+      "commercial_use": "yes",
+      "restrictions": "Ollama no importa adaptadores de Qwen: fusionar y convertir a GGUF. Entrenamiento práctico solo con GPU.",
+      "format": "safetensors",
+      "volume": "7,61B parámetros",
+      "quality": "Sin evaluar en NEXARO.",
+      "areas": [],
+      "intended_use": "base_model",
+      "consulted_on": "2026-12-15",
+      "status": "approved"
+    },
+    {
+      "id": "llama-3.2-instruct",
+      "name": "Llama 3.2 1B / 3B Instruct (llama3.2:3b instalado)",
+      "kind": "base_model",
+      "url": "https://github.com/meta-llama/llama-models/blob/main/models/llama3_2/LICENSE",
+      "license": "Llama 3.2 Community License",
+      "commercial_use": "yes_with_conditions",
+      "restrictions": "Modelo derivado con «Llama» al principio del nombre; mostrar «Built with Llama»; incluir la licencia; política de uso aceptable.",
+      "format": "safetensors",
+      "volume": "1,2B / 3,2B parámetros",
+      "quality": "Sin evaluar en NEXARO como base.",
+      "areas": [],
+      "intended_use": "base_model",
+      "consulted_on": "2026-12-15",
+      "status": "approved"
+    },
+    {
+      "id": "qwen2.5-coder-3b-instruct",
+      "name": "Qwen2.5-Coder-3B-Instruct (instalado)",
+      "kind": "base_model",
+      "url": "https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct",
+      "license": "UNKNOWN",
+      "commercial_use": "unknown",
+      "restrictions": "Verificar la licencia del tamaño 3B.",
+      "format": "safetensors",
+      "volume": "3B parámetros",
+      "quality": "Sin evaluar como base.",
+      "areas": [],
+      "intended_use": "base_model",
+      "consulted_on": "2026-12-15",
+      "status": "quarantine"
+    },
+    {
+      "id": "gemma3-4b",
+      "name": "Gemma 3 4B (instalado)",
+      "kind": "base_model",
+      "url": "https://ai.google.dev/gemma/terms",
+      "license": "Gemma Terms of Use",
+      "commercial_use": "unknown",
+      "restrictions": "Verificar términos y política de uso prohibido.",
+      "format": "safetensors",
+      "volume": "4B parámetros",
+      "quality": "Sin evaluar como base.",
+      "areas": [],
+      "intended_use": "base_model",
+      "consulted_on": "2026-12-15",
+      "status": "quarantine"
+    },
+    {
+      "id": "deepseek-r1-14b",
+      "name": "DeepSeek-R1 14B (instalado)",
+      "kind": "base_model",
+      "url": "https://ollama.com/library/deepseek-r1",
+      "license": "UNKNOWN",
+      "commercial_use": "unknown",
+      "restrictions": "Verificar licencia del modelo destilado y de su base. 14B: inviable para entrenar en este equipo.",
+      "format": "GGUF (Ollama)",
+      "volume": "14B parámetros",
+      "quality": "Sin evaluar como base.",
+      "areas": [],
+      "intended_use": "base_model",
+      "consulted_on": "2026-12-15",
+      "status": "quarantine"
+    }
+  ]
+}
