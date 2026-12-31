@@ -18,6 +18,12 @@
   recuperación permite quitar la app autenticadora. La copia avisa si la clave vive solo en el volumen.
 - Subir un archivo ya no detiene el resto de peticiones mientras espera a la base de datos.
 
+## [Sin publicar] — rama `fix/executor-client-early-rejection`
+
+### Corregido
+- Si el ejecutor o el controller rechazan la conexión por uid antes de recibir toda la petición, el
+  cliente informa «prohibido» en vez de «no disponible». El acceso ya se denegaba en ambos casos.
+
 ## [Sin publicar] — rama `feat/pld-integration-admin` (ADR-0055)
 
 ### Añadido
