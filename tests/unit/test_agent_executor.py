@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from nexaro_core import ipc
 from products.agent_runtime import executor as executor_module
 from products.agent_runtime import executor_client
 from products.agent_runtime.executor import (
@@ -150,6 +151,51 @@ def test_foreign_uid_is_rejected(served: Any) -> None:
     with pytest.raises(executor_client.ExecutorRejected) as excinfo:
         executor_client.status(str(config.socket_path))
     assert excinfo.value.code == "forbidden"
+
+
+@pytest.mark.parametrize(
+    ("reply", "expected"),
+    [
+        ({"ok": False, "error": "forbidden"}, executor_client.ExecutorRejected),
+        (None, executor_client.ExecutorUnavailable),
+    ],
+)
+def test_server_that_closes_before_the_request_is_sent(
+    reply: dict[str, Any] | None,
+    expected: type[Exception],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """El servidor rechaza por uid sin leer la petición: el envío falla con EPIPE, pero la
+    respuesta ya ha llegado y es la que cuenta. Sin respuesta, sigue siendo «no disponible»."""
+    server = bind(tmp_path / "early.sock")
+    closed = threading.Event()
+    sends: list[dict[str, Any]] = []
+
+    def reject() -> None:
+        conn, _ = server.accept()
+        with conn:
+            if reply is not None:
+                ipc.send_message(conn, reply, 1024)
+        closed.set()
+
+    def send_after_close(sock: socket.socket, payload: dict[str, Any], limit: int) -> None:
+        sends.append(payload)
+        assert closed.wait(5)
+        ipc.send_message(sock, payload, limit)
+
+    monkeypatch.setattr(executor_client, "send_message", send_after_close)
+    thread = threading.Thread(target=reject, daemon=True)
+    thread.start()
+    try:
+        with pytest.raises(expected) as excinfo:
+            executor_client.status(str(tmp_path / "early.sock"))
+    finally:
+        thread.join(5)
+        server.close()
+    if isinstance(excinfo.value, executor_client.ExecutorRejected):
+        assert excinfo.value.code == "forbidden"
+    assert len(sends) == 1  # nunca se reenvía: una ejecución no puede repetirse
 
 
 @pytest.mark.parametrize(

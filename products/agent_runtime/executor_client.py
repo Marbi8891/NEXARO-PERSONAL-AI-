@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import base64
 import socket
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any
 
@@ -69,7 +70,10 @@ def call(socket_path: str, payload: dict[str, Any], *, timeout: float) -> dict[s
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
             sock.settimeout(timeout)
             sock.connect(socket_path)
-            send_message(sock, {"v": PROTOCOL_VERSION, **payload}, MAX_REQUEST_BYTES)
+            # El servidor puede rechazar por uid y cerrar sin leer la petición. El envío falla, pero
+            # su respuesta ya está en el socket: se lee igual. Si no hay, se trata como caída.
+            with suppress(BrokenPipeError, ConnectionResetError):
+                send_message(sock, {"v": PROTOCOL_VERSION, **payload}, MAX_REQUEST_BYTES)
             response = recv_message(sock, MAX_RESPONSE_BYTES)
     except (FileNotFoundError, ConnectionRefusedError, TimeoutError, OSError) as exc:
         raise ExecutorUnavailable(type(exc).__name__) from None
