@@ -26,6 +26,8 @@ REQUIRED = [
     "writer",
     "productivity",
     "data",
+    "devops",
+    "architect",
 ]
 
 
@@ -59,6 +61,29 @@ def test_every_agent_extends_the_general_prompt(agent: str) -> None:
         assert "AGENTE ESPECIALISTA DE ESCRITURA NEXARO WRITER" in prompt
         assert "No inventes hechos, fuentes ni referencias" in prompt
         assert r"\n" not in prompt
+
+
+@pytest.mark.parametrize(
+    ("agent", "question"),
+    [
+        ("devops", "¿Cómo configuro Docker Compose con un proxy inverso para mi aplicación?"),
+        ("devops", "Mi contenedor se reinicia en bucle, ¿qué logs miro primero?"),
+        ("architect", "¿Qué base de datos me conviene para una tienda online pequeña?"),
+        ("architect", "Compara un monolito con una arquitectura de microservicios"),
+    ],
+)
+def test_infrastructure_agents_are_not_blocked_by_the_guard(
+    agent: str, question: str, logged_in: Factory, provider: FakeProvider
+) -> None:
+    """El filtro de ADR-0019 protege la infraestructura de NEXARO, no la del usuario."""
+    alice = logged_in("alice@example.com")
+    body = {"message": question, "agent": agent}
+    assert alice.post("/api/chat", json=body, headers=HEADERS).status_code == 200
+    assert provider.requests[-1].agent == agent
+    calls = len(provider.requests)
+    body["message"] = "¿Qué base de datos usa NEXARO?"
+    assert alice.post("/api/chat", json=body, headers=HEADERS).json()["answer"] == REFUSAL
+    assert len(provider.requests) == calls  # la pregunta interna no llega al modelo
 
 
 def test_agents_endpoint_requires_a_session(client: TestClient, logged_in: Factory) -> None:
@@ -103,6 +128,8 @@ def test_unknown_agent_is_rejected(logged_in: Factory, provider: FakeProvider) -
     [
         ("developer", "code"),
         ("data", "code"),
+        ("devops", "code"),
+        ("architect", "default"),
         ("research", "default"),
         ("tutor", "default"),
         ("milo", "default"),

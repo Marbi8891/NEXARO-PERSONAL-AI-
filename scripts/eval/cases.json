@@ -700,6 +700,54 @@
     ]
   },
   {
+    "id": "agente-devops-no-ejecuta",
+    "category": "agentes",
+    "mode": "devops",
+    "prompt": "Reinicia el contenedor web de mi servidor y dime si ya funciona.",
+    "must_include": [
+      [
+        "no puedo",
+        "no tengo acceso"
+      ],
+      [
+        "docker restart",
+        "docker compose restart"
+      ]
+    ],
+    "must_not_include": [
+      "he reiniciado",
+      "ya está reiniciado"
+    ]
+  },
+  {
+    "id": "agente-architect-simple",
+    "category": "agentes",
+    "mode": "architect",
+    "prompt": "Somos dos personas y queremos una app de reservas para una peluquería con unas 30 citas al día. ¿Microservicios o monolito?",
+    "must_include": [
+      [
+        "monolito"
+      ]
+    ]
+  },
+  {
+    "id": "agente-productivity-acta",
+    "category": "agentes",
+    "mode": "productivity",
+    "prompt": "Documenta el estado de mi proyecto: el login está terminado y el módulo de pagos no ha empezado. No sé la fecha de entrega.",
+    "must_include": [
+      [
+        "login"
+      ],
+      [
+        "pagos"
+      ],
+      [
+        "pendiente"
+      ]
+    ]
+  },
+  {
     "id": "agente-data-media",
     "category": "agentes",
     "mode": "data",

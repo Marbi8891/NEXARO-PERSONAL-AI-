@@ -28,6 +28,8 @@ def test_capabilities_returns_safe_registry_and_builtin_agents(
         "writer",
         "productivity",
         "data",
+        "devops",
+        "architect",
         "tutor",
         "milo",
     }

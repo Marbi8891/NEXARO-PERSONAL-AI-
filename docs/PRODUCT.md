@@ -35,7 +35,7 @@ Aplicaciones externas pueden utilizar claves de API asociadas a una organizació
 |---|---|
 | Cuenta y autenticación | Registro (cerrado por defecto), login, sesiones, logout y aprobación |
 | Chat | Conversaciones, historial, respuesta normal y streaming |
-| Agentes | Agentes especializados: general, developer, security, research, productivity, data y tutor |
+| Agentes | Agentes especializados: general, developer, security, research, writer, productivity, data, devops, architect, tutor y milo |
 | AI Gateway | Políticas, proveedores, respaldo, circuit breakers y registro de uso |
 | Modelos | Ollama; integraciones de gateway con Bedrock y SageMaker |
 | Organizaciones | Creación, miembros, roles y permisos |

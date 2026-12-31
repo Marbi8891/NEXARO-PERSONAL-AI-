@@ -49,9 +49,13 @@ Los agentes disponibles documentados son:
 - `developer`: tareas de desarrollo.
 - `security`: seguridad.
 - `research`: investigación.
-- `productivity`: productividad.
+- `writer`: escritura y revisión de documentos.
+- `productivity`: productividad, planificación y documentación de proyectos.
 - `data`: análisis y trabajo con datos.
+- `devops`: contenedores, CI/CD, despliegues y diagnóstico. Propone comandos; no los ejecuta.
+- `architect`: diseño de sistemas, comparación de opciones y ADR.
 - `tutor`: aprendizaje y explicación.
+- `milo`: tutor de Python Learning Dashboard.
 
 Los agentes pueden tener herramientas permitidas. Actualmente la herramienta documentada es la consulta de documentos. El acceso a una herramienta se controla por agente y por permisos del usuario; los usos y denegaciones quedan registrados como eventos de auditoría sin guardar el contenido de la herramienta.
 

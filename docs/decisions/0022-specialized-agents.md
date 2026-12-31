@@ -76,3 +76,19 @@ En contra:
   columna: las filas existentes no cambian (`agent` queda `NULL`).
 - Tests: `tests/integration/test_agents.py` (registro, prompts, API, presupuesto de salida, auditoría,
   permisos, `/api/v1`) y el E2E del selector. Los tests del modo tutor siguen pasando sin cambios.
+
+## Actualización (2026-12-31): `devops` y `architect`
+
+Mismo mecanismo (opción B): son perfiles con reglas, no ejecutores.
+
+| Agente | Herramientas | Respuestas largas de código |
+|---|---|---|
+| `devops` | `documents` | sí |
+| `architect` | `documents` | no |
+
+- `productivity` añade la planificación y documentación de proyectos. La regla solo se aplica si se
+  pide, porque Writing, la Fábrica y Empleo usan ese mismo agente.
+- No se crea un agente «APEX AI» de gestión de modelos: sin herramientas propias solo sería otro
+  prompt, y la gestión real ya está en Administración → Modelos.
+- Se conservan los identificadores actuales: están en conversaciones, claves y contratos.
+- VERIFY: calidad con el modelo real, con `make eval EVAL_ARGS="--only agentes"`.
