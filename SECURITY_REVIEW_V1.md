@@ -1,6 +1,6 @@
 # Revisión de seguridad — NEXARO v1.0 (despliegue personal)
 
-Fecha: 2026-11-23. Rama: `claude/nexaro-v1-consolidation-921fe0` (desde `main` 4022b0e).
+Fecha: 2026-11-23. Rama: `nexaro-v1-consolidation-921fe0` (desde `main` 4022b0e).
 Alcance: código de `main`, `compose.yaml`, `Dockerfile`, scripts y frontend. Las ramas no
 integradas se analizan en AUDIT_V1.md §4 (no se han revisado línea a línea).
 
@@ -144,6 +144,6 @@ ejecutando el JS antiguo durante horas (verificado en el navegador durante esta 
 2. Al activar Tailscale: `COOKIE_SECURE=true` y solo orígenes `https://` + loopback (REMOTE_ACCESS.md).
 3. Caducidad por inactividad de sesión (p. ej. 24 h) además de los 7 días absolutos.
 4. `--reset-password` en `bootstrap_admin` para recuperar una cuenta sin correo saliente.
-5. Antes de integrar `feature/real-coding-agent` / `claude/coding-agent-hardening`: revisión de
+5. Antes de integrar `feature/real-coding-agent` / `coding-agent-hardening`: revisión de
    seguridad específica (ejecuta comandos); debe quedar desactivado por defecto (lo hace PR #6).
 6. Renumerar migraciones al integrar ramas (AUDIT_V1.md §4) — nunca editar una migración ya aplicada.

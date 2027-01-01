@@ -1,6 +1,6 @@
 # Auditoría NEXARO v1.0
 
-Fecha: 2026-11-23. Trabajo en la rama `claude/nexaro-v1-consolidation-921fe0` (worktree de
+Fecha: 2026-11-23. Trabajo en la rama `nexaro-v1-consolidation-921fe0` (worktree de
 `C:\Users\pc\NEXARO-PERSONAL-AI`, desde `main` 4022b0e = PR #21). Sin commits, push ni merges.
 
 Leyenda: **[C]** problema confirmado (con evidencia) · **[R]** riesgo potencial · **[H]** hipótesis ·
@@ -83,7 +83,7 @@ no se detectaban.
 ### Funcionalidades duplicadas
 
 - **[C]** Prompt Library: app standalone (`feature/prompt-library-mvp`, PR #2, en conflicto, y el
-  contenedor `nexaro-prompt-library`) **y** módulo integrado (`claude/prompt-library-module`, PR #11).
+  contenedor `nexaro-prompt-library`) **y** módulo integrado (`prompt-library-module`, PR #11).
 - **[C]** `feat/nexaro-dashboard-entry` es una versión anterior de PR #11 (solo difiere en
   `0011_prompt_library.sql` y ADR-0024, que en #11 son 0012 y ADR-0025).
 - **[C]** Dos ramas de aislamiento: `security/conversation-isolation` (migración 0007, choca con la
@@ -126,12 +126,12 @@ No se ha hecho ningún merge. Estado de GitHub (`gh pr list`, 2026-11-23):
 | Renombrar conversaciones | `feat/renombrar-conversaciones` **#8** | #5 | #5 | 0008 | `service.py`, `chat.js` |
 | Selección de modelo por conversación (ADR-0023) | `feat/seleccion-modelo` **#9** | #8 | #8 | 0009 | `service.py`, gateway |
 | Agentes personales CRUD + agentes de organización | `feat/agentes-persistentes` **#10** (incluye `feat/agentes-organizacion`, #18) | #9 | #9 | 0010, 0011 | `agents.py`, `chat.py` |
-| Prompt Library integrada (ADR-0025) | `claude/prompt-library-module` **#11** | #10 | #10 | 0012 | frontend, rutas |
+| Prompt Library integrada (ADR-0025) | `prompt-library-module` **#11** | #10 | #10 | 0012 | frontend, rutas |
 | Aislamiento estricto de conversaciones (triggers + acceso único) | `integration/security-conversation-isolation` (local) / `security/conversation-isolation` (remota) | `main` | — | 0008 | **`service.py`**, `migrations.py`, `state.js`, CHANGELOG (comparte 4 archivos con la cadena) |
 | Dashboard como inicio | `feat/nexaro-dashboard-entry` | — | — | 0011 (choca) | **sustituida por #11** |
 | Prompt Library standalone | `feature/prompt-library-mvp` **#2** (+ fix XSS **#7**) | `main` | — | — | **CONFLICTING**; duplicada por #11 |
 | Coding agent / agent hub | `feature/real-coding-agent`, `feature/agent-hub-foundation`, **#6** | — | — | — | Ejecuta comandos: revisión de seguridad propia |
-| App de escritorio Windows (Electron) | `claude/project-thread-17a30v` / `-3nd08p` | — | — | — | 7 468 líneas nuevas; producto aparte |
+| App de escritorio Windows (Electron) | `project-thread-17a30v` / `-3nd08p` | — | — | — | 7 468 líneas nuevas; producto aparte |
 
 ### Integración realizada (2026-11-23, con tu autorización: merges locales, sin push)
 

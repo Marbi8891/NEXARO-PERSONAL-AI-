@@ -1,6 +1,6 @@
 # NEXARO Personal AI 1.0 — notas de versión (candidata)
 
-Rama `claude/nexaro-v1-consolidation-921fe0` sobre `main` (4022b0e). **Sin commit ni merge**: los
+Rama `nexaro-v1-consolidation-921fe0` sobre `main` (4022b0e). **Sin commit ni merge**: los
 cambios están en el árbol de trabajo para tu revisión. Estado de release: ver
 [RELEASE_CHECKLIST_V1.md](RELEASE_CHECKLIST_V1.md).
 

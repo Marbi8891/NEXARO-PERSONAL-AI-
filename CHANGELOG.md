@@ -367,7 +367,7 @@ Integración a mano del trabajo local (APEX, AI Router, temperatura, Learning Hu
 - `docs/design-system.md` había quedado truncado tras la paleta en el primer commit de esta rama; restauradas sus secciones.
 - Las horas se mostraban en UTC (SQLite guarda `CURRENT_TIMESTAMP` sin zona): ahora en la hora local. Las fechas sin hora no se tocan.
 
-## [1.0.0-rc] — rama `claude/nexaro-v1-consolidation-921fe0` (2026-11-23)
+## [1.0.0-rc] — rama `nexaro-v1-consolidation-921fe0` (2026-11-23)
 
 Detalle: [RELEASE_NOTES_V1.md](RELEASE_NOTES_V1.md).
 

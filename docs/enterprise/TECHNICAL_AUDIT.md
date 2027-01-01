@@ -166,7 +166,7 @@ Ratio tests/código ≈ 0,62. Es alto y es un activo real.
 | #105 | `docs/rust-breaker-adapter-design` | Diseño del adaptador del breaker Rust | 1 / 157 | Sí | Igual que #116. |
 | #175 | `fix/cloud-budget-atomic-reservations` | Reservas atómicas de presupuesto de nube, migración **0026** | 18 / 10 | No | Muy relevante para *Execution Budgets*. Fusionar pronto, pero ver §5.1. |
 | (rama) | `docs/agent-orchestration-evaluation-decision` | ADR-0046 "LangGraph + Promptfoo integration boundaries" | — | — | **Contradice** la regla "no migrar a LangGraph sin evaluación". Leer y cerrar o convertir en evaluación formal. |
-| #6, #7 | `claude/coding-agent-hardening`, `claude/prompt-library-id-xss` | Endurecimiento del coding agent / XSS en IDs | 15 / 456 y 63 / 455 | Sí | Muy obsoletas. Comprobar si sus fixes ya están en main; si no, rehacer sobre main y cerrar. |
+| #6, #7 | `coding-agent-hardening`, `prompt-library-id-xss` | Endurecimiento del coding agent / XSS en IDs | 15 / 456 y 63 / 455 | Sí | Muy obsoletas. Comprobar si sus fixes ya están en main; si no, rehacer sobre main y cerrar. |
 
 ### 4.2 Otras PR recientes con impacto en el esquema
 

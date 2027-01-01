@@ -21,7 +21,7 @@ fuente de verdad, se perdería el producto. El linaje A contiene a los demás de
 `backup/macbook` es la versión más reciente y completa.
 
 Decisión propuesta: **`backup/macbook` es la versión canónica** y se fusiona en `main` conservando
-la documentación de `main` (rama `claude/project-thread-17a30v`). Ninguna rama antigua se borra.
+la documentación de `main` (rama `project-thread-17a30v`). Ninguna rama antigua se borra.
 
 ## 2. Arquitectura encontrada (linaje A)
 

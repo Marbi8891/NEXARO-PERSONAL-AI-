@@ -1,6 +1,6 @@
 # Checklist de release — NEXARO Personal AI v1.0
 
-Fecha: 2026-11-23 · Rama `claude/nexaro-v1-consolidation-921fe0` (sin commit) · Equipo: ThinkPad,
+Fecha: 2026-11-23 · Rama `nexaro-v1-consolidation-921fe0` (sin commit) · Equipo: ThinkPad,
 Windows 11, Docker 29.9.3, Compose 5.7.0, Python 3.12.10.
 
 Estados: **PASS** (verificado ahora, con evidencia) · **FAIL** · **BLOCKED** (necesita una decisión o
